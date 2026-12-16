@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Playwright MCP 連線",
+    "description": "連線官方 Microsoft Playwright MCP server(npx @playwright/mcp@latest, stdio)，讓 agent 能以 accessibility snapshot 驅動真實瀏覽器進行 UI 驗證與 E2E 除錯。",
+    "detail": "docs/DETAIL.md"
+  }
+}
