@@ -1,9 +1,9 @@
 version: 2
 
 builds:
-  - skip: true
+    - skip: true
 
 changelog:
-  sort: asc
-  filters:
-    exclude: ["^docs:", "^test:", "^ci:", "^chore:"]
+    sort: asc
+    filters:
+        exclude: ['^docs:', '^test:', '^ci:', '^chore:']
