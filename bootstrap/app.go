@@ -15,6 +15,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mailers"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -27,6 +28,7 @@ func Options() laravel.Options {
 			Web:      routes.Web,
 			API:      routes.API,
 			Channels: routes.Channels,
+			Bare:     routes.Bare,
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
@@ -37,6 +39,7 @@ func Options() laravel.Options {
 				ErrorPage: "Error",
 			})
 		},
+		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
 
 		Drivers:    []db.Driver{postgres.Driver},
@@ -48,6 +51,12 @@ func Options() laravel.Options {
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
+		Register: func(app *laravel.Registrar) error {
+			app.Mailer("mailpit", &mailers.Mailpit{
+				Endpoint: app.Env().String("MAILPIT_ENDPOINT", mailers.DefaultMailpitEndpoint),
+			})
+			return nil
+		},
 
 		Services: laravel.BuildServices(services.New),
 	}

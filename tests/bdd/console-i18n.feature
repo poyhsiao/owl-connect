@@ -1,0 +1,37 @@
+# language: zh-TW
+
+Feature: Console 頁面、語系與時區
+  作為各 Workspace 的使用者
+  我要在 Console 中操作而不看到不屬於我的資料
+  並以我的時區看懂時間
+
+  參照：ADR-0010（Console 頁面範圍）、ADR-0011（英文為主、Workspace 時區、i18n/l10n 框架預留、瀏覽器建議值）
+
+  Background:
+    Given 使用者已登入且是 Workspace「甲」的 Member
+
+  Scenario: Console 頁面範圍（Phase 0）
+    When 使用者開啟 Console
+    Then 系統提供 overview、providers、oauth-apps、actions、runs、access、resources 頁
+    And 系統提供成員/角色（RBAC）管理頁
+    And 系統提供 Workspace 切換器
+    And 註冊審核頁僅 Platform SuperAdmin 可見
+
+  Scenario: 時間以 Workspace 時區顯示（未設定預設 UTC）
+    Given Workspace 甲的時區為 Asia/Taipei，乙的時區未設定
+    When 使用者查看甲的 Run 時間
+    Then 時間以 Asia/Taipei 顯示
+    When 使用者查看乙的 Run 時間
+    Then 時間以 UTC 顯示
+
+  Scenario: 瀏覽器建議值供一鍵採用（非強制）
+    Given 使用者瀏覽器時區為 Asia/Taipei 且語系為 zh-TW
+    When 使用者開啟 Workspace 設定（時區未設定）
+    Then 系統以瀏覽器建議值填入時區建議欄
+    And 使用者可採用建議值或維持原設定（不強制套用）
+
+  Scenario: i18n 框架骨架存在（完整翻譯非 Phase 0 驗收）
+    Given Phase 0 交付
+    When 使用者切換至預留語系（若有）
+    Then 介面以該語系顯示已翻譯字串
+    And 未翻譯字串回退英文且不報錯

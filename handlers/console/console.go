@@ -1,0 +1,670 @@
+package console
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+	_ "time/tzdata"
+
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/services"
+)
+
+type localeQuery struct {
+	Locale string `json:"locale"`
+}
+
+type memberForm struct {
+	Email  string `json:"email"`
+	RoleID int64  `json:"role_id"`
+}
+
+func (f *memberForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
+		rule.Field(&f.RoleID, rule.Required),
+	)
+}
+
+type roleForm struct {
+	Name        string  `json:"name"`
+	Permissions []int64 `json:"permissions"`
+}
+
+func (f *roleForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(80)),
+		rule.Field(&f.Permissions, rule.Required),
+	)
+}
+
+type permissionForm struct {
+	Permissions []int64 `json:"permissions"`
+}
+
+func (f *permissionForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Permissions, rule.Required))
+}
+
+type settingsForm struct {
+	Timezone string `json:"timezone"`
+	Locale   string `json:"locale"`
+}
+
+type roleSelectionForm struct {
+	RoleID int64 `json:"role_id"`
+}
+
+func (f *roleSelectionForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.RoleID, rule.Required))
+}
+
+func (f *settingsForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Timezone, rule.Required, rule.Max(100)),
+		rule.Field(&f.Locale, rule.Max(20)),
+	)
+}
+
+type runView struct {
+	ID             int64   `json:"id"`
+	Provider       string  `json:"provider"`
+	Action         string  `json:"action"`
+	Kind           string  `json:"kind"`
+	Caller         string  `json:"caller"`
+	Status         string  `json:"status"`
+	CreatedAtLabel string  `json:"createdAtLabel"`
+	DurationMs     *int    `json:"durationMs,omitempty"`
+	ErrorMessage   *string `json:"errorMessage,omitempty"`
+}
+
+type memberView struct {
+	ID          int64    `json:"id"`
+	UserID      int64    `json:"userID"`
+	RoleID      int64    `json:"roleID"`
+	Email       string   `json:"email"`
+	Name        string   `json:"name"`
+	RoleName    string   `json:"roleName"`
+	Permissions []string `json:"permissions"`
+}
+
+type roleView struct {
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Description *string  `json:"description,omitempty"`
+	IsTemplate  bool     `json:"isTemplate"`
+	Permissions []string `json:"permissions"`
+}
+
+// Show renders one Console section. Every section resolves the workspace from
+// membership and checks the named permission; SuperAdmin alone never grants access.
+func Show(r *web.Request, section, permission string) *web.Response {
+	user := models.CurrentUser(r.Context())
+	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
+	workspaceID, err := services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	workspaces, err := services.ListWorkspaces(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var query localeQuery
+	if err := r.QueryInto(&query); err != nil {
+		return web.Fail(err)
+	}
+	locale := query.Locale
+	if locale != "zh-TW" {
+		locale = "en"
+	}
+
+	base := inertia.Props{
+		"section":      section,
+		"locale":       locale,
+		"translations": messages(locale),
+		"workspaces":   workspaces,
+		"permissions":  []string{},
+		"data":         inertia.Props{},
+	}
+
+	if workspaceID == 0 {
+		base["workspace"] = nil
+		return inertia.Render("console/Console", base)
+	}
+
+	access, ok, err := services.LoadAccess(r, user, workspaceID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !ok {
+		return web.Abort(404)
+	}
+	if !access.HasPermission(permission) {
+		return web.Abort(403)
+	}
+
+	base["workspace"] = access.Workspace
+	base["permissions"] = access.PermissionKeys()
+
+	data, err := sectionData(r, section, access.Workspace, locale)
+	if err != nil {
+		return web.Fail(err)
+	}
+	base["data"] = data
+
+	return inertia.Render("console/Console", base)
+}
+
+func Overview(r *web.Request) *web.Response {
+	return Show(r, "overview", models.PermissionWorkspaceRead)
+}
+
+func Providers(r *web.Request) *web.Response {
+	return Show(r, "providers", models.PermissionConnectionsRead)
+}
+
+func OAuthApps(r *web.Request) *web.Response {
+	return Show(r, "oauth-apps", models.PermissionOAuthAppsRead)
+}
+
+func Actions(r *web.Request) *web.Response {
+	return Show(r, "actions", models.PermissionConnectionsRead)
+}
+
+func Runs(r *web.Request) *web.Response {
+	return Show(r, "runs", models.PermissionRunsRead)
+
+}
+
+func Access(r *web.Request) *web.Response {
+	return Show(r, "access", models.PermissionMembersRead)
+}
+
+func Resources(r *web.Request) *web.Response {
+	return Show(r, "resources", models.PermissionFilesRead)
+}
+
+func Settings(r *web.Request) *web.Response {
+	return Show(r, "settings", models.PermissionWorkspaceUpdate)
+}
+
+func sectionData(r *web.Request, section string, workspace *models.Workspace, locale string) (inertia.Props, error) {
+	switch section {
+	case "overview":
+		return overviewData(r, workspace.ID)
+	case "providers":
+		return providerData(r)
+	case "oauth-apps":
+		return oauthAppData(r, workspace.ID)
+	case "actions":
+		return actionData(r)
+	case "runs":
+		return runData(r, workspace)
+	case "access":
+		return accessData(r, workspace.ID)
+	case "resources":
+		return resourceData(r, workspace.ID)
+	default:
+		return inertia.Props{"locale": locale}, nil
+	}
+}
+
+func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
+	connections, err := model.Query[models.Connection]().WhereEq("workspace_id", workspaceID).Count(r)
+	if err != nil {
+		return nil, err
+	}
+	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspaceID).Count(r)
+	if err != nil {
+		return nil, err
+	}
+	members, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).Count(r)
+	if err != nil {
+		return nil, err
+	}
+	catalog := services.From(r).Catalog
+	providers, actions := 0, 0
+	if catalog != nil {
+		providers = len(catalog.Providers())
+		actions = len(catalog.Actions())
+	}
+
+	return inertia.Props{"counts": inertia.Props{
+		"connections": connections,
+		"runs":        runs,
+		"members":     members,
+		"providers":   providers,
+		"actions":     actions,
+	}}, nil
+}
+
+func providerData(r *web.Request) (inertia.Props, error) {
+	catalog := services.From(r).Catalog
+	if catalog == nil {
+		return inertia.Props{"providers": []any{}}, nil
+	}
+	return inertia.Props{"providers": catalog.Providers()}, nil
+}
+
+func actionData(r *web.Request) (inertia.Props, error) {
+	catalog := services.From(r).Catalog
+	if catalog == nil {
+		return inertia.Props{"actions": []any{}}, nil
+	}
+	return inertia.Props{"actions": catalog.Actions()}, nil
+
+}
+
+func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
+	apps, err := model.Query[models.OAuthApp]().WhereEq("workspace_id", workspaceID).OrderBy("id").Get(r)
+	if err != nil {
+		return nil, err
+	}
+	return inertia.Props{"oauthApps": apps}, nil
+}
+
+func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
+	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspace.ID).OrderBy("id").Limit(100).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	views := make([]runView, 0, len(runs))
+	for _, run := range runs {
+		views = append(views, runView{
+			ID:             run.ID,
+			Provider:       run.Provider,
+			Action:         run.Action,
+			Kind:           string(run.Kind),
+			Caller:         string(run.Caller),
+			Status:         string(run.Status),
+			CreatedAtLabel: formatTime(run.CreatedAt, workspace.Timezone),
+			DurationMs:     run.DurationMs,
+			ErrorMessage:   run.ErrorMessage,
+		})
+	}
+	return inertia.Props{"runs": views}, nil
+}
+
+func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
+	members, err := model.Query[models.WorkspaceMember]().
+		WhereEq("workspace_id", workspaceID).
+		With("user", "role", "role.permissions").
+		OrderBy("id").Get(r)
+	if err != nil {
+		return nil, err
+	}
+	memberViews := make([]memberView, 0, len(members))
+	for _, m := range members {
+		view := memberView{ID: m.ID, UserID: m.UserID, RoleID: m.RoleID, Permissions: []string{}}
+		if m.User != nil {
+			view.Email, view.Name = m.User.Email, m.User.Name
+		}
+		if m.Role != nil {
+			view.RoleName = m.Role.Name
+			for _, p := range m.Role.Permissions {
+				view.Permissions = append(view.Permissions, p.Key)
+			}
+		}
+		memberViews = append(memberViews, view)
+	}
+
+	roles, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).With("permissions").OrderBy("id").Get(r)
+	if err != nil {
+		return nil, err
+	}
+	roleViews := make([]roleView, 0, len(roles))
+	for _, role := range roles {
+		view := roleView{ID: role.ID, Name: role.Name, Description: role.Description, IsTemplate: role.IsTemplate, Permissions: []string{}}
+		for _, p := range role.Permissions {
+			view.Permissions = append(view.Permissions, p.Key)
+		}
+		roleViews = append(roleViews, view)
+	}
+
+	permissions, err := model.Query[models.Permission]().OrderBy("id").Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	return inertia.Props{"members": memberViews, "roles": roleViews, "allPermissions": permissions}, nil
+}
+
+func resourceData(r *web.Request, workspaceID int64) (inertia.Props, error) {
+	files, err := model.Query[models.FileRecord]().WhereEq("workspace_id", workspaceID).OrderBy("id").Limit(100).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	return inertia.Props{"files": files}, nil
+}
+
+// StoreMember adds a user to the current workspace with one of its roles.
+func StoreMember(r *web.Request) *web.Response {
+	if _, failure := requireAccess(r, models.PermissionMembersManage); failure != nil {
+		return failure
+	}
+	form, err := r.Validate[memberForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !validRole(r, workspaceID, form.RoleID) {
+		return web.Invalid("role_id", "Choose a role in this workspace.")
+	}
+
+	user, err := model.Query[models.User]().WhereEq("email", form.Email).First(r)
+	if err != nil {
+		if isNotFound(err) {
+			return web.Invalid("email", "No user has that email address.")
+		}
+		return web.Fail(err)
+	}
+	exists, err := model.Query[models.WorkspaceMember]().
+		WhereEq("workspace_id", workspaceID).WhereEq("user_id", user.ID).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if exists {
+		return web.Invalid("email", "That user is already a member.")
+	}
+
+	member := &models.WorkspaceMember{WorkspaceID: workspaceID, UserID: user.ID, RoleID: form.RoleID}
+	if err := model.Create(r, member); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Member added.")
+
+	return web.Redirect("/console/access")
+}
+
+// UpdateMemberRole changes one member's role inside the current workspace.
+func UpdateMemberRole(r *web.Request) *web.Response {
+	if _, failure := requireAccess(r, models.PermissionMembersManage); failure != nil {
+		return failure
+	}
+	member, err := model.FromRoute[models.WorkspaceMember](r, "member")
+	if err != nil {
+		return web.Fail(err)
+	}
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if member.WorkspaceID != workspaceID {
+		return web.Abort(404)
+	}
+
+	form, err := r.Validate[roleSelectionForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !validRole(r, workspaceID, form.RoleID) {
+		return web.Invalid("role_id", "Choose a role in this workspace.")
+	}
+
+	if err := model.Update(r, &member, db.Values{"role_id": form.RoleID}); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Role updated.")
+
+	return web.Redirect("/console/access")
+}
+
+// StoreRole creates a workspace-local custom role with explicit permissions.
+func StoreRole(r *web.Request) *web.Response {
+	if _, failure := requireAccess(r, models.PermissionRolesManage); failure != nil {
+		return failure
+	}
+	form, err := r.Validate[roleForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !validPermissions(r, form.Permissions) {
+		return web.Invalid("permissions", "Choose known permissions.")
+	}
+
+	role := &models.Role{WorkspaceID: workspaceID, Name: form.Name}
+	if err := model.Create(r, role); err != nil {
+		return web.Fail(err)
+	}
+	if _, err := model.Sync(r, role, "permissions", form.Permissions); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Role created.")
+
+	return web.Redirect("/console/access")
+}
+
+// UpdateRolePermissions replaces the permission set of a custom role.
+func UpdateRolePermissions(r *web.Request) *web.Response {
+	if _, failure := requireAccess(r, models.PermissionRolesManage); failure != nil {
+		return failure
+	}
+	role, err := model.FromRoute[models.Role](r, "role")
+	if err != nil {
+		return web.Fail(err)
+	}
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if role.WorkspaceID != workspaceID {
+		return web.Abort(404)
+	}
+
+	form, err := r.Validate[permissionForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !validPermissions(r, form.Permissions) {
+		return web.Invalid("permissions", "Choose known permissions.")
+	}
+
+	if _, err := model.Sync(r, &role, "permissions", form.Permissions); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Permissions updated.")
+
+	return web.Redirect("/console/access")
+}
+
+// UpdateSettings stores the workspace timezone and optional locale preference.
+func UpdateSettings(r *web.Request) *web.Response {
+	if _, failure := requireAccess(r, models.PermissionWorkspaceUpdate); failure != nil {
+		return failure
+	}
+	form, err := r.Validate[settingsForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := time.LoadLocation(form.Timezone); err != nil {
+		return web.Invalid("timezone", "Choose a valid IANA timezone.")
+	}
+	if form.Locale != "" && form.Locale != "en" && form.Locale != "zh-TW" {
+		return web.Invalid("locale", "Choose a supported locale.")
+	}
+
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	workspace, err := model.Query[models.Workspace]().WhereEq("id", workspaceID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	settings := map[string]string{}
+	if workspace.Settings != nil {
+		_ = json.Unmarshal([]byte(*workspace.Settings), &settings)
+	}
+	if form.Locale != "" {
+		settings["locale"] = form.Locale
+	}
+	encoded, err := json.Marshal(settings)
+	if err != nil {
+		return web.Fail(err)
+	}
+	value := string(encoded)
+
+	if err := model.Update(r, &workspace, db.Values{
+		"timezone": form.Timezone,
+		"settings": value,
+	}); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Workspace settings saved.")
+
+	return web.Redirect("/console/settings")
+}
+
+func requireAccess(r *web.Request, permission string) (*services.WorkspaceAccess, *web.Response) {
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return nil, web.Fail(err)
+	}
+	access, ok, err := services.LoadAccess(r, models.CurrentUser(r.Context()), workspaceID)
+	if err != nil {
+		return nil, web.Fail(err)
+	}
+	if !ok {
+		return nil, web.Abort(404)
+	}
+	if !access.HasPermission(permission) {
+		return nil, web.Abort(403)
+	}
+	return access, nil
+}
+
+func currentWorkspaceID(r *web.Request) (int64, error) {
+	user := models.CurrentUser(r.Context())
+	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
+
+	return services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
+}
+
+func validRole(r *web.Request, workspaceID, roleID int64) bool {
+	if roleID == 0 {
+		return false
+	}
+	count, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).WhereEq("id", roleID).Count(r)
+
+	return err == nil && count == 1
+}
+
+func validPermissions(r *web.Request, ids []int64) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	unique := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		unique[id] = true
+	}
+	wanted := make([]int64, 0, len(unique))
+	for id := range unique {
+		wanted = append(wanted, id)
+	}
+	count, err := model.Query[models.Permission]().WhereIn("id", wanted).Count(r)
+
+	return err == nil && count == len(wanted)
+}
+
+func isNotFound(err error) bool {
+	var notFound *db.NotFoundError
+	return errors.As(err, &notFound)
+}
+
+func formatTime(value time.Time, timezone string) string {
+	if timezone == "" {
+		return value.In(time.UTC).Format("2006-01-02 15:04 MST")
+	}
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		return value.In(time.UTC).Format("2006-01-02 15:04 MST")
+	}
+	return value.In(location).Format("2006-01-02 15:04 MST")
+}
+
+func messages(locale string) map[string]string {
+	all := map[string]string{
+		"nav.overview":        "Overview",
+		"nav.providers":       "Providers",
+		"nav.oauthApps":       "OAuth apps",
+		"nav.actions":         "Actions",
+		"nav.runs":            "Runs",
+		"nav.access":          "Access",
+		"nav.resources":       "Resources",
+		"nav.settings":        "Settings",
+		"common.save":         "Save",
+		"common.empty":        "Nothing here yet.",
+		"common.create":       "Create",
+		"overview.title":      "Overview",
+		"providers.title":     "Providers",
+		"oauthApps.title":     "OAuth apps",
+		"actions.title":       "Actions",
+		"runs.title":          "Runs",
+		"access.title":        "Access",
+		"resources.title":     "Resources",
+		"settings.title":      "Workspace settings",
+		"settings.timezone":   "Timezone",
+		"settings.locale":     "Language",
+		"settings.suggestion": "Browser suggestions",
+		"settings.adopt":      "Use suggestion",
+		"members.title":       "Members",
+		"roles.title":         "Roles",
+		"member.email":        "Email",
+		"member.role":         "Role",
+		"role.name":           "Role name",
+		"role.permissions":    "Permissions",
+		"workspace.none":      "You do not belong to a workspace yet.",
+	}
+	if locale != "zh-TW" {
+		return all
+	}
+	all["nav.overview"] = "總覽"
+	all["nav.providers"] = "服務提供者"
+	all["nav.oauthApps"] = "OAuth 應用程式"
+	all["nav.actions"] = "動作"
+	all["nav.runs"] = "執行紀錄"
+	all["nav.access"] = "成員與權限"
+	all["nav.resources"] = "資源"
+	all["nav.settings"] = "設定"
+	all["common.save"] = "儲存"
+	all["common.empty"] = "尚無資料。"
+	all["common.create"] = "建立"
+	all["overview.title"] = "總覽"
+	all["providers.title"] = "服務提供者"
+	all["oauthApps.title"] = "OAuth 應用程式"
+	all["actions.title"] = "動作"
+	all["runs.title"] = "執行紀錄"
+	all["access.title"] = "成員與權限"
+	all["resources.title"] = "資源"
+	all["settings.title"] = "工作區設定"
+	all["settings.timezone"] = "時區"
+	all["settings.locale"] = "語言"
+	all["settings.suggestion"] = "瀏覽器建議值"
+	all["settings.adopt"] = "採用建議值"
+	all["members.title"] = "成員"
+	all["roles.title"] = "角色"
+	all["member.email"] = "電子郵件"
+	all["member.role"] = "角色"
+	all["role.name"] = "角色名稱"
+	all["role.permissions"] = "權限"
+	all["workspace.none"] = "你尚未加入任何工作區。"
+
+	return all
+}

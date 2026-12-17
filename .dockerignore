@@ -1,0 +1,14 @@
+.git
+.env
+.codebase-home
+.gocache
+.gomodcache
+.npm-cache
+_reference
+node_modules
+public/build
+storage/framework/air*
+*.db
+*.db.zst
+*.log
+.DS_Store

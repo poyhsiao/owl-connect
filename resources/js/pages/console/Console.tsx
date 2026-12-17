@@ -1,0 +1,760 @@
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+
+type ConsoleProps = {
+    section: string;
+    locale: string;
+    translations: Record<string, string>;
+    workspace: {
+        id: number;
+        name: string;
+        slug: string;
+        timezone: string;
+        settings: string | null;
+    } | null;
+    workspaces: { id: number; name: string; slug: string }[];
+    permissions: string[];
+    data: Record<string, any>;
+};
+
+type Counts = {
+    connections: number;
+    runs: number;
+    members: number;
+    providers: number;
+    actions: number;
+};
+
+type Provider = {
+    service: string;
+    displayName: string;
+    description?: string;
+    authTypes: string[];
+    actions: { id: number | string; name: string; description?: string }[];
+};
+
+type OAuthApp = {
+    id: number;
+    provider: string;
+    name: string;
+    clientId: string;
+    scopes: string[];
+    redirectUris: string[];
+};
+
+type ActionItem = {
+    id: number;
+    service: string;
+    name: string;
+    description?: string;
+    operationType?: string;
+    requiredScopes?: string[];
+};
+
+type Run = {
+    id: number;
+    provider: string;
+    action: string;
+    kind: string;
+    caller: string;
+    status: string;
+    createdAtLabel: string;
+    durationMs?: number;
+    errorMessage?: string;
+};
+
+type Member = {
+    id: number;
+    userID: number;
+    roleID: number;
+    email: string;
+    name: string;
+    roleName: string;
+    permissions: string[];
+};
+
+type Role = {
+    id: number;
+    name: string;
+    description?: string;
+    isTemplate: boolean;
+    permissions: string[];
+};
+
+type Permission = {
+    id: number;
+    key: string;
+    label?: string;
+};
+
+type ResourceFile = {
+    id: number;
+    path: string;
+    filename: string;
+    mime?: string;
+    size: number;
+    status: string;
+};
+
+const inputClass = 'rounded-md border border-[#1b1b18]/15 px-2 py-1.5 text-sm disabled:opacity-50';
+const buttonClass = 'rounded-md border border-[#1b1b18]/15 px-3 py-1.5 text-sm disabled:opacity-50';
+const thClass = 'border-b border-black/10 px-2 py-2 text-left font-medium';
+const tdClass = 'border-b border-black/5 px-2 py-2 align-top';
+
+export default function Console({
+    section,
+    locale,
+    translations,
+    workspace,
+    workspaces,
+    permissions,
+    data,
+}: ConsoleProps) {
+    const page = usePage();
+    const status = (page.props as { status?: string }).status;
+    const t = (key: string, fallback: string): string => translations[key] ?? fallback;
+
+    const [timezone, setTimezone] = useState<string>(workspace?.timezone ?? '');
+    const [localeValue, setLocaleValue] = useState<string>(locale);
+    const [suggestedTimezone, setSuggestedTimezone] = useState<string>('');
+    const [suggestedLocale, setSuggestedLocale] = useState<string>('');
+
+    useEffect(() => {
+        setSuggestedTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
+        setSuggestedLocale(navigator.language ?? '');
+    }, []);
+
+    const canManageMembers = permissions.includes('members.manage');
+    const canManageRoles = permissions.includes('roles.manage');
+    const emptyState = <p className="text-sm text-[#706f6c]">{t('common.empty', 'Nothing to show')}</p>;
+
+    const sections = [
+        { key: 'overview', label: t('nav.overview', 'Overview') },
+        { key: 'providers', label: t('nav.providers', 'Providers') },
+        { key: 'oauth-apps', label: t('nav.oauthApps', 'OAuth apps') },
+        { key: 'actions', label: t('nav.actions', 'Actions') },
+        { key: 'runs', label: t('nav.runs', 'Runs') },
+        { key: 'access', label: t('nav.access', 'Access') },
+        { key: 'resources', label: t('nav.resources', 'Resources') },
+        { key: 'settings', label: t('nav.settings', 'Settings') },
+    ];
+    const current = sections.find((item) => item.key === section);
+
+    function renderSection() {
+        switch (section) {
+            case 'overview': {
+                const counts = data.counts as Counts | undefined;
+                const cards = [
+                    { label: 'Connections', value: counts?.connections },
+                    { label: 'Runs', value: counts?.runs },
+                    { label: 'Members', value: counts?.members },
+                    { label: 'Providers', value: counts?.providers },
+                    { label: 'Actions', value: counts?.actions },
+                ];
+                return (
+                    <section>
+                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('overview.title', 'Overview')}
+                        </h2>
+                        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {cards.map((card) => (
+                                <div key={card.label} className="rounded-md border border-black/10 px-4 py-3">
+                                    <dt className="text-xs text-[#706f6c]">{card.label}</dt>
+                                    <dd className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                        {card.value ?? '—'}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                );
+            }
+            case 'providers': {
+                const providers = (data.providers ?? []) as Provider[];
+                return (
+                    <section>
+                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('providers.title', 'Providers')}
+                        </h2>
+                        {providers.length === 0 ? (
+                            emptyState
+                        ) : (
+                            <ul className="divide-y divide-black/5">
+                                {providers.map((provider) => (
+                                    <li key={provider.service} className="py-3">
+                                        <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                            {provider.displayName}{' '}
+                                            <span className="font-normal text-[#706f6c]">{provider.service}</span>
+                                        </p>
+                                        {provider.description ? (
+                                            <p className="mt-1 text-sm text-[#706f6c]">{provider.description}</p>
+                                        ) : null}
+                                        <p className="mt-1 text-xs text-[#706f6c]">
+                                            Auth types: {provider.authTypes.join(', ') || '—'}
+                                        </p>
+                                        <ul className="mt-2 flex flex-wrap gap-2">
+                                            {provider.actions.map((action) => (
+                                                <li
+                                                    key={action.id}
+                                                    className="rounded border border-black/10 px-2 py-1 text-xs"
+                                                >
+                                                    {action.name}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                );
+            }
+            case 'oauth-apps': {
+                const apps = (data.oauthApps ?? []) as OAuthApp[];
+                return (
+                    <section>
+                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('oauthApps.title', 'OAuth apps')}
+                        </h2>
+                        {apps.length === 0 ? (
+                            emptyState
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                ID
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Provider
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Name
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Client ID
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Scopes
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Redirect URIs
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {apps.map((app) => (
+                                            <tr key={app.id}>
+                                                <td className={tdClass}>{app.id}</td>
+                                                <td className={tdClass}>{app.provider}</td>
+                                                <td className={tdClass}>{app.name}</td>
+                                                <td className={tdClass}>
+                                                    <code>{app.clientId}</code>
+                                                </td>
+                                                <td className={tdClass}>{app.scopes.join(', ') || '—'}</td>
+                                                <td className={tdClass}>{app.redirectUris.join(', ') || '—'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+                );
+            }
+            case 'actions': {
+                const actions = (data.actions ?? []) as ActionItem[];
+                return (
+                    <section>
+                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('actions.title', 'Actions')}
+                        </h2>
+                        {actions.length === 0 ? (
+                            emptyState
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                Service
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Name
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Description
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Operation
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Required scopes
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {actions.map((action) => (
+                                            <tr key={action.id}>
+                                                <td className={tdClass}>{action.service}</td>
+                                                <td className={tdClass}>{action.name}</td>
+                                                <td className={tdClass}>{action.description ?? '—'}</td>
+                                                <td className={tdClass}>{action.operationType ?? '—'}</td>
+                                                <td className={tdClass}>{action.requiredScopes?.join(', ') || '—'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+                );
+            }
+            case 'runs': {
+                const runs = (data.runs ?? []) as Run[];
+                return (
+                    <section>
+                        <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('runs.title', 'Runs')}
+                        </h2>
+                        <p className="mb-3 text-xs text-[#706f6c]">
+                            Times are shown in the workspace timezone ({workspace?.timezone ?? '—'}).
+                        </p>
+                        {runs.length === 0 ? (
+                            emptyState
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                Created
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Provider
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Action
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Kind
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Caller
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Status
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Duration (ms)
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Error
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {runs.map((run) => (
+                                            <tr key={run.id}>
+                                                <td className={tdClass}>{run.createdAtLabel}</td>
+                                                <td className={tdClass}>{run.provider}</td>
+                                                <td className={tdClass}>{run.action}</td>
+                                                <td className={tdClass}>{run.kind}</td>
+                                                <td className={tdClass}>{run.caller}</td>
+                                                <td className={tdClass}>{run.status}</td>
+                                                <td className={tdClass}>{run.durationMs ?? '—'}</td>
+                                                <td className={tdClass}>{run.errorMessage ?? '—'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+                );
+            }
+            case 'access': {
+                const members = (data.members ?? []) as Member[];
+                const roles = (data.roles ?? []) as Role[];
+                const allPermissions = (data.allPermissions ?? []) as Permission[];
+                return (
+                    <section className="space-y-6">
+                        <h2 className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('access.title', 'Access')}
+                        </h2>
+
+                        <div>
+                            <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                {t('members.title', 'Members')}
+                            </h3>
+                            {members.length === 0 ? (
+                                emptyState
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col" className={thClass}>
+                                                    Name
+                                                </th>
+                                                <th scope="col" className={thClass}>
+                                                    {t('member.email', 'Email')}
+                                                </th>
+                                                <th scope="col" className={thClass}>
+                                                    {t('member.role', 'Role')}
+                                                </th>
+                                                <th scope="col" className={thClass}>
+                                                    Permissions
+                                                </th>
+                                                <th scope="col" className={thClass}>
+                                                    Change role
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {members.map((member) => (
+                                                <tr key={member.id}>
+                                                    <td className={tdClass}>{member.name}</td>
+                                                    <td className={tdClass}>{member.email}</td>
+                                                    <td className={tdClass}>{member.roleName}</td>
+                                                    <td className={tdClass}>{member.permissions.join(', ') || '—'}</td>
+                                                    <td className={tdClass}>
+                                                        <Form
+                                                            method="post"
+                                                            action={`/console/members/${member.id}/role`}
+                                                        >
+                                                            {({ processing }) => (
+                                                                <div className="flex items-center gap-2">
+                                                                    <select
+                                                                        name="role_id"
+                                                                        defaultValue={member.roleID}
+                                                                        disabled={!canManageMembers}
+                                                                        className={inputClass}
+                                                                    >
+                                                                        {roles.map((role) => (
+                                                                            <option key={role.id} value={role.id}>
+                                                                                {role.name}
+                                                                            </option>
+                                                                        ))}
+                                                                    </select>
+                                                                    <button
+                                                                        type="submit"
+                                                                        disabled={processing || !canManageMembers}
+                                                                        className={buttonClass}
+                                                                    >
+                                                                        {t('common.save', 'Save')}
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </Form>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            <Form method="post" action="/console/members" className="mt-3">
+                                {({ processing }) => (
+                                    <fieldset disabled={!canManageMembers} className="flex flex-wrap items-end gap-3">
+                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                            {t('member.email', 'Email')}
+                                            <input name="email" type="email" required className={inputClass} />
+                                        </label>
+                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                            {t('member.role', 'Role')}
+                                            <select name="role_id" className={inputClass}>
+                                                {roles.map((role) => (
+                                                    <option key={role.id} value={role.id}>
+                                                        {role.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <button
+                                            type="submit"
+                                            disabled={processing || !canManageMembers}
+                                            className={buttonClass}
+                                        >
+                                            {t('common.create', 'Create')}
+                                        </button>
+                                    </fieldset>
+                                )}
+                            </Form>
+                            {!canManageMembers ? (
+                                <p className="mt-1 text-xs text-[#706f6c]">Requires members.manage.</p>
+                            ) : null}
+                        </div>
+
+                        <div>
+                            <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                {t('roles.title', 'Roles')}
+                            </h3>
+                            {roles.length === 0 ? (
+                                emptyState
+                            ) : (
+                                <ul className="divide-y divide-black/5">
+                                    {roles.map((role) => (
+                                        <li key={role.id} className="py-3">
+                                            <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                                {role.name}
+                                                {role.isTemplate ? ' (template)' : ''}
+                                            </p>
+                                            {role.description ? (
+                                                <p className="mt-1 text-sm text-[#706f6c]">{role.description}</p>
+                                            ) : null}
+                                            <p className="mt-1 text-xs text-[#706f6c]">
+                                                {t('role.permissions', 'Permissions')}:{' '}
+                                                {role.permissions.join(', ') || '—'}
+                                            </p>
+                                            <Form method="post" action={`/console/roles/${role.id}/permissions`}>
+                                                {({ processing }) => (
+                                                    <fieldset disabled={!canManageRoles} className="mt-2">
+                                                        <div className="flex flex-wrap gap-3">
+                                                            {allPermissions.map((permission) => (
+                                                                <label
+                                                                    key={permission.id}
+                                                                    className="flex items-center gap-1 text-xs text-[#706f6c]"
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        name="permissions[]"
+                                                                        value={permission.key}
+                                                                        defaultChecked={role.permissions.includes(
+                                                                            permission.key,
+                                                                        )}
+                                                                    />
+                                                                    {permission.label ?? permission.key}
+                                                                </label>
+                                                            ))}
+                                                        </div>
+                                                        <button
+                                                            type="submit"
+                                                            disabled={processing || !canManageRoles}
+                                                            className={buttonClass + ' mt-2'}
+                                                        >
+                                                            {t('common.save', 'Save')}
+                                                        </button>
+                                                    </fieldset>
+                                                )}
+                                            </Form>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            {allPermissions.length === 0 ? emptyState : null}
+                            <Form method="post" action="/console/roles" className="mt-3">
+                                {({ processing }) => (
+                                    <fieldset disabled={!canManageRoles} className="space-y-2">
+                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                            {t('role.name', 'Name')}
+                                            <input name="name" required className={inputClass} />
+                                        </label>
+                                        <div className="flex flex-wrap gap-3">
+                                            {allPermissions.map((permission) => (
+                                                <label
+                                                    key={permission.id}
+                                                    className="flex items-center gap-1 text-xs text-[#706f6c]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        name="permissions[]"
+                                                        value={permission.key}
+                                                    />
+                                                    {permission.label ?? permission.key}
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <button
+                                            type="submit"
+                                            disabled={processing || !canManageRoles}
+                                            className={buttonClass}
+                                        >
+                                            {t('common.create', 'Create')}
+                                        </button>
+                                    </fieldset>
+                                )}
+                            </Form>
+                            {!canManageRoles ? (
+                                <p className="mt-1 text-xs text-[#706f6c]">Requires roles.manage.</p>
+                            ) : null}
+                        </div>
+                    </section>
+                );
+            }
+            case 'resources': {
+                const files = (data.files ?? []) as ResourceFile[];
+                return (
+                    <section>
+                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('resources.title', 'Resources')}
+                        </h2>
+                        {files.length === 0 ? (
+                            emptyState
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                Filename
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Path
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                MIME
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Size
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Status
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {files.map((file) => (
+                                            <tr key={file.id}>
+                                                <td className={tdClass}>{file.filename}</td>
+                                                <td className={tdClass}>
+                                                    <code>{file.path}</code>
+                                                </td>
+                                                <td className={tdClass}>{file.mime ?? '—'}</td>
+                                                <td className={tdClass}>{file.size}</td>
+                                                <td className={tdClass}>{file.status}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+                );
+            }
+            case 'settings':
+                return (
+                    <section>
+                        <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('settings.title', 'Settings')}
+                        </h2>
+                        <p className="mb-4 text-xs text-[#706f6c]">
+                            {t('settings.suggestion', 'Browser suggestion')}: {suggestedTimezone || '—'} /{' '}
+                            {suggestedLocale || '—'}
+                        </p>
+                        <Form method="post" action="/console/settings" className="space-y-3">
+                            {({ processing }) => (
+                                <>
+                                    <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                        {t('settings.timezone', 'Timezone')}
+                                        <input
+                                            name="timezone"
+                                            value={timezone}
+                                            onChange={(event) => setTimezone(event.target.value)}
+                                            className={inputClass}
+                                        />
+                                    </label>
+                                    <input type="hidden" name="locale" value={localeValue} />
+                                    <p className="text-sm text-[#706f6c]">
+                                        {t('settings.locale', 'Locale')}: {localeValue}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (suggestedTimezone) setTimezone(suggestedTimezone);
+                                                if (suggestedLocale) setLocaleValue(suggestedLocale);
+                                            }}
+                                            className={buttonClass}
+                                        >
+                                            {t('settings.adopt', 'Use browser settings')}
+                                        </button>
+                                        <button type="submit" disabled={processing} className={buttonClass}>
+                                            {t('common.save', 'Save')}
+                                        </button>
+                                    </div>
+                                    <p className="text-xs text-[#706f6c]">
+                                        You can keep your existing settings; adopting the browser suggestion is
+                                        optional.
+                                    </p>
+                                </>
+                            )}
+                        </Form>
+                    </section>
+                );
+            default:
+                return emptyState;
+        }
+    }
+
+    return (
+        <>
+            <Head title={current?.label ?? 'Console'} />
+            <div className="min-h-screen bg-[#FDFDFC] p-6 dark:bg-[#0a0a0a]">
+                <div className="mx-auto w-full max-w-5xl rounded-lg bg-white p-6 shadow-[0px_12px_32px_-12px_rgba(0,0,0,0.1)] dark:bg-[#161615]">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <h1 className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">Console</h1>
+                            <p className="mt-1 text-sm text-[#706f6c]">
+                                {workspace ? (
+                                    <>
+                                        {workspace.name} · {workspace.timezone}
+                                    </>
+                                ) : (
+                                    t('workspace.none', 'No workspace selected')
+                                )}
+                            </p>
+                        </div>
+                        <Link href="/dashboard" className="text-sm underline">
+                            Dashboard
+                        </Link>
+                    </div>
+
+                    {status ? (
+                        <p role="status" className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                            {status}
+                        </p>
+                    ) : null}
+
+                    {workspaces.length > 1 ? (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            {workspaces.map((w) => (
+                                <Form key={w.id} method="post" action={`/workspaces/${w.id}/switch`}>
+                                    {({ processing }) => (
+                                        <button
+                                            type="submit"
+                                            disabled={processing || workspace?.id === w.id}
+                                            className={buttonClass}
+                                        >
+                                            {w.name}
+                                            {workspace?.id === w.id ? ' (current)' : ''}
+                                        </button>
+                                    )}
+                                </Form>
+                            ))}
+                        </div>
+                    ) : null}
+
+                    <nav
+                        aria-label="Console sections"
+                        className="mt-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-black/10 pb-3"
+                    >
+                        {sections.map((item) => (
+                            <Link
+                                key={item.key}
+                                href={`/console/${item.key}?locale=${locale}`}
+                                className={section === item.key ? 'text-sm font-semibold underline' : 'text-sm'}
+                                aria-current={section === item.key ? 'page' : undefined}
+                            >
+                                {item.label}
+                            </Link>
+                        ))}
+                    </nav>
+
+                    <main className="mt-6">{renderSection()}</main>
+                </div>
+            </div>
+        </>
+    );
+}

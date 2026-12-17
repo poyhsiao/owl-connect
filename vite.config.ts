@@ -13,7 +13,15 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        // Generated and vendored files are not hand-edited; formatting them only adds churn.
+        ignorePatterns: [
+            '**/*.md',
+            'resources/views/**',
+            '.codebase-memory/**',
+            '.mcp.json',
+            'compose.yaml',
+            'services/catalog/*.json',
+        ],
     },
     plugins: lazyPlugins(() => [
         laravel({

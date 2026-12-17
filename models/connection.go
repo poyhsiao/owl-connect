@@ -1,0 +1,63 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/model"
+)
+
+// ConnectionAuthType mirrors the original provider auth taxonomy.
+type ConnectionAuthType string
+
+const (
+	AuthNoAuth           ConnectionAuthType = "no_auth"
+	AuthAPIKey           ConnectionAuthType = "api_key"
+	AuthCustomCredential ConnectionAuthType = "custom_credential"
+	AuthOAuth2           ConnectionAuthType = "oauth2"
+)
+
+type ConnectionStatus string
+
+const (
+	ConnectionActive   ConnectionStatus = "active"
+	ConnectionDisabled ConnectionStatus = "disabled"
+	ConnectionRetired  ConnectionStatus = "retired"
+)
+
+// Connection is a workspace-owned provider credential (ADR-0005/0006).
+// Credentials stores the encrypted credential JSON (or raw credential text);
+// it is never serialized and never stored as plaintext.
+type Connection struct {
+	ID          int64                      `json:"id"`
+	WorkspaceID int64                      `json:"workspace_id"`
+	Provider    string                     `json:"provider"`
+	Name        string                     `json:"name"`
+	AuthType    ConnectionAuthType         `json:"auth_type"`
+	Credentials *crypt.Encrypted[string] `json:"-" db:"credentials"`
+	Status      ConnectionStatus           `json:"status" db:"status,default"`
+	Metadata    *string                    `json:"metadata,omitempty"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+}
+
+// CredentialJSON returns the decrypted credential payload, or "" when unset.
+func (c *Connection) CredentialJSON() string {
+	if c == nil || c.Credentials == nil {
+		return ""
+	}
+	return c.Credentials.Value
+}
+
+// SetCredentials encrypts the credential payload for storage.
+func (c *Connection) SetCredentials(plain string) {
+	enc := crypt.NewEncrypted(plain)
+	c.Credentials = &enc
+}
+
+// ForWorkspace scopes connections to a workspace.
+func ConnectionForWorkspace(workspaceID int64) func(q *model.Builder[Connection]) *model.Builder[Connection] {
+	return func(q *model.Builder[Connection]) *model.Builder[Connection] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
+}

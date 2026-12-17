@@ -7,10 +7,16 @@ import (
 	"go.laravel.com/config"
 )
 
-type Services struct{}
+type Services struct {
+	Runtime *Runtime
+	Catalog *Catalog
+	Files   *FileService
+}
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{}
+	catalog := DefaultCatalog()
+
+	return Services{Runtime: NewRuntime(catalog), Catalog: catalog, Files: DefaultFileService()}
 }
 
 func From(ctx context.Context) *Services {

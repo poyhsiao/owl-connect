@@ -1,0 +1,308 @@
+package services
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+// ADR-0008 payload ceilings. A poll page keeps at most 100 events so the
+// persisted checkpoint never skips over a truncated page.
+const (
+	maxWebhookBodyBytes = 64 * 1024
+	maxJSONBodyBytes    = 160 * 1024
+	maxEventsPerPoll    = 100
+)
+
+// Trigger wire errors (ADR-0006).
+var (
+	ErrTriggerNotFound          = &RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrTriggerOperationNotFound = &RuntimeError{Code: "trigger_operation_not_found", Status: 404}
+	ErrWebhookSignatureInvalid  = &RuntimeError{Code: "webhook_signature_invalid", Status: 401}
+	ErrPayloadTooLarge          = &RuntimeError{Code: "payload_too_large", Status: 413}
+)
+
+// SubscribeTriggerInput creates a persisted subscription for a catalog trigger.
+type SubscribeTriggerInput struct {
+	TriggerID  string
+	Operation  models.TriggerOperation
+	Connection string
+	Secret     string
+	Config     map[string]any
+}
+
+// TriggerService owns subscription, execution, polling and webhook receipt.
+type TriggerService struct {
+	Catalog *Catalog
+}
+
+func NewTriggerService(c *Catalog) *TriggerService {
+	if c == nil {
+		c = DefaultCatalog()
+	}
+	return &TriggerService{Catalog: c}
+}
+
+// DefaultTriggerService is the Phase 0 trigger service.
+func DefaultTriggerService() *TriggerService {
+	return NewTriggerService(DefaultCatalog())
+}
+
+// Subscribe validates the token trigger grant and persists an active trigger.
+func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeToken, in SubscribeTriggerInput) (*models.Trigger, error) {
+	if token == nil {
+		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required to subscribe to a trigger.")
+	}
+	def, provider, ok := s.Catalog.Trigger(in.TriggerID)
+	if !ok {
+		return nil, runtimeErr(ErrTriggerNotFound, "Trigger %s does not exist.", in.TriggerID)
+	}
+	if len(token.AllowedTriggers.V) == 0 {
+		return nil, runtimeErr(ErrPolicyDenied, "Token is not allowed to manage any trigger.")
+	}
+	if !matchesRule(token.AllowedTriggers.V, def.ID) {
+		return nil, runtimeErr(ErrPolicyDenied, "Trigger %s is not allowed for this token.", def.ID)
+	}
+	op := in.Operation
+	if op == "" && len(def.Operations) > 0 {
+		op = def.Operations[0]
+	}
+	if !triggerAllows(def, op) {
+		return nil, runtimeErr(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+	}
+	config := make(map[string]any, len(in.Config)+2)
+	for k, v := range in.Config {
+		config[k] = v
+	}
+	connection := in.Connection
+	if connection == "" {
+		connection = "default"
+	}
+	config["connection"] = connection
+	config["secret"] = in.Secret
+	trigger := &models.Trigger{
+		WorkspaceID: token.WorkspaceID,
+		Provider:    provider.Service,
+		TriggerID:   def.ID,
+		Operation:   op,
+		Config:      db.JSON[map[string]any]{V: config},
+		Status:      models.TriggerActive,
+	}
+	if err := model.Create(ctx, trigger); err != nil {
+		return nil, err
+	}
+	return trigger, nil
+}
+
+// Execute runs one operation of a persisted trigger and audits the Run.
+func (s *TriggerService) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, error) {
+	return s.execute(ctx, trigger, op, input, models.CallerHTTP, nil)
+}
+
+func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
+	if trigger == nil {
+		return nil, runtimeErr(ErrTriggerNotFound, "Trigger does not exist.")
+	}
+	started := time.Now()
+	out, conn, err := s.dispatch(ctx, trigger, op, input)
+	dur := int(time.Since(started).Milliseconds())
+	_ = s.record(ctx, trigger, input, out, conn, caller, tokenID, err, dur)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, *models.Connection, error) {
+	def, provider, ok := s.Catalog.Trigger(trigger.TriggerID)
+	if !ok || provider.Service != trigger.Provider {
+		return nil, nil, runtimeErr(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
+	}
+	if !triggerAllows(def, op) {
+		return nil, nil, runtimeErr(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+	}
+	if provider.TriggerExecutor == nil {
+		return nil, nil, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no trigger executor."}
+	}
+	if b, err := json.Marshal(input); err == nil && len(b) > maxJSONBodyBytes {
+		return nil, nil, runtimeErr(ErrPayloadTooLarge, "Trigger input exceeds 160 KiB.")
+	}
+	name, _ := trigger.Config.V["connection"].(string)
+	if name == "" {
+		name = "default"
+	}
+	var conn *models.Connection
+	if c, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(trigger.WorkspaceID)).
+		WhereEq("provider", provider.Service).
+		WhereEq("name", name).First(ctx); err == nil {
+		conn = &c
+	}
+	credentials := ""
+	if conn != nil {
+		credentials = conn.CredentialJSON()
+	}
+	out, err := provider.TriggerExecutor.Execute(ctx, TriggerExecuteRequest{
+		TriggerID:      def.ID,
+		Operation:      op,
+		Input:          input,
+		Credentials:    credentials,
+		ConnectionName: name,
+	})
+	return out, conn, err
+}
+
+func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, input, out any, conn *models.Connection, caller models.RunCaller, tokenID *int64, runErr error, dur int) error {
+	run := models.Run{
+		WorkspaceID:    trigger.WorkspaceID,
+		Provider:       trigger.Provider,
+		Action:         trigger.TriggerID,
+		Kind:           models.RunKindTrigger,
+		Caller:         caller,
+		DurationMs:     &dur,
+		RuntimeTokenID: tokenID,
+	}
+	if conn != nil {
+		cid := conn.ID
+		run.ConnectionID = &cid
+	}
+	if runErr != nil {
+		run.Status = models.RunFailed
+		msg := runErr.Error()
+		run.ErrorMessage = &msg
+	} else {
+		run.Status = models.RunSuccess
+		if x := summarize(input); x != "" {
+			run.InputSummary = &x
+		}
+		if x := summarize(out); x != "" {
+			run.OutputSummary = &x
+		}
+	}
+	return model.Create(ctx, &run)
+}
+
+// Poll runs the trigger read/reconcile operation and advances its checkpoint.
+func (s *TriggerService) Poll(ctx context.Context, triggerID int64) error {
+	trigger, err := findTriggerByID(ctx, triggerID)
+	if err != nil {
+		return err
+	}
+	if trigger.Status != models.TriggerActive {
+		return nil
+	}
+	op := trigger.Operation
+	if op != models.TriggerReconcile {
+		op = models.TriggerRead
+	}
+	out, err := s.execute(ctx, &trigger, op, triggerInput(&trigger), models.CallerWeb, nil)
+	if err != nil {
+		return err
+	}
+	cursor, ok := checkpointFrom(out)
+	if !ok {
+		return nil
+	}
+	return model.Update(ctx, &trigger, db.Values{"checkpoint": &cursor})
+}
+
+// ReceiveWebhook verifies the HMAC signature before any Run is recorded.
+// Webhook calls carry no Runtime Token; the trigger binds both the workspace
+// and the provider (ADR-0008).
+func (s *TriggerService) ReceiveWebhook(ctx context.Context, triggerID int64, body []byte, signature string) (any, error) {
+	if len(body) > maxWebhookBodyBytes {
+		return nil, runtimeErr(ErrPayloadTooLarge, "Webhook body exceeds 64 KiB.")
+	}
+	trigger, err := findTriggerByID(ctx, triggerID)
+	if err != nil {
+		return nil, err
+	}
+	secret, _ := trigger.Config.V["secret"].(string)
+	if !validWebhookSignature(body, secret, signature) {
+		return nil, runtimeErr(ErrWebhookSignatureInvalid, "Invalid webhook signature.")
+	}
+	payload := map[string]any{}
+	if len(body) > 0 {
+		if err := json.Unmarshal(body, &payload); err != nil || payload == nil {
+			return nil, &RuntimeError{Code: "invalid_webhook_payload", Status: 400, Message: "Webhook body must be a JSON object."}
+		}
+	}
+	return s.execute(ctx, &trigger, models.TriggerReceive, payload, models.CallerWeb, nil)
+}
+
+func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
+	trigger, err := model.Find[models.Trigger](ctx, id)
+	if err != nil {
+		if isNotFound(err) {
+			return models.Trigger{}, runtimeErr(ErrTriggerNotFound, "Trigger %d does not exist.", id)
+		}
+		return models.Trigger{}, err
+	}
+	return trigger, nil
+}
+
+func triggerAllows(def TriggerDefinition, op models.TriggerOperation) bool {
+	for _, candidate := range def.Operations {
+		if candidate == op {
+			return true
+		}
+	}
+	return false
+}
+
+func triggerInput(trigger *models.Trigger) map[string]any {
+	in := make(map[string]any, len(trigger.Config.V)+1)
+	for k, v := range trigger.Config.V {
+		if k == "secret" {
+			continue
+		}
+		in[k] = v
+	}
+	if trigger.Checkpoint != nil {
+		in["cursor"] = *trigger.Checkpoint
+	}
+	return in
+}
+
+func checkpointFrom(out any) (string, bool) {
+	b, err := json.Marshal(out)
+	if err != nil {
+		return "", false
+	}
+	var result struct {
+		NextCursor string `json:"nextCursor"`
+		Events     []struct {
+			Cursor string `json:"cursor"`
+		} `json:"events"`
+	}
+	if err := json.Unmarshal(b, &result); err != nil {
+		return "", false
+	}
+	if len(result.Events) > maxEventsPerPoll {
+		result.Events = result.Events[:maxEventsPerPoll]
+		last := result.Events[len(result.Events)-1].Cursor
+		if last == "" {
+			return "", false
+		}
+		return last, true
+	}
+	return result.NextCursor, result.NextCursor != ""
+}
+
+func validWebhookSignature(body []byte, secret, signature string) bool {
+	if secret == "" || signature == "" {
+		return false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	return hmac.Equal([]byte(signature), []byte(expected))
+}

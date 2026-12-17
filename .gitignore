@@ -31,3 +31,32 @@ _reference/
 !.claude/
 !.claude/skills/
 !.claude/skills/**
+
+# codebase-memory MCP local cache (index artifact lives in .codebase-memory/ and is committed)
+.codebase-home/
+.codebase-memory/*.db
+.codebase-memory/*.db-wal
+.codebase-memory/*.db-shm
+
+# Local verification/build caches
+.gocache/
+.gomodcache/
+.npm-cache/
+# Local environment overrides and secrets
+.env.*
+!.env.example
+
+# Local file storage content (keep the tracked .gitignore placeholders)
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/logs/*
+!/storage/logs/.gitignore
+
+# Tool / editor caches
+.eslintcache
+*.tsbuildinfo
+coverage/

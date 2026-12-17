@@ -1,9 +1,9 @@
 - insert:
-    - id: playwright-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: playwright
-        transport: stdio
-        command: npx
-        args: ["-y", "@playwright/mcp@latest"]
-        failOnStartupError: true
+      - id: playwright-mcp
+        name: '@deepseek-ai/dsh-mcp-client'
+        config:
+            serverName: playwright
+            transport: stdio
+            command: npx
+            args: ['-y', '@playwright/mcp@latest']
+            failOnStartupError: true

@@ -1,7 +1,7 @@
 {
-  "meta": {
-    "title": "Playwright MCP connection",
-    "description": "Connects the official Microsoft Playwright MCP server (npx @playwright/mcp@latest, stdio) so the agent can drive a real browser with accessibility snapshots for UI verification and E2E debugging.",
-    "detail": "docs/DETAIL.md"
-  }
+    "meta": {
+        "title": "Playwright MCP connection",
+        "description": "Connects the official Microsoft Playwright MCP server (npx @playwright/mcp@latest, stdio) so the agent can drive a real browser with accessibility snapshots for UI verification and E2E debugging.",
+        "detail": "docs/DETAIL.md"
+    }
 }

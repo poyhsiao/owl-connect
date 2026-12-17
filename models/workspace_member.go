@@ -1,0 +1,18 @@
+package models
+
+import (
+	"time"
+)
+
+type WorkspaceMember struct {
+	ID          int64      `json:"id"`
+	WorkspaceID int64      `json:"workspace_id"`
+	UserID      int64      `json:"user_id"`
+	RoleID      int64      `json:"role_id"`
+	JoinedAt    *time.Time `json:"joined_at,omitempty"`
+	Workspace   *Workspace `json:"workspace,omitempty" model:"belongs_to"`
+	User        *User      `json:"user,omitempty" model:"belongs_to"`
+	Role        *Role      `json:"role,omitempty" model:"belongs_to"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}

@@ -1,0 +1,121 @@
+x-app-base: &app-base
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: owl-connect:local
+  env_file: .env
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    SERVER_HOST: 0.0.0.0
+    SERVER_PORT: "8000"
+    DATABASE_URL: postgres://${POSTGRES_USER:-owl}:${POSTGRES_PASSWORD:-owl-secret}@db:5432/${POSTGRES_DB:-owl_connect}?sslmode=disable
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    FILESYSTEM_DISK: s3
+    AWS_ACCESS_KEY_ID: ${MINIO_USER:-owl}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:-owl-secret}
+    AWS_DEFAULT_REGION: us-east-1
+    AWS_BUCKET: ${MINIO_BUCKET:-owl-connect}
+    AWS_ENDPOINT: http://minio:9000
+    AWS_USE_PATH_STYLE_ENDPOINT: "true"
+    MAIL_MAILER: mailpit
+    MAILPIT_ENDPOINT: http://mailpit:8025
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-owl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-owl-secret}
+      POSTGRES_DB: ${POSTGRES_DB:-owl_connect}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    # Upstream MinIO stopped publishing Docker Hub images; openebs/minio is a mirror of the same server and also ships the mc client.
+    image: openebs/minio:RELEASE.2024-12-18T13-15-44Z@sha256:bb04e41fc1b876c5f752ea3c5957a73db73a1fb7df49ce6bb95f722f0abfb1ba
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-owl}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-owl-secret}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:9000:9000"
+      - "${BIND_HOST:-127.0.0.1}:9001:9001"
+    restart: unless-stopped
+
+  minio-init:
+    image: openebs/minio:RELEASE.2024-12-18T13-15-44Z@sha256:bb04e41fc1b876c5f752ea3c5957a73db73a1fb7df49ce6bb95f722f0abfb1ba
+    # This image entrypoints to the server, so start it in a shell to run the bundled mc client.
+    entrypoint: ["/bin/sh", "-c"]
+    depends_on:
+      - minio
+    environment:
+      MC_HOST_local: http://${MINIO_USER:-owl}:${MINIO_PASSWORD:-owl-secret}@minio:9000
+    command: >-
+      # A string command is word-split, so keep the whole script in one argument.
+      set -e;
+      until mc alias set local http://minio:9000 ${MINIO_USER:-owl} ${MINIO_PASSWORD:-owl-secret}; do sleep 2; done;
+      mc mb --ignore-existing local/${MINIO_BUCKET:-owl-connect}
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:1025:1025"
+      - "${BIND_HOST:-127.0.0.1}:8025:8025"
+    restart: unless-stopped
+
+  migrate:
+    <<: *app-base
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["migrate", "--force"]
+    restart: "no"
+
+  app:
+    <<: *app-base
+    depends_on:
+      db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${APP_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  worker:
+    <<: *app-base
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command: ["queue:work"]
+    restart: unless-stopped
+
+  scheduler:
+    <<: *app-base
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command: ["schedule:work"]
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  minio-data:

@@ -3,15 +3,73 @@ package routes
 import (
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/approvals"
+	"app/handlers/console"
+	"app/handlers/dashboard"
+	"app/handlers/passwords"
+	"app/handlers/registrations"
+	"app/handlers/sessions"
+	"app/handlers/verification"
 	"app/handlers/welcome"
+	"app/handlers/workspaces"
+	"app/handlers/workspacetokens"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", welcome.Show)
+
+	// Guest-only auth pages: an already signed-in user goes to their home.
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+		route.Get("/register", registrations.Create)
+		route.Post("/register", registrations.Store)
+		route.Get("/forgot-password", passwords.ShowForgotPassword)
+		route.Post("/forgot-password", passwords.SendResetLink)
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Post("/reset-password", passwords.ResetPassword)
+	})
+
+	// Email verification (signed links; verify route needs {id}/{hash}).
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/email/verify", verification.Notice).Name("verification.notice")
+		route.Post("/email/verification-notification", verification.Resend).Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+
+		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Post("/workspaces/{workspace}/switch", workspaces.Switch)
+
+		route.Get("/admin/approvals", approvals.Index)
+		route.Post("/admin/approvals/{user}/decide", approvals.Decide)
+	})
+
+	// Authenticated home. Verification is enforced by RequireVerifiedEmail so
+	// unverified users land on the notice page instead of the dashboard.
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+		route.Get("/console/overview", console.Overview)
+		route.Get("/console/providers", console.Providers)
+		route.Get("/console/oauth-apps", console.OAuthApps)
+		route.Get("/console/actions", console.Actions)
+		route.Get("/console/runs", console.Runs)
+		route.Get("/console/access", console.Access)
+		route.Get("/console/resources", console.Resources)
+		route.Get("/console/settings", console.Settings)
+		route.Post("/console/members", console.StoreMember)
+		route.Post("/console/members/{member}/role", console.UpdateMemberRole)
+		route.Post("/console/roles", console.StoreRole)
+		route.Post("/console/roles/{role}/permissions", console.UpdateRolePermissions)
+		route.Post("/console/settings", console.UpdateSettings)
+		route.Get("/workspaces/{workspace}/tokens", workspacetokens.Index)
+		route.Post("/workspaces/{workspace}/tokens", workspacetokens.Store)
+		route.Post("/workspaces/{workspace}/tokens/{token}/revoke", workspacetokens.Revoke)
+	})
 
 	route.Fallback(func(*web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)

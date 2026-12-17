@@ -1,0 +1,184 @@
+package services
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"sort"
+	"strings"
+
+	"app/models"
+)
+
+// catalogAssetFS holds generated provider metadata only. Executors are Go
+// code attached through DefaultCatalog after a migration and feature test.
+//
+//go:embed catalog/*.json
+var catalogAssetFS embed.FS
+
+type importedCatalogAction struct {
+	ID             string         `json:"id"`
+	Service        string         `json:"service"`
+	Name           string         `json:"name"`
+	Description    string         `json:"description"`
+	OperationType  string         `json:"operationType"`
+	RequiredScopes []string       `json:"requiredScopes"`
+	InputSchema    map[string]any `json:"inputSchema"`
+	OutputSchema   map[string]any `json:"outputSchema"`
+}
+
+type importedCatalogTrigger struct {
+	ID          string   `json:"id"`
+	Service     string   `json:"service"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Operations  []string `json:"operations"`
+}
+
+type importedCatalogProvider struct {
+	Service     string                   `json:"service"`
+	DisplayName string                   `json:"displayName"`
+	Description string                   `json:"description"`
+	Categories  []string                 `json:"categories"`
+	AuthTypes   []string                 `json:"authTypes"`
+	Actions     []importedCatalogAction  `json:"actions"`
+	Triggers    []importedCatalogTrigger `json:"triggers"`
+}
+
+// ImportedCatalogProviders reads every embedded generated provider file.
+// The result is metadata only: no executor is attached and no provider is
+// published until it is migrated and listed in docs/provider-readiness.md.
+func ImportedCatalogProviders() ([]*Provider, error) {
+	files, err := fs.Glob(catalogAssetFS, "catalog/*.json")
+	if err != nil {
+		return nil, err
+	}
+
+	providers := make([]*Provider, 0, len(files))
+	seen := make(map[string]bool, len(files))
+	for _, file := range files {
+		raw, err := catalogAssetFS.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", file, err)
+		}
+		provider, err := ParseImportedCatalogProvider(raw)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", file, err)
+		}
+		if seen[provider.Service] {
+			return nil, fmt.Errorf("duplicate provider service %s", provider.Service)
+		}
+		seen[provider.Service] = true
+		providers = append(providers, provider)
+	}
+
+	return providers, nil
+}
+
+// ParseImportedCatalogProvider validates and normalizes one generated
+// apps/<service>.json document into the runtime catalog metadata shape.
+func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
+	var raw importedCatalogProvider
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("decode provider: %w", err)
+	}
+	if strings.TrimSpace(raw.Service) == "" {
+		return nil, fmt.Errorf("service is required")
+	}
+	if strings.TrimSpace(raw.DisplayName) == "" {
+		return nil, fmt.Errorf("displayName is required")
+	}
+	if len(raw.AuthTypes) == 0 {
+		return nil, fmt.Errorf("authTypes is required")
+	}
+
+	authTypes := make([]models.ConnectionAuthType, 0, len(raw.AuthTypes))
+	for _, authType := range raw.AuthTypes {
+		converted, err := importedAuthType(authType)
+		if err != nil {
+			return nil, err
+		}
+		authTypes = append(authTypes, converted)
+	}
+
+	actions := make([]ActionDefinition, 0, len(raw.Actions))
+	actionIDs := make(map[string]bool, len(raw.Actions))
+	for _, action := range raw.Actions {
+		expected := raw.Service + "." + action.Name
+		if action.ID != expected {
+			return nil, fmt.Errorf("action id %s does not match %s", action.ID, expected)
+		}
+		if actionIDs[action.ID] {
+			return nil, fmt.Errorf("duplicate action %s", action.ID)
+		}
+		actionIDs[action.ID] = true
+		actions = append(actions, ActionDefinition{
+			ID:             action.ID,
+			Service:        raw.Service,
+			Name:           action.Name,
+			Description:    action.Description,
+			OperationType:  action.OperationType,
+			RequiredScopes: action.RequiredScopes,
+			InputSchema:    action.InputSchema,
+			OutputSchema:   action.OutputSchema,
+		})
+	}
+	sort.Slice(actions, func(i, j int) bool { return actions[i].ID < actions[j].ID })
+
+	triggers := make([]TriggerDefinition, 0, len(raw.Triggers))
+	triggerIDs := make(map[string]bool, len(raw.Triggers))
+	for _, trigger := range raw.Triggers {
+		expected := raw.Service + "." + trigger.Name
+		if trigger.ID != expected {
+			return nil, fmt.Errorf("trigger id %s does not match %s", trigger.ID, expected)
+		}
+		if triggerIDs[trigger.ID] {
+			return nil, fmt.Errorf("duplicate trigger %s", trigger.ID)
+		}
+		triggerIDs[trigger.ID] = true
+		operations := make([]models.TriggerOperation, 0, len(trigger.Operations))
+		for _, name := range trigger.Operations {
+			operation, err := importedTriggerOperation(name)
+			if err != nil {
+				return nil, err
+			}
+			operations = append(operations, operation)
+		}
+		triggers = append(triggers, TriggerDefinition{
+			ID:          trigger.ID,
+			Service:     raw.Service,
+			Name:        trigger.Name,
+			Description: trigger.Description,
+			Operations:  operations,
+		})
+	}
+	sort.Slice(triggers, func(i, j int) bool { return triggers[i].ID < triggers[j].ID })
+
+	return &Provider{
+		Service:     raw.Service,
+		DisplayName: raw.DisplayName,
+		Description: raw.Description,
+		AuthTypes:   authTypes,
+		Actions:     actions,
+		Triggers:    triggers,
+	}, nil
+}
+
+func importedAuthType(value string) (models.ConnectionAuthType, error) {
+	switch models.ConnectionAuthType(value) {
+	case models.AuthNoAuth, models.AuthAPIKey, models.AuthCustomCredential, models.AuthOAuth2:
+		return models.ConnectionAuthType(value), nil
+	default:
+		return "", fmt.Errorf("unsupported auth type %s", value)
+	}
+}
+
+func importedTriggerOperation(value string) (models.TriggerOperation, error) {
+	switch models.TriggerOperation(value) {
+	case models.TriggerOptions, models.TriggerRead, models.TriggerReconcile, models.TriggerReceive, models.TriggerResource:
+		return models.TriggerOperation(value), nil
+	default:
+		return "", fmt.Errorf("unsupported trigger operation %s", value)
+	}
+}
