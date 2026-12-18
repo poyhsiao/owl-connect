@@ -57,7 +57,7 @@ func RunForWorkspace(workspaceID int64) func(q *model.Builder[Run]) *model.Build
 	}
 }
 
-// RunRetentionDays keeps runs this long by default; OWL_RUN_RETENTION_DAYS
-// overrides it and OWL_RUN_RETENTION_LIMIT caps how many runs stay per
-// workspace.
-const RunRetentionDays = 30
+// DefaultRunRetentionDays keeps runs this long by default;
+// OWL_RUN_RETENTION_DAYS overrides it and OWL_RUN_RETENTION_LIMIT caps how many
+// runs stay per workspace.
+const DefaultRunRetentionDays = 30

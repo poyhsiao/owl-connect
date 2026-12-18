@@ -124,7 +124,7 @@ func TestRunAuditPrunesExpiredRuns(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	client.Freeze()
 	now := client.Now()
-	runAuditRecord(t, client, wsID, now.AddDate(0, 0, -models.RunRetentionDays-1))
+	runAuditRecord(t, client, wsID, now.AddDate(0, 0, -models.DefaultRunRetentionDays-1))
 	runAuditRecord(t, client, wsID, now)
 
 	client.Command("runs:prune").AssertSuccessful()

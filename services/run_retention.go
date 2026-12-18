@@ -24,7 +24,7 @@ type RunRetention struct {
 // RunRetentionFromEnv reads OWL_RUN_RETENTION_DAYS and OWL_RUN_RETENTION_LIMIT,
 // falling back to the defaults when unset or invalid.
 func RunRetentionFromEnv(env *config.Env) RunRetention {
-	r := RunRetention{Days: models.RunRetentionDays}
+	r := RunRetention{Days: models.DefaultRunRetentionDays}
 	if env == nil {
 		return r
 	}
