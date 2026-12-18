@@ -36,7 +36,7 @@ Feature: Connection 生命週期（建立請求、版本、退役）
     And 以其呼叫 Runtime API 回傳 connection_inactive
     And 資料庫仍保留該 Connection 的稽核紀錄
 
-  Scenario: 無 connections.update 權限的 Member 不能更新或退役
+  Scenario: 無 connections.write 或 connections.delete 權限的 Member 不能更新或退役
     When 僅具 connections.read 的 Member 更新或退役該 Connection
     Then 系統回傳 403
     And Connection 的 revision 與狀態不變
@@ -48,6 +48,15 @@ Feature: Connection 生命週期（建立請求、版本、退役）
 
     Examples:
       | resource           |
-      | Connection Request |
-      | Connection         |
-      | Retirement 紀錄    |
+      | Connection Request        |
+      | Connection                |
+      | Retirement 紀錄           |
+      | Run Connection Reference  |
+
+  測試綁定（tests/feature/connection_lifecycle_test.go）：
+    - revision 遞增與舊 revision 引用 → TestConnectionRevisionIncrementsAndRunKeepsOldRevision
+    - Request 歸屬與完成 → TestConnectionRequestBelongsToWorkspaceAndCompletes
+    - 過期 Request → TestExpiredConnectionRequestCannotComplete
+    - 退役 → TestRetiredConnectionIsInactiveAndKeepsAudit
+    - 權限不足 → TestReaderMemberCannotUpdateOrRetire
+    - 跨 Workspace → TestConnectionResourcesAreIsolatedAcrossWorkspaces
