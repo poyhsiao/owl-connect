@@ -66,6 +66,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/console/roles", console.StoreRole)
 		route.Post("/console/roles/{role}/permissions", console.UpdateRolePermissions)
 		route.Post("/console/settings", console.UpdateSettings)
+		route.Post("/console/provider-preferences", console.UpdateProviderPreference)
 		route.Get("/workspaces/{workspace}/tokens", workspacetokens.Index)
 		route.Post("/workspaces/{workspace}/tokens", workspacetokens.Store)
 		route.Post("/workspaces/{workspace}/tokens/{token}/revoke", workspacetokens.Revoke)
