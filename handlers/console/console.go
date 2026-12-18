@@ -58,6 +58,17 @@ type settingsForm struct {
 	Locale   string `json:"locale"`
 }
 
+type providerPreferenceForm struct {
+	Service string `json:"service"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (f *providerPreferenceForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Service, rule.Required, rule.Max(80)),
+	)
+}
+
 type roleSelectionForm struct {
 	RoleID int64 `json:"role_id"`
 }
@@ -202,7 +213,7 @@ func sectionData(r *web.Request, section string, workspace *models.Workspace, lo
 	case "overview":
 		return overviewData(r, workspace.ID)
 	case "providers":
-		return providerData(r)
+		return providerData(r, workspace.ID)
 	case "oauth-apps":
 		return oauthAppData(r, workspace.ID)
 	case "actions":
@@ -247,12 +258,20 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	}}, nil
 }
 
-func providerData(r *web.Request) (inertia.Props, error) {
+func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	catalog := services.From(r).Catalog
 	if catalog == nil {
 		return inertia.Props{"providers": []any{}}, nil
 	}
-	return inertia.Props{"providers": catalog.Providers()}, nil
+	enabled := services.EnabledProviders(r, workspaceID)
+	providers := []*services.Provider{}
+	for _, provider := range catalog.Providers() {
+		if enabled[provider.Service] {
+			providers = append(providers, provider)
+		}
+	}
+
+	return inertia.Props{"providers": providers}, nil
 }
 
 func actionData(r *web.Request) (inertia.Props, error) {
@@ -548,6 +567,27 @@ func requireAccess(r *web.Request, permission string) (*services.WorkspaceAccess
 		return nil, web.Abort(403)
 	}
 	return access, nil
+}
+
+// UpdateProviderPreference stores one Workspace's marketplace preference.
+func UpdateProviderPreference(r *web.Request) *web.Response {
+	access, failure := requireAccess(r, models.PermissionConnectionsWrite)
+	if failure != nil {
+		return failure
+	}
+	form, err := r.Validate[providerPreferenceForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, ok := services.From(r).Catalog.Provider(form.Service); !ok {
+		return web.Abort(404)
+	}
+	if err := services.SetProviderPreference(r, access.Workspace.ID, form.Service, form.Enabled); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Provider preference saved.")
+
+	return web.Redirect("/console/providers")
 }
 
 func currentWorkspaceID(r *web.Request) (int64, error) {
