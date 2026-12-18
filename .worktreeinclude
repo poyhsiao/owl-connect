@@ -1,0 +1,23 @@
+# Local-only files to copy into new git worktrees (one glob per line; # starts a comment).
+# Keep only what is ignored by git but needed to start work in a fresh checkout.
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# AI agent rules and MCP configs (also synced by .git/ai-sync)
+AGENTS.md
+CLAUDE.md
+.mcp.json
+.codex/
+.cursor/
+
+# AI-generated local state
+.agents/worktrees/
+
+# Docs kept out of git but needed in every worktree
+docs/
+
+# Reference checkout (read-only mirror of the upstream repo)
+_reference/

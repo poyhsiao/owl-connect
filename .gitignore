@@ -60,3 +60,6 @@ _reference/
 .eslintcache
 *.tsbuildinfo
 coverage/
+
+# Docs (kept locally only; copied into worktrees via .worktreeinclude)
+/docs/
