@@ -12,6 +12,8 @@ import (
 
 // BDD misc-services.feature scenario 1: IMAP reads use the Connection credential
 // and never echo the plaintext authorization code.
+// BDD misc-services.feature scenario 1: IMAP reads use the Connection credential
+// and never surface the plaintext password.
 func TestMailProviderListsFoldersWithConnectionCredential(t *testing.T) {
 	var gotCredential string
 	provider := services.MailProvider(services.MailProviderOptions{
