@@ -182,5 +182,5 @@ func (c *Catalog) Triggers() []TriggerDefinition {
 
 // DefaultCatalog is the Phase 0 catalog: only migrated providers appear here.
 func DefaultCatalog() *Catalog {
-	return NewCatalog(ExampleProvider())
+	return NewCatalog(ExampleProvider(), MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}))
 }
