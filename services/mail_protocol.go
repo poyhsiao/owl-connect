@@ -140,9 +140,8 @@ func (p *imapSMTPProtocol) ValidateSMTP(ctx context.Context, credential MailCred
 	if err != nil {
 		return err
 	}
-	defer client.Close()
 
-	return client.hello()
+	return client.Close()
 }
 
 func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential MailCredential) ([]MailFolder, error) {
@@ -338,6 +337,12 @@ type smtpClient struct {
 	host string
 }
 
+// smtpUsesImplicitTLS reports whether SMTP starts with TLS established: port
+// 465, or an explicit smtpSecure credential. 587/25 start in plaintext.
+func smtpUsesImplicitTLS(port int, secure *bool) bool {
+	return port == MailSMTPPort || (secure != nil && *secure)
+}
+
 func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredential) (*smtpClient, error) {
 	if credential.SMTPHost == "" {
 		return nil, runtimeErr(ErrCredentialInvalid, "The mail Connection needs smtpHost.")
@@ -346,12 +351,29 @@ func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredenti
 	if port == 0 {
 		port = MailSMTPPort
 	}
-	conn, reader, err := p.dialTLS(ctx, credential.SMTPHost, port)
+	if smtpUsesImplicitTLS(port, credential.SMTPSecure) {
+		conn, _, err := p.dialTLS(ctx, credential.SMTPHost, port)
+		if err != nil {
+			return nil, err
+		}
+		client := &smtpClient{conn: conn, text: textproto.NewConn(conn), host: credential.SMTPHost}
+		if err := client.hello(); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+
+		return client, nil
+	}
+	conn, err := (&net.Dialer{Timeout: p.timeout()}).DialContext(ctx, "tcp", net.JoinHostPort(credential.SMTPHost, strconv.Itoa(port)))
 	if err != nil {
+		return nil, fmt.Errorf("connect %s:%d: %w", credential.SMTPHost, port, err)
+	}
+	_ = conn.SetDeadline(time.Now().Add(p.timeout()))
+	client := &smtpClient{conn: conn, text: textproto.NewConn(conn), host: credential.SMTPHost}
+	if err := client.startTLS(ctx); err != nil {
+		_ = conn.Close()
 		return nil, err
 	}
-	client := &smtpClient{conn: conn, text: textproto.NewConn(conn), host: credential.SMTPHost}
-	_ = reader
 
 	return client, nil
 }
@@ -370,6 +392,31 @@ func (c *smtpClient) hello() error {
 	return nil
 }
 
+// startTLS upgrades a plaintext connection and greets the server again.
+func (c *smtpClient) startTLS(ctx context.Context) error {
+	if err := c.hello(); err != nil {
+		return err
+	}
+	if err := c.command(220, "STARTTLS"); err != nil {
+		return err
+	}
+	secure := tls.Client(c.conn, &tls.Config{ServerName: c.host, MinVersion: tls.VersionTLS12})
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = secure.SetDeadline(deadline)
+	}
+	if err := secure.HandshakeContext(ctx); err != nil {
+		return fmt.Errorf("tls handshake %s: %w", c.host, err)
+	}
+	c.conn = secure
+	c.text = textproto.NewConn(secure)
+	if err := c.text.PrintfLine("EHLO %s", c.host); err != nil {
+		return err
+	}
+	_, _, err := c.text.ReadResponse(250)
+
+	return err
+}
+
 func (c *smtpClient) Close() error {
 	_ = c.text.PrintfLine("QUIT")
 	_, _, _ = c.text.ReadResponse(221)
@@ -383,11 +430,7 @@ func (p *imapSMTPProtocol) SendMail(ctx context.Context, credential MailCredenti
 		return MailSendResult{}, err
 	}
 	defer client.Close()
-	if err := client.hello(); err != nil {
-		return MailSendResult{}, err
-	}
 
-	_ = ctx
 	to := mailRecipients(append(append(append([]string{}, in.To...), in.Cc...), in.Bcc...))
 	if err := client.command(250, "MAIL FROM:<%s>", credential.Email); err != nil {
 		return MailSendResult{}, err
