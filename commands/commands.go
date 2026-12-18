@@ -9,4 +9,5 @@ var All = []laravel.Command{
 	&CatalogImport{},
 	&ProviderReadiness{},
 	&CreateSuperAdmin{},
+	&RunsPrune{},
 }
