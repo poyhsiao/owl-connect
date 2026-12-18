@@ -25,6 +25,7 @@ Feature: Workspace 資料隔離
       | Runtime-Token-rs    |
       | Run-rs              |
       | Runtime-Policy-rs   |
+      | Provider-Preference |
 
   Scenario: SuperAdmin 也看不到 Workspace 資料
     Given Platform SuperAdmin 已登入但不是甲的 Member
