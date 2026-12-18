@@ -23,4 +23,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000017_add_super_admin_to_users", Run: addSuperAdminToUsers},
 	{Name: "0001_01_01_000018_create_marketplace_config_table", Run: createMarketplaceConfigTable},
 	{Name: "0001_01_01_000019_create_provider_preferences_table", Run: createProviderPreferencesTable},
+	{Name: "2026_12_18_085006_add_run_audit_columns_to_runs", Run: addRunAuditColumnsToRuns},
 }
