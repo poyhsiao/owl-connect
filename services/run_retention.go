@@ -40,7 +40,7 @@ func PruneRuns(ctx context.Context, retention RunRetention) (int64, error) {
 	var deleted int64
 	if retention.Days > 0 {
 		cutoff := date.Now(ctx).AddDate(0, 0, -retention.Days)
-		n, err := model.Query[models.Run]().WhereLt("created_at", cutoff).Delete(ctx)
+		n, err := db.Table("runs").WhereLt("created_at", cutoff).Delete(ctx)
 		deleted += n
 		if err != nil {
 			return deleted, err
