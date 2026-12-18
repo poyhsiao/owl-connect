@@ -24,7 +24,11 @@
 
 - **Provider（服務供應者）**：第三方服務的定義（如 github、gmail），含 auth 類型與其 Actions/Triggers 的 catalog。Provider 的 catalog 為平台共享的定義資料，不屬於任何 Workspace。
 - **Connection（連接）**：某 Workspace 對某 Provider 的一次憑證持有（api_key / custom_credential / oauth2 / no_auth）。憑證值本身為機密；Connection 只能被其所屬 Workspace 的成員與該 Workspace 的 Runtime Token 使用。
-- **託管連接來源（Hosted Connection Source）**：由外部託管服務代持 OAuth 憑證的連接來源。現階段僅預留此概念的介面、不實作；Connection 一律由 Workspace 自行持有憑證（self-hosted）。
+- **託管連接來源（Hosted Connection Source）**：由外部託管服務代持 OAuth 憑證的連接來源。分 B1（schema 與資料模型的 `managed_project`、`oauth_sources`、`instance_identity`）與 B2（OAuth 流程與清理）兩批實作；未完成前 Connection 由 Workspace 自行持有憑證（self-hosted）。
+- **Connection Request（連接請求）**：一筆待處理的 Connection 建立/更新請求，分 local 與 saas 兩種 kind；SaaS 請求攜帶 `managed_project_id`、`provider_config_id`、租約（lease）與輪詢時間。歸屬 Workspace。
+- **Connection Retirement（連接退役）**：Connection 不再使用後的退役流程與紀錄；退役後憑證不再可用，但稽核紀錄保留。
+- **Runtime Token Scope（權杖範圍）**：Runtime Token 對 Connection 與 Proxy 的可存取範圍，是 Runtime Policy 評估的一層（deployment → workspace policy → runtime token grant）。
+- **Marketplace Preference（市集偏好）**：Workspace 對 Provider 在市集中是否啟用的偏好（`provider_preferences`），與平台層的 `marketplace_config` 分開。
 - **Action（動作）**：Provider 對外暴露的一次執行操作（`<service>.<action>`），具備 input/output schema 與 required scopes。
 - **Provider Executor（執行器）**：對應一個 Action 的實際執行邏輯，須以 Go 語言原生實作（遵循 Go 慣例），不得以子程序/JS 引擎執行原 TypeScript 邏輯。
 - **Runtime Policy（執行期政策）**：Workspace 層級的 allow/block 清單，評估順序為 deployment → workspace policy → runtime token grant，任一層 blocked 即拒絕。此政策與 RBAC Permission 是兩套不同機制，名稱不可混用。

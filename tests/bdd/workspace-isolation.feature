@@ -19,12 +19,19 @@ Feature: Workspace 資料隔離
     And 系統不洩露甲的資料存在與否
 
     Examples:
-      | resource        |
-      | Connection        |
-      | OAuth App         |
-      | Runtime Token     |
-      | Run               |
-      | Runtime Policy    |
+      | resource             |
+      | Connection           |
+      | OAuth App            |
+      | Runtime Token        |
+      | Run                  |
+      | Runtime Policy       |
+      | Connection Request   |
+      | Connection Retirement |
+      | Trigger Subscription |
+      | Marketplace Preference |
+      | Managed Project      |
+      | OAuth Source         |
+      | Transit File         |
 
   Scenario: SuperAdmin 也看不到 Workspace 資料
     Given Platform SuperAdmin 已登入但不是甲的 Member
