@@ -37,8 +37,12 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 			t.Fatalf("unmigrated provider %s is public", provider.Service)
 		}
 	}
-	if len(public) != 1 || public[0].Service != "example" {
-		t.Fatalf("public catalog = %v, want only example", public)
+	// Only providers with a migrated executor are public; every other
+	// imported provider stays private until its ticket migrates it.
+	for _, provider := range public {
+		if provider.Executor == nil {
+			t.Fatalf("public provider %s has no executor", provider.Service)
+		}
 	}
 }
 

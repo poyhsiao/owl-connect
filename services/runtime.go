@@ -23,6 +23,9 @@ var (
 	ErrConnectionNotFound = &RuntimeError{Code: "connection_not_found", Status: 404}
 	ErrConnectionInactive = &RuntimeError{Code: "connection_inactive", Status: 403}
 	ErrPolicyDenied       = &RuntimeError{Code: "policy_denied", Status: 403}
+	ErrInvalidInput       = &RuntimeError{Code: "invalid_input", Status: 422}
+	ErrCredentialInvalid  = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
+	ErrMailProtocol       = &RuntimeError{Code: "mail_protocol_error", Status: 502}
 )
 
 // RuntimeError carries a wire errorCode and HTTP status.
