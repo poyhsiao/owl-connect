@@ -191,9 +191,11 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in E
 	}
 	tid := token.ID
 	run.RuntimeTokenID = &tid
+	var connection *models.Connection
 	if out.Connection != nil {
 		cid := out.Connection.ID
 		run.ConnectionID = &cid
+		connection = out.Connection
 	}
 	if runErr != nil {
 		run.Status = models.RunFailed
@@ -209,7 +211,14 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in E
 		}
 	}
 
-	return model.Create(ctx, &run)
+	if err := model.Create(ctx, &run); err != nil {
+		return err
+	}
+	if connection != nil {
+		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
+	}
+
+	return nil
 }
 
 func summarize(v any) string {
