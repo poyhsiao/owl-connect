@@ -29,7 +29,7 @@
       "category": "authorization_bearer",
       "detail": "Authorization: Bearer <apiKey>",
       "actionCount": 5,
-      "rationale": "Bearer Authorization proxy; 5 read-only forecast actions; no extra credential fields, triggers, or special requirements."
+      "rationale": "Bearer Authorization proxy; read-only forecast actions; no extra credential fields, triggers, or special requirements. (5 actions)"
     },
     {
       "rank": 2,
@@ -38,7 +38,7 @@
       "category": "custom_header",
       "detail": "header Key: <apiKey>",
       "actionCount": 4,
-      "rationale": "Single custom header (`Key`); 4 read-only IP reputation actions; no extra credential fields."
+      "rationale": "Single custom header (`Key`); read-only IP reputation actions; no extra credential fields. (4 actions)"
     },
     {
       "rank": 3,
@@ -47,7 +47,7 @@
       "category": "query_parameter",
       "detail": "query api_key=<apiKey>",
       "actionCount": 1,
-      "rationale": "Single query parameter (`api_key`); 1 action gives the smallest end-to-end query-auth slice."
+      "rationale": "Single query parameter (`api_key`); gives the smallest end-to-end query-auth slice. (1 actions)"
     },
     {
       "rank": 4,
@@ -56,7 +56,7 @@
       "category": "basic_auth",
       "detail": "Authorization: Basic base64(<apiKey>:)",
       "actionCount": 5,
-      "rationale": "HTTP Basic with the API key as username and an empty password (`api_key_basic` suffix `:`); 5 read-only JSON actions."
+      "rationale": "HTTP Basic with the API key as username and an empty password (`api_key_basic` suffix `:`); read-only JSON actions. (5 actions)"
     },
     {
       "rank": 5,
@@ -65,7 +65,7 @@
       "category": "authorization_header",
       "detail": "Authorization: <apiKey>",
       "actionCount": 1,
-      "rationale": "Raw API key in the `Authorization` header (no scheme); 1 action returning JSON with a temporary `pdfUrl` (no binary transit)."
+      "rationale": "Raw API key in the `Authorization` header (no scheme); returns JSON with a temporary `pdfUrl` (no binary transit). (1 actions)"
     }
   ],
   "priorityDefinitions": {
@@ -88,24 +88,24 @@
   "categoryStats": [
     {
       "category": "authorization_bearer",
-      "providers": 504,
-      "actions": 5896,
-      "proxyProviders": 493,
-      "inlineProviders": 11
+      "providers": 508,
+      "actions": 5924,
+      "proxyProviders": 496,
+      "inlineProviders": 12
     },
     {
       "category": "authorization_header",
-      "providers": 150,
-      "actions": 1582,
-      "proxyProviders": 142,
-      "inlineProviders": 8
+      "providers": 149,
+      "actions": 1579,
+      "proxyProviders": 140,
+      "inlineProviders": 9
     },
     {
       "category": "custom_header",
-      "providers": 469,
-      "actions": 4599,
-      "proxyProviders": 447,
-      "inlineProviders": 22
+      "providers": 468,
+      "actions": 4627,
+      "proxyProviders": 445,
+      "inlineProviders": 23
     },
     {
       "category": "query_parameter",
@@ -116,9 +116,9 @@
     },
     {
       "category": "basic_auth",
-      "providers": 93,
-      "actions": 733,
-      "proxyProviders": 47,
+      "providers": 94,
+      "actions": 741,
+      "proxyProviders": 48,
       "inlineProviders": 46
     },
     {
@@ -130,10 +130,10 @@
     },
     {
       "category": "custom_auth",
-      "providers": 24,
-      "actions": 302,
+      "providers": 21,
+      "actions": 241,
       "proxyProviders": 1,
-      "inlineProviders": 23
+      "inlineProviders": 20
     }
   ],
   "priorityStats": [
@@ -144,13 +144,13 @@
     },
     {
       "priority": 2,
-      "providers": 1010,
-      "actions": 10116
+      "providers": 1008,
+      "actions": 10107
     },
     {
       "priority": 3,
-      "providers": 405,
-      "actions": 4350
+      "providers": 407,
+      "actions": 4359
     },
     {
       "priority": 4,
@@ -159,7 +159,7 @@
     }
   ],
   "headerNameCounts": {
-    "authorization": 760,
+    "authorization": 763,
     "x-api-key": 218,
     "apikey": 28,
     "api-key": 24,
@@ -177,7 +177,6 @@
     "auth-key": 2,
     "x-authorization": 2,
     "x-client-id": 2,
-    "x-connector-api-key": 2,
     "x-els-apikey": 2,
     "x-goog-api-key": 2,
     "xi-api-key": 2,
@@ -287,8 +286,6 @@
     "x-gotify-key": 1,
     "x-honeycomb-team": 1,
     "x-instabot-api-key": 1,
-    "x-justcall-api-key": 1,
-    "x-justcall-api-secret": 1,
     "x-key": 1,
     "x-kit-api-key": 1,
     "x-knack-rest-api-key": 1,
@@ -831,9 +828,10 @@
     },
     {
       "code": "multi_step_auth",
-      "providers": 14,
+      "providers": 15,
       "services": [
         "airmeet",
+        "appcircle",
         "bluesky",
         "diffy",
         "docker_hub",
@@ -887,6 +885,24 @@
       ]
     },
     {
+      "code": "path_embedded_credential",
+      "providers": 12,
+      "services": [
+        "addresszen",
+        "algolia",
+        "feishu_custom_bot",
+        "flowiseai",
+        "honeybadger",
+        "ipqualityscore",
+        "prerender",
+        "shortpixel",
+        "surveymethods",
+        "telegram",
+        "virustotal",
+        "workiz"
+      ]
+    },
+    {
       "code": "request_signing",
       "providers": 9,
       "services": [
@@ -913,17 +929,6 @@
         "tally",
         "telegram",
         "vercel"
-      ]
-    },
-    {
-      "code": "path_embedded_credential",
-      "providers": 5,
-      "services": [
-        "feishu_custom_bot",
-        "ipqualityscore",
-        "prerender",
-        "telegram",
-        "workiz"
       ]
     },
     {
@@ -1474,10 +1479,12 @@
         "bodyFields": []
       },
       "extraCredentialFields": [],
-      "specialNeeds": [],
+      "specialNeeds": [
+        "path_embedded_credential"
+      ],
       "blocked": false,
       "blockReasons": [],
-      "priority": 2
+      "priority": 3
     },
     {
       "service": "adobe_commerce",
@@ -1916,7 +1923,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -2329,6 +2336,7 @@
         }
       ],
       "specialNeeds": [
+        "path_embedded_credential",
         "extra_credential_fields"
       ],
       "blocked": false,
@@ -2586,7 +2594,7 @@
       ],
       "injection": {
         "category": "authorization_bearer",
-        "detail": "Authorization: Bearer <apiKey>",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -2670,7 +2678,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -3231,12 +3239,12 @@
         "Developer Tools"
       ],
       "injection": {
-        "category": "custom_header",
-        "detail": "header x-connector-api-key: <apiKey>",
+        "category": "authorization_bearer",
+        "detail": "Authorization: Bearer <accessToken> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "x-connector-api-key"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -3254,6 +3262,7 @@
         }
       ],
       "specialNeeds": [
+        "multi_step_auth",
         "extra_credential_fields"
       ],
       "blocked": false,
@@ -3271,7 +3280,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -3426,7 +3435,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "X-Esri-Authorization: Bearer <apiKey>",
+        "detail": "header X-Esri-Authorization: Bearer <apiKey> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -5756,7 +5765,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -7569,7 +7578,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -7634,7 +7643,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -8430,7 +8439,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -8464,7 +8473,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -9020,7 +9029,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -9934,12 +9943,12 @@
         "Developer Tools"
       ],
       "injection": {
-        "category": "authorization_header",
-        "detail": "Authorization: <apiKey>",
+        "category": "authorization_bearer",
+        "detail": "Authorization: Bearer <apiKey> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "authorization"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -10458,8 +10467,8 @@
         "Design & Media"
       ],
       "injection": {
-        "category": "custom_auth",
-        "detail": "token exchange -> Authorization: Bearer <token>",
+        "category": "authorization_bearer",
+        "detail": "Authorization: Bearer <token> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -11942,7 +11951,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "headers: x-els-apikey: <apiKey>; x-els-insttoken: <institutionToken> (optional)",
+        "detail": "header x-els-insttoken: institutionToken (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "credential_headers",
         "headerNames": [
@@ -12190,12 +12199,12 @@
         "Developer Tools"
       ],
       "injection": {
-        "category": "authorization_header",
-        "detail": "Authorization: <apiKey>",
+        "category": "authorization_bearer",
+        "detail": "Authorization: Bearer <apiKey> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "authorization"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -12217,7 +12226,7 @@
       ],
       "injection": {
         "category": "authorization_header",
-        "detail": "Authorization: token <apiKey>:<apiSecret> (required baseUrl, apiSecret)",
+        "detail": "Authorization: token <apiKey>:<apiSecret> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -12445,7 +12454,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -12773,7 +12782,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -13275,7 +13284,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "web_api_key: <apiKey>; app_key: <appKey>",
+        "detail": "header web_api_key: <apiKey> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -13596,6 +13605,7 @@
         }
       ],
       "specialNeeds": [
+        "path_embedded_credential",
         "private_network_egress",
         "extra_credential_fields"
       ],
@@ -14203,11 +14213,11 @@
       ],
       "injection": {
         "category": "authorization_header",
-        "detail": "Authorization: <apiKey>",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "authorization"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -14537,8 +14547,8 @@
         "Data"
       ],
       "injection": {
-        "category": "custom_auth",
-        "detail": "login session exchange -> Authorization header session token",
+        "category": "authorization_header",
+        "detail": "Authorization: session.authorization (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -16375,12 +16385,12 @@
         "Productivity"
       ],
       "injection": {
-        "category": "custom_header",
-        "detail": "header x-connector-api-key: <apiKey>",
+        "category": "basic_auth",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "x-connector-api-key"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -16800,6 +16810,7 @@
         }
       ],
       "specialNeeds": [
+        "path_embedded_credential",
         "extra_credential_fields"
       ],
       "blocked": false,
@@ -16978,7 +16989,7 @@
       ],
       "injection": {
         "category": "custom_auth",
-        "detail": "POST authenticate exchange -> Authorization: Token <token> (required companyUrl)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -18521,7 +18532,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -18623,12 +18634,11 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "headers: x-justcall-api-key: <apiKey>; x-justcall-api-secret: <apiSecret>",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "credential_headers",
         "headerNames": [
-          "x-justcall-api-key",
-          "x-justcall-api-secret"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -18710,7 +18720,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -19516,11 +19526,11 @@
       ],
       "injection": {
         "category": "authorization_header",
-        "detail": "Authorization: <apiKey>",
+        "detail": "Authorization: Token <apiKey> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "authorization"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -20459,7 +20469,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic base64(<apiKey>)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_basic",
         "headerNames": [
@@ -20699,7 +20709,7 @@
       ],
       "injection": {
         "category": "authorization_header",
-        "detail": "Authorization: token <apiUser>:<apiKey> (required apiUser extra field)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -23348,7 +23358,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "header x-api-key: <apiKey>",
+        "detail": "header x-api-key: publicValidationKey (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
@@ -23498,7 +23508,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "authkey: <apiKey> header; some endpoints use query authkey=<apiKey>",
+        "detail": "header authkey: <apiKey> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -23552,7 +23562,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -23585,7 +23595,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -26892,8 +26902,8 @@
         "Infrastructure"
       ],
       "injection": {
-        "category": "custom_auth",
-        "detail": "POST /api/auth session exchange -> x-ftl-sid header (required baseUrl)",
+        "category": "custom_header",
+        "detail": "header x-ftl-sid: sid (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -27400,11 +27410,11 @@
       ],
       "injection": {
         "category": "authorization_header",
-        "detail": "Authorization: <apiKey>",
+        "detail": "Authorization: <tokenId>:<apiKey> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_header",
         "headerNames": [
-          "authorization"
+          "Authorization"
         ],
         "queryParameterNames": [],
         "bodyFields": []
@@ -29857,7 +29867,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -31136,7 +31146,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -32000,7 +32010,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "x-api-key: <apiKey>; optional x-team-id: <teamId>",
+        "detail": "header x-api-key: <apiKey> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -32706,10 +32716,12 @@
         "bodyFields": []
       },
       "extraCredentialFields": [],
-      "specialNeeds": [],
+      "specialNeeds": [
+        "path_embedded_credential"
+      ],
       "blocked": false,
       "blockReasons": [],
-      "priority": 2
+      "priority": 3
     },
     {
       "service": "shotstack",
@@ -35059,6 +35071,7 @@
         }
       ],
       "specialNeeds": [
+        "path_embedded_credential",
         "extra_credential_fields"
       ],
       "blocked": false,
@@ -35360,7 +35373,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: <value from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -36029,7 +36042,7 @@
       ],
       "injection": {
         "category": "authorization_bearer",
-        "detail": "Authorization: Bearer <apiKey>",
+        "detail": "Authorization: Bearer <token> (customizeRequest)",
         "mechanism": "proxy",
         "proxyAuthType": "api_key_authorization",
         "headerNames": [
@@ -38765,7 +38778,8 @@
       },
       "extraCredentialFields": [],
       "specialNeeds": [
-        "multipart_form_data"
+        "multipart_form_data",
+        "path_embedded_credential"
       ],
       "blocked": false,
       "blockReasons": [],
@@ -40672,7 +40686,7 @@
       ],
       "injection": {
         "category": "custom_header",
-        "detail": "client-token: <apiKey>; instance URL path carries instanceId and instanceToken",
+        "detail": "header client-token: <apiKey> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [
@@ -40849,7 +40863,7 @@
       ],
       "injection": {
         "category": "basic_auth",
-        "detail": "Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields)",
+        "detail": "Authorization: Basic <base64 from customizeRequest> (customizeRequest)",
         "mechanism": "inline",
         "proxyAuthType": null,
         "headerNames": [

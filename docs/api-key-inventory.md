@@ -31,32 +31,32 @@ Mixed `api_key` combinations (for example `oauth2+api_key`, `no_auth+api_key`, `
 
 | Category | Meaning | Providers | Actions | Proxy auth | Inline auth |
 |---|---|---:|---:|---:|---:|
-| `authorization_bearer` | Authorization: Bearer | 504 | 5896 | 493 | 11 |
-| `authorization_header` | Authorization: custom scheme / raw key | 150 | 1582 | 142 | 8 |
-| `custom_header` | Custom header(s) | 469 | 4599 | 447 | 22 |
+| `authorization_bearer` | Authorization: Bearer | 508 | 5924 | 496 | 12 |
+| `authorization_header` | Authorization: custom scheme / raw key | 149 | 1579 | 140 | 9 |
+| `custom_header` | Custom header(s) | 468 | 4627 | 445 | 23 |
 | `query_parameter` | Query parameter | 164 | 1692 | 158 | 6 |
-| `basic_auth` | HTTP Basic | 93 | 733 | 47 | 46 |
+| `basic_auth` | HTTP Basic | 94 | 741 | 48 | 46 |
 | `request_body` | Request body | 31 | 193 | 14 | 17 |
-| `custom_auth` | Custom auth (signing / token exchange / path) | 24 | 302 | 1 | 23 |
+| `custom_auth` | Custom auth (signing / token exchange / path) | 21 | 241 | 1 | 20 |
 
 ### Priority
 
 | Priority | Providers | Actions | Rule |
 |---|---:|---:|---|
 | 1 | 5 | 16 | Requested pilot (G1 approval); proxy auth, no extra credential fields, no triggers, no special needs. |
-| 2 | 1010 | 10116 | Proxy-injected standard provider with no special needs (no extra fields, no blockers, no signing/exchange/path embed). |
-| 3 | 405 | 4350 | Inline auth, custom auth, request-body/binary/multipart/private-network/extra-field/trigger provider, or signing/exchange/path embed; not blocked. |
+| 2 | 1008 | 10107 | Proxy-injected standard provider with no special needs (no extra fields, no blockers, no signing/exchange/path embed). |
+| 3 | 407 | 4359 | Inline auth, custom auth, request-body/binary/multipart/private-network/extra-field/trigger provider, or signing/exchange/path embed; not blocked. |
 | 4 | 15 | 515 | Blocked pending a file-path testing strategy (transit file input or local temp-file staging). |
 
 ## Pilot recommendation (G1 approval)
 
 | # | Provider | Service | Category | Injection | Actions | Rationale |
 |---:|---|---|---|---|---:|---|
-| 1 | AccuWeather | `accuweather` | `authorization_bearer` | Authorization: Bearer <apiKey> | 5 | Bearer Authorization proxy; 5 read-only forecast actions; no extra credential fields, triggers, or special requirements. |
-| 2 | AbuseIPDB | `abuseipdb` | `custom_header` | header Key: <apiKey> | 4 | Single custom header (`Key`); 4 read-only IP reputation actions; no extra credential fields. |
-| 3 | Abstract | `abstract` | `query_parameter` | query api_key=<apiKey> | 1 | Single query parameter (`api_key`); 1 action gives the smallest end-to-end query-auth slice. |
-| 4 | ChartMogul | `chartmogul` | `basic_auth` | Authorization: Basic base64(<apiKey>:) | 5 | HTTP Basic with the API key as username and an empty password (`api_key_basic` suffix `:`); 5 read-only JSON actions. |
-| 5 | API2PDF | `api2pdf` | `authorization_header` | Authorization: <apiKey> | 1 | Raw API key in the `Authorization` header (no scheme); 1 action returning JSON with a temporary `pdfUrl` (no binary transit). |
+| 1 | AccuWeather | `accuweather` | `authorization_bearer` | Authorization: Bearer <apiKey> | 5 | Bearer Authorization proxy; read-only forecast actions; no extra credential fields, triggers, or special requirements. (5 actions) |
+| 2 | AbuseIPDB | `abuseipdb` | `custom_header` | header Key: <apiKey> | 4 | Single custom header (`Key`); read-only IP reputation actions; no extra credential fields. (4 actions) |
+| 3 | Abstract | `abstract` | `query_parameter` | query api_key=<apiKey> | 1 | Single query parameter (`api_key`); gives the smallest end-to-end query-auth slice. (1 actions) |
+| 4 | ChartMogul | `chartmogul` | `basic_auth` | Authorization: Basic base64(<apiKey>:) | 5 | HTTP Basic with the API key as username and an empty password (`api_key_basic` suffix `:`); read-only JSON actions. (5 actions) |
+| 5 | API2PDF | `api2pdf` | `authorization_header` | Authorization: <apiKey> | 1 | Raw API key in the `Authorization` header (no scheme); returns JSON with a temporary `pdfUrl` (no binary transit). (1 actions) |
 
 All five pilots are proxy-injected, declare no extra credential fields, have no triggers, and have no special needs. They cover Bearer Authorization, a custom header, a query parameter, HTTP Basic, and a raw Authorization header.
 
@@ -87,12 +87,12 @@ All five pilots are proxy-injected, declare no extra credential fields, have no 
 | `extra_credential_fields` | 333 | Catalog auth declares extra credential fields beyond the api_key. | `7_shifts`, `ablefy`, `activecampaign`, `acuity_scheduling`, `addressfinder`, `adobe_commerce`, `adyen`, `adyntel`, `aerisweather`, `affinda`, `agiled`, `agility`, `agora`, `aircall`, `airmeet`, `algolia`, `ambient_weather`, `amilia`, `amplitude`, `anydb`, `appcircle`, `appcues`, `appveyor`, `auth0_management`, `autoblogger`, `autotask`, `ayrshare`, `baidu_maps`, `bainiu`, `bannerbear`, `bark`, `benchmark_email`, `bettercontact`, `big_commerce`, `bigml`, `blaze_meter_functional`, `blaze_meter_performance`, `blaze_meter_service_virtualization`, `bluesky`, `boldsign`, `booqable`, `botpress`, `braze`, `breeze`, `browserbase`, `browserstack`, `btcpay_server`, `buildium`, `businessmap`, `celigo`, `central_station_crm`, `certn`, `chargebee`, `chargify`, `chaserhq`, `chat_api_for_whatsapp`, `chatra`, `check`, `checkly`, `checkout_com`, `cin7_core`, `clari_copilot`, `classmarker`, `clearout`, `clickhelp`, `clicksend`, `clinicalkey`, `cloudinary`, `codegen`, `coingecko`, `configcat`, `confluent`, `contentful_graphql`, `contentstack_content_delivery`, `contentstack_content_management`, `coolify`, `countly`, `coupontools`, `craftmypdf`, `cratedb_cloud`, `credit_repair_cloud`, `crisp`, `cronlytic`, `databricks`, `datalust`, `demio`, `dingtalk_bot`, `discourse`, `docmosis`, `docugenerate`, `docuseal`, `dokploy`, `doppler_marketing_automation`, `drata`, `dynatrace`, `easy8`, `edgeone_makers`, `elevio`, `elorus`, `embase`, `encodian`, `erpnext`, `espocrm`, `evervault`, `fast_note_sync`, `favro`, `feishu_custom_bot`, `fellow`, `files_com`, `finerworks`, `firecrawl`, `flowiseai`, `forem`, `formaloo`, `formsite`, `formspree`, `freshdesk`, `freshsales`, `freshservice`, `freshstatus`, `freshteam`, `gainsight_nxt`, `gangtise`, `getnote`, `getresponse`, `ghost`, `gitea`, `gleap`, `gorgias`, `gosquared`, `gotify`, `grafana`, `grafana_cloud`, `gumloop`, `gupshup`, `guru`, `habitica`, `helpdesk`, `higgsfield_ai`, `high_level`, `home_assistant`, `homebox`, `honeybadger`, `honeycomb`, `hrmos_kintai`, `htmlcsstoimage`, `influxdb_cloud`, `instabot`, `invoice_ninja`, `it_glue`, `jamie`, `jiminny`, `jumpcloud`, `jumpseller`, `junglescout`, `juniper_mist`, `justcall`, `kaggle`, `kaleido`, `kandji`, `karakeep`, `keen_io`, `keeper_scim`, `kenjo`, `keygen`, `keyzy`, `kintone`, `knack`, `knowbe4`, `kobotoolbox`, `komari`, `kommo`, `kontent_ai`, `kraken_io`, `label_studio`, `langsmith`, `lattice`, `leexi`, `lessonspace`, `lightspeed_vt`, `listmonk`, `litellm`, `liveagent`, `livespace`, `luno`, `mailcoach`, `mailgun`, `mailjet`, `mailtrap`, `mailwizz`, `make`, `maple_billing`, `markettime`, `mattermost`, `membervault`, `memos`, `metabase`, `metatextai`, `microsoft_text_translate`, `mingdao`, `minimax`, `mintlify`, `mixpanel`, `moco`, `mongo_db_atlas_administration`, `more_trees`, `moxie`, `mux`, `mx`, `n8n`, `namely`, `neetocal`, `neetodesk`, `nethunt`, `neutrino`, `nocodb`, `nocrm_io`, `northbeam`, `novu`, `nyne_ai`, `octopus_deploy`, `oksign`, `one_password`, `one_password_events`, `onesignal_rest_api`, `onlyoffice_docspace`, `oomnitza`, `oomol_console`, `opsgenie`, `ortto`, `outline`, `paperless_ngx`, `partnerstack`, `payrexx`, `pendo`, `personal_ai`, `phonely`, `pi_hole`, `pinpoint`, `plane`, `planetscale`, `plasmic`, `plausible_analytics`, `pointagram`, `precoro`, `predictleads`, `pretix`, `printavo`, `productive`, `prtg_classic`, `pushover`, `pushsafer`, `quentn`, `quickbase`, `quriiri`, `railway`, `rakuraku_seisan`, `razorpay`, `recallai`, `recruitee`, `referralrock`, `repairshopr`, `ringba`, `ringover`, `sage_hr`, `salesmate`, `sanity`, `saucelabs`, `scopus`, `seatable`, `sendbird`, `sendblue`, `sendgrid`, `sendmator`, `sendspark`, `seqera`, `sheetdb`, `shopify_partner`, `shopify_storefront`, `signpath`, `simla`, `simple_analytics`, `simplybook_me`, `smarthr`, `smartsuite`, `snipe_it`, `solarwinds_service_desk`, `sonarcloud`, `speechmatics`, `speedtest_tracker`, `splunk_http_event_collector`, `stack_overflow_for_teams`, `stannp`, `storyblok`, `super_saas`, `supportbee`, `surveymethods`, `svix`, `talentlms`, `tanium`, `tapd`, `teamtailor`, `textmagic`, `thehive`, `thehive5`, `tick`, `tinybird`, `tomba`, `trilium`, `truvera`, `turbot_pipes`, `tuskr`, `u301`, `unipile`, `uploadcare`, `venafitlsprotectcloud`, `vercel`, `vitally`, `voiceflow`, `vtex`, `waboxapp`, `wachete`, `waiverfile`, `wandb`, `wbiztool`, `weaviate`, `whatsapp`, `workable`, `wp_maps`, `wufoo`, `z_api`, `zammad`, `zenventory` |
 | `private_network_egress` | 49 | Runtime enables `allowPrivateNetwork` (self-hosted or private-network targets). | `bark`, `benchmark_email`, `btcpay_server`, `coolify`, `countly`, `datalust`, `discourse`, `dokploy`, `easy8`, `erpnext`, `fast_note_sync`, `firecrawl`, `flowiseai`, `gitea`, `gotify`, `grafana`, `home_assistant`, `homebox`, `invoice_ninja`, `karakeep`, `kobotoolbox`, `komari`, `listmonk`, `litellm`, `mailcoach`, `mailwizz`, `memos`, `n8n`, `octopus_deploy`, `one_password`, `onlyoffice_docspace`, `outline`, `paperless_ngx`, `pi_hole`, `plane`, `pretix`, `seatable`, `seqera`, `snipe_it`, `speedtest_tracker`, `splunk_http_event_collector`, `svix`, `tanium`, `thehive`, `thehive5`, `trilium`, `wandb`, `weaviate`, `zammad` |
 | `multipart_form_data` | 47 | Runtime sends multipart/form-data (`FormData`). | `affinda`, `algo_docs`, `bainiu`, `cloudinary`, `coderpad`, `convertapi`, `customgpt`, `docparser`, `docsumo`, `dokploy`, `eagle_doc`, `emaillistverify`, `fast_note_sync`, `gladia`, `groqcloud`, `homebox`, `imgbb`, `karakeep`, `klangio`, `kraken_io`, `mailgun`, `mailwizz`, `mistral_ai`, `ocrspace`, `openai`, `orbit`, `pandadoc`, `paperless_ngx`, `pi_hole`, `platerecognizer`, `predis_ai`, `pushover`, `qianfan`, `rakuraku_seisan`, `remove_bg`, `sansan`, `saperly`, `signpath`, `speechmatics`, `stabilityai`, `topaz`, `torii_image_translator`, `vapi`, `viggle`, `virustotal`, `whatsapp`, `zhihu` |
-| `multi_step_auth` | 14 | Authentication performs a login/token exchange before the provider API call. | `airmeet`, `bluesky`, `diffy`, `docker_hub`, `formaloo`, `gangtise`, `hrmos_kintai`, `kenjo`, `pi_hole`, `seatable`, `simplybook_me`, `speak_ai`, `tendata`, `wachete` |
+| `multi_step_auth` | 15 | Authentication performs a login/token exchange before the provider API call. | `airmeet`, `appcircle`, `bluesky`, `diffy`, `docker_hub`, `formaloo`, `gangtise`, `hrmos_kintai`, `kenjo`, `pi_hole`, `seatable`, `simplybook_me`, `speak_ai`, `tendata`, `wachete` |
 | `transit_file_input` | 13 | Action input uses the local transit-file upload API (`s.transitFile`). | `gladia`, `homebox`, `karakeep`, `mistral_ai`, `ocrspace`, `pandadoc`, `paperless_ngx`, `pi_hole`, `pixellab`, `platerecognizer`, `pushover`, `qianfan`, `whatsapp` |
 | `binary_bytes_handling` | 12 | Runtime calls `.arrayBuffer()` to handle non-JSON or binary bytes. | `discordbot`, `docmosis`, `emaillistverify`, `gladia`, `mistral_ai`, `openai`, `pixellab`, `pushover`, `sansan`, `scrape_do`, `ticketmaster`, `vapi` |
+| `path_embedded_credential` | 12 | The API key is embedded in a URL path segment. | `addresszen`, `algolia`, `feishu_custom_bot`, `flowiseai`, `honeybadger`, `ipqualityscore`, `prerender`, `shortpixel`, `surveymethods`, `telegram`, `virustotal`, `workiz` |
 | `request_signing` | 9 | Authentication includes request signing, HMAC, MD5/SHA or HTTP Digest. | `baidu_maps`, `bainiu`, `classmarker`, `dingtalk_bot`, `feishu_custom_bot`, `framejet`, `livespace`, `mongo_db_atlas_administration`, `uploadcare` |
 | `catalog_triggers` | 8 | Catalog includes triggers; trigger portability needs a separate decision. | `fireflies`, `pandadoc`, `pipedrive`, `resend`, `stripe`, `tally`, `telegram`, `vercel` |
-| `path_embedded_credential` | 5 | The API key is embedded in a URL path segment. | `feishu_custom_bot`, `ipqualityscore`, `prerender`, `telegram`, `workiz` |
 | `local_file_staging` | 2 | Runtime reads or writes local temp files (`node:fs`) while uploading/downloading. | `vercel`, `zhihu` |
 
 ## Header and query parameter names
@@ -101,7 +101,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 
 | Header | Providers |
 |---|---:|
-| `authorization` | 760 |
+| `authorization` | 763 |
 | `x-api-key` | 218 |
 | `apikey` | 28 |
 | `api-key` | 24 |
@@ -119,7 +119,6 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `auth-key` | 2 |
 | `x-authorization` | 2 |
 | `x-client-id` | 2 |
-| `x-connector-api-key` | 2 |
 | `x-els-apikey` | 2 |
 | `x-goog-api-key` | 2 |
 | `xi-api-key` | 2 |
@@ -229,8 +228,6 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `x-gotify-key` | 1 |
 | `x-honeycomb-team` | 1 |
 | `x-instabot-api-key` | 1 |
-| `x-justcall-api-key` | 1 |
-| `x-justcall-api-secret` | 1 |
 | `x-key` | 1 |
 | `x-kit-api-key` | 1 |
 | `x-knack-rest-api-key` | 1 |
@@ -327,7 +324,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 ## Method and caveats
 
 - **Reproduce:** `node scripts/api-key-inventory.mjs` copies `_reference/{src,scripts,package.json}` to a temp directory (the `_reference` link is never written), symlinks the installed `node_modules` (needs `oxfmt`), runs `node scripts/generate-catalog.ts`, then parses generated `catalog/apps/*.json`.
-- **Worktree and action counts:** exact counts come from the generated catalog JSON, not from parsing TypeScript. A naive `actions.ts` regex (`defineProviderAction(`) matches **10015** actions — the same number as the issue's rough estimate — while the generated catalog has **14997** actions (**4982** more). **142** providers define actions differently from a direct `actions.ts` count (sibling `actions-*.ts`/helper modules, `transitFile` schemas, loop-built action lists); counting every provider `.ts` file raises the naive total only to **10881**. Use the generated catalog count for planning and flag the discrepancy at G1.
+- **Worktree and action counts:** exact counts come from the generated catalog JSON, not from parsing TypeScript. A naive `actions.ts` regex (`defineProviderAction(`) matches **10015** actions — the same number as the issue's rough estimate while the generated catalog has **14997** actions (**4982** more). **142** providers define actions differently from a direct `actions.ts` count (sibling `actions-*.ts`/helper modules, `transitFile` schemas, loop-built action lists); counting every provider `.ts` file raises the naive total only to **10881**. Use the generated catalog count for planning and flag the discrepancy at G1.
 - **Issue estimate:** issue #69 rough estimate was ~10,015 actions. The measured catalog count is **14997** actions; use the measured number for planning and flag the discrepancy at G1.
 - **Auth declaration:** `definition.ts` declares `authTypes` and api_key fields (`label`, `placeholder`, `description`, `extraFields`) but not the injection method. Injection is read from `defineProviderProxy({ auth })` or from inline executor/runtime code.
 - **Blocked definition:** blocked means a host-local file dependency with no test strategy yet: `s.transitFile` action inputs (`file transit`) or runtime `node:fs` temp-file staging (`local file staging`). Multipart, `.arrayBuffer()` bytes, signing, token exchange, path embedding, private-network egress, extra credential fields, and catalog triggers are recorded as special needs instead of being hidden.
@@ -367,7 +364,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `acuity_scheduling` | Acuity Scheduling | 12 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | userId! | extra_credential_fields | 3 |  |
 | `adafruit_io` | Adafruit IO | 5 | 0 | `custom_header` | header X-AIO-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `addressfinder` | Addressfinder | 6 | 0 | `query_parameter` | query key=<apiKey> | proxy (api_key_query) | apiSecret! | extra_credential_fields | 3 |  |
-| `addresszen` | AddressZen | 3 | 0 | `query_parameter` | query api_key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
+| `addresszen` | AddressZen | 3 | 0 | `query_parameter` | query api_key=<apiKey> | proxy (api_key_query) | — | path_embedded_credential | 3 |  |
 | `adobe_commerce` | Adobe Commerce | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl!, storeCode? | extra_credential_fields | 3 |  |
 | `adyen` | Adyen | 6 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | environment? | extra_credential_fields | 3 |  |
 | `adyntel` | Adyntel | 6 | 0 | `request_body` | JSON body field api_key=<apiKey> (plus required email field) | inline | email! | extra_credential_fields | 3 |  |
@@ -382,7 +379,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `agenty` | Agenty | 31 | 0 | `custom_header` | header x-agenty-apikey: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `agiled` | Agiled | 15 | 0 | `query_parameter` | query api_token=<apiKey> | proxy (api_key_query) | brand! | extra_credential_fields | 3 |  |
 | `agility` | Agility CMS | 6 | 0 | `custom_header` | header APIKey: <apiKey> | proxy (api_key_header) | guid? | extra_credential_fields | 3 |  |
-| `agora` | Agora | 7 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | customerId! | extra_credential_fields | 3 |  |
+| `agora` | Agora | 7 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | customerId! | extra_credential_fields | 3 |  |
 | `ahrefs` | Ahrefs | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `aifinmarket` | Wind AIFin Market | 15 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `aimfox` | Aimfox | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -396,7 +393,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `akta` | Akta | 15 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `alchemy` | Alchemy | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `algo_docs` | AlgoDocs | 6 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | multipart_form_data | 3 |  |
-| `algolia` | Algolia | 9 | 0 | `custom_header` | x-algolia-api-key: <apiKey>; x-algolia-application-id: <applicationId> | inline | applicationId! | extra_credential_fields | 3 |  |
+| `algolia` | Algolia | 9 | 0 | `custom_header` | x-algolia-api-key: <apiKey>; x-algolia-application-id: <applicationId> | inline | applicationId! | path_embedded_credential, extra_credential_fields | 3 |  |
 | `alpha_vantage` | Alpha Vantage | 44 | 0 | `query_parameter` | query apikey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `alt_text_ai` | AltText.ai | 7 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `alt_text_generator_ai` | Alt Text Generator AI | 1 | 0 | `request_body` | JSON body field wpkey=<apiKey> | proxy (api_key_json_body) | — | — | 2 |  |
@@ -406,10 +403,10 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `amazing_marvin` | Amazing Marvin | 9 | 0 | `custom_header` | header X-API-Token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `ambee` | Ambee | 5 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `ambient_weather` | Ambient Weather | 3 | 0 | `query_parameter` | query apiKey=<apiKey> | proxy (api_key_query) | applicationKey! | extra_credential_fields | 3 |  |
-| `ambivo` | Ambivo | 10 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | inline | — | — | 3 |  |
+| `ambivo` | Ambivo | 10 | 0 | `authorization_bearer` | Authorization: <value from customizeRequest> (customizeRequest) | inline | — | — | 3 |  |
 | `amilia` | Amilia | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | organization! | extra_credential_fields | 3 |  |
 | `amplemarket` | Amplemarket | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `amplitude` | Amplitude | 4 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | apiKeyId!, dataResidency? | extra_credential_fields | 3 |  |
+| `amplitude` | Amplitude | 4 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | apiKeyId!, dataResidency? | extra_credential_fields | 3 |  |
 | `anchor_browser` | Anchor Browser | 3 | 0 | `custom_header` | header anchor-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `anrok` | Anrok | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `anthropic` | Anthropic | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -430,13 +427,13 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `apipie_ai` | APIpie AI | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `apiverve` | APIVerve | 9 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `apollo` | Apollo | 5 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `appcircle` | Appcircle | 4 | 0 | `custom_header` | header x-connector-api-key: <apiKey> | proxy (api_key_header) | apiKeyName!, organizationId? | extra_credential_fields | 3 |  |
-| `appcues` | Appcues | 6 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | apiSecret!, accountId!, region? | extra_credential_fields | 3 |  |
+| `appcircle` | Appcircle | 4 | 0 | `authorization_bearer` | Authorization: Bearer <accessToken> (customizeRequest) | proxy (api_key_header) | apiKeyName!, organizationId? | multi_step_auth, extra_credential_fields | 3 |  |
+| `appcues` | Appcues | 6 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | apiSecret!, accountId!, region? | extra_credential_fields | 3 |  |
 | `appdrag` | AppDrag | 1 | 0 | `query_parameter` | query APIKey=<apiKey> | inline | — | — | 3 |  |
 | `appgrowing_mcp` | AppGrowing Global MCP | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `appstle_subscriptions` | Appstle Subscriptions | 4 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `appveyor` | AppVeyor | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | accountName? | extra_credential_fields | 3 |  |
-| `arcgis_online` | ArcGIS Online | 3 | 0 | `custom_header` | X-Esri-Authorization: Bearer <apiKey> | inline | — | — | 3 |  |
+| `arcgis_online` | ArcGIS Online | 3 | 0 | `custom_header` | header X-Esri-Authorization: Bearer <apiKey> (customizeRequest) | inline | — | — | 3 |  |
 | `arcmira` | Arcmira | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | inline | — | — | 3 |  |
 | `aroflo` | AroFlo | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `artificial_analysis` | Artificial Analysis | 8 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -519,7 +516,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `browser_use` | Browser Use | 6 | 0 | `custom_header` | header X-Browser-Use-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `browserbase` | Browserbase | 11 | 0 | `custom_header` | header x-bb-api-key: <apiKey> | proxy (api_key_header) | projectId! | extra_credential_fields | 3 |  |
 | `browserless` | Browserless | 3 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `browserstack` | BrowserStack | 4 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | username! | extra_credential_fields | 3 |  |
+| `browserstack` | BrowserStack | 4 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | username! | extra_credential_fields | 3 |  |
 | `btcpay_server` | BTCPay Server | 7 | 0 | `authorization_header` | Authorization: token <apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `bug_herd` | BugHerd | 14 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:x) | proxy (api_key_basic) | — | — | 2 |  |
 | `bugbug` | BugBug | 8 | 0 | `authorization_header` | Authorization: Token <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -583,9 +580,9 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `clay` | Clay | 12 | 0 | `custom_header` | header clay-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `clearout` | Clearout | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl? | extra_credential_fields | 3 |  |
 | `clerk` | Clerk | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `clickhelp` | ClickHelp | 7 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | login!, portalUrl! | extra_credential_fields | 3 |  |
+| `clickhelp` | ClickHelp | 7 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | login!, portalUrl! | extra_credential_fields | 3 |  |
 | `clickmeeting` | ClickMeeting | 19 | 0 | `custom_header` | header X-Api-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `clicksend` | ClickSend | 13 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | username! | extra_credential_fields | 3 |  |
+| `clicksend` | ClickSend | 13 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | username! | extra_credential_fields | 3 |  |
 | `clinicalkey` | ClinicalKey | 4 | 0 | `query_parameter` | query api_key=<apiKey> | proxy (api_key_query) | requestorId!, customerId! | extra_credential_fields | 3 |  |
 | `clockify` | Clockify | 12 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `cloro` | Cloro | 17 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -614,8 +611,8 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `companyenrich` | CompanyEnrich | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `concord` | Concord | 5 | 0 | `custom_header` | header X-API-KEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `conductor` | Conductor | 7 | 0 | `authorization_header` | Authorization: token <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `configcat` | ConfigCat | 7 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | password! | extra_credential_fields | 3 |  |
-| `confluent` | Confluent | 9 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | apiKeyId! | extra_credential_fields | 3 |  |
+| `configcat` | ConfigCat | 7 | 0 | `basic_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | password! | extra_credential_fields | 3 |  |
+| `confluent` | Confluent | 9 | 0 | `basic_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | apiKeyId! | extra_credential_fields | 3 |  |
 | `consensus` | Consensus | 1 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `contactout` | ContactOut | 15 | 0 | `custom_header` | header token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `contentful` | Contentful | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -633,7 +630,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `coupontools` | Coupontools | 3 | 0 | `custom_header` | headers: x-client-id: <apiKey>; x-client-secret: <clientSecret> | proxy (credential_headers) | clientSecret! | extra_credential_fields | 3 |  |
 | `courier` | Courier | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `craftmypdf` | CraftMyPDF | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | apiBaseUrl? | extra_credential_fields | 3 |  |
-| `cratedb_cloud` | CrateDB Cloud | 9 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | key! | extra_credential_fields | 3 |  |
+| `cratedb_cloud` | CrateDB Cloud | 9 | 0 | `basic_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | key! | extra_credential_fields | 3 |  |
 | `credit_repair_cloud` | Credit Repair Cloud | 8 | 0 | `query_parameter` | query apiauthkey=<apiKey> | proxy (api_key_query) | secretKey! | extra_credential_fields | 3 |  |
 | `crisp` | Crisp | 5 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | tokenIdentifier!, websiteId!, tokenTier? | extra_credential_fields | 3 |  |
 | `cronfree` | Cronfree | 2 | 0 | `request_body` | JSON body field license_key=<apiKey> | proxy (api_key_json_body) | — | — | 2 |  |
@@ -666,7 +663,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `datagma` | Datagma | 5 | 0 | `query_parameter` | query apiId=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `datalust` | Datalust Seq | 15 | 0 | `custom_header` | header X-Seq-ApiKey: <apiKey> | proxy (api_key_header) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `datascope` | DataScope | 9 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `daytona` | Daytona | 6 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
+| `daytona` | Daytona | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> (customizeRequest) | proxy (api_key_header) | — | — | 2 |  |
 | `dealmachine` | DealMachine | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> (api_key credential accepted as Bearer token) | proxy (bearer) | — | — | 2 |  |
 | `dealroom` | Dealroom | 3 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | — | — | 2 |  |
 | `deck_co` | Deck.co | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -686,7 +683,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `dialmycalls` | DialMyCalls | 12 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | — | — | 2 |  |
 | `dialpad_wfm` | Dialpad WFM | 3 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `diffbot` | Diffbot | 1 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `diffy` | Diffy | 6 | 0 | `custom_auth` | token exchange -> Authorization: Bearer <token> | inline | — | multi_step_auth | 3 |  |
+| `diffy` | Diffy | 6 | 0 | `authorization_bearer` | Authorization: Bearer <token> (customizeRequest) | inline | — | multi_step_auth | 3 |  |
 | `digistore24` | Digistore24 | 7 | 0 | `custom_header` | header X-DS-API-KEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `digital_ocean` | DigitalOcean | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `dingtalk_bot` | DingTalk Bot | 5 | 0 | `custom_auth` | webhook query access_token=<apiKey>; optional timestamp + sign=HMAC-SHA256(signingSecret) | inline | signingSecret? | request_signing, extra_credential_fields | 3 |  |
@@ -738,7 +735,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `emailable` | Emailable | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `emaillistverify` | EmailListVerify | 8 | 0 | `query_parameter` | query secret=<apiKey> | proxy (api_key_query) | — | multipart_form_data, binary_bytes_handling | 3 |  |
 | `emailoctopus` | EmailOctopus | 9 | 0 | `request_body` | query api_key=<apiKey> on GET; JSON body api_key=<apiKey> on configured methods | proxy (api_key_query_or_json_body) | — | — | 2 |  |
-| `embase` | Embase | 2 | 0 | `custom_header` | headers: x-els-apikey: <apiKey>; x-els-insttoken: <institutionToken> (optional) | proxy (credential_headers) | institutionToken? | extra_credential_fields | 3 |  |
+| `embase` | Embase | 2 | 0 | `custom_header` | header x-els-insttoken: institutionToken (customizeRequest) | proxy (credential_headers) | institutionToken? | extra_credential_fields | 3 |  |
 | `emelia` | Emelia | 6 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `encharge` | Encharge | 1 | 0 | `custom_header` | header X-Encharge-Token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `encodian` | Encodian | 5 | 0 | `custom_header` | header x-apikey: <apiKey> | proxy (api_key_header) | apiBaseUrl? | extra_credential_fields | 3 |  |
@@ -747,8 +744,8 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `enormail` | Enormail | 8 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | — | — | 2 |  |
 | `envoy` | Envoy | 8 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `eodhd_apis` | EODHD APIs | 8 | 0 | `query_parameter` | query api_token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `eraser` | Eraser | 12 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `erpnext` | ERPNext | 9 | 0 | `authorization_header` | Authorization: token <apiKey>:<apiSecret> (required baseUrl, apiSecret) | inline | baseUrl!, apiSecret! | private_network_egress, extra_credential_fields | 3 |  |
+| `eraser` | Eraser | 12 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> (customizeRequest) | proxy (api_key_header) | — | — | 2 |  |
+| `erpnext` | ERPNext | 9 | 0 | `authorization_header` | Authorization: token <apiKey>:<apiSecret> (customizeRequest) | inline | baseUrl!, apiSecret! | private_network_egress, extra_credential_fields | 3 |  |
 | `esignatures_io` | eSignatures.com | 8 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | — | — | 2 |  |
 | `espocrm` | EspoCRM | 7 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | baseUrl! | extra_credential_fields | 3 |  |
 | `evenium` | Evenium | 6 | 0 | `custom_header` | header X-Evenium-Token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -756,7 +753,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `eventzilla` | Eventzilla | 9 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `everhour` | Everhour | 12 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `eversign` | Xodo Sign | 9 | 0 | `query_parameter` | query access_key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `evervault` | Evervault | 3 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | appId! | extra_credential_fields | 3 |  |
+| `evervault` | Evervault | 3 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | appId! | extra_credential_fields | 3 |  |
 | `exa` | Exa | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `exhibitday` | ExhibitDay | 10 | 0 | `custom_header` | header api_key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `explorium` | Explorium | 4 | 0 | `custom_header` | header api_key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -768,7 +765,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `fast_note_sync` | Fast Note Sync | 14 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | multipart_form_data, private_network_egress, extra_credential_fields | 3 |  |
 | `fastmoss_mcp` | FastMoss MCP | 57 | 0 | `query_parameter` | query api_key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `fathom` | Fathom Analytics | 15 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `favro` | Favro | 9 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | email!, organizationId! | extra_credential_fields | 3 |  |
+| `favro` | Favro | 9 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | email!, organizationId! | extra_credential_fields | 3 |  |
 | `feathery` | Feathery | 13 | 0 | `authorization_header` | Authorization: Token <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `featurebase` | Featurebase | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `feedier` | Feedier | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> (api_key credential accepted as Bearer token) | proxy (bearer) | — | — | 2 |  |
@@ -786,7 +783,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `financial_modeling_prep` | Financial Modeling Prep | 37 | 0 | `query_parameter` | query apikey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `finchina` | FinChina | 6 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `findymail` | Findymail | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `finerworks` | FinerWorks | 4 | 0 | `custom_header` | web_api_key: <apiKey>; app_key: <appKey> | inline | appKey! | extra_credential_fields | 3 |  |
+| `finerworks` | FinerWorks | 4 | 0 | `custom_header` | header web_api_key: <apiKey> (customizeRequest) | inline | appKey! | extra_credential_fields | 3 |  |
 | `finlight` | Finlight | 3 | 0 | `custom_header` | header X-API-KEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `fireberry` | Fireberry | 11 | 0 | `custom_header` | header tokenid: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `firecrawl` | Firecrawl | 30 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl? | private_network_egress, extra_credential_fields | 3 |  |
@@ -797,7 +794,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `flagsmith` | Flagsmith | 4 | 0 | `custom_header` | header X-Environment-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `float` | Float | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `flotiq` | Flotiq | 6 | 0 | `custom_header` | header X-AUTH-TOKEN: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `flowiseai` | FlowiseAI | 2 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
+| `flowiseai` | FlowiseAI | 2 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | path_embedded_credential, private_network_egress, extra_credential_fields | 3 |  |
 | `fluxguard` | Fluxguard | 12 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `fly` | Fly.io | 9 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `folk` | folk | 15 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -818,7 +815,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `freshdesk` | Freshdesk | 4 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:X) | proxy (api_key_basic) | domain! | extra_credential_fields | 3 |  |
 | `freshsales` | Freshsales | 6 | 0 | `authorization_header` | Authorization: Token token=<apiKey> | proxy (api_key_authorization) | bundleAlias! | extra_credential_fields | 3 |  |
 | `freshservice` | Freshservice | 6 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:X) | proxy (api_key_basic) | domain!, workspaceId? | extra_credential_fields | 3 |  |
-| `freshstatus` | Freshstatus | 10 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | subdomain! | extra_credential_fields | 3 |  |
+| `freshstatus` | Freshstatus | 10 | 0 | `authorization_header` | Authorization: <value from customizeRequest> (customizeRequest) | proxy (api_key_header) | subdomain! | extra_credential_fields | 3 |  |
 | `freshteam` | Freshteam | 9 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | domain! | extra_credential_fields | 3 |  |
 | `front` | Front | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `ftshare` | FTShare | 6 | 0 | `custom_header` | header FTSHARE_API_KEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -830,7 +827,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `g2` | G2 | 59 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `gainsight_nxt` | Gainsight NXT | 4 | 0 | `custom_header` | header Accesskey: <apiKey> | proxy (api_key_header) | baseUrl! | extra_credential_fields | 3 |  |
 | `gamma` | Gamma | 8 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `gangtise` | Gangtise | 15 | 0 | `custom_auth` | login session exchange -> Authorization header session token | inline | secretKey! | multi_step_auth, extra_credential_fields | 3 |  |
+| `gangtise` | Gangtise | 15 | 0 | `authorization_header` | Authorization: session.authorization (customizeRequest) | inline | secretKey! | multi_step_auth, extra_credential_fields | 3 |  |
 | `geckoboard` | Geckoboard | 4 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | — | — | 2 |  |
 | `gem` | Gem | 9 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `gemini` | Gemini | 8 | 0 | `custom_header` | header x-goog-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -895,7 +892,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `heartbeat` | Heartbeat | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `helcim` | Helcim | 4 | 0 | `custom_header` | header api-token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `helloleads` | HelloLeads | 2 | 0 | `query_parameter` | query key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `helpdesk` | HelpDesk | 8 | 0 | `custom_header` | header x-connector-api-key: <apiKey> | proxy (api_key_header) | accountId! | extra_credential_fields | 3 |  |
+| `helpdesk` | HelpDesk | 8 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | proxy (api_key_header) | accountId! | extra_credential_fields | 3 |  |
 | `helpscout_docs` | Help Scout Docs | 6 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:X) | proxy (api_key_basic) | — | — | 2 |  |
 | `here` | HERE | 6 | 0 | `query_parameter` | query apiKey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `hex` | Hex | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -909,14 +906,14 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `holded` | Holded | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `home_assistant` | Home Assistant | 28 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `homebox` | HomeBox | 18 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | transit_file_input, multipart_form_data, private_network_egress, extra_credential_fields | 4 | file transit: action input uses transitFile (host-local file upload); needs a file-path testing strategy |
-| `honeybadger` | Honeybadger | 5 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | apiBaseUrl? | extra_credential_fields | 3 |  |
+| `honeybadger` | Honeybadger | 5 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | apiBaseUrl? | path_embedded_credential, extra_credential_fields | 3 |  |
 | `honeycomb` | Honeycomb | 7 | 0 | `custom_header` | header X-Honeycomb-Team: <apiKey> | proxy (api_key_header) | apiBaseUrl? | extra_credential_fields | 3 |  |
 | `honeyhive` | HoneyHive | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `hookdeck` | Hookdeck | 15 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `hoop` | Hoop | 3 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `hotspotsystem` | HotspotSystem | 7 | 0 | `custom_header` | header sn-apikey: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `hr_partner` | HR Partner | 10 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `hrmos_kintai` | HRMOS Kintai | 43 | 0 | `custom_auth` | POST authenticate exchange -> Authorization: Token <token> (required companyUrl) | inline | companyUrl! | multi_step_auth, extra_credential_fields | 3 |  |
+| `hrmos_kintai` | HRMOS Kintai | 43 | 0 | `custom_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | companyUrl! | multi_step_auth, extra_credential_fields | 3 |  |
 | `html_to_image` | HTML to Image | 2 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `htmlcsstoimage` | HTML/CSS to Image | 5 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | userId! | extra_credential_fields | 3 |  |
 | `httpsms` | httpSMS | 9 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -972,13 +969,13 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `jotform` | Jotform | 7 | 0 | `custom_header` | header APIKEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `jsonbin` | JSONBin.io | 4 | 0 | `custom_header` | header X-Master-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `jumpcloud` | JumpCloud | 4 | 0 | `custom_header` | x-api-key: <apiKey>; optional x-org-id: <orgId> | inline | region?, orgId? | extra_credential_fields | 3 |  |
-| `jumpseller` | Jumpseller | 19 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | login! | extra_credential_fields | 3 |  |
+| `jumpseller` | Jumpseller | 19 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | login! | extra_credential_fields | 3 |  |
 | `junglescout` | Jungle Scout | 6 | 0 | `authorization_header` | Authorization: <keyName>:<apiKey> (raw pair, no scheme; required keyName) | inline | keyName! | extra_credential_fields | 3 |  |
 | `juniper_mist` | Juniper Mist | 3 | 0 | `authorization_header` | Authorization: Token <apiKey> | proxy (api_key_authorization) | apiBaseUrl? | extra_credential_fields | 3 |  |
-| `justcall` | JustCall | 8 | 0 | `custom_header` | headers: x-justcall-api-key: <apiKey>; x-justcall-api-secret: <apiSecret> | proxy (credential_headers) | apiSecret! | extra_credential_fields | 3 |  |
+| `justcall` | JustCall | 8 | 0 | `custom_header` | Authorization: <value from customizeRequest> (customizeRequest) | proxy (credential_headers) | apiSecret! | extra_credential_fields | 3 |  |
 | `justoneapi` | Just One API | 262 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `kadoa` | Kadoa | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `kaggle` | Kaggle | 4 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | username! | extra_credential_fields | 3 |  |
+| `kaggle` | Kaggle | 4 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | username! | extra_credential_fields | 3 |  |
 | `kagi` | Kagi Universal Summarizer | 1 | 0 | `authorization_header` | Authorization: Bot <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `kaleido` | Kaleido | 12 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl? | extra_credential_fields | 3 |  |
 | `kandji` | Iru (Kandji) | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | apiUrl! | extra_credential_fields | 3 |  |
@@ -1005,7 +1002,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `knack` | Knack | 5 | 0 | `custom_header` | header x-knack-rest-api-key: <apiKey> | proxy (api_key_header) | appId! | extra_credential_fields | 3 |  |
 | `knock` | Knock | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `knowbe4` | KnowBe4 | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | region? | extra_credential_fields | 3 |  |
-| `kobotoolbox` | KoboToolbox | 11 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
+| `kobotoolbox` | KoboToolbox | 11 | 0 | `authorization_header` | Authorization: Token <apiKey> (customizeRequest) | proxy (api_key_header) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `kolsprite_mcp` | KOLSprite MCP | 9 | 0 | `custom_header` | header secret-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `komari` | Komari | 71 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `kommo` | Kommo | 13 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | subdomain! | extra_credential_fields | 3 |  |
@@ -1038,7 +1035,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `lexoffice` | lexoffice | 10 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `lifx` | LIFX | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `lightfield` | Lightfield | 10 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `lightspeed_vt` | LightSpeed VT | 6 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>) | proxy (api_key_basic) | apiSecret! | extra_credential_fields | 3 |  |
+| `lightspeed_vt` | LightSpeed VT | 6 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | proxy (api_key_basic) | apiSecret! | extra_credential_fields | 3 |  |
 | `line` | LINE | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `linguapop` | Linguapop | 2 | 0 | `request_body` | JSON body field apiKey=<apiKey> | inline | — | — | 3 |  |
 | `lingvanex_translation_api` | Lingvanex Translation API | 3 | 0 | `query_parameter` | query key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
@@ -1047,7 +1044,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `linkup` | Linkup | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `listennotes` | Listen Notes | 9 | 0 | `custom_header` | header x-listenapi-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `listinggood` | ListingGood | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `listmonk` | Listmonk | 28 | 0 | `authorization_header` | Authorization: token <apiUser>:<apiKey> (required apiUser extra field) | inline | baseUrl!, apiUser! | private_network_egress, extra_credential_fields | 3 |  |
+| `listmonk` | Listmonk | 28 | 0 | `authorization_header` | Authorization: <value from customizeRequest> (customizeRequest) | inline | baseUrl!, apiUser! | private_network_egress, extra_credential_fields | 3 |  |
 | `litellm` | LiteLLM | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `litescrape` | Litescrape | 290 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `liveagent` | LiveAgent | 12 | 0 | `custom_header` | header apikey: <apiKey> | proxy (api_key_header) | baseUrl! | extra_credential_fields | 3 |  |
@@ -1140,15 +1137,15 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `moonclerk` | MoonClerk | 6 | 0 | `authorization_header` | Authorization: Token token=<apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `moorcheh` | Moorcheh | 7 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `moosend` | Moosend | 4 | 0 | `query_parameter` | query apikey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `more_trees` | More Trees | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | accountCode!, publicValidationKey! | extra_credential_fields | 3 |  |
+| `more_trees` | More Trees | 4 | 0 | `custom_header` | header x-api-key: publicValidationKey (customizeRequest) | proxy (api_key_header) | accountCode!, publicValidationKey! | extra_credential_fields | 3 |  |
 | `mother_duck` | MotherDuck | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `motion` | Motion | 13 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `moxie` | Moxie | 6 | 0 | `custom_header` | header X-API-KEY: <apiKey> | proxy (api_key_header) | baseUrl! | extra_credential_fields | 3 |  |
 | `mrscraper` | MrScraper | 5 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
-| `msg91` | MSG91 | 4 | 0 | `custom_header` | authkey: <apiKey> header; some endpoints use query authkey=<apiKey> | inline | — | — | 3 |  |
+| `msg91` | MSG91 | 4 | 0 | `custom_header` | header authkey: <apiKey> (customizeRequest) | inline | — | — | 3 |  |
 | `mumble` | Mumble | 8 | 0 | `custom_header` | header Mumble-Api-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `mux` | Mux | 11 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | tokenId! | extra_credential_fields | 3 |  |
-| `mx` | MX | 5 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | clientId! | extra_credential_fields | 3 |  |
+| `mux` | Mux | 11 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | tokenId! | extra_credential_fields | 3 |  |
+| `mx` | MX | 5 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | clientId! | extra_credential_fields | 3 |  |
 | `mx_toolbox` | MxToolbox | 13 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `myotp_app` | MyOTP.App | 5 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `n8n` | n8n | 36 | 0 | `custom_header` | header x-n8n-api-key: <apiKey> | proxy (api_key_header) | instanceUrl! | private_network_egress, extra_credential_fields | 3 |  |
@@ -1266,7 +1263,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `phantombuster` | PhantomBuster | 7 | 0 | `custom_header` | header X-Phantombuster-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `phonely` | Phonely | 4 | 0 | `custom_header` | header X-Authorization: <apiKey> | proxy (api_key_header) | userId! | extra_credential_fields | 3 |  |
 | `photoroom` | Photoroom | 1 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `pi_hole` | Pi-hole | 40 | 0 | `custom_auth` | POST /api/auth session exchange -> x-ftl-sid header (required baseUrl) | inline | baseUrl!, apiPath? | transit_file_input, multipart_form_data, multi_step_auth, private_network_egress, extra_credential_fields | 4 | file transit: action input uses transitFile (host-local file upload); needs a file-path testing strategy |
+| `pi_hole` | Pi-hole | 40 | 0 | `custom_header` | header x-ftl-sid: sid (customizeRequest) | inline | baseUrl!, apiPath? | transit_file_input, multipart_form_data, multi_step_auth, private_network_egress, extra_credential_fields | 4 | file transit: action input uses transitFile (host-local file upload); needs a file-path testing strategy |
 | `picky_assist` | Picky Assist | 2 | 0 | `request_body` | JSON body field token=<apiKey> | proxy (api_key_json_body) | — | — | 2 |  |
 | `pilvio` | Pilvio | 5 | 0 | `custom_header` | header apikey: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `pinata` | Pinata | 12 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -1284,7 +1281,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `placid` | Placid | 5 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `plain` | Plain | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `plane` | Plane | 11 | 0 | `custom_header` | header X-API-Key: <apiKey> | proxy (api_key_header) | apiBaseUrl? | private_network_egress, extra_credential_fields | 3 |  |
-| `planetscale` | PlanetScale | 10 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_header) | serviceTokenId! | extra_credential_fields | 3 |  |
+| `planetscale` | PlanetScale | 10 | 0 | `authorization_header` | Authorization: <tokenId>:<apiKey> (customizeRequest) | proxy (api_key_header) | serviceTokenId! | extra_credential_fields | 3 |  |
 | `planhat` | Planhat | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> (api_key credential accepted as Bearer token) | proxy (bearer) | — | — | 2 |  |
 | `planly` | Planly | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `plasmic` | Plasmic | 2 | 0 | `custom_header` | header x-plasmic-api-cms-tokens: <apiKey> | proxy (api_key_header) | cmsId! | extra_credential_fields | 3 |  |
@@ -1372,7 +1369,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `redfox` | RedFoxHub | 163 | 0 | `custom_header` | header REDFOX_API_KEY: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `reducto` | Reducto | 3 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `referralhero` | ReferralHero | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `referralrock` | Referral Rock | 4 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | privateKey! | extra_credential_fields | 3 |  |
+| `referralrock` | Referral Rock | 4 | 0 | `basic_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | privateKey! | extra_credential_fields | 3 |  |
 | `refiner` | Refiner | 12 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `remove_bg` | remove.bg | 3 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | multipart_form_data | 3 |  |
 | `render` | Render | 10 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -1419,7 +1416,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `sansan` | Sansan | 27 | 0 | `custom_header` | header X-Sansan-Api-Key: <apiKey> | proxy (api_key_header) | — | multipart_form_data, binary_bytes_handling | 3 |  |
 | `saperly` | Saperly | 48 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | multipart_form_data | 3 |  |
 | `satismeter` | SatisMeter | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `saucelabs` | Sauce Labs | 7 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | username!, dataCenter! | extra_credential_fields | 3 |  |
+| `saucelabs` | Sauce Labs | 7 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | username!, dataCenter! | extra_credential_fields | 3 |  |
 | `scopus` | Scopus | 7 | 0 | `custom_header` | header x-els-apikey: <apiKey> | proxy (api_key_header) | institutionToken? | extra_credential_fields | 3 |  |
 | `scrape_creators` | Scrape Creators | 3 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `scrape_do` | Scrape.do | 4 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | binary_bytes_handling | 3 |  |
@@ -1450,7 +1447,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `sendfox` | SendFox | 14 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `sendgrid` | SendGrid | 4 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | baseUrl? | extra_credential_fields | 3 |  |
 | `sendlane` | Sendlane | 16 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `sendmator` | Sendmator | 5 | 0 | `custom_header` | x-api-key: <apiKey>; optional x-team-id: <teamId> | inline | teamId? | extra_credential_fields | 3 |  |
+| `sendmator` | Sendmator | 5 | 0 | `custom_header` | header x-api-key: <apiKey> (customizeRequest) | inline | teamId? | extra_credential_fields | 3 |  |
 | `sendspark` | Sendspark | 5 | 0 | `custom_header` | x-api-key: <apiKey>; x-api-secret: <userApiSecret> | inline | userApiSecret! | extra_credential_fields | 3 |  |
 | `sensibo` | Sensibo | 4 | 0 | `query_parameter` | query apiKey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `seqera` | Seqera | 8 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | apiBaseUrl? | private_network_egress, extra_credential_fields | 3 |  |
@@ -1475,7 +1472,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `short_menu` | Short Menu | 3 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `shortcut` | Shortcut | 15 | 0 | `custom_header` | header shortcut-token: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `shorten_rest` | Shorten.REST | 6 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `shortpixel` | ShortPixel | 6 | 0 | `query_parameter` | query key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
+| `shortpixel` | ShortPixel | 6 | 0 | `query_parameter` | query key=<apiKey> | proxy (api_key_query) | — | path_embedded_credential | 3 |  |
 | `shotstack` | Shotstack | 2 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `sif` | Sif | 12 | 0 | `custom_header` | header secret-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `signalbase` | Signalbase | 6 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -1560,7 +1557,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `supportbee` | SupportBee | 17 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | company! | extra_credential_fields | 3 |  |
 | `surecontact` | SureContact | 23 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `surf` | Surf | 128 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
-| `surveymethods` | SurveyMethods | 7 | 0 | `custom_header` | header x-surveymethods-placeholder: <apiKey> | proxy (api_key_header) | loginId! | extra_credential_fields | 3 |  |
+| `surveymethods` | SurveyMethods | 7 | 0 | `custom_header` | header x-surveymethods-placeholder: <apiKey> | proxy (api_key_header) | loginId! | path_embedded_credential, extra_credential_fields | 3 |  |
 | `svix` | Svix | 16 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | serverUrl? | private_network_egress, extra_credential_fields | 3 |  |
 | `swaggerhub` | SwaggerHub | 14 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `systeme_io` | Systeme.io | 24 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
@@ -1571,7 +1568,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `talentlms` | TalentLMS | 14 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | domain! | extra_credential_fields | 3 |  |
 | `tally` | Tally | 4 | 1 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | catalog_triggers | 3 |  |
 | `tanium` | Tanium | 1 | 0 | `custom_header` | session: <apiKey> (required gatewayUrl) | inline | gatewayUrl! | private_network_egress, extra_credential_fields | 3 |  |
-| `tapd` | TAPD | 12 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | apiUser! | extra_credential_fields | 3 |  |
+| `tapd` | TAPD | 12 | 0 | `basic_auth` | Authorization: <value from customizeRequest> (customizeRequest) | inline | apiUser! | extra_credential_fields | 3 |  |
 | `tapfiliate` | Tapfiliate | 11 | 0 | `custom_header` | header X-Api-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `tave` | Táve | 3 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `tavily` | Tavily | 7 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -1596,7 +1593,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `textmagic` | Textmagic | 7 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | username! | extra_credential_fields | 3 |  |
 | `textrazor` | TextRazor | 6 | 0 | `custom_header` | header X-TextRazor-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `the_cat_api` | The Cat API | 5 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `the_colony` | The Colony | 12 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
+| `the_colony` | The Colony | 12 | 0 | `authorization_bearer` | Authorization: Bearer <token> (customizeRequest) | proxy (api_key_authorization) | — | — | 2 |  |
 | `the_companies_api` | The Companies API | 5 | 0 | `basic_auth` | Authorization: Basic <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `the_dog_api` | The Dog API | 11 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `the_odds_api` | The Odds API | 7 | 0 | `query_parameter` | query apiKey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
@@ -1696,7 +1693,7 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `vida` | Vida | 5 | 0 | `query_parameter` | query token=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `viggle` | Viggle | 11 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | multipart_form_data | 3 |  |
 | `viral_loops` | Viral Loops | 8 | 0 | `custom_header` | header apiToken: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `virustotal` | VirusTotal | 16 | 0 | `custom_header` | header x-apikey: <apiKey> | proxy (api_key_header) | — | multipart_form_data | 3 |  |
+| `virustotal` | VirusTotal | 16 | 0 | `custom_header` | header x-apikey: <apiKey> | proxy (api_key_header) | — | multipart_form_data, path_embedded_credential | 3 |  |
 | `vitally` | Vitally | 5 | 0 | `basic_auth` | Authorization: Basic base64(<apiKey>:) | proxy (api_key_basic) | region?, subdomain? | extra_credential_fields | 3 |  |
 | `voiceflow` | Voiceflow | 4 | 0 | `authorization_header` | Authorization: <apiKey> | proxy (api_key_authorization) | projectId!, environmentAlias? | extra_credential_fields | 3 |  |
 | `voicemaker` | Voicemaker | 2 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
@@ -1765,13 +1762,13 @@ Header names are case-insensitive (normalized to lowercase); a provider with sev
 | `you` | You.com | 5 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `yuandian` | Yuan Dian | 23 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `yuanfenju` | Yuanfenju | 12 | 0 | `request_body` | query api_key=<apiKey> on GET; form body api_key=<apiKey> on POST | proxy (api_key_query_or_form_body) | — | — | 2 |  |
-| `z_api` | Z-API | 4 | 0 | `custom_header` | client-token: <apiKey>; instance URL path carries instanceId and instanceToken | inline | instanceId!, instanceToken! | extra_credential_fields | 3 |  |
+| `z_api` | Z-API | 4 | 0 | `custom_header` | header client-token: <apiKey> (customizeRequest) | inline | instanceId!, instanceToken! | extra_credential_fields | 3 |  |
 | `zammad` | Zammad | 9 | 0 | `authorization_header` | Authorization: Token token=<apiKey> | proxy (api_key_authorization) | baseUrl! | private_network_egress, extra_credential_fields | 3 |  |
 | `zenkit` | Zenkit | 8 | 0 | `custom_header` | header Zenkit-API-Key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `zenrows` | ZenRows | 4 | 0 | `custom_header` | header x-api-key: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
 | `zenscrape` | Zenscrape | 1 | 0 | `query_parameter` | query apikey=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `zenserp` | Zenserp | 4 | 0 | `custom_header` | header apikey: <apiKey> | proxy (api_key_header) | — | — | 2 |  |
-| `zenventory` | Zenventory | 4 | 0 | `basic_auth` | Authorization: Basic (HTTP Basic;  username/id or secret supplied by extra credential fields) | inline | apiSecret! | extra_credential_fields | 3 |  |
+| `zenventory` | Zenventory | 4 | 0 | `basic_auth` | Authorization: Basic <base64 from customizeRequest> (customizeRequest) | inline | apiSecret! | extra_credential_fields | 3 |  |
 | `zep` | Zep | 12 | 0 | `authorization_header` | Authorization: Api-Key <apiKey> | proxy (api_key_authorization) | — | — | 2 |  |
 | `zerobounce` | ZeroBounce | 6 | 0 | `query_parameter` | query api_key=<apiKey> | proxy (api_key_query) | — | — | 2 |  |
 | `zhihu` | Zhihu | 17 | 0 | `authorization_bearer` | Authorization: Bearer <apiKey> | proxy (api_key_authorization) | — | local_file_staging, multipart_form_data | 4 | local file staging: runtime reads/writes temporary files via node:fs; needs a file-path testing strategy |
