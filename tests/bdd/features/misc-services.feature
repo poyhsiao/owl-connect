@@ -39,6 +39,18 @@ Feature: Mail（IMAP/SMTP）整合
     Then 系統回傳清楚的驗證失敗錯誤
     And 錯誤訊息不含明文密碼
 
+  Scenario: IMAP 驗證失敗的錯誤映射
+    Given mail Connection 的 authorizationCode 錯誤
+    When 成員或 Agent 要求讀取信箱
+    Then 系統回傳 mail_protocol_error
+    And 錯誤訊息不含明文密碼
+
+  Scenario: 無法連線郵件伺服器的錯誤映射
+    Given mail Connection 指向無法連線的 IMAP 伺服器
+    When 成員或 Agent 要求讀取信箱
+    Then 系統回傳 mail_protocol_error
+    And 錯誤訊息不含明文密碼
+
   Scenario: 寄信可帶副本與回覆地址
     Given 寄信輸入包含 cc、bcc 與 replyTo
     When 成員或 Agent 寄信
