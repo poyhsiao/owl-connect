@@ -1,4 +1,5 @@
 {
+    "name": "owl-connect",
     "private": true,
     "type": "module",
     "scripts": {
