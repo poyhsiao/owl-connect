@@ -61,7 +61,7 @@ func (e *accuweatherExecutor) searchLocations(ctx context.Context, input map[str
 	if err != nil {
 		return nil, err
 	}
-	details, err := accuweatherOptionalBool(input, "details")
+	details, err := accuweatherOptionalBoolParam(input, "details")
 	if err != nil {
 		return nil, err
 	}
@@ -123,11 +123,11 @@ func (e *accuweatherExecutor) getLocationByGeoposition(ctx context.Context, inpu
 	if err != nil {
 		return nil, err
 	}
-	details, err := accuweatherOptionalBool(input, "details")
+	details, err := accuweatherOptionalBoolParam(input, "details")
 	if err != nil {
 		return nil, err
 	}
-	topLevel, err := accuweatherOptionalBool(input, "topLevel")
+	topLevel, err := accuweatherOptionalBoolParam(input, "topLevel")
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func (e *accuweatherExecutor) getCurrentConditions(ctx context.Context, input ma
 	if err != nil {
 		return nil, err
 	}
-	details, err := accuweatherOptionalBool(input, "details")
+	details, err := accuweatherOptionalBoolParam(input, "details")
 	if err != nil {
 		return nil, err
 	}
@@ -248,11 +248,11 @@ func accuweatherForecastInput(input map[string]any, durations []string) (string,
 	if err != nil {
 		return "", "", nil, err
 	}
-	details, err := accuweatherOptionalBool(input, "details")
+	details, err := accuweatherOptionalBoolParam(input, "details")
 	if err != nil {
 		return "", "", nil, err
 	}
-	metric, err := accuweatherOptionalBool(input, "metric")
+	metric, err := accuweatherOptionalBoolParam(input, "metric")
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -288,7 +288,7 @@ func accuweatherLanguage(input map[string]any) (string, error) {
 	return language, nil
 }
 
-func accuweatherOptionalBool(input map[string]any, name string) (string, error) {
+func accuweatherOptionalBoolParam(input map[string]any, name string) (string, error) {
 	switch value := input[name].(type) {
 	case nil:
 		return "", nil

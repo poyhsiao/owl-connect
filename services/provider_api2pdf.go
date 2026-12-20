@@ -111,10 +111,6 @@ func api2pdfStatusError(status int, message string) error {
 	switch status {
 	case http.StatusTooManyRequests:
 		return providerStatusError(status, message)
-	case http.StatusUnauthorized, http.StatusForbidden:
-		// A rejected upstream key is a provider failure, but the status is
-		// preserved so callers can tell it apart from a provider outage.
-		return &RuntimeError{Code: "provider_error", Status: status, Message: message}
 	case http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity:
 		return providerStatusError(http.StatusBadRequest, message)
 	default:
