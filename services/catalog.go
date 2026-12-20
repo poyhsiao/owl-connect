@@ -214,6 +214,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
+		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
