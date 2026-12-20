@@ -202,6 +202,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
+		mustImportedProvider("crossref", newCrossrefExecutor()),
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
