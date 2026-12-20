@@ -204,6 +204,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
+		mustImportedProvider("crossref", newCrossrefExecutor()),
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
