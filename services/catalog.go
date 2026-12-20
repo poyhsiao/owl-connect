@@ -208,6 +208,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
+		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
