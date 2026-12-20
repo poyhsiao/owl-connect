@@ -32,6 +32,8 @@ const (
 // Run is one audited execution (GLOSSARY.md: Run). Service names the provider
 // service that ran and Caller the entry point that asked for it.
 type Run struct {
+	model.Model
+
 	ID             int64     `json:"id"`
 	WorkspaceID    int64     `json:"workspace_id"`
 	Provider       string    `json:"provider"`

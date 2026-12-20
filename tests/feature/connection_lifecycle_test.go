@@ -62,7 +62,7 @@ func memberWithRole(t *testing.T, client *laraveltest.Client, workspaceID, userI
 	for _, p := range permissions {
 		ids = append(ids, p.ID)
 	}
-	if err := model.Attach(client.Context(), &role, "permissions", ids...); err != nil {
+	if err := model.AttachTo(client.Context(), &role, "permissions", ids...); err != nil {
 		t.Fatalf("attach permissions: %v", err)
 	}
 	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: workspaceID, UserID: userID, RoleID: role.ID}); err != nil {

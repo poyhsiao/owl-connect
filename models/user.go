@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 // UserStatus is the lifecycle state of an account.
@@ -21,6 +22,8 @@ const (
 )
 
 type User struct {
+	model.Model
+
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`
@@ -63,7 +66,6 @@ func (u User) EmailForVerification() string {
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
-
 
 // IsActive reports whether the account may sign in (ADR-0007): only active
 // accounts can log in; pending accounts wait for SuperAdmin approval and

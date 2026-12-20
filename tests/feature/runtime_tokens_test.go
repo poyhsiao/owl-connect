@@ -180,7 +180,7 @@ func TestTokenRoutesDenyNonMemberAndViewer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("perms: %v", err)
 	}
-	if err := model.Attach(client.Context(), &viewerRole, "permissions", perms[0].ID); err != nil {
+	if err := model.AttachTo(client.Context(), &viewerRole, "permissions", perms[0].ID); err != nil {
 		t.Fatalf("attach: %v", err)
 	}
 	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: viewer.ID, RoleID: viewerRole.ID}); err != nil {

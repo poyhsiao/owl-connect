@@ -2,9 +2,13 @@ package models
 
 import (
 	"time"
+
+	"go.laravel.com/model"
 )
 
 type WorkspaceMember struct {
+	model.Model
+
 	ID          int64      `json:"id"`
 	WorkspaceID int64      `json:"workspace_id"`
 	UserID      int64      `json:"user_id"`
