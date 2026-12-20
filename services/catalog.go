@@ -200,11 +200,13 @@ func DefaultCatalog() *Catalog {
 		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
+		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
+		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)
