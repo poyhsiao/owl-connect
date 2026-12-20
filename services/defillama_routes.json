@@ -1,0 +1,1837 @@
+{
+  "get_token_protocols_by_symbol": {
+    "path": "/api/tokenProtocols/{symbol}",
+    "parameters": [
+      {
+        "name": "symbol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_inflows_by_protocol_by_timestamp": {
+    "path": "/api/inflows/{protocol}/{timestamp}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "timestamp",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_chain_assets": {
+    "path": "/api/chainAssets",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_protocols": {
+    "path": "/api/protocols",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/protocols"
+    },
+    "wrap": true
+  },
+  "get_protocol_by_protocol": {
+    "path": "/api/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/protocol/{protocol}"
+    },
+    "wrap": false
+  },
+  "get_v2_historical_chain_tvl": {
+    "path": "/api/v2/historicalChainTvl",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/v2/historicalChainTvl"
+    },
+    "wrap": true
+  },
+  "get_v2_historical_chain_tvl_by_chain": {
+    "path": "/api/v2/historicalChainTvl/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/v2/historicalChainTvl/{chain}"
+    },
+    "wrap": true
+  },
+  "get_tvl_by_protocol": {
+    "path": "/api/tvl/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/tvl/{protocol}"
+    },
+    "wrap": true
+  },
+  "get_v2_chains": {
+    "path": "/api/v2/chains",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/v2/chains"
+    },
+    "wrap": true
+  },
+  "get_v2_metrics_tvl_protocol_by_protocol": {
+    "path": "/api/v2/metrics/tvl/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_tvl_protocol_by_protocol": {
+    "path": "/api/v2/chart/tvl/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_tvl_protocol_by_protocol_chain_breakdown": {
+    "path": "/api/v2/chart/tvl/protocol/{protocol}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_tvl_protocol_by_protocol_token_breakdown": {
+    "path": "/api/v2/chart/tvl/protocol/{protocol}/token-breakdown",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      },
+      {
+        "name": "currency",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_treasury_protocol_by_protocol": {
+    "path": "/api/v2/metrics/treasury/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_treasury_protocol_by_protocol": {
+    "path": "/api/v2/chart/treasury/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_treasury_protocol_by_protocol_chain_breakdown": {
+    "path": "/api/v2/chart/treasury/protocol/{protocol}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_treasury_protocol_by_protocol_token_breakdown": {
+    "path": "/api/v2/chart/treasury/protocol/{protocol}/token-breakdown",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "key",
+        "in": "query"
+      },
+      {
+        "name": "currency",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_oracle": {
+    "path": "/api/v2/metrics/oracle",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_oracle": {
+    "path": "/api/v2/chart/oracle",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_chain_breakdown": {
+    "path": "/api/v2/chart/oracle/chain-breakdown",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_protocol_breakdown": {
+    "path": "/api/v2/chart/oracle/protocol-breakdown",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_protocol_by_protocol": {
+    "path": "/api/v2/chart/oracle/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_protocol_by_protocol_chain_breakdown": {
+    "path": "/api/v2/chart/oracle/protocol/{protocol}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_chain_by_chain": {
+    "path": "/api/v2/chart/oracle/chain/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_oracle_chain_by_chain_protocol_breakdown": {
+    "path": "/api/v2/chart/oracle/chain/{chain}/protocol-breakdown",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_fork": {
+    "path": "/api/v2/metrics/fork",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_fork_protocol_breakdown": {
+    "path": "/api/v2/chart/fork/protocol-breakdown",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_fork_protocol_by_protocol": {
+    "path": "/api/v2/chart/fork/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_emissions": {
+    "path": "/api/emissions",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_emission_by_protocol": {
+    "path": "/api/emission/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_categories": {
+    "path": "/api/categories",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_forks": {
+    "path": "/api/forks",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_oracles": {
+    "path": "/api/oracles",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_hacks": {
+    "path": "/api/hacks",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_raises": {
+    "path": "/api/raises",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_treasuries": {
+    "path": "/api/treasuries",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_entities": {
+    "path": "/api/entities",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_historical_liquidity_by_token": {
+    "path": "/api/historicalLiquidity/{token}",
+    "parameters": [
+      {
+        "name": "token",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_bridges_bridges": {
+    "path": "/bridges/bridges",
+    "parameters": [
+      {
+        "name": "includeChains",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_bridges_bridge_by_id": {
+    "path": "/bridges/bridge/{id}",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_bridges_bridgevolume_by_chain": {
+    "path": "/bridges/bridgevolume/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "id",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_bridges_bridgedaystats_by_timestamp_by_chain": {
+    "path": "/bridges/bridgedaystats/{timestamp}/{chain}",
+    "parameters": [
+      {
+        "name": "timestamp",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "id",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_bridges_transactions_by_id": {
+    "path": "/bridges/transactions/{id}",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      },
+      {
+        "name": "starttimestamp",
+        "in": "query"
+      },
+      {
+        "name": "endtimestamp",
+        "in": "query"
+      },
+      {
+        "name": "sourcechain",
+        "in": "query"
+      },
+      {
+        "name": "address",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_usage": {
+    "path": "/usage/{YOUR_API_KEY}",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_rwa_current": {
+    "path": "/rwa/current",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_rwa_stats": {
+    "path": "/rwa/stats",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_rwa_list": {
+    "path": "/rwa/list",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_rwa_chain_by_chain": {
+    "path": "/rwa/chain/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_rwa_chart_chain_by_chain": {
+    "path": "/rwa/chart/chain/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_rwa_chart_chain_breakdown": {
+    "path": "/rwa/chart/chain-breakdown",
+    "parameters": [
+      {
+        "name": "key",
+        "in": "query"
+      },
+      {
+        "name": "includeStablecoin",
+        "in": "query"
+      },
+      {
+        "name": "includeGovernance",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_overview_derivatives": {
+    "path": "/api/overview/derivatives",
+    "parameters": [
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_summary_derivatives_by_protocol": {
+    "path": "/api/summary/derivatives/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_overview_dexs": {
+    "path": "/api/overview/dexs",
+    "parameters": [
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/dexs"
+    },
+    "wrap": false
+  },
+  "get_overview_dexs_by_chain": {
+    "path": "/api/overview/dexs/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/dexs/{chain}"
+    },
+    "wrap": false
+  },
+  "get_summary_dexs_by_protocol": {
+    "path": "/api/summary/dexs/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/summary/dexs/{protocol}"
+    },
+    "wrap": false
+  },
+  "get_overview_options": {
+    "path": "/api/overview/options",
+    "parameters": [
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/options"
+    },
+    "wrap": false
+  },
+  "get_overview_options_by_chain": {
+    "path": "/api/overview/options/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/options/{chain}"
+    },
+    "wrap": false
+  },
+  "get_summary_options_by_protocol": {
+    "path": "/api/summary/options/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/summary/options/{protocol}"
+    },
+    "wrap": false
+  },
+  "get_overview_open_interest": {
+    "path": "/api/overview/open-interest",
+    "parameters": [
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/open-interest"
+    },
+    "wrap": false
+  },
+  "get_overview_fees": {
+    "path": "/api/overview/fees",
+    "parameters": [
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/fees"
+    },
+    "wrap": false
+  },
+  "get_overview_fees_by_chain": {
+    "path": "/api/overview/fees/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "excludeTotalDataChart",
+        "in": "query"
+      },
+      {
+        "name": "excludeTotalDataChartBreakdown",
+        "in": "query"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/overview/fees/{chain}"
+    },
+    "wrap": false
+  },
+  "get_summary_fees_by_protocol": {
+    "path": "/api/summary/fees/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://api.llama.fi",
+      "path": "/summary/fees/{protocol}"
+    },
+    "wrap": false
+  },
+  "get_v2_metrics_by_metric": {
+    "path": "/api/v2/metrics/{metric}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_by_metric": {
+    "path": "/api/v2/chart/{metric}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_chain_breakdown": {
+    "path": "/api/v2/chart/{metric}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_protocol_breakdown": {
+    "path": "/api/v2/chart/{metric}/protocol-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_by_metric_chain_by_chain": {
+    "path": "/api/v2/metrics/{metric}/chain/{chain}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_by_metric_chain_by_chain": {
+    "path": "/api/v2/chart/{metric}/chain/{chain}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_chain_by_chain_protocol_breakdown": {
+    "path": "/api/v2/chart/{metric}/chain/{chain}/protocol-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_by_metric_protocol_by_protocol": {
+    "path": "/api/v2/metrics/{metric}/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_by_metric_protocol_by_protocol": {
+    "path": "/api/v2/chart/{metric}/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_protocol_by_protocol_chain_breakdown": {
+    "path": "/api/v2/chart/{metric}/protocol/{protocol}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_protocol_by_protocol_version_breakdown": {
+    "path": "/api/v2/chart/{metric}/protocol/{protocol}/version-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_protocol_by_protocol_label_breakdown": {
+    "path": "/api/v2/chart/{metric}/protocol/{protocol}/label-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "protocol",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_by_metric_category_by_category": {
+    "path": "/api/v2/metrics/{metric}/category/{category}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_by_metric_category_by_category": {
+    "path": "/api/v2/chart/{metric}/category/{category}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_category_by_category_chain_breakdown": {
+    "path": "/api/v2/chart/{metric}/category/{category}/chain-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_category_by_category_protocol_breakdown": {
+    "path": "/api/v2/chart/{metric}/category/{category}/protocol-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_by_metric_category_by_category_chain_by_chain": {
+    "path": "/api/v2/metrics/{metric}/category/{category}/chain/{chain}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_v2_chart_by_metric_category_by_category_chain_by_chain": {
+    "path": "/api/v2/chart/{metric}/category/{category}/chain/{chain}",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_chart_by_metric_category_by_category_chain_by_chain_protocol_breakdown": {
+    "path": "/api/v2/chart/{metric}/category/{category}/chain/{chain}/protocol-breakdown",
+    "parameters": [
+      {
+        "name": "metric",
+        "in": "path"
+      },
+      {
+        "name": "category",
+        "in": "path"
+      },
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "dataType",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_v2_metrics_financial_statement_protocol_by_protocol": {
+    "path": "/api/v2/metrics/financial-statement/protocol/{protocol}",
+    "parameters": [
+      {
+        "name": "protocol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_stablecoins_stablecoindominance_by_chain": {
+    "path": "/stablecoins/stablecoindominance/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "stablecoin",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_etfs_snapshot": {
+    "path": "/etfs/snapshot",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_etfs_flows": {
+    "path": "/etfs/flows",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_fdv_performance_by_period": {
+    "path": "/fdv/performance/{period}",
+    "parameters": [
+      {
+        "name": "period",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_coins_prices_current_by_coins": {
+    "path": "/coins/prices/current/{coins}",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/prices/current/{coins}"
+    },
+    "wrap": false
+  },
+  "get_coins_prices_historical_by_timestamp_by_coins": {
+    "path": "/coins/prices/historical/{timestamp}/{coins}",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "path"
+      },
+      {
+        "name": "timestamp",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/prices/historical/{timestamp}/{coins}"
+    },
+    "wrap": false
+  },
+  "get_coins_batch_historical": {
+    "path": "/coins/batchHistorical",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/batchHistorical"
+    },
+    "wrap": false
+  },
+  "get_coins_chart_by_coins": {
+    "path": "/coins/chart/{coins}",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "path"
+      },
+      {
+        "name": "start",
+        "in": "query"
+      },
+      {
+        "name": "end",
+        "in": "query"
+      },
+      {
+        "name": "span",
+        "in": "query"
+      },
+      {
+        "name": "period",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/chart/{coins}"
+    },
+    "wrap": false
+  },
+  "get_coins_percentage_by_coins": {
+    "path": "/coins/percentage/{coins}",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "path"
+      },
+      {
+        "name": "timestamp",
+        "in": "query"
+      },
+      {
+        "name": "lookForward",
+        "in": "query"
+      },
+      {
+        "name": "period",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/percentage/{coins}"
+    },
+    "wrap": false
+  },
+  "get_coins_prices_first_by_coins": {
+    "path": "/coins/prices/first/{coins}",
+    "parameters": [
+      {
+        "name": "coins",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/prices/first/{coins}"
+    },
+    "wrap": false
+  },
+  "get_coins_block_by_chain_by_timestamp": {
+    "path": "/coins/block/{chain}/{timestamp}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "timestamp",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://coins.llama.fi",
+      "path": "/block/{chain}/{timestamp}"
+    },
+    "wrap": false
+  },
+  "get_stablecoins_stablecoins": {
+    "path": "/stablecoins/stablecoins",
+    "parameters": [
+      {
+        "name": "includePrices",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoins"
+    },
+    "wrap": false
+  },
+  "get_stablecoins_stablecoincharts_all": {
+    "path": "/stablecoins/stablecoincharts/all",
+    "parameters": [
+      {
+        "name": "stablecoin",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoincharts/all"
+    },
+    "wrap": true
+  },
+  "get_stablecoins_stablecoincharts_by_chain": {
+    "path": "/stablecoins/stablecoincharts/{chain}",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "path"
+      },
+      {
+        "name": "stablecoin",
+        "in": "query"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoincharts/{chain}"
+    },
+    "wrap": true
+  },
+  "get_stablecoins_stablecoin_by_asset": {
+    "path": "/stablecoins/stablecoin/{asset}",
+    "parameters": [
+      {
+        "name": "asset",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoin/{asset}"
+    },
+    "wrap": false
+  },
+  "get_stablecoins_stablecoinchains": {
+    "path": "/stablecoins/stablecoinchains",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoinchains"
+    },
+    "wrap": true
+  },
+  "get_stablecoins_stablecoinprices": {
+    "path": "/stablecoins/stablecoinprices",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://stablecoins.llama.fi",
+      "path": "/stablecoinprices"
+    },
+    "wrap": true
+  },
+  "get_dat_institutions": {
+    "path": "/dat/institutions",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_dat_institutions_by_symbol": {
+    "path": "/dat/institutions/{symbol}",
+    "parameters": [
+      {
+        "name": "symbol",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v1_pools": {
+    "path": "/yields/v1/pools",
+    "parameters": [],
+    "free": {
+      "baseUrl": "https://yields.llama.fi",
+      "path": "/pools"
+    },
+    "wrap": false
+  },
+  "get_yields_v1_chart_by_pool": {
+    "path": "/yields/v1/chart/{pool}",
+    "parameters": [
+      {
+        "name": "pool",
+        "in": "path"
+      }
+    ],
+    "free": {
+      "baseUrl": "https://yields.llama.fi",
+      "path": "/chart/{pool}"
+    },
+    "wrap": false
+  },
+  "get_yields_v1_pools_borrow": {
+    "path": "/yields/v1/poolsBorrow",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v1_chart_lend_borrow_by_pool": {
+    "path": "/yields/v1/chartLendBorrow/{pool}",
+    "parameters": [
+      {
+        "name": "pool",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn": {
+    "path": "/yields/v2/earn",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn_query": {
+    "path": "/yields/v2/earn/query",
+    "parameters": [
+      {
+        "name": "chain",
+        "in": "query"
+      },
+      {
+        "name": "protocol",
+        "in": "query"
+      },
+      {
+        "name": "stablecoin",
+        "in": "query"
+      },
+      {
+        "name": "single_asset_exposure",
+        "in": "query"
+      },
+      {
+        "name": "impermanent_loss_risk",
+        "in": "query"
+      },
+      {
+        "name": "min_tvl",
+        "in": "query"
+      },
+      {
+        "name": "page",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn_by_id_history": {
+    "path": "/yields/v2/earn/{id}/history",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      },
+      {
+        "name": "range",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn_verified": {
+    "path": "/yields/v2/earn/verified",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn_verified_by_id": {
+    "path": "/yields/v2/earn/verified/{id}",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_earn_verified_by_id_history": {
+    "path": "/yields/v2/earn/verified/{id}/history",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      },
+      {
+        "name": "range",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_borrow_markets": {
+    "path": "/yields/v2/borrow/markets",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_borrow_markets_by_id_history": {
+    "path": "/yields/v2/borrow/markets/{id}/history",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path"
+      },
+      {
+        "name": "range",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_borrow_routes": {
+    "path": "/yields/v2/borrow/routes",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_yields_v2_loops": {
+    "path": "/yields/v2/loops",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_perp_funding_rates": {
+    "path": "/api/perpFundingRates",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_lst_rates": {
+    "path": "/api/lstRates",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_companies_list": {
+    "path": "/equities/v1/companies-list",
+    "parameters": [
+      {
+        "name": "sector",
+        "in": "query"
+      },
+      {
+        "name": "industry",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_statements": {
+    "path": "/equities/v1/statements",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_dimensions": {
+    "path": "/equities/v1/dimensions",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_price_history": {
+    "path": "/equities/v1/price-history",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      },
+      {
+        "name": "timeframe",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_ohlcv": {
+    "path": "/equities/v1/ohlcv",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      },
+      {
+        "name": "timeframe",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_summary": {
+    "path": "/equities/v1/summary",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_filings": {
+    "path": "/equities/v1/filings",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_onchain": {
+    "path": "/equities/v1/onchain",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "country",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_sectors": {
+    "path": "/equities/v1/sectors",
+    "parameters": [],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_sectors_overview": {
+    "path": "/equities/v1/sectors-overview",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_sector": {
+    "path": "/equities/v1/sector",
+    "parameters": [
+      {
+        "name": "sector",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_equities_v1_industries": {
+    "path": "/equities/v1/industries",
+    "parameters": [
+      {
+        "name": "sector",
+        "in": "query"
+      },
+      {
+        "name": "industry",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_equities_v1_earnings_calendar": {
+    "path": "/equities/v1/earnings-calendar",
+    "parameters": [
+      {
+        "name": "ticker",
+        "in": "query"
+      },
+      {
+        "name": "from",
+        "in": "query"
+      },
+      {
+        "name": "to",
+        "in": "query"
+      },
+      {
+        "name": "status",
+        "in": "query"
+      },
+      {
+        "name": "limit",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": true
+  },
+  "get_pre_ipo_v1_companies_list": {
+    "path": "/pre-ipo/v1/companies-list",
+    "parameters": [],
+    "free": null,
+    "wrap": false
+  },
+  "get_pre_ipo_v1_valuations": {
+    "path": "/pre-ipo/v1/valuations",
+    "parameters": [
+      {
+        "name": "company",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_pre_ipo_v1_raises": {
+    "path": "/pre-ipo/v1/raises",
+    "parameters": [
+      {
+        "name": "company",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_pre_ipo_v1_summary": {
+    "path": "/pre-ipo/v1/summary",
+    "parameters": [
+      {
+        "name": "company",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  },
+  "get_pre_ipo_v1_integrations": {
+    "path": "/pre-ipo/v1/integrations",
+    "parameters": [
+      {
+        "name": "company",
+        "in": "query"
+      }
+    ],
+    "free": null,
+    "wrap": false
+  }
+}

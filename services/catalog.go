@@ -204,6 +204,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("crtsh", newCrtshExecutor()),
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
+		mustImportedProvider("defillama", newDefillamaExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
