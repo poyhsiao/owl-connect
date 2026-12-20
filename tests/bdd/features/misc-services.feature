@@ -29,7 +29,22 @@ Feature: Mail（IMAP/SMTP）整合
     When 成員或 Agent 寄信
     Then 系統先以明文 EHLO 連線並送出 STARTTLS
     And TLS 握手完成後重新 EHLO 才送出郵件
+    And 伺服器廣告 AUTH 時以 AUTH PLAIN 驗證
     And 任何輸出都不含明文密碼
+
+  Scenario: SMTP 驗證失敗清楚回報
+    Given SMTP 伺服器要求 AUTH PLAIN
+    And mail Connection 的 authorizationCode 錯誤
+    When 成員或 Agent 寄信
+    Then 系統回傳清楚的驗證失敗錯誤
+    And 錯誤訊息不含明文密碼
+
+  Scenario: 寄信可帶副本與回覆地址
+    Given 寄信輸入包含 cc、bcc 與 replyTo
+    When 成員或 Agent 寄信
+    Then cc 與 bcc 位址都收到 RCPT
+    And 訊息標頭包含 Cc 與 Reply-To
+    And bcc 位址不出現在標頭
 
   Scenario: SMTP 465 直接使用隱式 TLS
     Given mail Connection 的 smtpPort 為 465

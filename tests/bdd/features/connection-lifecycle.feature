@@ -30,6 +30,12 @@ Feature: Connection 生命週期（建立請求、版本、退役）
     Then 系統拒絕且不建立 Connection
     And 該請求狀態為 expired
 
+  Scenario: 排程工作結清過期 Request
+    Given 一筆 initiated 的 Connection Request 已過期且仍帶憑證
+    When 排程工作執行
+    Then 該請求狀態為 expired
+    And 該請求的憑證欄位已清空
+
   Scenario: 退役後憑證不可再用但稽核保留
     Given 甲 Owner 退役該 Connection
     Then Connection 狀態為 retired
@@ -57,6 +63,7 @@ Feature: Connection 生命週期（建立請求、版本、退役）
     - revision 遞增與舊 revision 引用 → TestConnectionRevisionIncrementsAndRunKeepsOldRevision
     - Request 歸屬與完成 → TestConnectionRequestBelongsToWorkspaceAndCompletes
     - 過期 Request → TestExpiredConnectionRequestCannotComplete
+    - 排程結清過期 Request → TestExpireConnectionRequestsClearsValue
     - 退役 → TestRetiredConnectionIsInactiveAndKeepsAudit
     - 權限不足 → TestReaderMemberCannotUpdateOrRetire
     - 跨 Workspace → TestConnectionResourcesAreIsolatedAcrossWorkspaces

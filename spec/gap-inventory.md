@@ -46,7 +46,7 @@
 | 0014_saas_project | saas-hosting | 明確延後 | #25 未實作（ADR-0002） |
 | 0015_saas_cleanup_runtime | saas-hosting | 明確延後 | #25/#26 未實作（ADR-0002） |
 | 0016_trigger_policy | runtime-access / trigger-subscriptions | 已整合 | Workspace 與 Token trigger 疊層（#20/#22） |
-| 0017_trigger_subscriptions | trigger-subscriptions | 已整合 | 訂閱歸屬、provider_account_id（#22） |
+| 0017_trigger_subscriptions | trigger-subscriptions | 已整合 | 訂閱歸屬（#22）。`connections.provider_account_id`（migration 0024）目前只有欄位，沒有任何寫入或讀取者；provider-account 驗證流程尚未實作 |
 | 0018_connection_retirement | connection-lifecycle | 已整合 | 退役與稽核保留（#19） |
 
 ## 3. 非 migration 的 upstream 區域
@@ -56,7 +56,7 @@
 | `src/mail/imap-smtp` | 已整合 | #27：IMAP/SMTP、STARTTLS；其餘 10 個 action 在 #29，真伺服器冒煙在 #31，web/deploy 介面在 #32 |
 | `src/marketplace` | 已整合 | #24 後端設定；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
 | `src/saas` | 明確延後 | #25/#26；ADR-0002 |
-| `web/`（Console） | 已整合（Phase 0） | ADR-0010 七頁 + 成員/角色/設定；SaaS 設定頁延後 |
+| `web/`（Console） | 已整合（Phase 0） | ADR-0010 七頁 + 成員/角色/設定；SaaS 設定頁延後。**範圍增補**：`/console/connections`（`resources/js/pages/connections/Connections.tsx`）不在 ADR-0010 的 Phase 0 七頁之內，但是 connection-lifecycle 交付、有測試的營運頁面，明確保留為本次整合的增補範圍 |
 | `deploy/helm`、`fly.toml`、`wrangler*` | 不適用 | ADR-0003：單機 Docker Compose 為唯一正式部署，K8s 只預留 |
 | `src/server/storage/{d1,sqlite}`、Cloudflare runtime | 不適用 | ADR-0003：PostgreSQL 為唯一支援資料庫 |
 | MCP（`src/mcp.ts`、`src/server`） | 已整合 | HTTP transport 有測試；stdio transport 未測（見 §4） |
