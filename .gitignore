@@ -4,7 +4,7 @@
 .env.backup
 .env.production
 /.codex
-/.cursor/
+/.cursor
 /.idea
 /.nova
 /.vite
@@ -21,7 +21,7 @@
 Thumbs.db
 
 # Reference repo (cloned, not tracked)
-/_reference/
+/_reference
 _reference/
 
 # Agent skills (tracked in this repo; overrides global ignore)
@@ -62,4 +62,3 @@ _reference/
 coverage/
 
 # Docs (kept locally only; copied into worktrees via .worktreeinclude)
-/docs/

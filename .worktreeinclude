@@ -17,7 +17,6 @@ CLAUDE.md
 .agents/worktrees/
 
 # Docs kept out of git but needed in every worktree
-docs/
 
 # Reference checkout (read-only mirror of the upstream repo)
 _reference/
