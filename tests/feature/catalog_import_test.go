@@ -60,11 +60,38 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 			if action.InputSchema["type"] != "object" {
 				t.Errorf("%s inputSchema type = %v, want object", action.ID, action.InputSchema["type"])
 			}
-			if action.OutputSchema["type"] != "object" {
+			if action.OutputSchema["type"] != "object" && !nullableObjectSchema(action.OutputSchema) {
 				t.Errorf("%s outputSchema type = %v, want object", action.ID, action.OutputSchema["type"])
 			}
 		}
 	}
+}
+
+// nullableObjectSchema reports whether a schema is the object-or-null union an
+// upstream action declares for an optional record, such as Hacker News
+// get_item.
+func nullableObjectSchema(schema map[string]any) bool {
+	branches, _ := schema["anyOf"].([]any)
+	if len(branches) != 2 {
+		return false
+	}
+	hasObject, hasNull := false, false
+	for _, branch := range branches {
+		object, ok := branch.(map[string]any)
+		if !ok {
+			return false
+		}
+		switch object["type"] {
+		case "object":
+			hasObject = true
+		case "null":
+			hasNull = true
+		default:
+			return false
+		}
+	}
+
+	return hasObject && hasNull
 }
 
 // BDD provider-batch-migration.feature scenario 3: Go output is compared with

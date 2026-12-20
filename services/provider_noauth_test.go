@@ -1676,3 +1676,315 @@ func TestAppledbExecutorErrors(t *testing.T) {
 	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
 }
+
+func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
+	type recordedRequest struct {
+		path  string
+		query url.Values
+		key   string
+	}
+	var requests []recordedRequest
+	status := http.StatusOK
+	body := `{"currency":"USD","indicator":"inflation","data":[{"date":"2026-08-31","val":3.4}],"pagination":{"has_more":true,"next_offset":1}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, recordedRequest{path: r.URL.Path, query: r.URL.Query(), key: r.Header.Get("x-api-key")})
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newFXMacroDataExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	cases := []struct {
+		action      string
+		input       map[string]any
+		credentials string
+		path        string
+		key         string
+	}{
+		{"fxmacrodata.get_announcements", map[string]any{"currency": "USD", "indicator": "Inflation", "startDate": "2026-01-01", "limit": 12}, "", "/v1/announcements/usd/inflation", ""},
+		{"fxmacrodata.get_latest_announcements", map[string]any{"currency": "eur"}, "", "/v1/announcements/eur/latest", ""},
+		{"fxmacrodata.get_release_calendar", map[string]any{"currency": "usd", "indicator": "non_farm_payrolls"}, "", "/v1/calendar/usd", ""},
+		{"fxmacrodata.get_data_catalogue", map[string]any{"currency": "usd"}, "", "/v1/data_catalogue/usd", ""},
+		{"fxmacrodata.get_forex", map[string]any{"base": "eur", "quote": "usd", "offset": 2}, `{"apiKey":"test-key"}`, "/v1/forex/eur/usd", "test-key"},
+		{"fxmacrodata.get_cot", map[string]any{"currency": "usd"}, "", "/v1/cot/usd", ""},
+	}
+	for i, tc := range cases {
+		out, err := executor.Execute(ctx, ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: tc.credentials})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.action, err)
+		}
+		if pagination, _ := out.(map[string]any)["pagination"].(map[string]any); pagination["has_more"] != true {
+			t.Fatalf("%s out = %#v", tc.action, out)
+		}
+		request := requests[i]
+		if request.path != tc.path || request.key != tc.key {
+			t.Fatalf("%s request = %#v", tc.action, request)
+		}
+	}
+	if got := requests[0].query; got.Get("start_date") != "2026-01-01" || got.Get("limit") != "12" || got.Has("offset") {
+		t.Fatalf("announcements query = %v", got)
+	}
+	if got := requests[2].query; got.Get("indicator") != "non_farm_payrolls" {
+		t.Fatalf("calendar query = %v", got)
+	}
+	if got := requests[4].query; got.Get("offset") != "2" {
+		t.Fatalf("forex query = %v", got)
+	}
+
+	// Invalid input never reaches the upstream.
+	before := len(requests)
+	for _, input := range []map[string]any{
+		{"currency": "usdx", "indicator": "inflation"},
+		{"currency": "usd", "indicator": "../latest"},
+		{"currency": "usd", "indicator": "inflation", "limit": 101},
+		{"currency": "usd", "indicator": "inflation", "startDate": "2026-1-1"},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_announcements", Input: input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	// A key that cannot be an HTTP header value is refused without echoing it.
+	_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_forex", Input: map[string]any{"base": "eur", "quote": "usd"}, Credentials: `{"apiKey":"abc\nsecret-value"}`})
+	assertRuntimeCode(t, err, "invalid_input")
+	if len(requests) != before {
+		t.Fatalf("invalid input reached upstream: %d requests", len(requests)-before)
+	}
+
+	// A keyless request for paid data is reported as invalid input.
+	status, body = http.StatusUnauthorized, `{"detail":"This endpoint requires an Individual or Business API key.","code":"api_key_required"}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_cot", Input: map[string]any{"currency": "eur"}})
+	assertRuntimeCode(t, err, "invalid_input")
+
+	// A rejected key is an upstream authorization failure.
+	status, body = http.StatusUnauthorized, `{"detail":"API key not recognised.","code":"invalid_api_key"}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_latest_announcements", Input: map[string]any{"currency": "eur"}, Credentials: `{"apiKey":"revoked"}`})
+	assertRuntimeCode(t, err, "provider_error")
+
+	// Upstream rate limiting keeps its own code.
+	status, body = http.StatusTooManyRequests, `{"detail":"slow down"}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_data_catalogue", Input: map[string]any{"currency": "usd"}})
+	assertRuntimeCode(t, err, "rate_limited")
+
+	// An unknown indicator stays a not-found provider error.
+	status, body = http.StatusNotFound, `{"detail":"Unsupported currency (USD) or indicator (cpi_core)."}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_announcements", Input: map[string]any{"currency": "usd", "indicator": "cpi_core"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	// The key is removed from upstream error text.
+	status, body = http.StatusForbidden, `{"detail":"Key test-key is not active."}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.get_cot", Input: map[string]any{"currency": "eur"}, Credentials: `{"apiKey":"test-key"}`})
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || strings.Contains(runtimeError.Message, "test-key") || !strings.Contains(runtimeError.Message, "[REDACTED]") {
+		t.Fatalf("error = %v", err)
+	}
+
+	// Unknown actions are indistinguishable from nonexistent ones.
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.nope"})
+	assertRuntimeCode(t, err, "action_not_found")
+}
+
+func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
+	items := map[string]string{
+		"1": `{"id":1,"type":"story","title":"Root","by":"alice","score":10,"time":1700000000,"kids":[2,3]}`,
+		"2": `{"id":2,"type":"comment","by":"bob","parent":1,"time":1700000100,"kids":[4],"text":"` + strings.Repeat("x", 600) + `"}`,
+		"3": `{"id":3,"type":"comment","by":"carol","parent":1,"kids":[]}`,
+		"4": `{"id":4,"type":"comment","by":"dave","parent":2,"text":"leaf"}`,
+	}
+	var firebasePaths []string
+	var algoliaQueries []url.Values
+	forcedStatus := 0
+	forcedBody := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if forcedStatus != 0 {
+			w.WriteHeader(forcedStatus)
+			_, _ = io.WriteString(w, forcedBody)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/v0/") {
+			path := strings.TrimPrefix(r.URL.Path, "/v0/")
+			firebasePaths = append(firebasePaths, path+"?"+r.URL.RawQuery)
+			switch {
+			case strings.HasSuffix(path, "stories.json"):
+				_, _ = io.WriteString(w, `[1,2,3]`)
+			case path == "maxitem.json":
+				_, _ = io.WriteString(w, `42`)
+			case path == "updates.json":
+				_, _ = io.WriteString(w, `{"items":[1],"profiles":["alice"]}`)
+			case strings.HasPrefix(path, "item/"):
+				id := strings.TrimSuffix(strings.TrimPrefix(path, "item/"), ".json")
+				body, ok := items[id]
+				if !ok {
+					_, _ = io.WriteString(w, `null`)
+					return
+				}
+				_, _ = io.WriteString(w, body)
+			case strings.HasPrefix(path, "user/"):
+				if strings.Contains(path, "ghost") {
+					_, _ = io.WriteString(w, `null`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"id":"alice","karma":12,"about":"hi","created":1600000000,"submitted":[1]}`)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		algoliaQueries = append(algoliaQueries, r.URL.Query())
+		_, _ = io.WriteString(w, `{"hits":[{"objectID":"1"}],"nbHits":1,"page":0,"nbPages":1,"hitsPerPage":5}`)
+	}))
+	defer server.Close()
+
+	executor := newHackerNewsExecutor()
+	executor.client = server.Client()
+	executor.firebaseURL, executor.algoliaURL = server.URL+"/v0", server.URL+"/api/v1"
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_top_stories"})
+	if err != nil {
+		t.Fatalf("top stories: %v", err)
+	}
+	if record := out.(map[string]any); record["count"] != 3 || len(record["story_ids"].([]any)) != 3 {
+		t.Fatalf("top stories = %#v", out)
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_ask_stories", Input: map[string]any{"print": "pretty"}})
+	if err != nil {
+		t.Fatalf("ask stories: %v", err)
+	}
+	if _, exists := out.(map[string]any)["count"]; exists {
+		t.Fatalf("ask stories = %#v, want no count", out)
+	}
+	if !strings.Contains(firebasePaths[1], "print=pretty") {
+		t.Fatalf("ask stories query = %s", firebasePaths[1])
+	}
+
+	for _, action := range []string{"hackernews.get_best_stories", "hackernews.get_job_stories", "hackernews.get_new_stories", "hackernews.get_show_stories"} {
+		if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: action}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 1, "print": "pretty"}})
+	if err != nil || out.(map[string]any)["title"] != "Root" {
+		t.Fatalf("get item: %#v %v", out, err)
+	}
+	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 999}}); err != nil || out != nil {
+		t.Fatalf("missing item: %#v %v", out, err)
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	if err != nil || out.(map[string]any)["max_item_id"] != 42.0 {
+		t.Fatalf("max item id: %#v %v", out, err)
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_updates"})
+	if err != nil || len(out.(map[string]any)["profiles"].([]any)) != 1 {
+		t.Fatalf("updates: %#v %v", out, err)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "alice"}})
+	if err != nil {
+		t.Fatalf("get user: %v", err)
+	}
+	if user := out.(map[string]any); user["username"] != "alice" || user["karma"] != 12.0 || user["about"] != "hi" {
+		t.Fatalf("user = %#v", user)
+	}
+	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "ghost"}}); err != nil || out != nil {
+		t.Fatalf("missing user: %#v %v", out, err)
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user_by_username", Input: map[string]any{"username": "alice"}})
+	if err != nil || out.(map[string]any)["created"] != 1600000000.0 {
+		t.Fatalf("user by username: %#v %v", out, err)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_latest_posts", Input: map[string]any{"page": 2, "size": 0, "tags": []any{"story", "author_alice"}}})
+	if err != nil || out.(map[string]any)["nbHits"] != 1.0 {
+		t.Fatalf("latest posts: %#v %v", out, err)
+	}
+	if query := algoliaQueries[0]; query.Get("page") != "2" || query.Get("hitsPerPage") != "20" || query.Get("tags") != "story,author_alice" || query.Has("query") {
+		t.Fatalf("latest posts query = %v", query)
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.search_posts", Input: map[string]any{"query": "owl", "page": 0, "size": 5}})
+	if err != nil {
+		t.Fatalf("search posts: %v", err)
+	}
+	if query := algoliaQueries[1]; query.Get("query") != "owl" || query.Get("hitsPerPage") != "5" {
+		t.Fatalf("search posts query = %v", query)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		"item_id": "1", "max_depth": 1, "max_children": 1, "truncate_text": true,
+	}})
+	if err != nil {
+		t.Fatalf("item tree: %v", err)
+	}
+	tree := out.(map[string]any)
+	if tree["found"] != true {
+		t.Fatalf("tree = %#v", tree)
+	}
+	root := tree["item"].(map[string]any)
+	children := root["children"].([]any)
+	if len(children) != 1 || root["children_truncated"] != true || root["total_children_count"] != 2 || root["max_depth_reached"] != false || root["children_shown"] != 1 {
+		t.Fatalf("root = %#v", root)
+	}
+	child := children[0].(map[string]any)
+	if child["max_depth_reached"] != true || len(child["children"].([]any)) != 0 || child["total_children_count"] != 1 || child["story_id"] != int64(1) {
+		t.Fatalf("child = %#v", child)
+	}
+	if text := child["text"].(string); len(text) != 500 {
+		t.Fatalf("text length = %d, want 500", len(text))
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		"item_id": 2, "max_depth": 0, "max_children": 0, "truncate_text": false,
+	}})
+	if err != nil {
+		t.Fatalf("untruncated tree: %v", err)
+	}
+	if text := out.(map[string]any)["item"].(map[string]any)["text"].(string); len(text) != 600 {
+		t.Fatalf("text length = %d, want 600", len(text))
+	}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		"item_id": 999, "max_depth": 2, "max_children": 10, "truncate_text": false,
+	}})
+	if err != nil || out.(map[string]any)["found"] != false || !strings.Contains(out.(map[string]any)["error_message"].(string), "999") {
+		t.Fatalf("missing tree: %#v %v", out, err)
+	}
+
+	// Invalid input is rejected before any request.
+	requests := len(firebasePaths) + len(algoliaQueries)
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
+		{"hackernews.get_item", map[string]any{"id": 0}},
+		{"hackernews.get_item_with_id", map[string]any{"item_id": "abc"}},
+		{"hackernews.get_item_with_id", map[string]any{"item_id": 1, "max_depth": 11}},
+		{"hackernews.get_item_with_id", map[string]any{"item_id": 1, "max_children": 101}},
+		{"hackernews.get_latest_posts", map[string]any{"page": -1}},
+		{"hackernews.get_latest_posts", map[string]any{"size": 21}},
+		{"hackernews.search_posts", map[string]any{}},
+		{"hackernews.get_user", map[string]any{}},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: tc.action, Input: tc.input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	if len(firebasePaths)+len(algoliaQueries) != requests {
+		t.Fatalf("invalid input reached upstream")
+	}
+
+	// Upstream status mapping.
+	forcedStatus, forcedBody = http.StatusTooManyRequests, `slow down`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	assertRuntimeCode(t, err, "rate_limited")
+	forcedStatus, forcedBody = http.StatusInternalServerError, `boom`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	assertRuntimeCode(t, err, "provider_error")
+	forcedStatus, forcedBody = http.StatusUnauthorized, `unauthorized`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	assertRuntimeCode(t, err, "provider_error")
+	forcedStatus, forcedBody = http.StatusOK, `not json`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	assertRuntimeCode(t, err, "provider_error")
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.nope"})
+	assertRuntimeCode(t, err, "action_not_found")
+}
