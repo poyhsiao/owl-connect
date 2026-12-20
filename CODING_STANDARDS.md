@@ -34,6 +34,9 @@ Mechanical rules belong in CI (`go vet`, `go test`, `npm run check`) or in
   tested directly in their own files.
 - Protocol fakes must be faithful to the wire format (an over-permissive fake
   hides real bugs).
+- Counts quoted in tickets, specs and PR descriptions (action counts, route
+  counts) come from a command (`go run . providers:actions`) or from reading
+  `_reference` definitions directly (ADR-0009), never from memory.
 
 ## Scope
 

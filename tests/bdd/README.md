@@ -25,6 +25,9 @@
 ## 寫作約定
 
 - 每份 Feature 以 `# language: zh-TW` 開頭，Scenario 只含單一行為，步驟採宣告式語言（不綁 UI 實作細節）。
+- 檔頭加一行「參照：ADR-xxxx、GLOSSARY.md 術語、（若有）spec 模組 id」；對應 `spec/capability-map.md` integration module 的 feature，檔名用該 module id（如 `runtime-access.feature`），ADR 層級的 feature 不強制。
+- 觸發條件（何時必須同步 BDD）在 AGENTS.md；本檔只收寫作約定。
+- 重複的跨 Workspace 檢查用 `Scenario Outline` + `Examples`，不為同一規則複製多條 Scenario。
 - 跨 Workspace 隔離是核心不變量：任何新資料表/儲存前綴納入時，須同步新增 `workspace-isolation.feature` 的 Examples 列（ADR-0006 後果節）。
 - 未就緒 Provider/Action 的「未就緒」判定不在 BDD 內另行定義，以 `docs/provider-readiness.md`（ADR-0001）為唯一權威；`runtime-api.feature` 的 catalog 情景即引用該文件。
 - 本目錄是規格文件，不是已執行的測試套件；實作完成度應以對應測試的執行結果為準，不在此宣稱「已驗證」。

@@ -5,7 +5,6 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
@@ -15,16 +14,16 @@ import (
 // definition group: keyed path, free path where the upstream provider offers
 // one, query forwarding and wrap behaviour.
 func TestDefillamaDimensionsRoutes(t *testing.T) {
+	t.Parallel()
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
@@ -291,43 +290,93 @@ func TestDefillamaDimensionsRoutes(t *testing.T) {
 // the dimensions group is required and that dot segments are rejected before
 // any request is made.
 func TestDefillamaDimensionsPathParameters(t *testing.T) {
+	t.Parallel()
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
 	happyInputs := map[string]map[string]any{
-		"get_summary_derivatives_by_protocol":                                           {"protocol": "derivatives-protocol"},
-		"get_overview_dexs_by_chain":                                                    {"chain": "Ethereum"},
-		"get_summary_dexs_by_protocol":                                                  {"protocol": "uniswap"},
-		"get_overview_options_by_chain":                                                 {"chain": "Ethereum"},
-		"get_summary_options_by_protocol":                                               {"protocol": "derive"},
-		"get_overview_fees_by_chain":                                                    {"chain": "Ethereum"},
-		"get_summary_fees_by_protocol":                                                  {"protocol": "aave"},
-		"get_v2_metrics_by_metric":                                                      {"metric": "fees"},
-		"get_v2_chart_by_metric":                                                        {"metric": "fees"},
-		"get_v2_chart_by_metric_chain_breakdown":                                        {"metric": "fees"},
-		"get_v2_chart_by_metric_protocol_breakdown":                                     {"metric": "fees"},
-		"get_v2_metrics_by_metric_chain_by_chain":                                       {"metric": "fees", "chain": "Ethereum"},
-		"get_v2_chart_by_metric_chain_by_chain":                                         {"metric": "fees", "chain": "Ethereum"},
-		"get_v2_chart_by_metric_chain_by_chain_protocol_breakdown":                      {"metric": "fees", "chain": "Ethereum"},
-		"get_v2_metrics_by_metric_protocol_by_protocol":                                 {"metric": "fees", "protocol": "aave"},
-		"get_v2_chart_by_metric_protocol_by_protocol":                                   {"metric": "fees", "protocol": "aave"},
-		"get_v2_chart_by_metric_protocol_by_protocol_chain_breakdown":                   {"metric": "fees", "protocol": "aave"},
-		"get_v2_chart_by_metric_protocol_by_protocol_version_breakdown":                 {"metric": "fees", "protocol": "aave"},
-		"get_v2_chart_by_metric_protocol_by_protocol_label_breakdown":                   {"metric": "fees", "protocol": "aave"},
-		"get_v2_metrics_by_metric_category_by_category":                                 {"metric": "fees", "category": "Dexs"},
-		"get_v2_chart_by_metric_category_by_category":                                   {"metric": "fees", "category": "Dexs"},
-		"get_v2_chart_by_metric_category_by_category_chain_breakdown":                   {"metric": "fees", "category": "Dexs"},
-		"get_v2_chart_by_metric_category_by_category_protocol_breakdown":                {"metric": "fees", "category": "Dexs"},
-		"get_v2_metrics_by_metric_category_by_category_chain_by_chain":                  {"metric": "fees", "category": "Dexs", "chain": "Ethereum"},
-		"get_v2_chart_by_metric_category_by_category_chain_by_chain":                    {"metric": "fees", "category": "Dexs", "chain": "Ethereum"},
-		"get_v2_chart_by_metric_category_by_category_chain_by_chain_protocol_breakdown": {"metric": "fees", "category": "Dexs", "chain": "Ethereum"},
-		"get_v2_metrics_financial_statement_protocol_by_protocol":                       {"protocol": "aave"},
+		"get_summary_derivatives_by_protocol": {
+			"protocol": "derivatives-protocol",
+		},
+		"get_overview_dexs_by_chain":                {"chain": "Ethereum"},
+		"get_summary_dexs_by_protocol":              {"protocol": "uniswap"},
+		"get_overview_options_by_chain":             {"chain": "Ethereum"},
+		"get_summary_options_by_protocol":           {"protocol": "derive"},
+		"get_overview_fees_by_chain":                {"chain": "Ethereum"},
+		"get_summary_fees_by_protocol":              {"protocol": "aave"},
+		"get_v2_metrics_by_metric":                  {"metric": "fees"},
+		"get_v2_chart_by_metric":                    {"metric": "fees"},
+		"get_v2_chart_by_metric_chain_breakdown":    {"metric": "fees"},
+		"get_v2_chart_by_metric_protocol_breakdown": {"metric": "fees"},
+		"get_v2_metrics_by_metric_chain_by_chain": {
+			"metric": "fees",
+			"chain":  "Ethereum",
+		},
+		"get_v2_chart_by_metric_chain_by_chain": {
+			"metric": "fees",
+			"chain":  "Ethereum",
+		},
+		"get_v2_chart_by_metric_chain_by_chain_protocol_breakdown": {
+			"metric": "fees",
+			"chain":  "Ethereum",
+		},
+		"get_v2_metrics_by_metric_protocol_by_protocol": {
+			"metric":   "fees",
+			"protocol": "aave",
+		},
+		"get_v2_chart_by_metric_protocol_by_protocol": {
+			"metric":   "fees",
+			"protocol": "aave",
+		},
+		"get_v2_chart_by_metric_protocol_by_protocol_chain_breakdown": {
+			"metric":   "fees",
+			"protocol": "aave",
+		},
+		"get_v2_chart_by_metric_protocol_by_protocol_version_breakdown": {
+			"metric":   "fees",
+			"protocol": "aave",
+		},
+		"get_v2_chart_by_metric_protocol_by_protocol_label_breakdown": {
+			"metric":   "fees",
+			"protocol": "aave",
+		},
+		"get_v2_metrics_by_metric_category_by_category": {
+			"metric":   "fees",
+			"category": "Dexs",
+		},
+		"get_v2_chart_by_metric_category_by_category": {
+			"metric":   "fees",
+			"category": "Dexs",
+		},
+		"get_v2_chart_by_metric_category_by_category_chain_breakdown": {
+			"metric":   "fees",
+			"category": "Dexs",
+		},
+		"get_v2_chart_by_metric_category_by_category_protocol_breakdown": {
+			"metric":   "fees",
+			"category": "Dexs",
+		},
+		"get_v2_metrics_by_metric_category_by_category_chain_by_chain": {
+			"metric":   "fees",
+			"category": "Dexs",
+			"chain":    "Ethereum",
+		},
+		"get_v2_chart_by_metric_category_by_category_chain_by_chain": {
+			"metric":   "fees",
+			"category": "Dexs",
+			"chain":    "Ethereum",
+		},
+		"get_v2_chart_by_metric_category_by_category_chain_by_chain_protocol_breakdown": {
+			"metric":   "fees",
+			"category": "Dexs",
+			"chain":    "Ethereum",
+		},
+		"get_v2_metrics_financial_statement_protocol_by_protocol": {"protocol": "aave"},
 	}
 
 	for action, input := range happyInputs {
