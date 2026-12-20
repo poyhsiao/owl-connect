@@ -167,6 +167,8 @@ func TestConnectionRequestBelongsToWorkspaceAndCompletes(t *testing.T) {
 
 // The Connection Request credential is a secret: it is stored encrypted and
 // round-trips through the model.
+// BDD credential-security.feature scenario 2: a Connection Request value is
+// ciphertext at rest and round-trips.
 func TestConnectionRequestValueIsCiphertextAtRest(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
@@ -203,6 +205,8 @@ func TestConnectionRequestValueIsCiphertextAtRest(t *testing.T) {
 }
 
 // The scheduled expiry job clears the credential of an abandoned request.
+//
+// BDD connection-lifecycle.feature scenario 4: 排程工作結清過期 Request.
 func TestExpireConnectionRequestsClearsValue(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
@@ -324,7 +328,8 @@ func TestRetiredConnectionIsInactiveAndKeepsAudit(t *testing.T) {
 	fixture.client.AssertDatabaseHas("connection_retirements", map[string]any{"id": retirement.ID, "retired_by": fixture.owner.ID})
 }
 
-// Scenario: 無 connections.update 權限的 Member 不能更新或退役
+// BDD connection-lifecycle.feature scenario 6: a Member without
+// connections.write/connections.delete cannot update or retire.
 func TestReaderMemberCannotUpdateOrRetire(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	path := "/console/connections/" + itoa(fixture.connection.ID)
@@ -343,6 +348,8 @@ func TestReaderMemberCannotUpdateOrRetire(t *testing.T) {
 }
 
 // Scenario Outline: 跨 Workspace 不可見
+//
+// BDD connection-lifecycle.feature scenario 7.
 func TestConnectionResourcesAreIsolatedAcrossWorkspaces(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()

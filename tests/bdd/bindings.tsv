@@ -1,61 +1,11 @@
-# BDD scenarios without an explicit test binding.
+# BDD scenarios without a test binding.
 # feature file	scenario	why it is unbound (design check, deferred ticket, backlog)
-connection-lifecycle.feature	排程工作結清過期 Request	unverified binding: add a test reference or bind explicitly
-connection-lifecycle.feature	無 connections.write 或 connections.delete 權限的 Member 不能更新或退役	unverified binding: add a test reference or bind explicitly
-console-i18n.feature	Console 頁面範圍（Phase 0）	unverified binding: add a test reference or bind explicitly
-console-i18n.feature	i18n 框架骨架存在（完整翻譯非 Phase 0 驗收）	unverified binding: add a test reference or bind explicitly
-console-i18n.feature	時間以 Workspace 時區顯示（未設定預設 UTC）	unverified binding: add a test reference or bind explicitly
-console-i18n.feature	瀏覽器建議值供一鍵採用（非強制）	unverified binding: add a test reference or bind explicitly
-credential-security.feature	APP_KEY 輪替後舊密文可被新金鑰解密（再加密指令）	unverified binding: add a test reference or bind explicitly
-credential-security.feature	Connection Request 憑證以密文落庫	unverified binding: add a test reference or bind explicitly
-credential-security.feature	Connection 憑證以密文落庫	unverified binding: add a test reference or bind explicitly
-credential-security.feature	Marketplace API key 以密文落庫	unverified binding: add a test reference or bind explicitly
-credential-security.feature	OAuth secret 以密文落庫	unverified binding: add a test reference or bind explicitly
-credential-security.feature	Runtime Token 明文僅顯示一次、資料庫只存 hash	unverified binding: add a test reference or bind explicitly
-deployment-current-state.feature	單機部署含 PostgreSQL 與檔案/MinIO、開發期 Mailpit	unverified binding: add a test reference or bind explicitly
-deployment-current-state.feature	約束 1–5 作為設計檢查（非功能測試）	unverified binding: add a test reference or bind explicitly
-hosted-source-reserved.feature	介面可擴充（驗收方式為設計檢查）	unverified binding: add a test reference or bind explicitly
-hosted-source-reserved.feature	未設定 managed_project 時 Connection 來源為 self-hosted	unverified binding: add a test reference or bind explicitly
-hosted-source-reserved.feature	設定 managed_project 後可走遠端 SaaS 路徑	unverified binding: add a test reference or bind explicitly
-legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）	unverified binding: add a test reference or bind explicitly
-legacy-and-clients.feature	舊 oct_ token 與 oo CLI/SDK wire 在新系統不運作	unverified binding: add a test reference or bind explicitly
-legacy-and-clients.feature	舊資料不遷移（綠地）	unverified binding: add a test reference or bind explicitly
-marketplace.feature	Workspace 偏好可停用 Provider	unverified binding: add a test reference or bind explicitly
-marketplace.feature	偏好歸屬 Workspace	unverified binding: add a test reference or bind explicitly
-marketplace.feature	平台層 marketplace 設定可讀取	unverified binding: add a test reference or bind explicitly
-misc-services.feature	IMAP 驗證失敗的錯誤映射	unverified binding: add a test reference or bind explicitly
-misc-services.feature	SMTP 465 直接使用隱式 TLS	unverified binding: add a test reference or bind explicitly
-misc-services.feature	SMTP 驗證失敗清楚回報	unverified binding: add a test reference or bind explicitly
-misc-services.feature	寄信可帶副本與回覆地址	unverified binding: add a test reference or bind explicitly
-misc-services.feature	無法連線郵件伺服器的錯誤映射	unverified binding: add a test reference or bind explicitly
-mvp-acceptance.feature	Phase 0 完成定義（端到端 7 步全綠）	unverified binding: add a test reference or bind explicitly
-provider-batch-migration.feature	Go 原生 executor 禁用 TS 子程序/JS 引擎（靜態檢查）	unverified binding: add a test reference or bind explicitly
-provider-batch-migration.feature	同輸入輸出等價驗證（測試層，非 wire 相容）	unverified binding: add a test reference or bind explicitly
-provider-batch-migration.feature	批次順序 no_auth → api_key → custom_credential → oauth2	unverified binding: add a test reference or bind explicitly
-proxy-files.feature	Proxy 拒絕私有位址	unverified binding: add a test reference or bind explicitly
-rbac.feature	Permission 判斷優先於角色名稱	unverified binding: add a test reference or bind explicitly
-rbac.feature	自訂角色僅含被指派的 Permission	unverified binding: add a test reference or bind explicitly
-rbac.feature	預設角色範本可授權	unverified binding: add a test reference or bind explicitly
-registration-approval.feature	SuperAdmin 核准後自動建立個人 Workspace 並成為 Owner	unverified binding: add a test reference or bind explicitly
-registration-approval.feature	一般使用者無法核准自己或其他人的註冊	unverified binding: add a test reference or bind explicitly
-registration-approval.feature	使用者註冊後帳號處於 pending	unverified binding: add a test reference or bind explicitly
-registration-approval.feature	未設定 SMTP 時審核以站內 pending 清單代替 Email 通知	unverified binding: add a test reference or bind explicitly
-registration-approval.feature	非 SuperAdmin 不能存取審核頁	unverified binding: add a test reference or bind explicitly
-runtime-access.feature	Workspace Policy 與 Token 授權皆透過列出方式檢視	unverified binding: add a test reference or bind explicitly
-runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	unverified binding: add a test reference or bind explicitly
-runtime-api.feature	刪除/改名/改語意開 /v2 並行	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	Trigger Run 的輸入與錯誤去識別化	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	Trigger checkpoint 持久化且隔離	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	Webhook 事件只投遞給對應訂閱	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	Workspace Policy 封鎖 Trigger 優先	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	未授權的 Trigger 訂閱被拒	unverified binding: add a test reference or bind explicitly
-trigger-subscriptions.feature	訂閱必須經 allowedTriggers 授權	unverified binding: add a test reference or bind explicitly
-triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	unverified binding: add a test reference or bind explicitly
-triggers-files-mcp.feature	poll 由排程 job 依 checkpoint 輪詢	unverified binding: add a test reference or bind explicitly
-triggers-files-mcp.feature	webhook receive 以 HMAC 簽名驗證授權（非 Runtime Token）	unverified binding: add a test reference or bind explicitly
-triggers-files-mcp.feature	webhook 簽名錯誤被拒絕	unverified binding: add a test reference or bind explicitly
-triggers-files-mcp.feature	檔案內容存 S3 相容儲存並隔離於 Workspace 前綴	unverified binding: add a test reference or bind explicitly
-workspace-isolation.feature	SuperAdmin 也看不到 Workspace 資料	unverified binding: add a test reference or bind explicitly
-workspace-isolation.feature	Workspace 切換後頁面只顯示該 Workspace 的資料	unverified binding: add a test reference or bind explicitly
-workspace-isolation.feature	跨 Workspace 資料在查詢層不可見	unverified binding: add a test reference or bind explicitly
-workspace-isolation.feature	郵件附件的 transit file 不跨 Workspace	unverified binding: add a test reference or bind explicitly
+deployment-current-state.feature	單機部署含 PostgreSQL 與檔案/MinIO、開發期 Mailpit	design check (ADR-0003): deployment inventory, not a functional test
+deployment-current-state.feature	約束 1–5 作為設計檢查（非功能測試）	design check (ADR-0003): constraints 1-5 are contract checks, no Helm/K8s manifests yet
+hosted-source-reserved.feature	介面可擴充（驗收方式為設計檢查）	design check (ADR-0012): interface extensibility is checked by design, not a functional test
+legacy-and-clients.feature	舊資料不遷移（綠地）	design check (ADR-0009): greenfield by design, no migration path exists to test
+legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）	backlog (ADR-0009): Go CLI and new SDK after the core API stabilizes
+provider-batch-migration.feature	批次順序 no_auth → api_key → custom_credential → oauth2	backlog (ADR-0001): migration order is tracked by provider-readiness, not runtime behavior
+runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check (ADR-0006): additive /v1 changes are an interface contract
+runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
+triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	partial: stdio and SSE transports untested; HTTP streamable is covered by TestMCPExecuteActionUsesRuntimeToken

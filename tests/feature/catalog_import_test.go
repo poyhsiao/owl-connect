@@ -63,6 +63,8 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 	}
 }
 
+// BDD provider-batch-migration.feature scenario 3: Go output is compared with
+// the original TypeScript fixtures at the test layer, not on the wire.
 func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 	executor := services.QuickChartExecutor{}
 	tests := []struct {
@@ -114,6 +116,8 @@ func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 	}
 }
 
+// BDD provider-batch-migration.feature scenario 2: no Provider executor runs
+// the original TypeScript through a subprocess or a JS engine.
 func TestRuntimeDoesNotShellOutToTypeScript(t *testing.T) {
 	roots := []string{"../../services", "../../handlers", "../../commands", "../../models", "../../jobs", "../../routes"}
 	forbidden := []string{"exec.Command", "goja", "otto", "node", "ts-node"}

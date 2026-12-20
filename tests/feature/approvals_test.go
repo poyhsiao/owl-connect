@@ -10,8 +10,12 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 )
 
+// BDD registration-approval.feature scenarios 2, 5: approval activates the
+// user, creates the personal Workspace with an Owner membership, and the
+// in-app pending list stands in for email when SMTP is unset.
 func TestSuperAdminCanListAndApprovePendingUser(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database") // permissions catalog for template roles
@@ -20,7 +24,10 @@ func TestSuperAdminCanListAndApprovePendingUser(t *testing.T) {
 	pending := client.Create(factories.User.State(factories.Pending))
 
 	adminClient := client.ActingAs(&admin)
-	adminClient.Get("/admin/approvals").AssertOK().AssertInertia("admin/Approvals")
+	page := adminClient.Get("/admin/approvals").AssertOK().AssertInertia("admin/Approvals")
+	// No SMTP in the test environment: the in-app pending list is the
+	// notification channel.
+	page.AssertProp("pendingUsers.0.id", pending.ID)
 
 	adminClient.From("/admin/approvals").Post("/admin/approvals/"+itoa(pending.ID)+"/decide", url.Values{"decision": {"approve"}}).
 		AssertRedirectBack()
@@ -28,6 +35,13 @@ func TestSuperAdminCanListAndApprovePendingUser(t *testing.T) {
 	client.AssertDatabaseHas("users", map[string]any{"id": pending.ID, "status": "active"})
 	client.AssertDatabaseHas("workspaces", map[string]any{"slug": slugOf(pending.Name)})
 	client.AssertDatabaseHas("workspace_members", map[string]any{"user_id": pending.ID})
+	membership, err := model.Query[models.WorkspaceMember]().WhereEq("user_id", pending.ID).With("role").First(client.Context())
+	if err != nil {
+		t.Fatalf("membership: %v", err)
+	}
+	if membership.Role == nil || membership.Role.Name != "Owner" || !membership.Role.IsTemplate {
+		t.Fatalf("role = %+v, want the Owner template", membership.Role)
+	}
 	client.AssertDatabaseHas("roles", map[string]any{"name": "Owner", "is_template": true})
 	client.AssertDatabaseHas("roles", map[string]any{"name": "Admin", "is_template": true})
 	client.AssertDatabaseHas("roles", map[string]any{"name": "Member", "is_template": true})
@@ -38,11 +52,18 @@ func TestSuperAdminCanListAndApprovePendingUser(t *testing.T) {
 		AssertRedirect("/dashboard")
 }
 
+// BDD registration-approval.feature scenarios 3-4: a non-SuperAdmin cannot
+// see the approvals page or approve anyone.
 func TestNonSuperAdminCannotViewApprovals(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
+	pending := client.Create(factories.User.State(factories.Pending))
 
 	client.ActingAs(&user).Get("/admin/approvals").AssertForbidden()
+	client.ActingAs(&user).From("/admin/approvals").
+		Post("/admin/approvals/"+itoa(pending.ID)+"/decide", url.Values{"decision": {"approve"}}).
+		AssertForbidden()
+	client.AssertDatabaseHas("users", map[string]any{"id": pending.ID, "status": "pending"})
 }
 
 func TestSuperAdminRejectSuspendsPendingUser(t *testing.T) {
@@ -90,15 +111,21 @@ func itoa(id int64) string {
 }
 
 func formatInt(id int64) string {
-	if id == 0 { return "0" }
+	if id == 0 {
+		return "0"
+	}
 	neg := id < 0
-	if neg { id = -id }
+	if neg {
+		id = -id
+	}
 	var digits []byte
 	for id > 0 {
 		digits = append([]byte{byte('0' + id%10)}, digits...)
 		id /= 10
 	}
-	if neg { return "-" + string(digits) }
+	if neg {
+		return "-" + string(digits)
+	}
 	return string(digits)
 }
 
@@ -118,8 +145,12 @@ func slugOf(name string) string {
 	}
 	// collapse repeated dashes crudely (test helper only)
 	s := string(out)
-	for len(s) > 0 && s[0] == '-' { s = s[1:] }
-	for len(s) > 0 && s[len(s)-1] == '-' { s = s[:len(s)-1] }
+	for len(s) > 0 && s[0] == '-' {
+		s = s[1:]
+	}
+	for len(s) > 0 && s[len(s)-1] == '-' {
+		s = s[:len(s)-1]
+	}
 	return s
 }
 

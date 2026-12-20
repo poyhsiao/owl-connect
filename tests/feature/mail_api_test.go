@@ -184,8 +184,8 @@ func TestMailDownloadAttachmentAction(t *testing.T) {
 	}
 }
 
-// BDD workspace-isolation.feature: mail attachment transit files stay in the
-// workspace that downloaded them.
+// BDD workspace-isolation.feature scenario 2: mail attachment transit files
+// stay in the workspace that downloaded them.
 func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 	store := newMemoryStore()
 	client := tests.New(t)

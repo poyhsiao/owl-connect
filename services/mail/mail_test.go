@@ -531,8 +531,8 @@ func sampleFetchedMessage() services.MailFetchedMessage {
 	}
 }
 
-// Transport failures (bad credentials, unreachable hosts) map to the mail
-// protocol error and never echo the credential.
+// BDD misc-services.feature scenario 6: an IMAP authentication failure maps to
+// mail_protocol_error without echoing the credential.
 func TestMailProviderMapsTransportError(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
 		onValidateIMAP: func(services.MailCredential) error {
@@ -547,6 +547,52 @@ func TestMailProviderMapsTransportError(t *testing.T) {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
 	if strings.Contains(err.Error(), "imap-secret") {
+		t.Fatalf("err = %v leaked the credential", err)
+	}
+}
+
+// BDD misc-services.feature scenario 7: an unreachable mail server maps to
+// mail_protocol_error without echoing the credential.
+func TestMailProviderMapsUnreachableServer(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(services.MailCredential) error {
+			return errors.New("dial tcp 127.0.0.1:1: connect: connection refused")
+		},
+	}})
+	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
+		t.Fatalf("err = %v, want mail_protocol_error/502", err)
+	}
+	if strings.Contains(err.Error(), "imap-secret") {
+		t.Fatalf("err = %v leaked the credential", err)
+	}
+}
+
+// BDD misc-services.feature scenario 5: an SMTP authentication failure maps to
+// a clear mail_protocol_error without echoing the credential.
+func TestMailProviderMapsSMTPAuthenticationFailure(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
+		onSend: func(services.MailCredential, services.MailSendInput) (services.MailSendResult, error) {
+			return services.MailSendResult{}, errors.New("smtp authentication failed: 535 5.7.8 Authentication credentials invalid")
+		},
+	}})
+	credentials := `{"email":"agent@example.com","authorizationCode":"smtp-secret","smtpHost":"smtp.example.com"}`
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		ActionID: "mail.send_email", Credentials: credentials,
+		Input: map[string]any{"to": []any{"bob@example.com"}, "subject": "hi", "text": "body"},
+	})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
+		t.Fatalf("err = %v, want mail_protocol_error/502", err)
+	}
+	if !strings.Contains(err.Error(), "authentication failed") {
+		t.Fatalf("err = %v, want a clear authentication failure", err)
+	}
+	if strings.Contains(err.Error(), "smtp-secret") {
 		t.Fatalf("err = %v leaked the credential", err)
 	}
 }

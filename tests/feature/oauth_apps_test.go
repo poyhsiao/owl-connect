@@ -12,7 +12,8 @@ import (
 	"app/tests"
 )
 
-// BDD credential-security.feature: OAuth secrets are stored as ciphertext.
+// BDD credential-security.feature scenario 4: an OAuth App secret is
+// ciphertext at rest.
 func TestOAuthSecretIsCiphertextAtRest(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
