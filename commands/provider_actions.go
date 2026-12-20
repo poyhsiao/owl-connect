@@ -1,9 +1,10 @@
 package commands
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 
 	"go.laravel.com/console"
 
@@ -27,7 +28,9 @@ func (c *ProviderActions) Run(_ context.Context, out *console.Console) error {
 	if err != nil {
 		return err
 	}
-	sort.Slice(imported, func(i, j int) bool { return imported[i].Service < imported[j].Service })
+	slices.SortFunc(imported, func(a, b *services.Provider) int {
+		return cmp.Compare(a.Service, b.Service)
+	})
 
 	total := 0
 	for _, provider := range imported {
