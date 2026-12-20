@@ -215,11 +215,13 @@ func newDefaultCatalog() *Catalog {
 	return NewCatalog(
 		ExampleProvider(),
 		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
+		mustImportedProvider("abstract", newAbstractExecutor()),
 		mustImportedProvider("accuweather", newAccuweatherExecutor()),
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
+		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
 		mustImportedProvider("crossref", newCrossrefExecutor()),
