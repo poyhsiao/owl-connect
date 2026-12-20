@@ -202,7 +202,21 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 
 // ExpireRequests marks pending requests past their expiry as expired and
 // clears their credential, so an abandoned request cannot keep it forever.
+// A hosted request queues its remote resources for cleanup first: once the
+// request is settled, nothing else remembers them.
 func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
+	if _, err := db.Exec(ctx, `insert into saas_cleanup
+		(id, managed_project_id, provider_config_id, external_user_id, remote_request_id, remote_account_id, status, created_at, service, request_expires_at)
+		select 'request:' || state, managed_project_id, coalesce(provider_config_id, ''), coalesce(external_user_id, ''),
+			remote_request_id, remote_account_id,
+			case when remote_request_id is null and remote_account_id is null then 'manual' else 'pending' end,
+			?, provider, ?
+		from connection_requests
+		where kind = 'saas' and status = 'initiated' and expires_at <= ?
+		on conflict (id) do nothing`, now.UnixMilli(), now.UTC().Format(time.RFC3339), now); err != nil {
+		return 0, err
+	}
+
 	return model.Query[models.ConnectionRequest]().
 		WhereEq("status", models.ConnectionRequestInitiated).
 		Where("expires_at", "<=", now).
