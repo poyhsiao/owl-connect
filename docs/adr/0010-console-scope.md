@@ -1,0 +1,17 @@
+# ADR-0010：Console 頁面範圍（Phase 0）
+
+狀態：已接受
+
+## 背景
+
+原專案的 Web Console 提供 overview、providers、oauth-apps、actions、runs、access、resources 頁面，並由管理員核准註冊。重建版本另需 Workspace 隔離與 RBAC，因此每個頁面都要通過 Workspace 成員資格與相對應的 permission。
+
+## 決策
+
+Phase 0 Console 提供上述七個頁面、成員/角色管理與 Workspace 設定頁；註冊核准頁維持既有 `/admin/approvals`，且只有 Platform SuperAdmin 可見。所有頁面資料以目前 Workspace 為邊界；SuperAdmin 若非成員不得讀取任何 Workspace 資料。
+
+## 後果
+
+- Console 頁面不直接呼叫 Runtime；Providers/Actions 僅由 Catalog 讀取，Runs 僅由資料庫稽核紀錄讀取。
+- 角色管理以 permission key 授權，角色名稱只是範本標籤；管理表單要求 `members.manage` 或 `roles.manage`。
+- Workspace 切換器沿用既有 membership-only session 路由。
