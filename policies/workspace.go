@@ -15,7 +15,7 @@ import (
 // data without a membership).
 func HasPermissionInWorkspace(workspaceID int64, key string) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		access, ok, err := services.LoadAccess(ctx, user, workspaceID)
+		access, ok, err := services.AccessFor(ctx, user, workspaceID)
 		if err != nil {
 			return err
 		}
@@ -31,7 +31,7 @@ func HasPermissionInWorkspace(workspaceID int64, key string) auth.Ability[models
 // finer permission checks inside handlers.
 func IsMemberOfWorkspace(workspaceID int64) auth.Ability[models.User] {
 	return func(ctx context.Context, user *models.User) error {
-		_, ok, err := services.LoadAccess(ctx, user, workspaceID)
+		_, ok, err := services.AccessFor(ctx, user, workspaceID)
 		if err != nil {
 			return err
 		}

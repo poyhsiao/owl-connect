@@ -18,7 +18,7 @@ func Switch(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r.Context())
-	if _, ok, err := services.LoadAccess(r, user, workspace.ID); err != nil {
+	if _, ok, err := services.AccessFor(r, user, workspace.ID); err != nil {
 		return web.Fail(err)
 	} else if !ok {
 		return web.Abort(404)

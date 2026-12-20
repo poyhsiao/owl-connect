@@ -16,6 +16,7 @@ import (
 	"app/jobs"
 	"app/listeners"
 	"app/mailers"
+	"app/middleware"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -33,6 +34,7 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(middleware.AccessResolver{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:     share,

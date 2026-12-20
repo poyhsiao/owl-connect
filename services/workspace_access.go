@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -75,34 +76,127 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 	return &WorkspaceAccess{User: user, Workspace: member.Workspace, Membership: &member, Role: member.Role}, true, nil
 }
 
-// CurrentWorkspaceID resolves the workspace the session is acting in:
-// the session choice when the user is still a member, else the user's
-// earliest membership (personal workspace first by creation order).
-// Returns 0 when the user belongs to no workspace.
-func CurrentWorkspaceID(ctx context.Context, sessionWorkspaceID int64, user *models.User) (int64, error) {
+type accessEntry struct {
+	access *WorkspaceAccess
+	ok     bool
+	err    error
+}
+
+type accessLoader func(ctx context.Context, user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error)
+
+// AccessResolver memoizes workspace access lookups for one request. It is
+// request-scoped by construction: create it in middleware, put it in that
+// request's context, and never store it in the process-wide Services.
+type AccessResolver struct {
+	ctx     context.Context
+	load    accessLoader
+	mu      sync.Mutex
+	entries map[int64]accessEntry
+}
+
+func NewAccessResolver(ctx context.Context) *AccessResolver {
+	return &AccessResolver{ctx: ctx, load: LoadAccess, entries: make(map[int64]accessEntry)}
+}
+
+// Access returns the access for workspaceID, loading it with the request's
+// authenticated user on first use. ok and errors are memoized too, so a denied
+// or failed lookup is not retried within the request.
+func (r *AccessResolver) Access(workspaceID int64) (*WorkspaceAccess, bool, error) {
+	return r.access(models.CurrentUser(r.ctx), workspaceID)
+}
+
+func (r *AccessResolver) access(user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+	if entry, ok := r.entry(workspaceID); ok {
+		return entry.access, entry.ok, entry.err
+	}
+
+	access, ok, err := r.load(r.ctx, user, workspaceID)
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if entry, ok := r.entries[workspaceID]; ok {
+		return entry.access, entry.ok, entry.err
+	}
+	r.entries[workspaceID] = accessEntry{access: access, ok: ok, err: err}
+	return access, ok, err
+}
+
+func (r *AccessResolver) entry(workspaceID int64) (accessEntry, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.entries[workspaceID]
+	return entry, ok
+}
+
+// Current resolves the session workspace when the user is still a member,
+// else the user's earliest membership (personal workspace first by creation
+// order). It returns nil access when the user belongs to no workspace.
+func (r *AccessResolver) Current(sessionWorkspaceID int64, user *models.User) (*WorkspaceAccess, error) {
 	if user == nil {
-		return 0, nil
+		return nil, nil
 	}
 
 	if sessionWorkspaceID != 0 {
-		if _, ok, err := LoadAccess(ctx, user, sessionWorkspaceID); err != nil {
-			return 0, err
-		} else if ok {
-			return sessionWorkspaceID, nil
+		access, ok, err := r.access(user, sessionWorkspaceID)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return access, nil
 		}
 	}
 
 	member, err := model.Query[models.WorkspaceMember]().
 		WhereEq("user_id", user.ID).
 		OrderBy("id").
-		First(ctx)
+		First(r.ctx)
 	if err != nil {
 		if isNotFound(err) {
-			return 0, nil
+			return nil, nil
 		}
+		return nil, err
+	}
+
+	access, ok, err := r.access(user, member.WorkspaceID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return access, nil
+}
+
+type accessResolverKey struct{}
+
+// WithAccessResolver puts resolver in ctx for the rest of the request.
+func WithAccessResolver(ctx context.Context, resolver *AccessResolver) context.Context {
+	return context.WithValue(ctx, accessResolverKey{}, resolver)
+}
+
+func resolverFrom(ctx context.Context) *AccessResolver {
+	if resolver, ok := ctx.Value(accessResolverKey{}).(*AccessResolver); ok {
+		return resolver
+	}
+	return NewAccessResolver(ctx)
+}
+
+// AccessFor resolves workspace access through ctx's AccessResolver when one is
+// present, and loads it directly otherwise.
+func AccessFor(ctx context.Context, user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+	if resolver, ok := ctx.Value(accessResolverKey{}).(*AccessResolver); ok {
+		return resolver.access(user, workspaceID)
+	}
+	return LoadAccess(ctx, user, workspaceID)
+}
+
+// CurrentWorkspaceID resolves the workspace the session is acting in:
+// the session choice when the user is still a member, else the user's
+// earliest membership (personal workspace first by creation order).
+// Returns 0 when the user belongs to no workspace.
+func CurrentWorkspaceID(ctx context.Context, sessionWorkspaceID int64, user *models.User) (int64, error) {
+	access, err := resolverFrom(ctx).Current(sessionWorkspaceID, user)
+	if err != nil || access == nil || access.Workspace == nil {
 		return 0, err
 	}
-	return member.WorkspaceID, nil
+	return access.Workspace.ID, nil
 }
 
 // ListWorkspaces returns every workspace the user belongs to (for the
