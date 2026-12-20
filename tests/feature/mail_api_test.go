@@ -77,7 +77,7 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenarios 8-17: the remaining IMAP/SMTP actions.
+// BDD misc-services.feature scenarios 10-19: the remaining IMAP/SMTP actions.
 
 // mailActionClient swaps the bootstrap catalog for one mail provider backed by
 // a fake protocol and an in-memory transit uploader.
@@ -118,7 +118,7 @@ func mailActionToken(t *testing.T, client *laraveltest.Client, workspaceID int64
 	return plain
 }
 
-// BDD misc-services.feature scenario 8: searching returns summaries.
+// BDD misc-services.feature scenario 10: searching returns summaries.
 func TestMailSearchEmailsAction(t *testing.T) {
 	var got services.MailSearchInput
 	client := mailActionClient(t, &featureMailProtocol{
@@ -147,7 +147,7 @@ func TestMailSearchEmailsAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 9: reading one message does not mark it read.
+// BDD misc-services.feature scenario 11: reading one message does not mark it read.
 func TestMailGetEmailAction(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{})
 	ws := client.Create(factories.Workspace)
@@ -163,7 +163,7 @@ func TestMailGetEmailAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 10: attachments are stored as transit files.
+// BDD misc-services.feature scenario 12: attachments are stored as transit files.
 func TestMailDownloadAttachmentAction(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{
 		onDownload: func(ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
@@ -183,7 +183,7 @@ func TestMailDownloadAttachmentAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 11: marking a message read adds Seen.
+// BDD misc-services.feature scenario 13: marking a message read adds Seen.
 func TestMailMarkEmailReadAction(t *testing.T) {
 	var seen bool
 	client := mailActionClient(t, &featureMailProtocol{
@@ -202,7 +202,7 @@ func TestMailMarkEmailReadAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 11: marking a message unread removes Seen.
+// BDD misc-services.feature scenario 13: marking a message unread removes Seen.
 func TestMailMarkEmailUnreadAction(t *testing.T) {
 	var seen bool
 	client := mailActionClient(t, &featureMailProtocol{
@@ -221,7 +221,7 @@ func TestMailMarkEmailUnreadAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 12: moving a message reports the target.
+// BDD misc-services.feature scenario 14: moving a message reports the target.
 func TestMailMoveEmailAction(t *testing.T) {
 	var target string
 	client := mailActionClient(t, &featureMailProtocol{
@@ -240,7 +240,7 @@ func TestMailMoveEmailAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 13: moving mail stays under Runtime Policy.
+// BDD misc-services.feature scenario 15: moving mail stays under Runtime Policy.
 func TestMailMoveEmailIsBlockedByWorkspacePolicy(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{})
 	ws := client.Create(factories.Workspace)
@@ -260,7 +260,7 @@ func TestMailMoveEmailIsBlockedByWorkspacePolicy(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 14: deleting a message reports the UID.
+// BDD misc-services.feature scenario 16: deleting a message reports the UID.
 func TestMailDeleteEmailAction(t *testing.T) {
 	var deleted int
 	client := mailActionClient(t, &featureMailProtocol{
@@ -279,7 +279,7 @@ func TestMailDeleteEmailAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 15: folder status returns counters.
+// BDD misc-services.feature scenario 17: folder status returns counters.
 func TestMailGetFolderStatusAction(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{
 		onStatus: func(folder string) (services.MailFolderStatus, error) {
@@ -302,7 +302,7 @@ func TestMailGetFolderStatusAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 16: replies thread and quote the original.
+// BDD misc-services.feature scenario 18: replies thread and quote the original.
 func TestMailReplyEmailAction(t *testing.T) {
 	var sent services.MailSendInput
 	client := mailActionClient(t, &featureMailProtocol{
@@ -328,7 +328,7 @@ func TestMailReplyEmailAction(t *testing.T) {
 	}
 }
 
-// BDD misc-services.feature scenario 17: forwards carry the original content.
+// BDD misc-services.feature scenario 19: forwards carry the original content.
 func TestMailForwardEmailAction(t *testing.T) {
 	var sent services.MailSendInput
 	client := mailActionClient(t, &featureMailProtocol{

@@ -507,6 +507,55 @@ func sampleFetchedMessage() services.MailFetchedMessage {
 	}
 }
 
+// Transport failures (bad credentials, unreachable hosts) map to the mail
+// protocol error and never echo the credential.
+func TestMailProviderMapsTransportError(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(services.MailCredential) error {
+			return errors.New("imap: a1 NO [AUTHENTICATIONFAILED] Invalid credentials")
+		},
+	}})
+	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
+		t.Fatalf("err = %v, want mail_protocol_error/502", err)
+	}
+	if strings.Contains(err.Error(), "imap-secret") {
+		t.Fatalf("err = %v leaked the credential", err)
+	}
+}
+
+// A protocol error that is already a RuntimeError keeps its own code and
+// status instead of being flattened into mail_protocol_error.
+func TestMailProviderKeepsProtocolRuntimeError(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(services.MailCredential) error {
+			return &services.RuntimeError{Code: "connection_credential_invalid", Status: 422, Message: "bad host"}
+		},
+	}})
+	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
+		t.Fatalf("err = %v, want the protocol's connection_credential_invalid/422", err)
+	}
+}
+
+// A credential without imapHost fails before any network I/O.
+func TestMailProviderRejectsMissingIMAPHost(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{})
+	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret"}`
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
+		t.Fatalf("err = %v, want connection_credential_invalid/422", err)
+	}
+}
+
 func findAction(t *testing.T, provider *services.Provider, id string) services.ActionDefinition {
 	t.Helper()
 	for _, action := range provider.Actions {
