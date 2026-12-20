@@ -240,8 +240,8 @@ type hackernewsTreeOptions struct {
 }
 
 // buildTreeItem copies one Firebase item into the tree shape and expands its
-// kids recursively, stopping at maxDepth and keeping at most maxChildren per
-// node.
+// kids recursively, stopping at maxDepth and keeping at most maxChildren for
+// each item.
 func (e *hackernewsExecutor) buildTreeItem(ctx context.Context, item map[string]any, options hackernewsTreeOptions) (map[string]any, error) {
 	id, ok := hackernewsJSONInt(item["id"])
 	if !ok {
