@@ -73,7 +73,7 @@ func TestRuntimeAPIRejectsUnauthenticatedAndUnknownAction(t *testing.T) {
 		t.Fatalf("providers = %s, unmigrated provider leaked", list.Body)
 	}
 	// Migrated no_auth providers are published once their Go executor exists.
-	for _, service := range []string{"allratestoday", "appledb", "biorxiv_medrxiv", "crtsh", "datacite", "dealnews", "defillama", "fundzwatch", "fxmacrodata", "greynoise", "hackernews", "indiegogo", "itunes_search", "keenable", "lacuna", "openfda", "openfootball_worldcup", "osv", "quickchart", "scanmalware", "who_gho", "wttr_in"} {
+	for _, service := range []string{"allratestoday", "appledb", "arxiv", "biorxiv_medrxiv", "crtsh", "datacite", "dealnews", "defillama", "fundzwatch", "fxmacrodata", "greynoise", "hackernews", "indiegogo", "itunes_search", "keenable", "lacuna", "linux_do", "openfda", "openfootball_worldcup", "osv", "quickchart", "scanmalware", "who_gho", "wttr_in"} {
 		if !strings.Contains(list.Body, service) {
 			t.Fatalf("providers = %s, want %s", list.Body, service)
 		}
