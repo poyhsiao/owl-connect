@@ -1,0 +1,174 @@
+{
+  "service": "allratestoday",
+  "displayName": "AllRatesToday",
+  "description": "Get daily European Central Bank reference exchange rates for 30 currencies through the AllRatesToday open endpoint, and convert amounts between them. Free, including commercial use, and needs no API key; wherever rates are displayed, a visible, followable link to allratestoday.com is required.",
+  "categories": [
+    "Finance",
+    "Data"
+  ],
+  "authTypes": [
+    "no_auth"
+  ],
+  "auth": [
+    {
+      "type": "no_auth"
+    }
+  ],
+  "homepageUrl": "https://allratestoday.com",
+  "actions": [
+    {
+      "id": "allratestoday.convert",
+      "service": "allratestoday",
+      "name": "convert",
+      "description": "Convert an amount between two of the 30 ECB reference currencies using the latest daily rate. Free and needs no API key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Three-letter currency code from the ECB reference set, such as USD, EUR, GBP, or JPY."
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Three-letter currency code from the ECB reference set, such as USD, EUR, GBP, or JPY."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount to convert. Defaults to 1.",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "description": "Currency conversion input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The source currency code."
+          },
+          "to": {
+            "type": "string",
+            "description": "The target currency code."
+          },
+          "amount": {
+            "type": "number",
+            "description": "The original amount."
+          },
+          "rate": {
+            "type": "number",
+            "description": "Units of the target currency per one unit of the source currency."
+          },
+          "result": {
+            "type": "number",
+            "description": "The converted amount."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date of the ECB reference rates, in YYYY-MM-DD format."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Credit line AllRatesToday asks to show wherever these rates are displayed."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "from",
+          "to",
+          "amount",
+          "rate",
+          "result",
+          "date"
+        ],
+        "description": "The converted amount."
+      }
+    },
+    {
+      "id": "allratestoday.get_latest_rates",
+      "service": "allratestoday",
+      "name": "get_latest_rates",
+      "description": "Get the latest daily ECB reference exchange rates against a base currency. Covers the 30 currencies the European Central Bank publishes; rates update once per working day around 16:00 CET. Free and needs no API key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Three-letter currency code from the ECB reference set, such as USD, EUR, GBP, or JPY.",
+            "default": "USD"
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Three-letter currency code from the ECB reference set, such as USD, EUR, GBP, or JPY."
+            },
+            "description": "Currency codes to return; omit for every available currency.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "description": "Latest exchange rate input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "The base currency code."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date of the ECB reference rates, in YYYY-MM-DD format."
+          },
+          "last_updated": {
+            "type": "string",
+            "description": "When the rates were last updated, as an HTTP date in UTC."
+          },
+          "next_update": {
+            "type": "string",
+            "description": "When the next update is expected, as an HTTP date in UTC."
+          },
+          "rates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "description": "The exchange rate."
+            },
+            "description": "Units of each currency per one unit of the base currency."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the rates come from."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Credit line AllRatesToday asks to show wherever these rates are displayed."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "base",
+          "date",
+          "rates"
+        ],
+        "description": "Latest exchange rates."
+      }
+    }
+  ]
+}

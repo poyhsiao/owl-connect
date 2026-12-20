@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"sort"
+	"sync"
 
 	"app/models"
 )
@@ -192,7 +193,68 @@ func (c *Catalog) Triggers() []TriggerDefinition {
 	return out
 }
 
-// DefaultCatalog is the Phase 0 catalog: only migrated providers appear here.
+var (
+	defaultCatalogOnce sync.Once
+	defaultCatalog     *Catalog
+)
+
+// DefaultCatalog lists only migrated providers: metadata comes from the
+// embedded generated catalog and each ready provider attaches a Go executor.
+// The catalog is immutable once built, so it is constructed once per process
+// instead of re-reading and unmarshalling every embedded metadata asset on
+// each HTTP request.
 func DefaultCatalog() *Catalog {
-	return NewCatalog(ExampleProvider(), MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}))
+	defaultCatalogOnce.Do(func() {
+		defaultCatalog = newDefaultCatalog()
+	})
+
+	return defaultCatalog
+}
+
+func newDefaultCatalog() *Catalog {
+	return NewCatalog(
+		ExampleProvider(),
+		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
+		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
+		mustImportedProvider("appledb", newAppledbExecutor()),
+		mustImportedProvider("arxiv", newArxivExecutor()),
+		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
+		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
+		mustImportedProvider("crtsh", newCrtshExecutor()),
+		mustImportedProvider("crossref", newCrossrefExecutor()),
+		mustImportedProvider("datacite", newDataCiteExecutor()),
+		mustImportedProvider("dealnews", newDealNewsExecutor()),
+		mustImportedProvider("defillama", newDefillamaExecutor()),
+		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
+		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
+		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
+		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
+		mustImportedProvider("hackernews", newHackerNewsExecutor()),
+		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
+		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
+		mustImportedProvider("keenable", newKeenableExecutor()),
+		mustImportedProvider("lacuna", newLacunaExecutor()),
+		mustImportedProvider("linux_do", newLinuxDoExecutor()),
+		mustImportedProvider("npm", newNpmExecutor()),
+		mustImportedProvider("openfda", newOpenfdaExecutor()),
+		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
+		mustImportedProvider("ossinsight", newOssinsightExecutor()),
+		mustImportedProvider("osv", newOSVExecutor()),
+		mustImportedProvider("pubmed", newPubmedExecutor()),
+		mustImportedProvider("quickchart", QuickChartExecutor{}),
+		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
+		mustImportedProvider("who_gho", newWhoGhoExecutor()),
+		mustImportedProvider("wttr_in", newWttrInExecutor()),
+	)
+}
+
+// mustImportedProvider fails fast when embedded catalog metadata is invalid;
+// the assets are build-time constants, so this is a programming error.
+func mustImportedProvider(service string, executor Executor) *Provider {
+	provider, err := ImportedProvider(service, executor)
+	if err != nil {
+		panic(err)
+	}
+
+	return provider
 }

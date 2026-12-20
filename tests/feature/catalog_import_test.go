@@ -21,7 +21,8 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 		t.Fatal("expected embedded generated provider assets")
 	}
 
-	public := services.DefaultCatalog().Providers()
+	catalog := services.DefaultCatalog()
+	public := catalog.Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -34,7 +35,10 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 			t.Fatalf("imported provider %s has no actions", provider.Service)
 		}
 		if publicServices[provider.Service] {
-			t.Fatalf("unmigrated provider %s is public", provider.Service)
+			ready, _ := catalog.Provider(provider.Service)
+			if ready.Executor == nil {
+				t.Fatalf("imported provider %s is public without an executor", provider.Service)
+			}
 		}
 	}
 	// Only providers with a migrated executor are public; every other
@@ -53,14 +57,61 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 	}
 	for _, provider := range imported {
 		for _, action := range provider.Actions {
-			if action.InputSchema["type"] != "object" {
+			if !objectInputSchema(action.InputSchema) {
 				t.Errorf("%s inputSchema type = %v, want object", action.ID, action.InputSchema["type"])
 			}
-			if action.OutputSchema["type"] != "object" {
+			if action.OutputSchema["type"] != "object" && !nullableObjectSchema(action.OutputSchema) {
 				t.Errorf("%s outputSchema type = %v, want object", action.ID, action.OutputSchema["type"])
 			}
 		}
 	}
+}
+
+// objectInputSchema reports whether a schema describes an object, either
+// directly or as a oneOf union whose branches are all objects.
+func objectInputSchema(schema map[string]any) bool {
+	if schema["type"] == "object" {
+		return true
+	}
+	branches, _ := schema["oneOf"].([]any)
+	if len(branches) == 0 {
+		return false
+	}
+	for _, branch := range branches {
+		record, ok := branch.(map[string]any)
+		if !ok || record["type"] != "object" {
+			return false
+		}
+	}
+
+	return true
+}
+
+// nullableObjectSchema reports whether a schema is the object-or-null union an
+// upstream action declares for an optional record, such as Hacker News
+// get_item.
+func nullableObjectSchema(schema map[string]any) bool {
+	branches, _ := schema["anyOf"].([]any)
+	if len(branches) != 2 {
+		return false
+	}
+	hasObject, hasNull := false, false
+	for _, branch := range branches {
+		object, ok := branch.(map[string]any)
+		if !ok {
+			return false
+		}
+		switch object["type"] {
+		case "object":
+			hasObject = true
+		case "null":
+			hasNull = true
+		default:
+			return false
+		}
+	}
+
+	return hasObject && hasNull
 }
 
 // BDD provider-batch-migration.feature scenario 3: Go output is compared with

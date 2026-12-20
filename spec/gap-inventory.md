@@ -23,8 +23,8 @@
 | trigger-subscriptions | 已整合 | #22（PR #37） |
 | run-audit | 已整合 | #23（PR #34） |
 | marketplace | 已整合 | #24（PR #34） |
-| saas-hosting | 進行中 | #25、#26；ADR-0012 取代 ADR-0002 的延後決策 |
-| misc-services | 已整合（mail） | #27（PR #34）；web/deploy 介面待 #32 決策 |
+| saas-hosting | 已整合 | #25、#26（PR #40）；ADR-0012 取代 ADR-0002 的延後決策；Console 頁面依 ADR-0010 延後 |
+| misc-services | 已整合（mail） | #27（PR #34）、#29、#31；web/deploy 介面決策見 `spec/mail-console-scope.md`（#32） |
 
 ## 2. Upstream migration 對照
 
@@ -43,8 +43,8 @@
 | 0011_runtime_token_connection_scope | runtime-access | 已整合 | allowed_connections（#20） |
 | 0012_marketplace | marketplace | 已整合 | marketplace_config、provider_preferences（#24） |
 | 0013_connection_requests | connection-lifecycle | 已整合 | Connection Request（#19） |
-| 0014_saas_project | saas-hosting | 進行中 | #25（ADR-0012） |
-| 0015_saas_cleanup_runtime | saas-hosting | 進行中 | #25/#26（ADR-0012） |
+| 0014_saas_project | saas-hosting | 已整合 | #25（PR #40）（ADR-0012） |
+| 0015_saas_cleanup_runtime | saas-hosting | 已整合 | #25/#26（PR #40）（ADR-0012） |
 | 0016_trigger_policy | runtime-access / trigger-subscriptions | 已整合 | Workspace 與 Token trigger 疊層（#20/#22） |
 | 0017_trigger_subscriptions | trigger-subscriptions | 已整合 | 訂閱歸屬（#22）。`connections.provider_account_id`（migration 0024）目前只有欄位，沒有任何寫入或讀取者；provider-account 驗證流程尚未實作 |
 | 0018_connection_retirement | connection-lifecycle | 已整合 | 退役與稽核保留（#19） |
@@ -92,19 +92,15 @@
 **後續票／backlog**
 
 - legacy-and-clients：Phase 0 客戶端範圍（Go CLI/SDK）→ backlog。
-- mvp-acceptance：7 步端到端流程尚無單一測試；各步驟分散測試已存在，「Workspace 自備 OAuth App」一步未綁定。
-- registration-approval：驗證 Email、核准後 membership 為 Owner、SMTP 未設定時的站內清單替代 → 部分覆蓋，待補。
-- rbac：Admin 範本角色的完整權限集與實際操作 → 部分覆蓋。
-- workspace-isolation：SuperAdmin 對其他 Workspace 資源的明確拒絕、切換後 overview 只含該 Workspace、OAuth App 一列 → 部分覆蓋。
-- console-i18n：瀏覽器建議值的一鍵採用 → 部分覆蓋。
-- triggers-files-mcp：MCP stdio transport → 未測（HTTP transport 已覆蓋 token 授權）。
-- marketplace：停用 Provider 後在 marketplace 頁消失 → 部分覆蓋（後端偏好已有隔離測試）。
+- triggers-files-mcp：MCP stdio／SSE transport → 部分覆蓋；HTTP streamable 由 `TestMCPExecuteActionUsesRuntimeToken` 覆蓋，stdio 是 SDK transport 的薄封裝（`tests/bdd/bindings.tsv`）。
+
+下列項目原列為部分覆蓋，已於 PR #43 綁定，不再位於未綁定基線：mvp-acceptance（`TestPhaseZeroAcceptanceEndToEnd` 走完 7 步）、registration-approval、rbac、workspace-isolation、console-i18n、marketplace。
 
 ## 5. 最終驗證
 
-於 `main`（`5a86652`）之後的 `ticket/28-final-verification` 分支執行：
+於 `origin/main`（`e9d6e40`）執行（2026-12-20）：
 
-- `go build ./...`、`go vet ./...`：通過
-- `go test ./...`：全綠（PostgreSQL 17）
-- `npm run types:check`、`npm run check`：通過
+- `scripts/test-db.sh ./...`（即 `go test ./...`，PostgreSQL 17）：全綠
+- `go vet ./...`：通過
+- 前端 `npm run types:check`、`npm run check`：前次於整合分支通過；本次未變更前端程式碼
 - 既有 `rbac_test.go`、`auth_test.go`、`super_admin_test.go`：包含在 `go test ./...` 中，全綠

@@ -1,0 +1,118 @@
+{
+  "service": "greynoise",
+  "displayName": "GreyNoise",
+  "description": "Look up an IPv4 address in the GreyNoise Community dataset to tell internet background noise apart from targeted scanning. Reports whether the IP is noise, whether it is a known-benign service, and its classification.",
+  "categories": [
+    "Security",
+    "Data"
+  ],
+  "authTypes": [
+    "no_auth"
+  ],
+  "auth": [
+    {
+      "type": "no_auth"
+    }
+  ],
+  "homepageUrl": "https://www.greynoise.io",
+  "actions": [
+    {
+      "id": "greynoise.lookup_ip",
+      "service": "greynoise",
+      "name": "lookup_ip",
+      "description": "Look up an IPv4 address in the GreyNoise Community dataset. Returns whether the IP is internet background noise, whether it is a known-benign service, and its classification. The Community endpoint is free, needs no API key, and is throttled per source IP.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The IPv4 address to look up, such as 8.8.8.8."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ip"
+        ],
+        "description": "IP lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "description": "The IPv4 address that was looked up."
+          },
+          "noise": {
+            "type": "boolean",
+            "description": "Whether the IP was observed scanning the internet in the last 90 days."
+          },
+          "riot": {
+            "type": "boolean",
+            "description": "Whether the IP is a known-benign service, such as a public DNS resolver or CDN."
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "benign",
+              "malicious",
+              "unknown"
+            ],
+            "description": "GreyNoise classification of the IP."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Actor or service name, when GreyNoise attributes the IP."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actor or service name, when GreyNoise attributes the IP."
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Link to the GreyNoise Visualizer page for this IP."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Link to the GreyNoise Visualizer page for this IP."
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Date the IP was last observed, in YYYY-MM-DD format."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date the IP was last observed, in YYYY-MM-DD format."
+          },
+          "message": {
+            "type": "string",
+            "description": "Status message, for example why an IP was not observed."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "ip",
+          "noise",
+          "riot",
+          "message"
+        ],
+        "description": "GreyNoise Community IP lookup result."
+      }
+    }
+  ]
+}

@@ -46,6 +46,23 @@ type importedCatalogProvider struct {
 	Triggers    []importedCatalogTrigger `json:"triggers"`
 }
 
+// ImportedProvider reads one embedded generated provider file and attaches a
+// Go executor. DefaultCatalog uses it for providers listed as ready in
+// docs/provider-readiness.md.
+func ImportedProvider(service string, executor Executor) (*Provider, error) {
+	raw, err := catalogAssetFS.ReadFile("catalog/" + service + ".json")
+	if err != nil {
+		return nil, fmt.Errorf("read catalog/%s.json: %w", service, err)
+	}
+	provider, err := ParseImportedCatalogProvider(raw)
+	if err != nil {
+		return nil, fmt.Errorf("parse catalog/%s.json: %w", service, err)
+	}
+	provider.Executor = executor
+
+	return provider, nil
+}
+
 // ImportedCatalogProviders reads every embedded generated provider file.
 // The result is metadata only: no executor is attached and no provider is
 // published until it is migrated and listed in docs/provider-readiness.md.
