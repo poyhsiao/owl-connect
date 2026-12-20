@@ -36,7 +36,7 @@ func database(ctx context.Context) error {
 	user, _, err := model.FirstOrCreate[models.User](ctx, db.Values{"email": "test@example.com"}, db.Values{
 		"name":              "Test User",
 		"email":             "test@example.com",
-		"password":         password,
+		"password":          password,
 		"status":            "active",
 		"email_verified_at": now,
 	})
@@ -103,7 +103,7 @@ func createTemplateRole(ctx context.Context, workspaceID int64, name string, all
 		}
 	}
 	if len(ids) > 0 {
-		if err := model.Attach(ctx, role, "permissions", ids...); err != nil {
+		if err := model.AttachTo(ctx, role, "permissions", ids...); err != nil {
 			return err
 		}
 	}

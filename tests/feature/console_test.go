@@ -184,7 +184,7 @@ func TestConsoleManagementRequiresNamedPermission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("permission: %v", err)
 	}
-	if err := model.Attach(client.Context(), &role, "permissions", perm.ID); err != nil {
+	if err := model.AttachTo(client.Context(), &role, "permissions", perm.ID); err != nil {
 		t.Fatalf("attach: %v", err)
 	}
 	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil {

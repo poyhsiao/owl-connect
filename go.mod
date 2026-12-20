@@ -6,7 +6,7 @@ ignore ./node_modules
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 )
 
 require (

@@ -29,16 +29,18 @@ const (
 // Credentials stores the encrypted credential JSON (or raw credential text);
 // it is never serialized and never stored as plaintext.
 type Connection struct {
-	ID          int64                      `json:"id"`
-	WorkspaceID int64                      `json:"workspace_id"`
-	Provider    string                     `json:"provider"`
-	Name        string                     `json:"name"`
-	AuthType    ConnectionAuthType         `json:"auth_type"`
+	model.Model
+
+	ID          int64                    `json:"id"`
+	WorkspaceID int64                    `json:"workspace_id"`
+	Provider    string                   `json:"provider"`
+	Name        string                   `json:"name"`
+	AuthType    ConnectionAuthType       `json:"auth_type"`
 	Credentials *crypt.Encrypted[string] `json:"-" db:"credentials"`
-	Status      ConnectionStatus           `json:"status" db:"status,default"`
-	Metadata    *string                    `json:"metadata,omitempty"`
-	CreatedAt   time.Time                  `json:"created_at"`
-	UpdatedAt   time.Time                  `json:"updated_at"`
+	Status      ConnectionStatus         `json:"status" db:"status,default"`
+	Metadata    *string                  `json:"metadata,omitempty"`
+	CreatedAt   time.Time                `json:"created_at"`
+	UpdatedAt   time.Time                `json:"updated_at"`
 }
 
 // CredentialJSON returns the decrypted credential payload, or "" when unset.

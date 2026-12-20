@@ -7,15 +7,17 @@ import (
 )
 
 type Role struct {
-	ID          int64        `json:"id"`
-	WorkspaceID int64        `json:"workspace_id"`
-	Name        string       `json:"name"`
-	Description *string      `json:"description,omitempty"`
-	IsTemplate  bool         `json:"is_template" db:"is_template,default"`
-	Permissions []Permission `json:"permissions,omitempty" model:"belongs_to_many,table=role_permission,parent_column=role_id,related_column=permission_id"`
+	model.Model
+
+	ID          int64             `json:"id"`
+	WorkspaceID int64             `json:"workspace_id"`
+	Name        string            `json:"name"`
+	Description *string           `json:"description,omitempty"`
+	IsTemplate  bool              `json:"is_template" db:"is_template,default"`
+	Permissions []Permission      `json:"permissions,omitempty" model:"belongs_to_many,table=role_permission,parent_column=role_id,related_column=permission_id"`
 	Members     []WorkspaceMember `json:"members,omitempty" model:"has_many"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	CreatedAt   time.Time         `json:"created_at"`
+	UpdatedAt   time.Time         `json:"updated_at"`
 }
 
 // ForWorkspace scopes roles to a workspace.

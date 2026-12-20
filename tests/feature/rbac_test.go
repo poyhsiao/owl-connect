@@ -21,7 +21,9 @@ func TestDashboardShowsCurrentWorkspaceAndPermissions(t *testing.T) {
 
 	user := client.Create(factories.User)
 	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
-	if err != nil { t.Fatalf("provision: %v", err) }
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
 
 	resp := client.ActingAs(&user).Get("/dashboard").AssertOK().AssertInertia("Dashboard")
 	_ = resp
@@ -59,7 +61,9 @@ func TestMemberCanSwitchBetweenOwnWorkspaces(t *testing.T) {
 
 	user := client.Create(factories.User)
 	ws1, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
-	if err != nil { t.Fatalf("provision 1: %v", err) }
+	if err != nil {
+		t.Fatalf("provision 1: %v", err)
+	}
 
 	// Second workspace membership (team workspace with Viewer-like role).
 	ws2 := client.Create(factories.Workspace)
@@ -84,19 +88,37 @@ func TestCustomRoleGrantsOnlyNamedPermissions(t *testing.T) {
 	// Custom role with exactly runs.read + connections.read.
 	role := client.Create(factories.Role, func(r *models.Role) { r.WorkspaceID = ws.ID; r.Name = "Auditor" })
 	perms, err := model.Query[models.Permission]().WhereIn("key", []string{models.PermissionRunsRead, models.PermissionConnectionsRead}).Get(client.Context())
-	if err != nil { t.Fatalf("perms: %v", err) }
+	if err != nil {
+		t.Fatalf("perms: %v", err)
+	}
 	var ids []int64
-	for _, p := range perms { ids = append(ids, p.ID) }
-	if err := model.Attach(client.Context(), &role, "permissions", ids...); err != nil { t.Fatalf("attach: %v", err) }
+	for _, p := range perms {
+		ids = append(ids, p.ID)
+	}
+	if err := model.AttachTo(client.Context(), &role, "permissions", ids...); err != nil {
+		t.Fatalf("attach: %v", err)
+	}
 
-	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil { t.Fatalf("member: %v", err) }
+	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil {
+		t.Fatalf("member: %v", err)
+	}
 
 	access, ok, err := services.LoadAccess(client.Context(), &user, ws.ID)
-	if err != nil || !ok { t.Fatalf("access ok=%v err=%v", ok, err) }
-	if !access.HasPermission(models.PermissionRunsRead) { t.Fatal("expected runs.read granted") }
-	if !access.HasPermission(models.PermissionConnectionsRead) { t.Fatal("expected connections.read granted") }
-	if access.HasPermission(models.PermissionConnectionsWrite) { t.Fatal("connections.write must not be granted") }
-	if access.HasPermission(models.PermissionTokensManage) { t.Fatal("tokens.manage must not be granted") }
+	if err != nil || !ok {
+		t.Fatalf("access ok=%v err=%v", ok, err)
+	}
+	if !access.HasPermission(models.PermissionRunsRead) {
+		t.Fatal("expected runs.read granted")
+	}
+	if !access.HasPermission(models.PermissionConnectionsRead) {
+		t.Fatal("expected connections.read granted")
+	}
+	if access.HasPermission(models.PermissionConnectionsWrite) {
+		t.Fatal("connections.write must not be granted")
+	}
+	if access.HasPermission(models.PermissionTokensManage) {
+		t.Fatal("tokens.manage must not be granted")
+	}
 }
 
 func TestAuthorizationIsByPermissionNotRoleName(t *testing.T) {
@@ -107,11 +129,17 @@ func TestAuthorizationIsByPermissionNotRoleName(t *testing.T) {
 	user := client.Create(factories.User)
 	ws := client.Create(factories.Workspace)
 	role := client.Create(factories.Role, func(r *models.Role) { r.WorkspaceID = ws.ID; r.Name = "Owner" })
-	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil { t.Fatalf("member: %v", err) }
+	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil {
+		t.Fatalf("member: %v", err)
+	}
 
 	access, ok, err := services.LoadAccess(client.Context(), &user, ws.ID)
-	if err != nil || !ok { t.Fatalf("access ok=%v err=%v", ok, err) }
-	if access.HasPermission(models.PermissionWorkspaceDelete) { t.Fatal("role name Owner without permissions must grant nothing") }
+	if err != nil || !ok {
+		t.Fatalf("access ok=%v err=%v", ok, err)
+	}
+	if access.HasPermission(models.PermissionWorkspaceDelete) {
+		t.Fatal("role name Owner without permissions must grant nothing")
+	}
 }
 func TestMissingPermissionIsDenied(t *testing.T) {
 	client := tests.New(t)
@@ -121,23 +149,36 @@ func TestMissingPermissionIsDenied(t *testing.T) {
 	ws := client.Create(factories.Workspace)
 	role := client.Create(factories.Role, func(rl *models.Role) { rl.WorkspaceID = ws.ID; rl.Name = "Auditor" })
 	perms, err := model.Query[models.Permission]().WhereIn("key", []string{models.PermissionRunsRead}).Get(client.Context())
-	if err != nil { t.Fatalf("perms: %v", err) }
+	if err != nil {
+		t.Fatalf("perms: %v", err)
+	}
 	var ids []int64
-	for _, p := range perms { ids = append(ids, p.ID) }
-	if err := model.Attach(client.Context(), &role, "permissions", ids...); err != nil { t.Fatalf("attach: %v", err) }
-	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil { t.Fatalf("member: %v", err) }
+	for _, p := range perms {
+		ids = append(ids, p.ID)
+	}
+	if err := model.AttachTo(client.Context(), &role, "permissions", ids...); err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, RoleID: role.ID}); err != nil {
+		t.Fatalf("member: %v", err)
+	}
 
 	// Direct policy checks (the same abilities handlers use with auth.Authorize).
 	ctx := client.Context()
-	if err := authzCheck(ctx, &user, ws.ID, models.PermissionRunsRead); err != nil { t.Fatalf("runs.read should allow: %v", err) }
-	if err := authzCheck(ctx, &user, ws.ID, models.PermissionTokensManage); err == nil { t.Fatal("tokens.manage must deny (403-class error)") }
+	if err := authzCheck(ctx, &user, ws.ID, models.PermissionRunsRead); err != nil {
+		t.Fatalf("runs.read should allow: %v", err)
+	}
+	if err := authzCheck(ctx, &user, ws.ID, models.PermissionTokensManage); err == nil {
+		t.Fatal("tokens.manage must deny (403-class error)")
+	}
 
 	// SuperAdmin without membership is denied every workspace permission.
 	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
-	if err := authzCheck(ctx, &admin, ws.ID, models.PermissionRunsRead); err == nil { t.Fatal("SuperAdmin without membership must be denied") }
+	if err := authzCheck(ctx, &admin, ws.ID, models.PermissionRunsRead); err == nil {
+		t.Fatal("SuperAdmin without membership must be denied")
+	}
 }
 
 func authzCheck(ctx context.Context, user *models.User, workspaceID int64, key string) error {
 	return policies.HasPermissionInWorkspace(workspaceID, key)(ctx, user)
 }
-
