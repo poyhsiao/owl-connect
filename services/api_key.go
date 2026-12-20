@@ -21,11 +21,11 @@ type apiKeyCredential struct {
 // apiKeyInjection describes where an api_key goes on an upstream request.
 // Build one with apiKeyHeader, apiKeyQuery or apiKeyBasic.
 type apiKeyInjection struct {
-	header   string
-	prefix   string
-	query    string
-	basic    bool
-	password string
+	header string
+	prefix string
+	query  string
+	basic  bool
+	suffix string
 }
 
 // apiKeyHeader injects "<prefix><apiKey>" into an HTTP header. Use
@@ -40,10 +40,12 @@ func apiKeyQuery(name string) apiKeyInjection {
 	return apiKeyInjection{query: name}
 }
 
-// apiKeyBasic injects HTTP Basic auth with the apiKey as username and an
-// optional password. apiKeyBasic("") is the common base64("<apiKey>:").
-func apiKeyBasic(password string) apiKeyInjection {
-	return apiKeyInjection{basic: true, password: password}
+// apiKeyBasic injects HTTP Basic auth with the apiKey as username and suffix
+// appended verbatim. apiKeyBasic(":") is the common base64("<apiKey>:"),
+// apiKeyBasic("") encodes only the key, and apiKeyBasic(":secret") encodes
+// "<apiKey>:secret".
+func apiKeyBasic(suffix string) apiKeyInjection {
+	return apiKeyInjection{basic: true, suffix: suffix}
 }
 
 // apiKeyAuth is one resolved injection: exactly one of the header or query
@@ -68,7 +70,7 @@ func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKey
 
 	switch {
 	case injection.basic:
-		raw := apiKey + ":" + injection.password
+		raw := apiKey + injection.suffix
 		return apiKeyAuth{
 			HeaderName:  "Authorization",
 			HeaderValue: "Basic " + base64.StdEncoding.EncodeToString([]byte(raw)),
