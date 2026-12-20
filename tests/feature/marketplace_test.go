@@ -14,6 +14,8 @@ import (
 	"go.laravel.com/model"
 )
 
+// BDD marketplace.feature scenario 1: the platform marketplace config decides
+// which Providers are listed.
 func TestMarketplaceProvidersFollowPlatformConfig(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -38,6 +40,8 @@ func TestMarketplaceProvidersFollowPlatformConfig(t *testing.T) {
 	page.AssertPropMissing("data.providers.0")
 }
 
+// BDD credential-security.feature scenario 3: the Marketplace API key is
+// ciphertext at rest and round-trips.
 func TestMarketplaceAPIKeyIsCiphertextAtRest(t *testing.T) {
 	client := tests.New(t)
 	secret := "marketplace-api-key-value"
@@ -67,6 +71,8 @@ func TestMarketplaceAPIKeyIsCiphertextAtRest(t *testing.T) {
 	}
 }
 
+// BDD marketplace.feature scenarios 2-3: a Workspace preference disables a
+// Provider for that Workspace only and belongs to it.
 func TestWorkspaceProviderPreferenceIsIsolated(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")

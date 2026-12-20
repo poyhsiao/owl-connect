@@ -321,6 +321,8 @@ func TestSaasOAuthPollFailsUnconfirmedCreation(t *testing.T) {
 }
 
 // Scenario: 啟用託管來源後 OAuth 流程走 SaaS (HTTP entry point)
+// BDD hosted-source-reserved.feature scenario 2: with managed_project and an
+// oauth source configured, the request takes the hosted SaaS path.
 func TestStoreConnectionRequestUsesHostedSourceWhenConfigured(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()

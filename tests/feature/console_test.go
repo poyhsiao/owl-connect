@@ -16,6 +16,8 @@ import (
 	"go.laravel.com/model"
 )
 
+// BDD console-i18n.feature scenarios 1-4: Console sections, timezone display,
+// browser-suggested settings, and the i18n skeleton with English fallback.
 func TestConsoleProvidesAllSectionsForMember(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")

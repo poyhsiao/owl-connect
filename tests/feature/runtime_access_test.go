@@ -153,6 +153,8 @@ func TestRuntimeAccessExpiredTokenIsRejectedBeforeRun(t *testing.T) {
 	}
 }
 
+// BDD runtime-access.feature scenario 5: the access page lists the Workspace
+// Policy and each Token's scope.
 func TestRuntimeAccessPageListsPolicyAndTokenScopes(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")

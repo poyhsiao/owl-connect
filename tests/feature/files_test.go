@@ -96,6 +96,9 @@ func fileIDFor(t *testing.T, client *laraveltest.Client, workspaceID int64, file
 	return record.ID
 }
 
+// BDD triggers-files-mcp.feature scenario 4: file content is stored in the
+// S3-compatible store under the Workspace prefix and is unreadable from
+// another Workspace (see TestFileSameNameIsolatedAcrossWorkspaces).
 func TestFileUploadStoresUnderWorkspacePrefix(t *testing.T) {
 	store := newMemoryStore()
 	client := fileClient(t, store)

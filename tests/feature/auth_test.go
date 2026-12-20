@@ -69,10 +69,11 @@ func TestPendingUserWithWrongPasswordGetsGenericError(t *testing.T) {
 		AssertInvalidMessage("email", "These credentials do not match our records.")
 }
 
+// BDD registration-approval.feature scenario 1: registration creates a pending
+// account that cannot sign in.
 func TestRegistrationCreatesPendingAccountAndStaysSignedOut(t *testing.T) {
 	client := tests.New(t)
 	sent := mailtest.New(client)
-	_ = sent
 
 	client.Post("/register", url.Values{
 		"name": {"New Person"}, "email": {"new.person@example.com"},
@@ -80,6 +81,10 @@ func TestRegistrationCreatesPendingAccountAndStaysSignedOut(t *testing.T) {
 	}).AssertRedirectToRoute("login").AssertGuest()
 
 	client.AssertDatabaseHas("users", map[string]any{"email": "new.person@example.com", "status": "pending"})
+	queued := sent.QueuedEmails()
+	if len(queued) != 1 || !queued[0].HasTo("new.person@example.com") {
+		t.Fatalf("queued verification emails = %d, want one to the new user", len(queued))
+	}
 
 	client.Post("/login", url.Values{"email": {"new.person@example.com"}, "password": {"new-password-1"}}).
 		AssertInvalidMessage("email", "Your account is awaiting approval by an administrator.")

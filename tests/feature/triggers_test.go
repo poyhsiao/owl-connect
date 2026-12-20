@@ -68,6 +68,8 @@ func triggerRuns(t *testing.T, client *laraveltest.Client, wsID int64) []models.
 	return runs
 }
 
+// BDD triggers-files-mcp.feature scenarios 1-2: webhook receive authenticates
+// by HMAC signature (not a Runtime Token); a wrong signature is rejected.
 func TestTriggerWebhookSignatureAcceptedAndRejected(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
@@ -106,6 +108,8 @@ func TestTriggerWebhookSignatureAcceptedAndRejected(t *testing.T) {
 	}
 }
 
+// BDD triggers-files-mcp.feature scenario 3: the scheduled poll job advances
+// the persisted checkpoint.
 func TestTriggerPollAdvancesCheckpoint(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
@@ -130,6 +134,8 @@ func TestTriggerPollAdvancesCheckpoint(t *testing.T) {
 	}
 }
 
+// BDD trigger-subscriptions.feature scenario 2: an unauthorized Trigger
+// subscription is denied.
 func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
@@ -148,6 +154,8 @@ func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	}
 }
 
+// BDD trigger-subscriptions.feature scenario 1: a subscription requires the
+// Trigger in allowedTriggers and stays inside its Workspace.
 func TestTriggerSubscriptionRequiresAllowedTriggers(t *testing.T) {
 	client := tests.New(t)
 	wsA := client.Create(factories.Workspace)
@@ -173,6 +181,8 @@ func TestTriggerSubscriptionRequiresAllowedTriggers(t *testing.T) {
 	}
 }
 
+// BDD trigger-subscriptions.feature scenario 3: a Workspace Policy block wins
+// over the Token's allowedTriggers.
 func TestTriggerWorkspacePolicyBlockedSubscription(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
@@ -216,6 +226,8 @@ func TestTriggerSubscriptionBelongsToSubscribingToken(t *testing.T) {
 	}
 }
 
+// BDD trigger-subscriptions.feature scenario 4: a webhook event reaches only
+// the matching subscription.
 func TestTriggerWebhookDeliveredOnlyToMatchingSubscription(t *testing.T) {
 	client := tests.New(t)
 	wsA := client.Create(factories.Workspace)
@@ -265,6 +277,8 @@ func TestTriggerWebhookDeliveredOnlyToMatchingSubscription(t *testing.T) {
 
 }
 
+// BDD trigger-subscriptions.feature scenario 6: checkpoints persist per
+// Trigger and are isolated by Workspace.
 func TestTriggerCheckpointIsolatedToWorkspace(t *testing.T) {
 	client := tests.New(t)
 	wsA := client.Create(factories.Workspace)
@@ -318,6 +332,8 @@ func (leakingTriggerExecutor) Execute(context.Context, services.TriggerExecuteRe
 	return nil, errors.New("provider rejected token=trigger-secret-value")
 }
 
+// BDD trigger-subscriptions.feature scenario 5: Trigger runs record the
+// Provider as Service and never persist credential-shaped input or errors.
 func TestTriggerRunDoesNotPersistCredentialShapedData(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)

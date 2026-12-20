@@ -131,6 +131,7 @@ func serveSMTP(conn *textproto.Conn, received chan<- string, authPayload string)
 				if body == "." {
 					break
 				}
+				received <- body
 			}
 			_ = conn.PrintfLine("250 queued")
 		default:
@@ -175,6 +176,8 @@ func smtpAuthPayload(email, code string) string {
 	return base64.StdEncoding.EncodeToString([]byte("\x00" + email + "\x00" + code))
 }
 
+// BDD misc-services.feature scenario 9: port 465 speaks implicit TLS and never
+// sends STARTTLS.
 func TestSMTPSendMailUsesImplicitTLS(t *testing.T) {
 	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
 		implicitTLS: true,
@@ -230,6 +233,8 @@ func TestSMTPSendMailUpgradesWithStartTLS(t *testing.T) {
 	}
 }
 
+// BDD misc-services.feature scenario 5: a failed SMTP AUTH is reported clearly
+// without echoing the credential.
 func TestSMTPSendMailFailsOnBadCredential(t *testing.T) {
 	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
 		implicitTLS: true,
@@ -251,6 +256,45 @@ func TestSMTPSendMailFailsOnBadCredential(t *testing.T) {
 	}
 	if joined := strings.Join(drain(received), "\n"); !strings.Contains(joined, "AUTH PLAIN") {
 		t.Fatalf("client never attempted AUTH:\n%s", joined)
+	}
+}
+
+// BDD misc-services.feature scenario 8: cc and bcc both get an envelope
+// recipient, Cc and Reply-To appear in the headers, and Bcc does not.
+func TestSMTPSendMailCcBccAndReplyTo(t *testing.T) {
+	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
+		implicitTLS: true,
+		authPayload: smtpAuthPayload("sender@example.com", "secret-app-password"),
+	})
+	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
+	secure := true
+	_, err := protocol.SendMail(context.Background(), MailCredential{
+		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port, SMTPSecure: &secure,
+	}, MailSendInput{
+		To:      []string{"to@example.com"},
+		Cc:      []string{"cc@example.com"},
+		Bcc:     []string{"bcc@example.com"},
+		ReplyTo: []string{"reply@example.com"},
+		Subject: "hi",
+		Text:    "body",
+	})
+	if err != nil {
+		t.Fatalf("send: %v (server saw %q)", err, drain(received))
+	}
+	joined := strings.Join(drain(received), "\n")
+	for _, want := range []string{
+		"RCPT TO:<to@example.com>",
+		"RCPT TO:<cc@example.com>",
+		"RCPT TO:<bcc@example.com>",
+		"Cc: cc@example.com",
+		"Reply-To: reply@example.com",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("server saw no %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "Bcc:") {
+		t.Fatalf("Bcc leaked into the message headers:\n%s", joined)
 	}
 }
 

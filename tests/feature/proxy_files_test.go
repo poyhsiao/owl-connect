@@ -112,6 +112,8 @@ func TestProxyUsesConnectionCredentialAndCreatesRun(t *testing.T) {
 	}
 }
 
+// BDD proxy-files.feature scenario 6: private, loopback and link-local targets
+// are rejected before any request is sent.
 func TestProxyRejectsPrivateTarget(t *testing.T) {
 	client, fake := proxyTestClient(t, newMemoryStore(), 1024)
 	ws := client.Create(factories.Workspace)

@@ -16,6 +16,9 @@ import (
 	"go.laravel.com/model"
 )
 
+// BDD credential-security.feature scenario 5: the plaintext token is shown
+// once and only its hash is stored (see also
+// TestWorkspaceMemberCanIssueTokenAndPlaintextShowsOnce).
 func TestRuntimeTokenIssueStoresHashOnly(t *testing.T) {
 	client := tests.New(t)
 
@@ -47,6 +50,7 @@ func TestRuntimeTokenIssueStoresHashOnly(t *testing.T) {
 	}
 }
 
+// BDD legacy-and-clients.feature scenario 2: legacy oct_ tokens are rejected.
 func TestRuntimeTokenRejectsRevokedExpiredAndLegacy(t *testing.T) {
 	client := tests.New(t)
 
@@ -221,6 +225,8 @@ func TestRevokeDeniedAcrossWorkspaces(t *testing.T) {
 	}
 }
 
+// BDD credential-security.feature scenario 1: Connection credentials are
+// ciphertext at rest.
 func TestConnectionCredentialsAreCiphertextAtRest(t *testing.T) {
 	client := tests.New(t)
 
@@ -251,6 +257,8 @@ func TestConnectionCredentialsAreCiphertextAtRest(t *testing.T) {
 	}
 }
 
+// BDD credential-security.feature scenario 6: after an APP_KEY rotation the
+// re-encrypt command makes old ciphertext readable with the new key.
 func TestRotateKeysReencryptsCredentials(t *testing.T) {
 	const keyA = "base64:FxzFQhfdzRIRjWqbCTUQLgx1v7MJIubiznizn1iashI="
 	const keyB = "base64:NETVQtSv8sV5XwI+C5ZHGPFT36zS/OlQdDywVsv9EDs="

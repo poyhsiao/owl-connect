@@ -63,6 +63,8 @@ func createSaasRequest(t *testing.T, client *laraveltest.Client, workspaceID int
 }
 
 // Scenario: 未啟用託管來源時維持 self-hosted
+//
+// BDD hosted-source-reserved.feature scenario 1.
 func TestConnectionStaysSelfHostedWithoutManagedProject(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")

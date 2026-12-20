@@ -15,6 +15,37 @@ import (
 	"go.laravel.com/model"
 )
 
+// BDD rbac.feature scenario 1: a template role grants all of its Permissions.
+func TestTemplateRoleGrantsItsPermissions(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+
+	owner := client.Create(factories.User)
+	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	admin := client.Create(factories.User)
+	adminRole, err := model.Query[models.Role]().WhereEq("workspace_id", ws.ID).WhereEq("name", "Admin").First(client.Context())
+	if err != nil {
+		t.Fatalf("admin role: %v", err)
+	}
+	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: admin.ID, RoleID: adminRole.ID}); err != nil {
+		t.Fatalf("member: %v", err)
+	}
+
+	access, ok, err := services.LoadAccess(client.Context(), &admin, ws.ID)
+	if err != nil || !ok {
+		t.Fatalf("access ok=%v err=%v", ok, err)
+	}
+	if !access.HasPermission(models.PermissionConnectionsWrite) {
+		t.Fatal("Admin template must grant connections.write")
+	}
+	if access.HasPermission(models.PermissionWorkspaceDelete) {
+		t.Fatal("Admin template must not grant workspace.delete")
+	}
+}
+
 func TestDashboardShowsCurrentWorkspaceAndPermissions(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -30,12 +61,27 @@ func TestDashboardShowsCurrentWorkspaceAndPermissions(t *testing.T) {
 	client.AssertDatabaseHas("workspaces", map[string]any{"id": ws.ID, "slug": ws.Slug})
 }
 
+// BDD workspace-isolation.feature scenario 3: a SuperAdmin without a
+// membership sees no Workspace data either.
 func TestSuperAdminWithoutMembershipSeesNoWorkspace(t *testing.T) {
 	client := tests.New(t)
+	client.Seed("database")
 	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
 
-	// SuperAdmin sees no workspace data without a membership (ADR-0006/0007).
+	owner := client.Create(factories.User)
+	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	client.Create(factories.Connection, func(c *models.Connection) { c.WorkspaceID = ws.ID })
+
 	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertInertia("Dashboard")
+
+	// No membership means no current Workspace and no Workspace data
+	// (ADR-0006/0007).
+	page := client.ActingAs(&admin).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("workspace", nil)
+	page.AssertPropMissing("data.counts.connections")
 }
 
 func TestSwitchToNonMemberWorkspaceIs404(t *testing.T) {
@@ -72,12 +118,34 @@ func TestMemberCanSwitchBetweenOwnWorkspaces(t *testing.T) {
 		t.Fatalf("member 2: %v", err)
 	}
 
+	runPermission, err := model.Query[models.Permission]().WhereEq("key", models.PermissionRunsRead).First(client.Context())
+	if err != nil {
+		t.Fatalf("runs.read permission: %v", err)
+	}
+	if err := model.AttachTo(client.Context(), &role, "permissions", runPermission.ID); err != nil {
+		t.Fatalf("attach permission: %v", err)
+	}
+
+	for _, workspaceID := range []int64{ws1.ID, ws2.ID} {
+		run := models.Run{WorkspaceID: workspaceID, Provider: "provider-" + itoa(workspaceID), Action: "example.echo", Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess}
+		if err := model.Create(client.Context(), &run); err != nil {
+			t.Fatalf("run: %v", err)
+		}
+	}
+
+	// BDD workspace-isolation.feature scenario 4: after switching, the page
+	// only shows the current Workspace's data.
 	browser := client.ActingAs(&user)
 	browser.From("/dashboard").Post("/workspaces/"+itoa(ws2.ID)+"/switch", nil).AssertRedirectBack()
 	browser.Get("/dashboard").AssertOK().AssertInertia("Dashboard")
-	_ = ws1
+
+	page := browser.Get("/console/runs").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.runs.0.provider", "provider-"+itoa(ws2.ID))
+	page.AssertPropMissing("data.runs.1")
 }
 
+// BDD rbac.feature scenario 2: a custom role grants exactly its assigned
+// Permissions.
 func TestCustomRoleGrantsOnlyNamedPermissions(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -121,6 +189,8 @@ func TestCustomRoleGrantsOnlyNamedPermissions(t *testing.T) {
 	}
 }
 
+// BDD rbac.feature scenario 3: authorization reads Permissions, never the
+// role name.
 func TestAuthorizationIsByPermissionNotRoleName(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
