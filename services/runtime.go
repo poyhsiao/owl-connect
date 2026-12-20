@@ -23,6 +23,9 @@ var (
 	ErrConnectionNotFound = &RuntimeError{Code: "connection_not_found", Status: 404}
 	ErrConnectionInactive = &RuntimeError{Code: "connection_inactive", Status: 403}
 	ErrPolicyDenied       = &RuntimeError{Code: "policy_denied", Status: 403}
+	ErrInvalidInput       = &RuntimeError{Code: "invalid_input", Status: 422}
+	ErrCredentialInvalid  = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
+	ErrMailProtocol       = &RuntimeError{Code: "mail_protocol_error", Status: 502}
 )
 
 // RuntimeError carries a wire errorCode and HTTP status.
@@ -184,6 +187,7 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in E
 	run := models.Run{
 		WorkspaceID: wsID,
 		Provider:    out.Provider,
+		Service:     out.Provider,
 		Action:      in.ActionID,
 		Kind:        models.RunKindAction,
 		Caller:      caller,
@@ -191,25 +195,36 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in E
 	}
 	tid := token.ID
 	run.RuntimeTokenID = &tid
+	var connection *models.Connection
 	if out.Connection != nil {
 		cid := out.Connection.ID
 		run.ConnectionID = &cid
+		connection = out.Connection
 	}
 	if runErr != nil {
 		run.Status = models.RunFailed
-		msg := runErr.Error()
+		code, msg := safeRunLogError(runErr)
+		msg = runErrorText(code, msg)
 		run.ErrorMessage = &msg
 	} else {
 		run.Status = models.RunSuccess
-		if s := summarize(in.Input); s != "" {
+		if s := summarizeForRunLog(in.Input); s != "" {
 			run.InputSummary = &s
 		}
-		if s := summarize(out.Output); s != "" {
+		if s := summarizeForRunLog(out.Output); s != "" {
 			run.OutputSummary = &s
 		}
 	}
 
-	return model.Create(ctx, &run)
+	if err := model.Create(ctx, &run); err != nil {
+		return err
+	}
+	_, _ = PruneRunsIfDue(ctx, From(ctx).Runs)
+	if connection != nil {
+		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
+	}
+
+	return nil
 }
 
 func summarize(v any) string {

@@ -38,6 +38,7 @@ type Connection struct {
 	AuthType    ConnectionAuthType       `json:"auth_type"`
 	Credentials *crypt.Encrypted[string] `json:"-" db:"credentials"`
 	Status      ConnectionStatus         `json:"status" db:"status,default"`
+	Revision    int64                    `json:"revision" db:"revision,default"`
 	Metadata    *string                  `json:"metadata,omitempty"`
 	CreatedAt   time.Time                `json:"created_at"`
 	UpdatedAt   time.Time                `json:"updated_at"`

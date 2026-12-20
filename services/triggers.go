@@ -187,7 +187,14 @@ func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, in
 			run.OutputSummary = &x
 		}
 	}
-	return model.Create(ctx, &run)
+	if err := model.Create(ctx, &run); err != nil {
+		return err
+	}
+	if conn != nil {
+		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, conn.ID, conn.Revision)
+	}
+
+	return nil
 }
 
 // Poll runs the trigger read/reconcile operation and advances its checkpoint.

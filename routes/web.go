@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/approvals"
+	"app/handlers/connections"
 	"app/handlers/console"
 	"app/handlers/dashboard"
 	"app/handlers/passwords"
@@ -66,9 +67,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/console/roles", console.StoreRole)
 		route.Post("/console/roles/{role}/permissions", console.UpdateRolePermissions)
 		route.Post("/console/settings", console.UpdateSettings)
+		route.Post("/console/provider-preferences", console.UpdateProviderPreference)
 		route.Get("/workspaces/{workspace}/tokens", workspacetokens.Index)
 		route.Post("/workspaces/{workspace}/tokens", workspacetokens.Store)
 		route.Post("/workspaces/{workspace}/tokens/{token}/revoke", workspacetokens.Revoke)
+		route.Get("/console/connections", connections.Index)
+		route.Post("/console/connections/requests", connections.StoreRequest)
+		route.Post("/console/connections/requests/complete", connections.Update)
+		route.Post("/console/connections/{connection}/credential", connections.UpdateCredential)
+		route.Post("/console/connections/{connection}/retire", connections.Destroy)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {
