@@ -203,6 +203,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
+		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
