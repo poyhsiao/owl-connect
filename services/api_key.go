@@ -1,0 +1,98 @@
+package services
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"strings"
+)
+
+// The api_key Connection credential is JSON:
+//
+//	{"apiKey": "<secret>"}
+//
+// apiKey is the only field this contract defines. Provider-specific fields
+// (baseUrl, region, subdomain, ...) may sit beside it in the same object; each
+// executor decodes the fields it needs. Connections store the credential as
+// opaque encrypted text, so the Connection API needs no schema change.
+type apiKeyCredential struct {
+	APIKey string `json:"apiKey"`
+}
+
+// apiKeyInjection describes where an api_key goes on an upstream request.
+// Build one with apiKeyHeader, apiKeyQuery or apiKeyBasic.
+type apiKeyInjection struct {
+	header   string
+	prefix   string
+	query    string
+	basic    bool
+	password string
+}
+
+// apiKeyHeader injects "<prefix><apiKey>" into an HTTP header. Use
+// apiKeyHeader("Authorization", "Bearer ") for Bearer auth, or an empty
+// prefix for a raw key (for example "Authorization: <apiKey>").
+func apiKeyHeader(name, prefix string) apiKeyInjection {
+	return apiKeyInjection{header: name, prefix: prefix}
+}
+
+// apiKeyQuery injects the key as a query parameter.
+func apiKeyQuery(name string) apiKeyInjection {
+	return apiKeyInjection{query: name}
+}
+
+// apiKeyBasic injects HTTP Basic auth with the apiKey as username and an
+// optional password. apiKeyBasic("") is the common base64("<apiKey>:").
+func apiKeyBasic(password string) apiKeyInjection {
+	return apiKeyInjection{basic: true, password: password}
+}
+
+// apiKeyAuth is one resolved injection: exactly one of the header or query
+// pairs is set.
+type apiKeyAuth struct {
+	HeaderName  string
+	HeaderValue string
+	QueryName   string
+	QueryValue  string
+}
+
+// resolveAPIKey parses an api_key credential and resolves it through
+// injection. A missing credential, non-JSON, or blank apiKey is
+// ErrCredentialInvalid (connection_credential_invalid, HTTP 422), the same
+// error the runtime already maps to the /v1 wire. label names the provider in
+// error messages.
+func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKeyAuth, error) {
+	apiKey, err := parseAPIKeyCredential(credentials, label)
+	if err != nil {
+		return apiKeyAuth{}, err
+	}
+
+	switch {
+	case injection.basic:
+		raw := apiKey + ":" + injection.password
+		return apiKeyAuth{
+			HeaderName:  "Authorization",
+			HeaderValue: "Basic " + base64.StdEncoding.EncodeToString([]byte(raw)),
+		}, nil
+	case injection.query != "":
+		return apiKeyAuth{QueryName: injection.query, QueryValue: apiKey}, nil
+	default:
+		return apiKeyAuth{HeaderName: injection.header, HeaderValue: injection.prefix + apiKey}, nil
+	}
+}
+
+func parseAPIKeyCredential(credentials, label string) (string, error) {
+	if strings.TrimSpace(credentials) == "" {
+		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection has no api_key credential.", label)
+	}
+
+	var credential apiKeyCredential
+	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
+		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
+	}
+	apiKey := strings.TrimSpace(credential.APIKey)
+	if apiKey == "" {
+		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
+	}
+
+	return apiKey, nil
+}
