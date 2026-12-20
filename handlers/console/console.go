@@ -114,6 +114,35 @@ type roleView struct {
 	Permissions []string `json:"permissions"`
 }
 
+type runtimePolicyView struct {
+	AllowedActions     []string `json:"allowedActions"`
+	BlockedActions     []string `json:"blockedActions"`
+	AllowedProxies     []string `json:"allowedProxies"`
+	BlockedProxies     []string `json:"blockedProxies"`
+	AllowedTriggers    []string `json:"allowedTriggers"`
+	BlockedTriggers    []string `json:"blockedTriggers"`
+	BlockedConnections []string `json:"blockedConnections"`
+}
+
+type runtimeTokenScopeView struct {
+	ID                 int64    `json:"id"`
+	Name               string   `json:"name"`
+	TokenPrefix        string   `json:"tokenPrefix"`
+	Revoked            bool     `json:"revoked"`
+	AllowedActions     []string `json:"allowedActions"`
+	AllowedProxies     []string `json:"allowedProxies"`
+	AllowedTriggers    []string `json:"allowedTriggers"`
+	AllowedConnections []string `json:"allowedConnections"`
+}
+
+func scopeList(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+
+	return values
+}
+
 // Show renders one Console section. Every section resolves the workspace from
 // membership and checks the named permission; SuperAdmin alone never grants access.
 func Show(r *web.Request, section, permission string) *web.Response {
@@ -354,7 +383,46 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		return nil, err
 	}
 
-	return inertia.Props{"members": memberViews, "roles": roleViews, "allPermissions": permissions}, nil
+	policy, err := services.RuntimePolicyForWorkspace(r, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := model.Query[models.RuntimeToken]().
+		WhereEq("workspace_id", workspaceID).
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+	tokenScopes := make([]runtimeTokenScopeView, 0, len(tokens))
+	for _, token := range tokens {
+		tokenScopes = append(tokenScopes, runtimeTokenScopeView{
+			ID:                 token.ID,
+			Name:               token.Name,
+			TokenPrefix:        token.TokenPrefix,
+			Revoked:            token.IsRevoked(),
+			AllowedActions:     scopeList(token.AllowedActions.V),
+			AllowedProxies:     scopeList(token.AllowedProxies.V),
+			AllowedTriggers:    scopeList(token.AllowedTriggers.V),
+			AllowedConnections: scopeList(token.AllowedConnections.V),
+		})
+	}
+
+	return inertia.Props{
+		"members":        memberViews,
+		"roles":          roleViews,
+		"allPermissions": permissions,
+		"runtimePolicy": runtimePolicyView{
+			AllowedActions:     scopeList(policy.AllowedActions.V),
+			BlockedActions:     scopeList(policy.BlockedActions.V),
+			AllowedProxies:     scopeList(policy.AllowedProxies.V),
+			BlockedProxies:     scopeList(policy.BlockedProxies.V),
+			AllowedTriggers:    scopeList(policy.AllowedTriggers.V),
+			BlockedTriggers:    scopeList(policy.BlockedTriggers.V),
+			BlockedConnections: scopeList(policy.BlockedConnections.V),
+		},
+		"runtimeTokens": tokenScopes,
+	}, nil
 }
 
 func resourceData(r *web.Request, workspaceID int64) (inertia.Props, error) {

@@ -65,11 +65,12 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 	if !ok {
 		return nil, runtimeErr(ErrTriggerNotFound, "Trigger %s does not exist.", in.TriggerID)
 	}
-	if len(token.AllowedTriggers.V) == 0 {
-		return nil, runtimeErr(ErrPolicyDenied, "Token is not allowed to manage any trigger.")
+	scope, err := loadRuntimeScope(ctx, token)
+	if err != nil {
+		return nil, err
 	}
-	if !matchesRule(token.AllowedTriggers.V, def.ID) {
-		return nil, runtimeErr(ErrPolicyDenied, "Trigger %s is not allowed for this token.", def.ID)
+	if err := scope.checkTrigger(def.ID); err != nil {
+		return nil, err
 	}
 	op := in.Operation
 	if op == "" && len(def.Operations) > 0 {
