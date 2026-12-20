@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -711,39 +710,17 @@ type lacunaFetchResult struct {
 }
 
 func (e *lacunaExecutor) fetch(ctx context.Context, target string) (lacunaFetchResult, error) {
-	client := e.client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	ctx, cancel := context.WithTimeout(ctx, providerRequestTimeout)
-	defer cancel()
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	var header http.Header
+	raw, status, err := doProviderCall(ctx, e.client, providerCall{
+		Method:         http.MethodGet,
+		URL:            target,
+		ResponseHeader: &header,
+	})
 	if err != nil {
-		return lacunaFetchResult{}, runtimeErr(ErrInvalidInput, "The Lacuna request URL is invalid.")
-	}
-	request.Header.Set("accept", "application/json")
-	request.Header.Set("user-agent", providerUserAgent)
-
-	response, err := client.Do(request)
-	if err != nil {
-		return lacunaFetchResult{}, runtimeErr(ErrProviderRequest, "Lacuna request failed: %s.", err)
-	}
-	defer response.Body.Close()
-
-	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
-	if err != nil {
-		return lacunaFetchResult{}, runtimeErr(ErrProviderRequest, "Reading the Lacuna response failed: %s.", err)
-	}
-	if int64(len(raw)) > providerMaxResponseBytes {
-		return lacunaFetchResult{}, runtimeErr(ErrProviderRequest, "The Lacuna response exceeded %d bytes.", providerMaxResponseBytes)
+		return lacunaFetchResult{}, err
 	}
 
-	return lacunaFetchResult{
-		body:       raw,
-		status:     response.StatusCode,
-		retryAfter: response.Header.Get("Retry-After"),
-	}, nil
+	return lacunaFetchResult{body: raw, status: status, retryAfter: header.Get("Retry-After")}, nil
 }
 
 func (e *lacunaExecutor) requestJSON(ctx context.Context, path string, query url.Values) (map[string]any, error) {

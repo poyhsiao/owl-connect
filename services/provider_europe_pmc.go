@@ -18,7 +18,10 @@ const (
 	europePmcAPIBaseURL         = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 	europePmcAnnotationsBaseURL = "https://www.ebi.ac.uk/europepmc/annotations_api"
 	europePmcGrantsBaseURL      = "https://www.ebi.ac.uk/europepmc/GristAPI/rest"
-	europePmcRequestTimeout     = 45 * time.Second
+	// Intentional upstream-fidelity exception to providerRequestTimeout:
+	// Europe PMC's own client uses 45_000 ms (see
+	// _reference/src/providers/europe_pmc/request.ts).
+	europePmcRequestTimeout = 45 * time.Second
 )
 
 // europePMCExecutor implements the Europe PMC literature, annotation and grant
@@ -176,10 +179,6 @@ func europePmcStatusError(status int, body []byte) error {
 	if message == "" {
 		message = fmt.Sprintf("Europe PMC request failed with status %d", status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 

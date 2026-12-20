@@ -223,6 +223,7 @@ func (e *hackernewsExecutor) getItemWithID(ctx context.Context, input map[string
 		maxDepth:    maxDepth,
 		maxChildren: maxChildren,
 		truncate:    truncate,
+		budget:      &hackernewsBudget{remaining: hackernewsMaxTreeNodes},
 	})
 	if err != nil {
 		return nil, err
@@ -231,12 +232,36 @@ func (e *hackernewsExecutor) getItemWithID(ctx context.Context, input map[string
 	return map[string]any{"found": true, "item": item}, nil
 }
 
+// hackernewsMaxTreeNodes caps the total items fetched for one comment tree.
+// max_depth and max_children multiply, so without a shared budget a legal
+// 10 x 100 request could fan out into an unbounded number of upstream calls.
+const hackernewsMaxTreeNodes = 500
+
 type hackernewsTreeOptions struct {
 	storyID     int64
 	hasStoryID  bool
 	maxDepth    int
 	maxChildren int
 	truncate    bool
+	budget      *hackernewsBudget
+}
+
+// hackernewsBudget is the shared item allowance for one tree expansion.
+type hackernewsBudget struct {
+	remaining int
+}
+
+// take reports whether one more upstream item may be fetched.
+func (b *hackernewsBudget) take() bool {
+	if b == nil {
+		return true
+	}
+	if b.remaining <= 0 {
+		return false
+	}
+	b.remaining--
+
+	return true
 }
 
 // buildTreeItem copies one Firebase item into the tree shape and expands its
@@ -311,7 +336,12 @@ func (e *hackernewsExecutor) buildTreeItem(ctx context.Context, item map[string]
 		shown = options.maxChildren
 	}
 	children := make([]any, 0, shown)
+	budgetExhausted := false
 	for _, childID := range childIDs[:shown] {
+		if !options.budget.take() {
+			budgetExhausted = true
+			break
+		}
 		child, err := e.fetchItem(ctx, childID)
 		if err != nil {
 			return nil, err
@@ -325,6 +355,7 @@ func (e *hackernewsExecutor) buildTreeItem(ctx context.Context, item map[string]
 			maxDepth:    options.maxDepth - 1,
 			maxChildren: options.maxChildren,
 			truncate:    options.truncate,
+			budget:      options.budget,
 		})
 		if err != nil {
 			return nil, err
@@ -334,7 +365,7 @@ func (e *hackernewsExecutor) buildTreeItem(ctx context.Context, item map[string]
 	base["children"] = children
 	base["children_shown"] = len(children)
 	base["max_depth_reached"] = false
-	base["children_truncated"] = len(childIDs) > shown
+	base["children_truncated"] = len(childIDs) > shown || budgetExhausted
 	base["total_children_count"] = len(childIDs)
 
 	return base, nil
@@ -447,10 +478,6 @@ func hackernewsStatusError(raw []byte, status int) error {
 	if message == "" {
 		message = fmt.Sprintf("Hacker News request failed with HTTP %d", status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 

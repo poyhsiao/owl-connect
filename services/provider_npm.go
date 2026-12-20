@@ -38,7 +38,7 @@ func newNpmExecutor() *npmExecutor {
 }
 
 func (e *npmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := npmAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "npm", false)
 	if err != nil {
 		return nil, err
 	}
@@ -63,23 +63,6 @@ func (e *npmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-}
-
-// npmAPIKey reads the optional apiKey from the Connection credential JSON.
-// A no_auth Connection has no credential payload.
-func npmAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The npm Connection credential must be JSON with an apiKey.")
-	}
-
-	return strings.TrimSpace(credential.APIKey), nil
 }
 
 type npmRequest struct {
@@ -130,15 +113,10 @@ func (e *npmExecutor) request(ctx context.Context, in npmRequest) (any, error) {
 	return value, nil
 }
 
-// npmStatusError maps an npm error response. Authentication failures are
-// reported as provider errors; 429 stays rate_limited and 5xx becomes 502.
+// npmStatusError maps an npm error response: 429 stays rate_limited, while
+// authentication failures and 5xx become provider_error/502.
 func npmStatusError(raw []byte, status int) error {
-	message := npmErrorMessage(raw)
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
-	return providerStatusError(status, message)
+	return providerStatusError(status, npmErrorMessage(raw))
 }
 
 func npmErrorMessage(raw []byte) string {

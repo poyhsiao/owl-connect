@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"math"
 	"net/http"
@@ -35,7 +35,7 @@ func newFundzwatchExecutor() *fundzwatchExecutor {
 }
 
 func (e *fundzwatchExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := fundzwatchCredential(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "FundzWatch", false)
 	if err != nil {
 		return nil, err
 	}
@@ -68,20 +68,6 @@ func (e *fundzwatchExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-}
-
-// fundzwatchCredential reads the apiKey field of a connection credential.
-func fundzwatchCredential(raw string) (string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return "", nil
-	}
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(raw), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The FundzWatch credential must be JSON with apiKey.")
-	}
-	return strings.TrimSpace(credential.APIKey), nil
 }
 
 func (e *fundzwatchExecutor) cohort(ctx context.Context, apiKey string, input map[string]any, path, field string) (any, error) {
@@ -475,7 +461,7 @@ func (e *fundzwatchExecutor) request(ctx context.Context, apiKey string, in fund
 		return nil, runtimeErr(ErrProviderRequest, "FundzWatch returned invalid JSON.")
 	}
 	if status < 200 || status >= 300 {
-		return nil, fundzwatchStatusError(status, value, apiKey != "")
+		return nil, fundzwatchStatusError(status, value)
 	}
 	payload, ok := value.(map[string]any)
 	if !ok {
@@ -484,7 +470,7 @@ func (e *fundzwatchExecutor) request(ctx context.Context, apiKey string, in fund
 	return payload, nil
 }
 
-func fundzwatchStatusError(status int, payload any, authenticated bool) error {
+func fundzwatchStatusError(status int, payload any) error {
 	message := ""
 	if object, ok := payload.(map[string]any); ok {
 		for _, field := range []string{"message", "error"} {
@@ -496,13 +482,6 @@ func fundzwatchStatusError(status int, payload any, authenticated bool) error {
 	}
 	if message == "" {
 		message = fmt.Sprintf("FundzWatch request failed (%d)", status)
-	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		if authenticated {
-			status = http.StatusUnauthorized
-		} else {
-			status = http.StatusBadRequest
-		}
 	}
 	return providerStatusError(status, message)
 }

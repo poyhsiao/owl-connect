@@ -367,7 +367,7 @@ func (e *crossrefExecutor) exportWorkCitation(ctx context.Context, req ExecuteRe
 		}
 	}
 
-	apiKey, err := crossrefAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "Crossref", true)
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +419,7 @@ func (e *crossrefExecutor) listCitationOptions(ctx context.Context, req ExecuteR
 }
 
 func (e *crossrefExecutor) requestJSON(ctx context.Context, req ExecuteRequest, path string, params url.Values) (map[string]any, error) {
-	apiKey, err := crossrefAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "Crossref", true)
 	if err != nil {
 		return nil, err
 	}
@@ -466,27 +466,6 @@ func (e *crossrefExecutor) request(ctx context.Context, path string, params url.
 	return raw, status, header, nil
 }
 
-// crossrefAPIKey reads the optional Metadata Plus key from the Connection
-// credential JSON. A no_auth Connection has no credential payload.
-func crossrefAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var payload struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &payload); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Crossref Connection credential must be JSON with an apiKey.")
-	}
-	apiKey := strings.TrimSpace(payload.APIKey)
-	if apiKey == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Crossref Connection credential needs an apiKey.")
-	}
-
-	return apiKey, nil
-}
-
 func crossrefResponseError(raw []byte, status int) error {
 	message := crossrefErrorMessage(crossrefParsePayload(raw))
 	if message == "" {
@@ -495,10 +474,6 @@ func crossrefResponseError(raw []byte, status int) error {
 	if status == http.StatusForbidden {
 		message += ". Crossref has blocked this request pool; contact Crossref support if the block persists."
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 

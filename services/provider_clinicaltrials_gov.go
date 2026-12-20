@@ -972,8 +972,6 @@ func clinicalTrialsResponseError(status int, body string) error {
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound:
 		return runtimeErr(ErrInvalidInput, "%s", message)
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return providerStatusError(http.StatusBadGateway, message)
 	default:
 		return providerStatusError(status, message)
 	}

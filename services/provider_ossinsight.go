@@ -207,8 +207,6 @@ func ossinsightStatusError(raw []byte, status int) error {
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity:
 		status = http.StatusBadRequest
-	case http.StatusUnauthorized, http.StatusForbidden:
-		status = http.StatusBadGateway
 	}
 
 	return providerStatusError(status, message)

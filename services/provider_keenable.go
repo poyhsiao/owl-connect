@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"net/http"
 	"net/url"
@@ -29,7 +29,7 @@ func newKeenableExecutor() *keenableExecutor {
 }
 
 func (e *keenableExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := keenableAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "Keenable", false)
 	if err != nil {
 		return nil, err
 	}
@@ -42,22 +42,6 @@ func (e *keenableExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-}
-
-// keenableAPIKey reads the optional api_key Connection credential.
-func keenableAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Keenable Connection credential must be JSON with an apiKey.")
-	}
-
-	return credential.APIKey, nil
 }
 
 func (e *keenableExecutor) search(ctx context.Context, input map[string]any, apiKey string) (any, error) {
@@ -159,10 +143,6 @@ func keenableStatusError(raw []byte, status int) error {
 	if message == "" {
 		message = fmt.Sprintf("Keenable request failed with HTTP %d", status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 

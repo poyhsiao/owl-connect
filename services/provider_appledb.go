@@ -234,7 +234,7 @@ func (e *appledbExecutor) request(ctx context.Context, path, accept string) ([]b
 		case status == http.StatusNotFound:
 			return nil, &RuntimeError{Code: "provider_error", Status: http.StatusNotFound, Message: "AppleDB has no record at " + path}
 		case status == http.StatusUnauthorized || status == http.StatusForbidden:
-			return nil, providerStatusError(http.StatusBadGateway, fmt.Sprintf("AppleDB refused the request with HTTP %d", status))
+			return nil, providerStatusError(status, fmt.Sprintf("AppleDB refused the request with HTTP %d", status))
 		default:
 			return nil, providerStatusError(status, fmt.Sprintf("AppleDB request failed with HTTP %d", status))
 		}

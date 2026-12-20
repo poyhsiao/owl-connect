@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"sort"
+	"sync"
 
 	"app/models"
 )
@@ -192,9 +193,25 @@ func (c *Catalog) Triggers() []TriggerDefinition {
 	return out
 }
 
+var (
+	defaultCatalogOnce sync.Once
+	defaultCatalog     *Catalog
+)
+
 // DefaultCatalog lists only migrated providers: metadata comes from the
 // embedded generated catalog and each ready provider attaches a Go executor.
+// The catalog is immutable once built, so it is constructed once per process
+// instead of re-reading and unmarshalling every embedded metadata asset on
+// each HTTP request.
 func DefaultCatalog() *Catalog {
+	defaultCatalogOnce.Do(func() {
+		defaultCatalog = newDefaultCatalog()
+	})
+
+	return defaultCatalog
+}
+
+func newDefaultCatalog() *Catalog {
 	return NewCatalog(
 		ExampleProvider(),
 		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),

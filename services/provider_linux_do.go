@@ -241,13 +241,8 @@ func linuxDoHTTPError(status int, body string) error {
 		"linux_do RSS request failed with "+strconv.Itoa(status)+" (body="+linuxDoSnippet(body)+")")
 }
 
-// linuxDoStatusError maps upstream statuses onto /v1 codes; 401/403 are
-// reported as a 502 provider error like every no_auth provider.
+// linuxDoStatusError maps upstream statuses onto /v1 codes.
 func linuxDoStatusError(status int, message string) error {
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 

@@ -3,7 +3,7 @@ package services
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
+
 	"fmt"
 	"math"
 	"net/http"
@@ -55,7 +55,7 @@ func (e *dataCiteExecutor) getDOI(ctx context.Context, req ExecuteRequest) (any,
 		params.Set("publisher", strconv.FormatBool(publisher))
 	}
 
-	apiKey, err := dataCiteAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "DataCite", true)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (e *dataCiteExecutor) getDOI(ctx context.Context, req ExecuteRequest) (any,
 }
 
 func (e *dataCiteExecutor) listDOIs(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := dataCiteAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "DataCite", true)
 	if err != nil {
 		return nil, err
 	}
@@ -221,27 +221,6 @@ func dataCiteNormalizeDOI(value string) (string, error) {
 	return trimmed, nil
 }
 
-// dataCiteAPIKey parses the optional api_key connection credential. An empty
-// credential means the keyless public path.
-func dataCiteAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Connection credential must be JSON with an apiKey.")
-	}
-	apiKey := strings.TrimSpace(credential.APIKey)
-	if apiKey == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Connection credential needs an apiKey.")
-	}
-
-	return apiKey, nil
-}
-
 func dataCiteStatusError(raw []byte, status int) error {
 	message := ""
 	if value, err := providerJSONValue(raw); err == nil {
@@ -265,9 +244,5 @@ func dataCiteStatusError(raw []byte, status int) error {
 	if message == "" {
 		message = fmt.Sprintf("DataCite request failed with status %d", status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }

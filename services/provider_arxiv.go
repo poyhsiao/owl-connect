@@ -310,9 +310,6 @@ func (e *arxivExecutor) query(ctx context.Context, options arxivQueryOptions) (m
 	}
 	if status < 200 || status >= 300 {
 		message := arxivErrorMessage(raw, status)
-		if status == http.StatusUnauthorized || status == http.StatusForbidden {
-			status = http.StatusBadGateway
-		}
 
 		return nil, providerStatusError(status, message)
 	}

@@ -127,6 +127,7 @@ func (e *iTunesSearchExecutor) request(ctx context.Context, path string, query u
 	if message, _ := record["errorMessage"].(string); message != "" {
 		return nil, providerStatusError(http.StatusBadRequest, "iTunes Search API rejected the request: "+message)
 	}
+	// Apple reports throttling as both 403 and 429; upstream maps either to 429.
 	if status == http.StatusForbidden || status == http.StatusTooManyRequests {
 		return nil, providerStatusError(http.StatusTooManyRequests, fmt.Sprintf("iTunes Search API is throttling this client (HTTP %d).", status))
 	}

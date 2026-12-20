@@ -126,9 +126,5 @@ func osvStatusError(raw []byte, status int) error {
 	if message == "" {
 		message = "OSV request failed with status " + http.StatusText(status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }

@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -158,7 +157,7 @@ func (e *openfdaExecutor) countDrugValues(ctx context.Context, req ExecuteReques
 }
 
 func (e *openfdaExecutor) request(ctx context.Context, credentials, dataset string, params url.Values) (map[string]any, error) {
-	apiKey, err := openfdaAPIKey(credentials)
+	apiKey, err := providerAPIKey(credentials, "openFDA", false)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +171,8 @@ func (e *openfdaExecutor) request(ctx context.Context, credentials, dataset stri
 	}
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{Method: http.MethodGet, URL: target})
 	if err != nil {
-		return nil, err
+		// Transport errors quote the request URL, which carries api_key.
+		return nil, providerRedactError(err, apiKey)
 	}
 	if status < 200 || status >= 300 {
 		message := openfdaErrorMessage(raw)
@@ -235,24 +235,8 @@ func openfdaSkip(input map[string]any) (int, bool, error) {
 	return skip, ok, nil
 }
 
-func openfdaAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-	var payload struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &payload); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The openFDA Connection credential must be JSON with an apiKey.")
-	}
-
-	return strings.TrimSpace(payload.APIKey), nil
-}
-
 func openfdaStatusError(status int, message string) error {
 	switch status {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return providerStatusError(http.StatusBadGateway, message)
 	case http.StatusBadRequest, http.StatusNotFound:
 		return providerStatusError(http.StatusBadRequest, message)
 	default:

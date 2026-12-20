@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -89,11 +91,69 @@ func providerStatusError(status int, message string) error {
 	if status == http.StatusTooManyRequests {
 		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
-	if status == 0 || status >= 500 {
+	// Upstream 401/403 mean the provider rejected the request itself (a bad or
+	// missing provider key, a blocked pool), never the caller's credentials, so
+	// they surface like 5xx as provider_error/502 (issue #45). A provider that
+	// genuinely needs the raw status must opt out explicitly before calling this.
+	if status == 0 || status >= 500 || status == http.StatusUnauthorized || status == http.StatusForbidden {
 		status = http.StatusBadGateway
 	}
 
 	return &RuntimeError{Code: "provider_error", Status: status, Message: message}
+}
+
+// providerAPIKey parses an optional {"apiKey":"..."} connection credential.
+// An empty credential means no key. label names the provider in error
+// messages; required rejects a present-but-blank key.
+func providerAPIKey(credentials, label string, required bool) (string, error) {
+	if strings.TrimSpace(credentials) == "" {
+		return "", nil
+	}
+
+	var credential struct {
+		APIKey string `json:"apiKey"`
+	}
+	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
+		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
+	}
+	apiKey := strings.TrimSpace(credential.APIKey)
+	if required && apiKey == "" {
+		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
+	}
+
+	return apiKey, nil
+}
+
+// providerRedactKey removes a secret, raw or URL-escaped, from a message.
+func providerRedactKey(message, secret string) string {
+	if secret == "" {
+		return message
+	}
+	for _, candidate := range []string{url.PathEscape(secret), url.QueryEscape(secret), secret} {
+		if candidate != "" {
+			message = strings.ReplaceAll(message, candidate, "[REDACTED]")
+		}
+	}
+
+	return message
+}
+
+// providerRedactError scrubs a secret from a RuntimeError message (copying it,
+// never mutating the shared sentinel) or from an arbitrary error's text.
+func providerRedactError(err error, secret string) error {
+	if secret == "" {
+		return err
+	}
+
+	var runtimeError *RuntimeError
+	if errors.As(err, &runtimeError) && runtimeError != nil {
+		redacted := *runtimeError
+		redacted.Message = providerRedactKey(redacted.Message, secret)
+
+		return &redacted
+	}
+
+	return runtimeErr(ErrProviderRequest, "%s", providerRedactKey(err.Error(), secret))
 }
 
 func providerInputString(input map[string]any, name string) (string, error) {

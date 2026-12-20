@@ -49,6 +49,14 @@ callable and do not appear in the public catalog.
 |---|---|---|---|---|
 | Alt Text Generator AI | `alt_text_generator_ai` | api_key | metadata only | `alt_text_generator_ai.generate_alt_text` |
 
+## Blocked providers
+
+These providers cannot be verified yet and are absent from the catalog.
+
+| Provider | Service | Auth | Status | Actions |
+|---|---|---|---|---|
+| DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
+
 ## Rules
 
 - A provider becomes ready only when its executor is migrated and covered

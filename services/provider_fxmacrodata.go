@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"net/http"
 	"net/url"
@@ -31,7 +31,7 @@ func newFXMacroDataExecutor() *fxmacrodataExecutor {
 }
 
 func (e *fxmacrodataExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := fxmacrodataCredential(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "FXMacroData", false)
 	if err != nil {
 		return nil, err
 	}
@@ -126,22 +126,6 @@ func (e *fxmacrodataExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	}
 
 	return providerJSONObject(raw, "FXMacroData response")
-}
-
-// fxmacrodataCredential reads the optional apiKey from the Connection
-// credential JSON. A no_auth Connection has no credential payload.
-func fxmacrodataCredential(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-	var payload struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &payload); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The FXMacroData Connection credential must be JSON with an apiKey.")
-	}
-
-	return strings.TrimSpace(payload.APIKey), nil
 }
 
 func fxmacrodataCurrency(input map[string]any, name string) (string, error) {
@@ -257,9 +241,6 @@ func fxmacrodataStatusError(raw []byte, status int, apiKey string) error {
 
 	if (status == http.StatusUnauthorized || status == http.StatusForbidden) && code == "api_key_required" {
 		return runtimeErr(ErrInvalidInput, "%s", message)
-	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
 	}
 
 	return providerStatusError(status, message)

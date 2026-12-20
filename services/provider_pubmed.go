@@ -44,7 +44,7 @@ func newPubmedExecutor() *pubmedExecutor {
 }
 
 func (e *pubmedExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
-	apiKey, err := pubmedAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "PubMed", true)
 	if err != nil {
 		return nil, err
 	}
@@ -69,27 +69,6 @@ func (e *pubmedExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-}
-
-// pubmedAPIKey reads the optional apiKey connection credential. An empty
-// credential means the keyless public path.
-func pubmedAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Connection credential must be JSON with an apiKey.")
-	}
-	apiKey := strings.TrimSpace(credential.APIKey)
-	if apiKey == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Connection credential needs an apiKey.")
-	}
-
-	return apiKey, nil
 }
 
 // --- HTTP transport -------------------------------------------------------
@@ -217,10 +196,6 @@ func pubmedStatusError(raw []byte, status int) error {
 	if message == "" {
 		message = fmt.Sprintf("PubMed request failed with HTTP %d.", status)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		status = http.StatusBadGateway
-	}
-
 	return providerStatusError(status, message)
 }
 
@@ -283,7 +258,13 @@ func (e *pubmedExecutor) eutils(ctx context.Context, apiKey, utility string, par
 		method, target, form = http.MethodPost, base, values
 	}
 
-	return e.fetch(ctx, method, target, accept, form, maxBytes)
+	raw, err := e.fetch(ctx, method, target, accept, form, maxBytes)
+	if err != nil {
+		// Transport errors quote the request URL, which carries api_key.
+		return nil, providerRedactError(err, apiKey)
+	}
+
+	return raw, nil
 }
 
 func (e *pubmedExecutor) eutilsJSON(ctx context.Context, apiKey, utility string, params url.Values) (map[string]any, error) {
@@ -914,7 +895,7 @@ func pubmedParseXML(raw []byte) (*pubmedXMLElement, error) {
 		}
 	}
 	if root == nil {
-		return nil, fmt.Errorf("empty XML document")
+		return nil, runtimeErr(ErrProviderRequest, "PubMed returned an empty XML document.")
 	}
 
 	return root, nil

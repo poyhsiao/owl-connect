@@ -64,10 +64,6 @@ func (e *dealNewsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		if status == http.StatusTooManyRequests {
 			message = "DealNews RSS rate limit exceeded"
 		}
-		if status == http.StatusUnauthorized || status == http.StatusForbidden {
-			status = http.StatusBadGateway
-		}
-
 		return nil, providerStatusError(status, message)
 	}
 
@@ -190,7 +186,7 @@ func parseDealNewsXML(raw []byte) (*dealNewsXMLNode, error) {
 		}
 	}
 	if root == nil {
-		return nil, errors.New("empty XML document")
+		return nil, runtimeErr(ErrProviderRequest, "DealNews returned an empty XML document.")
 	}
 
 	return root, nil

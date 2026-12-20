@@ -110,6 +110,17 @@ func whoGhoQuery(actionID string, input map[string]any) (string, string, error) 
 	}
 }
 
+// whoGhoFilterFields are the observation dimensions the upstream schema
+// allows in filters.
+var whoGhoFilterFields = map[string]bool{
+	"SpatialDimType": true, "SpatialDim": true, "ParentLocationCode": true,
+	"TimeDimType": true,
+	"Dim1Type":    true, "Dim1": true,
+	"Dim2Type": true, "Dim2": true,
+	"Dim3Type": true, "Dim3": true,
+	"DataSourceDimType": true, "DataSourceDim": true,
+}
+
 func whoGhoIndicatorFilter(input map[string]any) (string, error) {
 	clauses := make([]string, 0)
 	if filters, ok := input["filters"].([]any); ok {
@@ -119,7 +130,13 @@ func whoGhoIndicatorFilter(input map[string]any) (string, error) {
 				continue
 			}
 			field, _ := filter["field"].(string)
+			if !whoGhoFilterFields[field] {
+				return "", runtimeErr(ErrInvalidInput, "filters[].field must be a known dimension field.")
+			}
 			operator, _ := filter["operator"].(string)
+			if operator != "eq" && operator != "ne" {
+				return "", runtimeErr(ErrInvalidInput, "filters[].operator must be eq or ne.")
+			}
 			value := "null"
 			if text, ok := filter["value"].(string); ok {
 				value = "'" + strings.ReplaceAll(text, "'", "''") + "'"

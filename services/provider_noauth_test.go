@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -58,8 +59,22 @@ func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
 		t.Fatalf("list projects: %v", err)
 	}
 
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "indiegogo.get_crowdfunding_project",
+		Input:    map[string]any{"urlName": "some-project"},
+	})
+	if err != nil {
+		t.Fatalf("get_crowdfunding_project: %v", err)
+	}
+	if project, _ := out.(map[string]any)["project"].(map[string]any); project["name"] != "creator" {
+		t.Fatalf("project = %#v", out)
+	}
+
 	if !strings.Contains(paths[0], "urlName=some+creator") {
 		t.Fatalf("query was not forwarded: %s", paths[0])
+	}
+	if !strings.HasPrefix(paths[2], "/api/public/projects/getCrowdfundingProject?") || !strings.Contains(paths[2], "urlName=some-project") {
+		t.Fatalf("project path = %s", paths[2])
 	}
 }
 
@@ -321,6 +336,24 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		t.Fatalf("filter = %q", filter)
 	}
 
+	if _, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "who_gho.list_dimensions"}); err != nil {
+		t.Fatalf("list dimensions: %v", err)
+	}
+	if queries[2].Get("$top") != "100" {
+		t.Fatalf("dimensions query = %v", queries[2])
+	}
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "who_gho.search_indicators",
+		Input:    map[string]any{"query": "malaria", "exactMatch": true},
+	})
+	if err != nil {
+		t.Fatalf("search indicators: %v", err)
+	}
+	if filter := queries[3].Get("$filter"); filter != "IndicatorName eq 'malaria'" {
+		t.Fatalf("indicator filter = %q", filter)
+	}
+
 	_, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID: "who_gho.get_indicator_data",
 		Input:    map[string]any{"indicatorCode": "A", "startYear": 2022, "endYear": 2021},
@@ -332,6 +365,17 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		Input:    map[string]any{"dimensionCode": "A B"},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
+
+	for _, filter := range []map[string]any{
+		{"field": "Bogus", "operator": "eq", "value": "x"},
+		{"field": "SpatialDim", "operator": "contains", "value": "x"},
+	} {
+		_, err = executor.Execute(context.Background(), ExecuteRequest{
+			ActionID: "who_gho.get_indicator_data",
+			Input:    map[string]any{"indicatorCode": "A", "filters": []any{filter}},
+		})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
 }
 
 func TestWttrInExecutorNormalizesPayload(t *testing.T) {
@@ -702,7 +746,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 	attempts = 0
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusUnauthorized || runtimeError.Message != "unauthorized" {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "unauthorized" {
 		t.Fatalf("401 error = %v", err)
 	}
 	if attempts != 1 {
@@ -869,6 +913,19 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 		Input:       map[string]any{"dataset": "event"},
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
+
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	executor.baseURL = closedURL
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "openfda.search_drug_records",
+		Credentials: `{"apiKey":"transport-secret"}`,
+		Input:       map[string]any{"dataset": "event"},
+	})
+	if err == nil || strings.Contains(err.Error(), "transport-secret") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("transport error leaked the key: %v", err)
+	}
 }
 
 func TestBiorxivMedrxivExecutorActions(t *testing.T) {
@@ -1993,6 +2050,59 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
+func TestHackerNewsTreeExpansionSharesNodeBudget(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		rawID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v0/item/"), ".json")
+		id, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		kids := make([]string, 10)
+		for i := range kids {
+			kids[i] = strconv.FormatInt(id*10+int64(i)+1, 10)
+		}
+		_, _ = io.WriteString(w, `{"id":`+strconv.FormatInt(id, 10)+`,"type":"comment","kids":[`+strings.Join(kids, ",")+`]}`)
+	}))
+	defer server.Close()
+
+	executor := newHackerNewsExecutor()
+	executor.client, executor.firebaseURL = server.Client(), server.URL+"/v0"
+
+	out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		"item_id": "1", "max_depth": 10, "max_children": 100,
+	}})
+	if err != nil {
+		t.Fatalf("item tree: %v", err)
+	}
+	tree, _ := out.(map[string]any)
+	if tree["found"] != true {
+		t.Fatalf("tree = %#v", out)
+	}
+	if requests > 1+hackernewsMaxTreeNodes {
+		t.Fatalf("fetched %d items, want at most %d", requests, 1+hackernewsMaxTreeNodes)
+	}
+	if !hackernewsTreeTruncated(tree["item"].(map[string]any)) {
+		t.Fatal("budget exhaustion did not set children_truncated")
+	}
+}
+
+func hackernewsTreeTruncated(item map[string]any) bool {
+	if item["children_truncated"] == true {
+		return true
+	}
+	children, _ := item["children"].([]any)
+	for _, child := range children {
+		if hackernewsTreeTruncated(child.(map[string]any)) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	const feed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dealnews="https://www.dealnews.com/rss" xmlns:media="http://search.yahoo.com/mrss/">
@@ -2129,7 +2239,7 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 		t.Fatalf("401 error = %v, want a 502 provider_error", err)
 	}
 
-	for _, malformed := range []string{"this is not xml <", `<rss version="2.0"></rss>`, `<rss><channel><item>oops</item></channel></rss>`} {
+	for _, malformed := range []string{"", "this is not xml <", `<rss version="2.0"></rss>`, `<rss><channel><item>oops</item></channel></rss>`} {
 		status, body = http.StatusOK, malformed
 		_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 		assertRuntimeCode(t, err, "provider_error")
@@ -2298,6 +2408,24 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	if list := teams["teams"].([]any); len(list) != 1 {
 		t.Fatalf("teams = %#v", teams["teams"])
+	}
+
+	responses["/jsdelivr/2018/worldcup.stadiums.json"] = mirrorResponse{http.StatusOK, `{"name":"World Cup 2018","stadiums":[{"name":"Luzhniki"}]}`}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_stadiums", Input: map[string]any{"season": float64(2018)}})
+	if err != nil {
+		t.Fatalf("stadiums: %v", err)
+	}
+	if stadiums := out.(map[string]any); stadiums["tournament"].(map[string]any)["name"] != "World Cup 2018" || len(stadiums["stadiums"].([]any)) != 1 {
+		t.Fatalf("stadiums = %#v", out)
+	}
+
+	responses["/jsdelivr/2018/worldcup.quali_playoffs.json"] = mirrorResponse{http.StatusOK, `{"matches":[{"team1":"A","team2":"B"}]}`}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_qualification_playoffs", Input: map[string]any{"season": float64(2018)}})
+	if err != nil {
+		t.Fatalf("qualification playoffs: %v", err)
+	}
+	if playoffs := out.(map[string]any); playoffs["tournament"].(map[string]any)["name"] != "World Cup 2018 Qualifying" || len(playoffs["matches"].([]any)) != 1 {
+		t.Fatalf("qualification playoffs = %#v", out)
 	}
 
 	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusInternalServerError, "boom"}
@@ -2705,6 +2833,23 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	replies = []reply{{status: http.StatusOK, body: `<NotAnArticleSet/>`}}
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
+
+	replies = []reply{{status: http.StatusOK, body: ``}}
+	err = execute()
+	assertRuntimeCode(t, err, "provider_error")
+
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	executor.baseURL = closedURL
+	_, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "pubmed.get_article",
+		Credentials: `{"apiKey":"transport-secret"}`,
+		Input:       map[string]any{"pmid": "111"},
+	})
+	if err == nil || strings.Contains(err.Error(), "transport-secret") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("transport error leaked the key: %v", err)
+	}
 }
 
 func TestPubmedExecutorValidatesInput(t *testing.T) {

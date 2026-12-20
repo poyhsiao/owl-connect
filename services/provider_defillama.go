@@ -4,7 +4,6 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -80,7 +79,7 @@ func (e *defillamaExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	if !ok {
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-	apiKey, err := defillamaAPIKey(req.Credentials)
+	apiKey, err := providerAPIKey(req.Credentials, "DeFiLlama", false)
 	if err != nil {
 		return nil, err
 	}
@@ -136,13 +135,13 @@ func (e *defillamaExecutor) request(ctx context.Context, route defillamaRoute, i
 
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{Method: http.MethodGet, URL: target})
 	if err != nil {
-		return nil, defillamaRedactError(err, apiKey)
+		return nil, providerRedactError(err, apiKey)
 	}
 	if status < 200 || status >= 300 {
 		return nil, defillamaStatusError(status, raw, apiKey)
 	}
 	if apiKey != "" {
-		raw = []byte(defillamaRedactKey(string(raw), apiKey))
+		raw = []byte(providerRedactKey(string(raw), apiKey))
 	}
 
 	body, err := providerJSONValue(raw)
@@ -162,23 +161,6 @@ func (e *defillamaExecutor) freeBaseURL(baseURL string) string {
 	}
 
 	return baseURL
-}
-
-// defillamaAPIKey reads the optional api_key connection credential. An empty
-// credential means the keyless public path.
-func defillamaAPIKey(credentials string) (string, error) {
-	if strings.TrimSpace(credentials) == "" {
-		return "", nil
-	}
-
-	var credential struct {
-		APIKey string `json:"apiKey"`
-	}
-	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The DeFiLlama Connection credential must be JSON with an apiKey.")
-	}
-
-	return strings.TrimSpace(credential.APIKey), nil
 }
 
 // defillamaFillPath substitutes {name} placeholders with escaped input values.
@@ -288,7 +270,7 @@ func defillamaStatusError(status int, raw []byte, apiKey string) error {
 		text = text[:1000]
 	}
 
-	message := defillamaRedactKey(fmt.Sprintf("DeFiLlama request failed (%d): %s", status, text), apiKey)
+	message := providerRedactKey(fmt.Sprintf("DeFiLlama request failed (%d): %s", status, text), apiKey)
 
 	return providerStatusError(status, message)
 }
@@ -308,34 +290,4 @@ func defillamaOptionalString(value any) string {
 	text, _ := value.(string)
 
 	return text
-}
-
-// defillamaRedactKey removes the API key, raw or URL-escaped, from a message.
-func defillamaRedactKey(message, apiKey string) string {
-	if apiKey == "" {
-		return message
-	}
-	for _, candidate := range []string{url.PathEscape(apiKey), url.QueryEscape(apiKey), apiKey} {
-		if candidate != "" {
-			message = strings.ReplaceAll(message, candidate, "[REDACTED]")
-		}
-	}
-
-	return message
-}
-
-func defillamaRedactError(err error, apiKey string) error {
-	if apiKey == "" {
-		return err
-	}
-
-	var runtimeError *RuntimeError
-	if errors.As(err, &runtimeError) && runtimeError != nil {
-		redacted := *runtimeError
-		redacted.Message = defillamaRedactKey(redacted.Message, apiKey)
-
-		return &redacted
-	}
-
-	return runtimeErr(ErrProviderRequest, "%s", defillamaRedactKey(err.Error(), apiKey))
 }
