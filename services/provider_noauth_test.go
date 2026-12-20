@@ -414,3 +414,366 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 }
+
+func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
+	const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dealnews="https://www.dealnews.com/rss" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<title>DealNews</title>
+<link>https://www.dealnews.com/</link>
+<description>Today's deals</description>
+<language>en-us</language>
+<copyright>Copyright DealNews</copyright>
+<pubDate>Sun, 20 Dec 2026 00:00:00 GMT</pubDate>
+<image><url>https://www.dealnews.com/logo.png</url><title>DealNews</title><link>https://www.dealnews.com/</link></image>
+<item>
+<title>Great deal</title>
+<link>https://www.dealnews.com/deal/1?ref=abc</link>
+<description><![CDATA[<p>Nice</p>]]></description>
+<guid isPermaLink="false">deal-1</guid>
+<pubDate>Sun, 20 Dec 2026 01:00:00 GMT</pubDate>
+<dealnews:retailer>Amazon</dealnews:retailer>
+<dealnews:expires>2026-12-31</dealnews:expires>
+<dealnews:dealType>daily</dealnews:dealType>
+<dealnews:category>Electronics</dealnews:category>
+<dealnews:staffPick>yes</dealnews:staffPick>
+<dealnews:price currency="USD">19.99</dealnews:price>
+<media:content url="https://cdn.example.com/1.jpg" medium="image" width="100" height="200"/>
+</item>
+<item>
+<title>Second deal</title>
+<link>https://www.dealnews.com/deal/2</link>
+</item>
+</channel>
+</rss>`
+
+	status := http.StatusOK
+	body := feed
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.RequestURI())
+		if accept := r.Header.Get("accept"); !strings.Contains(accept, "application/rss+xml") {
+			t.Errorf("accept = %q", accept)
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newDealNewsExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	if err != nil {
+		t.Fatalf("list latest: %v", err)
+	}
+	result := out.(map[string]any)
+	if result["attribution"] != "DealNews" || result["count"] != 2 {
+		t.Fatalf("result = %#v", result)
+	}
+	if result["feedUrl"] != server.URL+"/?rss=1&sort=time" {
+		t.Fatalf("feedUrl = %v", result["feedUrl"])
+	}
+	feedOut := result["feed"].(map[string]any)
+	if feedOut["title"] != "DealNews" || feedOut["language"] != "en-us" {
+		t.Fatalf("feed = %#v", feedOut)
+	}
+	if _, leaked := feedOut["item"]; leaked {
+		t.Fatalf("feed leaked item: %#v", feedOut)
+	}
+	if image := feedOut["image"].(map[string]any); image["url"] != "https://www.dealnews.com/logo.png" {
+		t.Fatalf("image = %#v", image)
+	}
+	items := result["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("items = %#v", items)
+	}
+	first := items[0].(map[string]any)
+	if first["title"] != "Great deal" || first["link"] != "https://www.dealnews.com/deal/1?ref=abc" {
+		t.Fatalf("first = %#v", first)
+	}
+	if first["description"] != "<p>Nice</p>" {
+		t.Fatalf("description = %#v", first["description"])
+	}
+	if price := first["dealnews:price"].(map[string]any); price["value"] != "19.99" || price["currency"] != "USD" {
+		t.Fatalf("price = %#v", price)
+	}
+	if media := first["media:content"].(map[string]any); media["url"] != "https://cdn.example.com/1.jpg" || media["medium"] != "image" {
+		t.Fatalf("media = %#v", media)
+	}
+	if guid := first["guid"].(map[string]any); guid["value"] != "deal-1" || guid["isPermaLink"] != "false" {
+		t.Fatalf("guid = %#v", guid)
+	}
+	if paths[0] != "/?rss=1&sort=time" {
+		t.Fatalf("path = %s", paths[0])
+	}
+
+	for _, tt := range []struct{ action, want string }{
+		{"dealnews.list_popular_deals", "/?rss=1&sort=hotness"},
+		{"dealnews.list_editors_choice_deals", "/f1682/Staff-Pick/?rss=1"},
+		{"dealnews.list_blog_posts", "/rss/features/"},
+	} {
+		if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: tt.action}); err != nil {
+			t.Fatalf("%s: %v", tt.action, err)
+		}
+		if last := paths[len(paths)-1]; last != tt.want {
+			t.Fatalf("%s path = %s, want %s", tt.action, last, tt.want)
+		}
+	}
+	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: map[string]any{"categoryId": float64(142)}}); err != nil {
+		t.Fatalf("category: %v", err)
+	}
+	if last := paths[len(paths)-1]; last != "/rss/c142/" {
+		t.Fatalf("category path = %s", last)
+	}
+
+	for _, input := range []map[string]any{nil, {"categoryId": float64(0)}, {"categoryId": "142"}, {"categoryId": 1.5}} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.missing"})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	status, body = http.StatusTooManyRequests, "slow down"
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	assertRuntimeCode(t, err, "rate_limited")
+
+	status, body = http.StatusInternalServerError, "boom"
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	assertRuntimeCode(t, err, "provider_error")
+
+	status, body = http.StatusUnauthorized, "denied"
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
+		t.Fatalf("401 error = %v, want a 502 provider_error", err)
+	}
+
+	for _, malformed := range []string{"this is not xml <", `<rss version="2.0"></rss>`, `<rss><channel><item>oops</item></channel></rss>`} {
+		status, body = http.StatusOK, malformed
+		_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+		assertRuntimeCode(t, err, "provider_error")
+	}
+}
+
+func TestKeenableExecutorSearchAndFetch(t *testing.T) {
+	type keenableRequest struct {
+		method, path, query, title, apiKey, body string
+	}
+	var requests []keenableRequest
+	status := http.StatusOK
+	body := `{"query":"golang","mode":"pro","results":[{"title":"Go","url":"https://go.dev"}]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		requests = append(requests, keenableRequest{
+			method: r.Method,
+			path:   r.URL.Path,
+			query:  r.URL.RawQuery,
+			title:  r.Header.Get("x-keenable-title"),
+			apiKey: r.Header.Get("x-api-key"),
+			body:   string(raw),
+		})
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newKeenableExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID: "keenable.search",
+		Input:    map[string]any{"query": "golang", "mode": "pro", "max_results": float64(5)},
+	})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if record := out.(map[string]any); record["query"] != "golang" {
+		t.Fatalf("out = %#v", out)
+	}
+	last := requests[len(requests)-1]
+	if last.method != http.MethodPost || last.path != "/v1/search/public" {
+		t.Fatalf("keyless search request = %#v", last)
+	}
+	if last.title != "OpenConnector" || last.apiKey != "" {
+		t.Fatalf("keyless search headers = %#v", last)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal([]byte(last.body), &sent); err != nil || sent["query"] != "golang" || sent["max_results"] != float64(5) {
+		t.Fatalf("search body = %s (err %v)", last.body, err)
+	}
+
+	if _, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "keenable.search",
+		Input:       map[string]any{"query": "golang"},
+		Credentials: `{"apiKey":"k-123"}`,
+	}); err != nil {
+		t.Fatalf("keyed search: %v", err)
+	}
+	last = requests[len(requests)-1]
+	if last.path != "/v1/search" || last.apiKey != "k-123" {
+		t.Fatalf("keyed search request = %#v", last)
+	}
+
+	body = `{"url":"https://example.com/page","content":"# Hi","title":"Example"}`
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "keenable.fetch",
+		Input:    map[string]any{"url": "https://example.com/page", "max_chars": float64(100), "live": true},
+	})
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if record := out.(map[string]any); record["content"] != "# Hi" {
+		t.Fatalf("out = %#v", out)
+	}
+	last = requests[len(requests)-1]
+	if last.method != http.MethodGet || last.path != "/v1/fetch/public" {
+		t.Fatalf("fetch request = %#v", last)
+	}
+	query, err := url.ParseQuery(last.query)
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if query.Get("url") != "https://example.com/page" || query.Get("max_chars") != "100" || query.Get("live") != "true" {
+		t.Fatalf("fetch query = %s", last.query)
+	}
+
+	for _, tt := range []struct {
+		action string
+		input  map[string]any
+	}{
+		{"keenable.search", map[string]any{}},
+		{"keenable.search", map[string]any{"query": "x", "mode": "fast"}},
+		{"keenable.search", map[string]any{"query": "x", "max_results": float64(0)}},
+		{"keenable.search", map[string]any{"query": "x", "max_results": float64(51)}},
+		{"keenable.search", map[string]any{"query": "x", "snippet_max_length": float64(179)}},
+		{"keenable.fetch", map[string]any{}},
+		{"keenable.fetch", map[string]any{"url": "https://example.com", "max_chars": float64(0)}},
+		{"keenable.fetch", map[string]any{"url": "https://example.com", "prompt": strings.Repeat("a", 2001)}},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: tt.action, Input: tt.input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"})
+	assertRuntimeCode(t, err, "connection_credential_invalid")
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.missing"})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	status, body = http.StatusTooManyRequests, `{"message":"slow down"}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	assertRuntimeCode(t, err, "rate_limited")
+
+	status, body = http.StatusUnauthorized, `{"error":"bad key"}`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "bad key" {
+		t.Fatalf("401 error = %v", err)
+	}
+
+	status, body = http.StatusInternalServerError, ``
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	status, body = http.StatusOK, `[]`
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
+	type mirrorResponse struct {
+		status int
+		body   string
+	}
+	responses := map[string]mirrorResponse{}
+	var requested []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requested = append(requested, r.URL.Path)
+		response, ok := responses[r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(response.status)
+		_, _ = io.WriteString(w, response.body)
+	}))
+	defer server.Close()
+
+	executor := newOpenFootballWorldCupExecutor()
+	executor.client = server.Client()
+	executor.baseURLs = []string{server.URL + "/jsdelivr", server.URL + "/esm", server.URL + "/raw"}
+	ctx := context.Background()
+
+	responses["/jsdelivr/2018/worldcup.teams.json"] = mirrorResponse{http.StatusOK, `[{"name":"Brazil","fifa_code":"BRA","group":"A"}]`}
+	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_teams", Input: map[string]any{"season": float64(2018)}})
+	if err != nil {
+		t.Fatalf("teams: %v", err)
+	}
+	teams := out.(map[string]any)
+	if teams["sourceUrl"] != server.URL+"/jsdelivr/2018/worldcup.teams.json" {
+		t.Fatalf("teams sourceUrl = %v", teams["sourceUrl"])
+	}
+	if list := teams["teams"].([]any); len(list) != 1 {
+		t.Fatalf("teams = %#v", teams["teams"])
+	}
+
+	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusInternalServerError, "boom"}
+	responses["/esm/2018/worldcup.json"] = mirrorResponse{http.StatusOK, `{"name":"World Cup 2018","matches":[{"round":"Group A","team1":"Russia","team2":"Saudi Arabia"}]}`}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}})
+	if err != nil {
+		t.Fatalf("matches: %v", err)
+	}
+	matches := out.(map[string]any)
+	if tournament := matches["tournament"].(map[string]any); tournament["name"] != "World Cup 2018" {
+		t.Fatalf("tournament = %#v", tournament)
+	}
+	if list := matches["matches"].([]any); len(list) != 1 {
+		t.Fatalf("matches = %#v", matches["matches"])
+	}
+	if matches["sourceUrl"] != server.URL+"/esm/2018/worldcup.json" {
+		t.Fatalf("matches sourceUrl = %v", matches["sourceUrl"])
+	}
+
+	// A mirror 404 is remapped to 400 and stops the mirror fallback.
+	before := len(requested)
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
+		t.Fatalf("404 error = %v, want a 400 provider_error", err)
+	}
+	if len(requested) != before+1 {
+		t.Fatalf("requested %d mirrors after a 404, want 1", len(requested)-before)
+	}
+
+	responses["/jsdelivr/2018/worldcup.groups.json"] = mirrorResponse{http.StatusOK, `{"groups":[{"name":"A","teams":["Brazil"]}]}`}
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}})
+	if err != nil {
+		t.Fatalf("groups: %v", err)
+	}
+	if tournament := out.(map[string]any)["tournament"].(map[string]any); tournament["name"] != "World Cup 2018" {
+		t.Fatalf("groups tournament = %#v", tournament)
+	}
+
+	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusOK, `[]`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	for _, prefix := range []string{"/jsdelivr", "/esm", "/raw"} {
+		responses[prefix+"/2018/worldcup.squads.json"] = mirrorResponse{http.StatusOK, "not json"}
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	for _, input := range []map[string]any{nil, {"season": "2018"}, {"season": float64(2018.5)}} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.missing"})
+	assertRuntimeCode(t, err, "action_not_found")
+}
