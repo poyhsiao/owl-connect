@@ -1,8 +1,10 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 )
@@ -23,6 +25,18 @@ func TestProxyTargetRejectsPrivateAddresses(t *testing.T) {
 	}
 	if err := executor.checkProxyTarget("rebind.example"); !errors.Is(err, errProxyTargetBlocked) {
 		t.Fatalf("resolved loopback = %v, want blocked", err)
+	}
+}
+
+func TestHTTPProxyExecutorRejectsNonJSONCredential(t *testing.T) {
+	executor := NewHTTPProxyExecutor()
+	_, err := executor.Proxy(context.Background(), ProxyRequest{Method: http.MethodGet, Path: "/", Credentials: "not json"})
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) {
+		t.Fatalf("error = %v, want a RuntimeError", err)
+	}
+	if runtimeError.Code != ErrCredentialInvalid.Code || runtimeError.Status != ErrCredentialInvalid.Status {
+		t.Fatalf("error = %s/%d, want %s/%d", runtimeError.Code, runtimeError.Status, ErrCredentialInvalid.Code, ErrCredentialInvalid.Status)
 	}
 }
 
