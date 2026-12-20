@@ -1,0 +1,110 @@
+# Gap Inventory: `_reference` → Owl Connect
+
+日期：2026-12-20
+範圍：#18「整合 `_reference` 功能到 Owl Connect」的最終對照（#28）
+
+權威來源：
+
+- `_reference/` 是行為規格來源（ADR-0009）；本文件逐項標記與它的落差。
+- 託管連接來源（SaaS）以 ADR-0002 為準：現階段只預留介面、不實作。
+- 部署形態以 ADR-0003 為準：單機 Docker Compose、PostgreSQL；K8s 只預留。
+- Console 頁面範圍以 ADR-0010 為準。
+- Provider 覆蓋率不在本文件；由 `docs/provider-readiness.md` 追蹤（ADR-0004）。
+
+狀態用語：**已整合** / **明確延後** / **不適用**。
+
+## 1. 模組總表
+
+| Module id | 狀態 | 依據 |
+|---|---|---|
+| connection-lifecycle | 已整合 | #19（PR #34） |
+| runtime-access | 已整合 | #20（PR #35） |
+| proxy-files | 已整合 | #21（PR #36） |
+| trigger-subscriptions | 已整合 | #22（PR #37） |
+| run-audit | 已整合 | #23（PR #34） |
+| marketplace | 已整合 | #24（PR #34） |
+| saas-hosting | 明確延後 | #25、#26 未實作；ADR-0002 仍有效（2026-12-20 決策） |
+| misc-services | 已整合（mail） | #27（PR #34）；web/deploy 介面待 #32 決策 |
+
+## 2. Upstream migration 對照
+
+| Upstream migration | Module | 狀態 | 說明 |
+|---|---|---|---|
+| 0001_runtime | 既有 + connection-lifecycle | 已整合 | connections / oauth_client_configs / oauth_states / runtime_tokens / runs |
+| 0002_run_service | run-audit | 已整合 | Run 記錄 service 與 caller（#23） |
+| 0003_action_idempotency | run-audit | 已整合 | Idempotency-Key 重放（#23） |
+| 0004_action_run_audit | run-audit | 已整合 | 去識別化摘要與失敗紀錄（#23） |
+| 0005_run_retention | run-audit | 已整合 | 保留期限與 prune（#23） |
+| 0006_connection_identity | connection-lifecycle | 已整合 | Connection identity（#19） |
+| 0007_runtime_policy | runtime-access | 已整合 | Workspace Runtime Policy（#20） |
+| 0008_runtime_token_policy | runtime-access | 已整合 | Token grant 疊層（#20） |
+| 0009_runtime_token_proxy | runtime-access | 已整合 | Token proxy grant；執行路徑於 #21 |
+| 0010_connection_revision | connection-lifecycle | 已整合 | Revision 與 Run 參照（#19） |
+| 0011_runtime_token_connection_scope | runtime-access | 已整合 | allowed_connections（#20） |
+| 0012_marketplace | marketplace | 已整合 | marketplace_config、provider_preferences（#24） |
+| 0013_connection_requests | connection-lifecycle | 已整合 | Connection Request（#19） |
+| 0014_saas_project | saas-hosting | 明確延後 | #25 未實作（ADR-0002） |
+| 0015_saas_cleanup_runtime | saas-hosting | 明確延後 | #25/#26 未實作（ADR-0002） |
+| 0016_trigger_policy | runtime-access / trigger-subscriptions | 已整合 | Workspace 與 Token trigger 疊層（#20/#22） |
+| 0017_trigger_subscriptions | trigger-subscriptions | 已整合 | 訂閱歸屬、provider_account_id（#22） |
+| 0018_connection_retirement | connection-lifecycle | 已整合 | 退役與稽核保留（#19） |
+
+## 3. 非 migration 的 upstream 區域
+
+| Upstream 區域 | 狀態 | 說明 |
+|---|---|---|
+| `src/mail/imap-smtp` | 已整合 | #27：IMAP/SMTP、STARTTLS；其餘 10 個 action 在 #29，真伺服器冒煙在 #31，web/deploy 介面在 #32 |
+| `src/marketplace` | 已整合 | #24 後端設定；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
+| `src/saas` | 明確延後 | #25/#26；ADR-0002 |
+| `web/`（Console） | 已整合（Phase 0） | ADR-0010 七頁 + 成員/角色/設定；SaaS 設定頁延後 |
+| `deploy/helm`、`fly.toml`、`wrangler*` | 不適用 | ADR-0003：單機 Docker Compose 為唯一正式部署，K8s 只預留 |
+| `src/server/storage/{d1,sqlite}`、Cloudflare runtime | 不適用 | ADR-0003：PostgreSQL 為唯一支援資料庫 |
+| MCP（`src/mcp.ts`、`src/server`） | 已整合 | HTTP transport 有測試；stdio transport 未測（見 §4） |
+| `src/providers` catalog | 不在 #18 範圍 | 由 `docs/provider-readiness.md` 與 catalog-import backlog 追蹤 |
+| `examples/`、`docs/`、`scripts/`、`assets/` | 不適用 | Upstream 專案自身素材，不是本系統行為 |
+
+## 4. BDD 綁定稽核
+
+基準稽核（2026-12-20，`tests/bdd/features/*.feature`）：20 個 Feature、80 個 Scenario（Outline 以一個 Scenario 計）—**49 已綁定、15 部分覆蓋、16 未綁定**。BDD 是規格層，不是執行的測試套件；完成度以 `tests/feature/` 與 `services/*_test.go` 的測試結果為準。
+
+### 本票補上的綁定
+
+| Scenario | 補上的測試 |
+|---|---|
+| runtime-access：Token 過期或撤銷後不可使用（原 PARTIAL，只有撤銷走 HTTP） | `tests/feature/runtime_access_test.go:TestRuntimeAccessExpiredTokenIsRejectedBeforeRun`（401 且不建立 Run） |
+| credential-security：OAuth secret 以密文落庫（原 UNBOUND） | `tests/feature/oauth_apps_test.go:TestOAuthSecretIsCiphertextAtRest` |
+| workspace-isolation：Run Connection Reference 一列（原 PARTIAL） | `tests/feature/connection_lifecycle_test.go:TestConnectionResourcesAreIsolatedAcrossWorkspaces` 擴充 |
+
+### 其餘未綁定／部分覆蓋的處置
+
+**設計檢查（非可執行測試；由 ADR 與部署設定驗證）**
+
+- runtime-api：`/v1` 非破壞性新增、`/v2` 並行 → ADR-0006 的版本流程。
+- deployment-current-state：單機部署、約束 1–5 → ADR-0003；`compose.yaml` 即實作，Feature 自述為設計檢查。
+- hosted-source-reserved：self-hosted、無 managed_project 單例、介面可擴充 → ADR-0002；SaaS 已延後。
+- legacy-and-clients：舊資料不遷移 → ADR-0009（綠地重建）。
+- provider-batch-migration：批次順序 → provider-readiness 與 catalog-import backlog 的流程。
+
+**明確延後**
+
+- saas-hosting 5 個 Scenario → #25/#26（ADR-0002）。
+
+**後續票／backlog**
+
+- legacy-and-clients：Phase 0 客戶端範圍（Go CLI/SDK）→ backlog。
+- mvp-acceptance：7 步端到端流程尚無單一測試；各步驟分散測試已存在，「Workspace 自備 OAuth App」一步未綁定。
+- registration-approval：驗證 Email、核准後 membership 為 Owner、SMTP 未設定時的站內清單替代 → 部分覆蓋，待補。
+- rbac：Admin 範本角色的完整權限集與實際操作 → 部分覆蓋。
+- workspace-isolation：SuperAdmin 對其他 Workspace 資源的明確拒絕、切換後 overview 只含該 Workspace、OAuth App 一列 → 部分覆蓋。
+- console-i18n：瀏覽器建議值的一鍵採用 → 部分覆蓋。
+- triggers-files-mcp：MCP stdio transport → 未測（HTTP transport 已覆蓋 token 授權）。
+- marketplace：停用 Provider 後在 marketplace 頁消失 → 部分覆蓋（後端偏好已有隔離測試）。
+
+## 5. 最終驗證
+
+於 `main`（`5a86652`）之後的 `ticket/28-final-verification` 分支執行：
+
+- `go build ./...`、`go vet ./...`：通過
+- `go test ./...`：全綠（PostgreSQL 17）
+- `npm run types:check`、`npm run check`：通過
+- 既有 `rbac_test.go`、`auth_test.go`、`super_admin_test.go`：包含在 `go test ./...` 中，全綠

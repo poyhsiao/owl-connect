@@ -3,6 +3,7 @@ package feature_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -122,6 +123,33 @@ func TestRuntimeAccessRevokedTokenIsRejectedBeforeRun(t *testing.T) {
 	}
 	if len(runs) != 0 {
 		t.Fatalf("runs = %+v, want none for a revoked token", runs)
+	}
+}
+
+func TestRuntimeAccessExpiredTokenIsRejectedBeforeRun(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	accessConnection(t, client, ws, "default")
+
+	past := time.Now().Add(-time.Hour)
+	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+		Name:      "agent",
+		ExpiresAt: &past,
+	})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+
+	client.WithToken(plain).PostJSON("/v1/actions/example.echo", map[string]any{
+		"input": map[string]any{"hello": "world"},
+	}).AssertStatus(401)
+
+	runs, err := model.Query[models.Run]().WhereEq("workspace_id", ws.ID).Get(client.Context())
+	if err != nil {
+		t.Fatalf("runs: %v", err)
+	}
+	if len(runs) != 0 {
+		t.Fatalf("runs = %+v, want none for an expired token", runs)
 	}
 }
 
