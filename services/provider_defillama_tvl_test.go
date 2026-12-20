@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
@@ -13,16 +12,16 @@ import (
 // TestDefillamaTvlRoutes exercises every route of the tvl definition group.
 // Sibling group tickets add their own provider_defillama_<group>_test.go file.
 func TestDefillamaTvlRoutes(t *testing.T) {
+	t.Parallel()
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()

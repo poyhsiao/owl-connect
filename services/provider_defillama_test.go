@@ -28,12 +28,12 @@ func newTestDefillamaExecutor(server *httptest.Server) *defillamaExecutor {
 }
 
 func TestDefillamaExecutorUsesKeyedPathAndRedactsKey(t *testing.T) {
+	t.Parallel()
 	var requestURI string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"echo":"secret-key"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	out, err := executor.Execute(context.Background(), ExecuteRequest{
@@ -54,15 +54,18 @@ func TestDefillamaExecutorUsesKeyedPathAndRedactsKey(t *testing.T) {
 }
 
 func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
+	t.Parallel()
 	var requestURI string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"protocols":[]}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
-	out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "defillama.get_protocols"})
+	out, err := executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "defillama.get_protocols"},
+	)
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -86,12 +89,12 @@ func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 }
 
 func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
+	t.Parallel()
 	var requestURI string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"ok":true}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	_, err := executor.Execute(context.Background(), ExecuteRequest{
@@ -119,15 +122,18 @@ func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "defillama.get_tvl_by_protocol"})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "defillama.get_tvl_by_protocol"},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestDefillamaExecutorCredentialParsing(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Parallel()
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"ok":true}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	_, err := executor.Execute(context.Background(), ExecuteRequest{
@@ -146,12 +152,12 @@ func TestDefillamaExecutorCredentialParsing(t *testing.T) {
 }
 
 func TestDefillamaExecutorUsageRoute(t *testing.T) {
+	t.Parallel()
 	var requestURI string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"creditsLeft":10}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	out, err := executor.Execute(context.Background(), ExecuteRequest{
@@ -173,13 +179,13 @@ func TestDefillamaExecutorUsageRoute(t *testing.T) {
 }
 
 func TestDefillamaExecutorMapsErrors(t *testing.T) {
+	t.Parallel()
 	var status int
 	var body string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	const key = "secret-key"
 	executor := newTestDefillamaExecutor(server)
@@ -197,7 +203,8 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusTooManyRequests {
 		t.Fatalf("429 error = %v", err)
 	}
-	if strings.Contains(runtimeError.Message, key) || !strings.Contains(runtimeError.Message, "[REDACTED]") {
+	if strings.Contains(runtimeError.Message, key) ||
+		!strings.Contains(runtimeError.Message, "[REDACTED]") {
 		t.Fatalf("429 message was not redacted: %q", runtimeError.Message)
 	}
 	if !strings.Contains(runtimeError.Message, "RATE") {
@@ -207,14 +214,17 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	status, body = http.StatusInternalServerError, `{"error":{"code":"BOOM","message":"kaput"}}`
 	_, err = executor.Execute(context.Background(), request)
 	assertRuntimeCode(t, err, "provider_error")
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || !strings.Contains(runtimeError.Message, "BOOM") || !strings.Contains(runtimeError.Message, "kaput") {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
+		!strings.Contains(runtimeError.Message, "BOOM") ||
+		!strings.Contains(runtimeError.Message, "kaput") {
 		t.Fatalf("500 error = %v", err)
 	}
 
 	status, body = http.StatusNotFound, `{"message":"missing"}`
 	_, err = executor.Execute(context.Background(), request)
 	assertRuntimeCode(t, err, "provider_error")
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound || !strings.Contains(runtimeError.Message, "missing") {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound ||
+		!strings.Contains(runtimeError.Message, "missing") {
 		t.Fatalf("404 error = %v", err)
 	}
 
@@ -222,14 +232,21 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	_, err = executor.Execute(context.Background(), request)
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "defillama.not_an_action"})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "defillama.not_an_action"},
+	)
 	assertRuntimeCode(t, err, "action_not_found")
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "other.get_token_protocols_by_symbol"})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "other.get_token_protocols_by_symbol"},
+	)
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestDefillamaExecutorRedactsTransportErrors(t *testing.T) {
-	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Parallel()
+	closed := newProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 
@@ -248,6 +265,7 @@ func TestDefillamaExecutorRedactsTransportErrors(t *testing.T) {
 }
 
 func TestDefillamaRouteTableMatchesCatalog(t *testing.T) {
+	t.Parallel()
 	provider, err := ImportedProvider("defillama", nil)
 	if err != nil {
 		t.Fatalf("import: %v", err)

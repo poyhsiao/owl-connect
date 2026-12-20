@@ -5,18 +5,18 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
+	t.Parallel()
 	type mirrorResponse struct {
 		status int
 		body   string
 	}
 	responses := map[string]mirrorResponse{}
 	var requested []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requested = append(requested, r.URL.Path)
 		response, ok := responses[r.URL.Path]
 		if !ok {
@@ -25,16 +25,21 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		}
 		w.WriteHeader(response.status)
 		_, _ = io.WriteString(w, response.body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newOpenFootballWorldCupExecutor()
 	executor.client = server.Client()
 	executor.baseURLs = []string{server.URL + "/jsdelivr", server.URL + "/esm", server.URL + "/raw"}
 	ctx := context.Background()
 
-	responses["/jsdelivr/2018/worldcup.teams.json"] = mirrorResponse{http.StatusOK, `[{"name":"Brazil","fifa_code":"BRA","group":"A"}]`}
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_teams", Input: map[string]any{"season": float64(2018)}})
+	responses["/jsdelivr/2018/worldcup.teams.json"] = mirrorResponse{
+		http.StatusOK,
+		`[{"name":"Brazil","fifa_code":"BRA","group":"A"}]`,
+	}
+	out, err := executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_teams", Input: map[string]any{"season": float64(2018)}},
+	)
 	if err != nil {
 		t.Fatalf("teams: %v", err)
 	}
@@ -46,27 +51,50 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		t.Fatalf("teams = %#v", teams["teams"])
 	}
 
-	responses["/jsdelivr/2018/worldcup.stadiums.json"] = mirrorResponse{http.StatusOK, `{"name":"World Cup 2018","stadiums":[{"name":"Luzhniki"}]}`}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_stadiums", Input: map[string]any{"season": float64(2018)}})
+	responses["/jsdelivr/2018/worldcup.stadiums.json"] = mirrorResponse{
+		http.StatusOK,
+		`{"name":"World Cup 2018","stadiums":[{"name":"Luzhniki"}]}`,
+	}
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_stadiums", Input: map[string]any{"season": float64(2018)}},
+	)
 	if err != nil {
 		t.Fatalf("stadiums: %v", err)
 	}
-	if stadiums := out.(map[string]any); stadiums["tournament"].(map[string]any)["name"] != "World Cup 2018" || len(stadiums["stadiums"].([]any)) != 1 {
+	if stadiums := out.(map[string]any); stadiums["tournament"].(map[string]any)["name"] != "World Cup 2018" ||
+		len(stadiums["stadiums"].([]any)) != 1 {
 		t.Fatalf("stadiums = %#v", out)
 	}
 
-	responses["/jsdelivr/2018/worldcup.quali_playoffs.json"] = mirrorResponse{http.StatusOK, `{"matches":[{"team1":"A","team2":"B"}]}`}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_qualification_playoffs", Input: map[string]any{"season": float64(2018)}})
+	responses["/jsdelivr/2018/worldcup.quali_playoffs.json"] = mirrorResponse{
+		http.StatusOK,
+		`{"matches":[{"team1":"A","team2":"B"}]}`,
+	}
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "openfootball_worldcup.list_qualification_playoffs",
+			Input:    map[string]any{"season": float64(2018)},
+		},
+	)
 	if err != nil {
 		t.Fatalf("qualification playoffs: %v", err)
 	}
-	if playoffs := out.(map[string]any); playoffs["tournament"].(map[string]any)["name"] != "World Cup 2018 Qualifying" || len(playoffs["matches"].([]any)) != 1 {
+	if playoffs := out.(map[string]any); playoffs["tournament"].(map[string]any)["name"] != "World Cup 2018 Qualifying" ||
+		len(playoffs["matches"].([]any)) != 1 {
 		t.Fatalf("qualification playoffs = %#v", out)
 	}
 
 	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusInternalServerError, "boom"}
-	responses["/esm/2018/worldcup.json"] = mirrorResponse{http.StatusOK, `{"name":"World Cup 2018","matches":[{"round":"Group A","team1":"Russia","team2":"Saudi Arabia"}]}`}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}})
+	responses["/esm/2018/worldcup.json"] = mirrorResponse{
+		http.StatusOK,
+		`{"name":"World Cup 2018","matches":[{"round":"Group A","team1":"Russia","team2":"Saudi Arabia"}]}`,
+	}
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
+	)
 	if err != nil {
 		t.Fatalf("matches: %v", err)
 	}
@@ -83,7 +111,10 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 
 	// A mirror 404 is remapped to 400 and stops the mirror fallback.
 	before := len(requested)
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 	var runtimeError *RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
@@ -93,8 +124,14 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		t.Fatalf("requested %d mirrors after a 404, want 1", len(requested)-before)
 	}
 
-	responses["/jsdelivr/2018/worldcup.groups.json"] = mirrorResponse{http.StatusOK, `{"groups":[{"name":"A","teams":["Brazil"]}]}`}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}})
+	responses["/jsdelivr/2018/worldcup.groups.json"] = mirrorResponse{
+		http.StatusOK,
+		`{"groups":[{"name":"A","teams":["Brazil"]}]}`,
+	}
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
+	)
 	if err != nil {
 		t.Fatalf("groups: %v", err)
 	}
@@ -103,13 +140,19 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 
 	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusOK, `[]`}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	for _, prefix := range []string{"/jsdelivr", "/esm", "/raw"} {
 		responses[prefix+"/2018/worldcup.squads.json"] = mirrorResponse{http.StatusOK, "not json"}
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	for _, input := range []map[string]any{nil, {"season": "2018"}, {"season": float64(2018.5)}} {

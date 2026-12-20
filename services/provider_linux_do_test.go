@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -80,29 +79,40 @@ const linuxDoBadgeRSS = `<?xml version="1.0" encoding="UTF-8"?>
 </rss>`
 
 func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
+	t.Parallel()
 	var lastPath string
 	var lastQuery url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		lastPath, lastQuery = r.URL.EscapedPath(), r.URL.Query()
 		path := lastPath
 		switch {
-		case path == "/posts.rss", strings.HasSuffix(path, "/posts.rss"), strings.HasSuffix(path, "/mentions.rss"),
-			path == "/u/alice/activity.rss", strings.HasPrefix(path, "/t/topic/"):
+		case path == "/posts.rss",
+			strings.HasSuffix(path, "/posts.rss"),
+			strings.HasSuffix(path, "/mentions.rss"),
+			strings.HasSuffix(path, "/activity.rss"),
+			strings.HasPrefix(path, "/t/"):
 			_, _ = io.WriteString(w, linuxDoPostRSS)
 		case strings.Contains(path, "/badges/"):
 			_, _ = io.WriteString(w, linuxDoBadgeRSS)
-		default:
+		case path == "/latest.rss", path == "/top.rss", path == "/hot.rss",
+			strings.HasPrefix(path, "/c/"), strings.HasPrefix(path, "/tag/"),
+			strings.HasSuffix(path, "/activity/topics.rss"), strings.HasPrefix(path, "/tags/c/"):
 			_, _ = io.WriteString(w, linuxDoTopicRSS)
+		default:
+			t.Errorf("unexpected path %s", path)
+			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newLinuxDoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	execute := func(action string, input map[string]any) map[string]any {
 		t.Helper()
-		out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		out, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: action, Input: input},
+		)
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -118,7 +128,8 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 		t.Fatalf("latest = %s %#v", lastPath, topics)
 	}
 	feed, _ := topics["feed"].(map[string]any)
-	if feed["title"] != "Latest topics" || feed["link"] != "https://linux.do/latest" || feed["description"] != "Latest topics on Linux DO" {
+	if feed["title"] != "Latest topics" || feed["link"] != "https://linux.do/latest" ||
+		feed["description"] != "Latest topics on Linux DO" {
 		t.Fatalf("feed = %#v", feed)
 	}
 	list, _ := topics["topics"].([]any)
@@ -126,14 +137,17 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	if first["id"] != 123 || first["title"] != "Hello Topic" || first["url"] != "https://linux.do/t/hello-topic/123" ||
 		first["author"] != "alice" || first["category"] != "Develop" || first["excerpt"] != "First post content" ||
 		first["descriptionHtml"] != "<p>First post content</p>" || first["pubDate"] != "2024-01-02T03:04:05Z" ||
-		first["pinned"] != true || first["closed"] != false || first["archived"] != nil {
+		first["pinned"] != true || first["closed"] != false ||
+		first["archived"] != nil {
 		t.Fatalf("first topic = %#v", first)
 	}
-	if raw, _ := first["raw"].(map[string]any); raw["creator"] != "alice" || raw["topicPinned"] != "Yes" {
+	if raw, _ := first["raw"].(map[string]any); raw["creator"] != "alice" ||
+		raw["topicPinned"] != "Yes" {
 		t.Fatalf("raw = %#v", first["raw"])
 	}
 	second, _ := list[1].(map[string]any)
-	if second["id"] != 124 || second["archived"] != true || second["pubDate"] != nil || second["excerpt"] != "Second" {
+	if second["id"] != 124 || second["archived"] != true || second["pubDate"] != nil ||
+		second["excerpt"] != "Second" {
 		t.Fatalf("second topic = %#v", second)
 	}
 
@@ -157,7 +171,10 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	if lastPath != "/u/some%20user/activity/topics.rss" {
 		t.Fatalf("user topics = %s", lastPath)
 	}
-	execute("linux_do.list_category_tag_topics", map[string]any{"categorySlug": "develop", "categoryId": float64(5), "tag": "chatgpt"})
+	execute(
+		"linux_do.list_category_tag_topics",
+		map[string]any{"categorySlug": "develop", "categoryId": float64(5), "tag": "chatgpt"},
+	)
 	if lastPath != "/tags/c/develop/5/chatgpt.rss" {
 		t.Fatalf("category tag = %s", lastPath)
 	}
@@ -169,7 +186,8 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	postList, _ := posts["posts"].([]any)
 	post, _ := postList[0].(map[string]any)
 	if post["id"] != nil || post["topicId"] != 123 || post["postNumber"] != 2 || post["author"] != "bob" ||
-		post["excerpt"] != "reply" || post["contentHtml"] != "<p>reply</p>" || post["pubDate"] != "2024-01-02T03:04:05Z" {
+		post["excerpt"] != "reply" || post["contentHtml"] != "<p>reply</p>" ||
+		post["pubDate"] != "2024-01-02T03:04:05Z" {
 		t.Fatalf("post = %#v", post)
 	}
 
@@ -184,7 +202,10 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	if lastPath != "/t/topic/123.rss" {
 		t.Fatalf("topic posts = %s", lastPath)
 	}
-	execute("linux_do.list_topic_posts", map[string]any{"topicId": float64(123), "slug": "hello-topic"})
+	execute(
+		"linux_do.list_topic_posts",
+		map[string]any{"topicId": float64(123), "slug": "hello-topic"},
+	)
 	if lastPath != "/t/hello-topic/123.rss" {
 		t.Fatalf("topic posts slug = %s", lastPath)
 	}
@@ -208,7 +229,8 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	grants, _ := badges["grants"].([]any)
 	grant, _ := grants[0].(map[string]any)
 	if grant["grantee"] != "Bob Smith" || grant["username"] != "bob smith" || grant["grantedAt"] != "2024-02-03" ||
-		grant["grantedBy"] != "admin" || grant["url"] != "https://linux.do/badges/7/grant?username=bob%20smith" {
+		grant["grantedBy"] != "admin" ||
+		grant["url"] != "https://linux.do/badges/7/grant?username=bob%20smith" {
 		t.Fatalf("grant = %#v", grant)
 	}
 
@@ -218,26 +240,45 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 }
 
 func TestLinuxDoExecutorMapsErrors(t *testing.T) {
+	t.Parallel()
 	status, body := http.StatusOK, linuxDoTopicRSS
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newLinuxDoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	call := func(action string, input map[string]any) error {
 		t.Helper()
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		_, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: action, Input: input},
+		)
 		return err
 	}
 
-	assertRuntimeCode(t, call("linux_do.list_category_topics", map[string]any{"id": float64(5)}), "invalid_input")
-	assertRuntimeCode(t, call("linux_do.list_category_topics", map[string]any{"slug": "develop", "id": float64(0)}), "invalid_input")
-	assertRuntimeCode(t, call("linux_do.list_latest_topics", map[string]any{"limit": float64(0)}), "invalid_input")
-	assertRuntimeCode(t, call("linux_do.list_latest_topics", map[string]any{"limit": float64(101)}), "invalid_input")
+	assertRuntimeCode(
+		t,
+		call("linux_do.list_category_topics", map[string]any{"id": float64(5)}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		call("linux_do.list_category_topics", map[string]any{"slug": "develop", "id": float64(0)}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		call("linux_do.list_latest_topics", map[string]any{"limit": float64(0)}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		call("linux_do.list_latest_topics", map[string]any{"limit": float64(101)}),
+		"invalid_input",
+	)
 
 	status, body = http.StatusNotFound, "missing"
 	err := call("linux_do.list_tag_topics", map[string]any{"tag": "chatgpt"})

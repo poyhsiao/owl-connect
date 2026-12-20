@@ -5,15 +5,15 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestFundzwatchExecutorActions(t *testing.T) {
+	t.Parallel()
 	var method, path, query, authorization string
 	var body map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query, authorization = r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("authorization")
 		body = nil
 		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
@@ -21,9 +21,15 @@ func TestFundzwatchExecutorActions(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/v1/funded_hiring":
-			_, _ = io.WriteString(w, `{"funded_hiring":[{"name":"a"}],"summary":{"count":1},"meta":{"tier":"free"},"attribution":{"source":"fundz"}}`)
+			_, _ = io.WriteString(
+				w,
+				`{"funded_hiring":[{"name":"a"}],"summary":{"count":1},"meta":{"tier":"free"},"attribution":{"source":"fundz"}}`,
+			)
 		case "/v1/renewal_radar":
-			_, _ = io.WriteString(w, `{"renewal_radar":[{"name":"b"}],"summary":{},"meta":{"attribution":{"license":"fundz"}}}`)
+			_, _ = io.WriteString(
+				w,
+				`{"renewal_radar":[{"name":"b"}],"summary":{},"meta":{"attribution":{"license":"fundz"}}}`,
+			)
 		case "/v1/stacked_borrowers":
 			_, _ = io.WriteString(w, `{"stacked_borrowers":[],"summary":{},"meta":{}}`)
 		case "/v1/benefit_plans":
@@ -43,7 +49,10 @@ func TestFundzwatchExecutorActions(t *testing.T) {
 		case "/v1/watch/market/brief":
 			_, _ = io.WriteString(w, `{"brief":{"text":"x"}}`)
 		case "/v1/watch/usage":
-			_, _ = io.WriteString(w, `{"tier":"free","current_period":"2026-12","api_calls_used":3,"ai_score_calls_used":1,"limits":{"daily":100}}`)
+			_, _ = io.WriteString(
+				w,
+				`{"tier":"free","current_period":"2026-12","api_calls_used":3,"ai_score_calls_used":1,"limits":{"daily":100}}`,
+			)
 		case "/v1/watch/watchlist":
 			if r.Method == http.MethodPost {
 				_, _ = io.WriteString(w, `{"added":1,"already_tracked":0,"not_found":0,"total_tracked":1}`)
@@ -55,15 +64,17 @@ func TestFundzwatchExecutorActions(t *testing.T) {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newFundzwatchExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	key := `{"apiKey":"test-key"}`
 	run := func(t *testing.T, action string, input map[string]any, credentials string) map[string]any {
 		t.Helper()
-		out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+		out, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: action, Input: input, Credentials: credentials},
+		)
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -176,13 +187,13 @@ func TestFundzwatchExecutorActions(t *testing.T) {
 }
 
 func TestFundzwatchExecutorErrors(t *testing.T) {
+	t.Parallel()
 	status := http.StatusOK
 	body := `{}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newFundzwatchExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -196,7 +207,10 @@ func TestFundzwatchExecutorErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"message":"bad key"}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring", Credentials: key})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring", Credentials: key},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusServiceUnavailable, `{"error":"down"}`
@@ -214,9 +228,15 @@ func TestFundzwatchExecutorErrors(t *testing.T) {
 	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "fundzwatch.get_events"})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "fundzwatch.get_scored_leads", Input: map[string]any{"buyingStages": "new"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "fundzwatch.get_scored_leads", Input: map[string]any{"buyingStages": "new"}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "fundzwatch.get_lenders", Input: map[string]any{"page": 0}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "fundzwatch.get_lenders", Input: map[string]any{"page": 0}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 }

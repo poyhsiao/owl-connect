@@ -5,22 +5,21 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
+	t.Parallel()
 	var paths []string
 	var queries []url.Values
 	body := `{"meta":{"disclaimer":"Informational","terms":"https://terms","license":"https://license","last_updated":"2024-01-02","results":{"skip":1,"limit":2,"total":10}},"results":[{"id":"a"},{"id":"b"}]}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
 		queries = append(queries, r.URL.Query())
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newOpenfdaExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -41,16 +40,19 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 	}
 	record := out.(map[string]any)
 	meta := record["meta"].(map[string]any)
-	if meta["lastUpdated"] != "2024-01-02" || meta["skip"] != 1 || meta["limit"] != 2 || meta["total"] != 10 {
+	if meta["lastUpdated"] != "2024-01-02" || meta["skip"] != 1 || meta["limit"] != 2 ||
+		meta["total"] != 10 {
 		t.Fatalf("meta = %#v", meta)
 	}
-	if meta["disclaimer"] != "Informational" || meta["terms"] != "https://terms" || meta["license"] != "https://license" {
+	if meta["disclaimer"] != "Informational" || meta["terms"] != "https://terms" ||
+		meta["license"] != "https://license" {
 		t.Fatalf("meta = %#v", meta)
 	}
 	if raw, ok := meta["raw"].(map[string]any); !ok || raw["last_updated"] != "2024-01-02" {
 		t.Fatalf("meta raw = %#v", meta["raw"])
 	}
-	if records := record["records"].([]any); len(records) != 2 || records[0].(map[string]any)["id"] != "a" {
+	if records := record["records"].([]any); len(records) != 2 ||
+		records[0].(map[string]any)["id"] != "a" {
 		t.Fatalf("records = %#v", record["records"])
 	}
 	if paths[0] != "/drug/event.json" {
@@ -58,7 +60,8 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 	}
 	query := queries[0]
 	if query.Get("search") != "openfda.brand_name:Advil" || query.Get("sort") != "receivedate:desc" ||
-		query.Get("limit") != "2" || query.Get("skip") != "1" || query.Get("api_key") != "secret" {
+		query.Get("limit") != "2" || query.Get("skip") != "1" ||
+		query.Get("api_key") != "secret" {
 		t.Fatalf("query = %v", query)
 	}
 
@@ -76,33 +79,40 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 		t.Fatalf("count: %v", err)
 	}
 	counts := out.(map[string]any)["counts"].([]any)
-	if len(counts) != 1 || counts[0].(map[string]any)["term"] != "headache" || counts[0].(map[string]any)["count"] != 7 {
+	if len(counts) != 1 || counts[0].(map[string]any)["term"] != "headache" ||
+		counts[0].(map[string]any)["count"] != 7 {
 		t.Fatalf("counts = %#v", counts)
 	}
 	meta = out.(map[string]any)["meta"].(map[string]any)
-	if meta["disclaimer"] != nil || meta["lastUpdated"] != nil || meta["skip"] != nil || meta["total"] != nil {
+	if meta["disclaimer"] != nil || meta["lastUpdated"] != nil || meta["skip"] != nil ||
+		meta["total"] != nil {
 		t.Fatalf("empty meta = %#v", meta)
 	}
 	query = queries[1]
-	if query.Get("count") != "patient.reaction.reactionmeddrapt.exact" || query.Get("limit") != "5" || query.Get("api_key") != "" {
+	if query.Get("count") != "patient.reaction.reactionmeddrapt.exact" ||
+		query.Get("limit") != "5" ||
+		query.Get("api_key") != "" {
 		t.Fatalf("query = %v", query)
 	}
 }
 
 func TestOpenfdaExecutorErrors(t *testing.T) {
+	t.Parallel()
 	status := http.StatusOK
 	body := `{"error":{"message":"No matches found!"}}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newOpenfdaExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	search := func(input map[string]any) error {
 		t.Helper()
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "openfda.search_drug_records", Input: input})
+		_, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: "openfda.search_drug_records", Input: input},
+		)
 		return err
 	}
 
@@ -142,7 +152,11 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	assertRuntimeCode(t, search(map[string]any{"dataset": "unknown"}), "invalid_input")
 	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "limit": 100}), "invalid_input")
 	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": -1}), "invalid_input")
-	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": 25999, "limit": 99}), "invalid_input")
+	assertRuntimeCode(
+		t,
+		search(map[string]any{"dataset": "event", "skip": 25999, "limit": 99}),
+		"invalid_input",
+	)
 
 	_, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID:    "openfda.search_drug_records",
@@ -151,7 +165,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closed := newProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL
@@ -160,7 +174,8 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 		Credentials: `{"apiKey":"transport-secret"}`,
 		Input:       map[string]any{"dataset": "event"},
 	})
-	if err == nil || strings.Contains(err.Error(), "transport-secret") || !strings.Contains(err.Error(), "[REDACTED]") {
+	if err == nil || strings.Contains(err.Error(), "transport-secret") ||
+		!strings.Contains(err.Error(), "[REDACTED]") {
 		t.Fatalf("transport error leaked the key: %v", err)
 	}
 }

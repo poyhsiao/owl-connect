@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
@@ -13,16 +12,16 @@ import (
 // TestDefillamaMarketsRoutes exercises every route of the markets definition
 // group, on both the keyed and the free (no credential) path.
 func TestDefillamaMarketsRoutes(t *testing.T) {
+	t.Parallel()
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
@@ -265,12 +264,12 @@ func TestDefillamaMarketsRoutes(t *testing.T) {
 // mandatory for the markets group: a missing value is invalid_input and never
 // reaches the network.
 func TestDefillamaMarketsRequiredParameters(t *testing.T) {
+	t.Parallel()
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()

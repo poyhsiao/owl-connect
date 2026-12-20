@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -78,20 +77,23 @@ const pubmedTestXML = `<?xml version="1.0" encoding="UTF-8"?>
 </PubmedArticleSet>`
 
 func TestPubmedExecutorSearchAndFetch(t *testing.T) {
+	t.Parallel()
 	var searchQuery, fetchQuery url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/esearch.fcgi":
 			searchQuery = r.URL.Query()
-			_, _ = io.WriteString(w, `{"esearchresult":{"count":"42","idlist":["111","222"],"querytranslation":"alpha[Title]"}}`)
+			_, _ = io.WriteString(
+				w,
+				`{"esearchresult":{"count":"42","idlist":["111","222"],"querytranslation":"alpha[Title]"}}`,
+			)
 		case "/efetch.fcgi":
 			fetchQuery = r.URL.Query()
 			_, _ = io.WriteString(w, pubmedTestXML)
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newPubmedExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -115,15 +117,23 @@ func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 		"retmode": "json", "api_key": "secret",
 	} {
 		if searchQuery.Get(name) != want {
-			t.Fatalf("esearch %s = %q, want %q (%s)", name, searchQuery.Get(name), want, searchQuery)
+			t.Fatalf(
+				"esearch %s = %q, want %q (%s)",
+				name,
+				searchQuery.Get(name),
+				want,
+				searchQuery,
+			)
 		}
 	}
-	if fetchQuery.Get("id") != "111,222" || fetchQuery.Get("retmode") != "xml" || fetchQuery.Get("api_key") != "secret" {
+	if fetchQuery.Get("id") != "111,222" || fetchQuery.Get("retmode") != "xml" ||
+		fetchQuery.Get("api_key") != "secret" {
 		t.Fatalf("efetch query = %s", fetchQuery)
 	}
 
 	result := out.(map[string]any)
-	if result["total"] != 42 || result["offset"] != 5 || result["limit"] != 2 || result["queryTranslation"] != "alpha[Title]" {
+	if result["total"] != 42 || result["offset"] != 5 || result["limit"] != 2 ||
+		result["queryTranslation"] != "alpha[Title]" {
 		t.Fatalf("search result = %#v", result)
 	}
 	articles := result["articles"].([]any)
@@ -131,16 +141,20 @@ func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 		t.Fatalf("articles = %d", len(articles))
 	}
 	article := articles[0].(map[string]any)
-	if article["pmid"] != "111" || article["title"] != "Alpha beta study" || article["publicationDate"] != "2024-03-05" {
+	if article["pmid"] != "111" || article["title"] != "Alpha beta study" ||
+		article["publicationDate"] != "2024-03-05" {
 		t.Fatalf("article = %#v", article)
 	}
-	if article["doi"] != "10.1/real" || article["pmcid"] != "PMC99" || article["pubmedUrl"] != "https://pubmed.ncbi.nlm.nih.gov/111/" ||
+	if article["doi"] != "10.1/real" || article["pmcid"] != "PMC99" ||
+		article["pubmedUrl"] != "https://pubmed.ncbi.nlm.nih.gov/111/" ||
 		article["pmcUrl"] != "https://pmc.ncbi.nlm.nih.gov/articles/PMC99/" {
 		t.Fatalf("identifiers = %#v", article)
 	}
 	journal := article["journal"].(map[string]any)
-	if journal["title"] != "Journal of Tests" || journal["abbreviation"] != "J Test" || journal["issn"] != "1234-5678" ||
-		journal["volume"] != "10" || journal["issue"] != "2" {
+	if journal["title"] != "Journal of Tests" || journal["abbreviation"] != "J Test" ||
+		journal["issn"] != "1234-5678" ||
+		journal["volume"] != "10" ||
+		journal["issue"] != "2" {
 		t.Fatalf("journal = %#v", journal)
 	}
 	abstract := article["abstract"].([]any)
@@ -149,45 +163,64 @@ func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 		t.Fatalf("abstract = %#v", abstract)
 	}
 	authors := article["authors"].([]any)
-	if len(authors) != 3 || authors[0].(map[string]any)["name"] != "Jane Doe" || authors[0].(map[string]any)["orcid"] != "0000-0001" ||
-		authors[0].(map[string]any)["affiliations"].([]string)[0] != "Lab A" || authors[1].(map[string]any)["name"] != "Group X" ||
-		authors[1].(map[string]any)["orcid"] != nil || authors[2].(map[string]any)["name"] != "NoGiven" {
+	if len(authors) != 3 || authors[0].(map[string]any)["name"] != "Jane Doe" ||
+		authors[0].(map[string]any)["orcid"] != "0000-0001" ||
+		authors[0].(map[string]any)["affiliations"].([]string)[0] != "Lab A" ||
+		authors[1].(map[string]any)["name"] != "Group X" ||
+		authors[1].(map[string]any)["orcid"] != nil ||
+		authors[2].(map[string]any)["name"] != "NoGiven" {
 		t.Fatalf("authors = %#v", authors)
 	}
-	if article["meshTerms"].([]string)[0] != "Humans" || article["keywords"].([]string)[0] != "alpha" ||
-		article["languages"].([]string)[0] != "eng" || article["publicationTypes"].([]string)[0] != "Journal Article" {
+	if article["meshTerms"].([]string)[0] != "Humans" ||
+		article["keywords"].([]string)[0] != "alpha" ||
+		article["languages"].([]string)[0] != "eng" ||
+		article["publicationTypes"].([]string)[0] != "Journal Article" {
 		t.Fatalf("article fields = %#v", article)
 	}
 
 	book := articles[1].(map[string]any)
-	if book["pmid"] != "222" || book["title"] != "Book chapter" || book["publicationDate"] != "2020 Jan-Feb" ||
-		book["pmcUrl"] != nil || book["journal"].(map[string]any)["title"] != "Big Book" ||
+	if book["pmid"] != "222" || book["title"] != "Book chapter" ||
+		book["publicationDate"] != "2020 Jan-Feb" ||
+		book["pmcUrl"] != nil ||
+		book["journal"].(map[string]any)["title"] != "Big Book" ||
 		book["journal"].(map[string]any)["volume"] != "3" {
 		t.Fatalf("book = %#v", book)
 	}
 }
 
 func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
+	t.Parallel()
 	var linkNames []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/elink.fcgi":
 			linkNames = append(linkNames, r.URL.Query().Get("linkname"))
 			switch r.URL.Query().Get("linkname") {
 			case "pubmed_pubmed":
-				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed","links":["111","222","333"]}]}]}`)
+				_, _ = io.WriteString(
+					w,
+					`{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed","links":["111","222","333"]}]}]}`,
+				)
 			case "pubmed_pubmed_citedin":
-				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_citedin","links":["111","222"]}]}]}`)
+				_, _ = io.WriteString(
+					w,
+					`{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_citedin","links":["111","222"]}]}]}`,
+				)
+			case "pubmed_pubmed_refs":
+				_, _ = io.WriteString(
+					w,
+					`{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_refs","links":["222"]}]}]}`,
+				)
 			default:
-				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_refs","links":["222"]}]}]}`)
+				t.Errorf("unexpected linkname %s", r.URL.Query().Get("linkname"))
+				w.WriteHeader(http.StatusNotFound)
 			}
 		case "/efetch.fcgi":
 			_, _ = io.WriteString(w, pubmedTestXML)
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newPubmedExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -237,42 +270,56 @@ func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
 }
 
 func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
+	t.Parallel()
 	var matcherQuery, converterQuery url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/citmatch":
 			matcherQuery = r.URL.Query()
 			_, _ = io.WriteString(w, `{"success":true,"result":{"uids":[{"pubmed":"111"}]}}`)
 		case "/idconv":
 			converterQuery = r.URL.Query()
-			_, _ = io.WriteString(w, `{"records":[{"requested-id":"10.1/x","pmid":111,"pmcid":"PMC1","doi":"10.1/x","errmsg":"partial"},{"requested-id":"unknown"}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"records":[{"requested-id":"10.1/x","pmid":111,"pmcid":"PMC1","doi":"10.1/x","errmsg":"partial"},{"requested-id":"unknown"}]}`,
+			)
 		case "/efetch.fcgi":
 			_, _ = io.WriteString(w, pubmedTestXML)
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newPubmedExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	executor.citationMatcherURL, executor.idConverterURL = server.URL+"/citmatch", server.URL+"/idconv"
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.match_citation", Input: map[string]any{"citation": "Doe J. Alpha study. 2024"}})
+	out, err := executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "pubmed.match_citation",
+			Input:    map[string]any{"citation": "Doe J. Alpha study. 2024"},
+		},
+	)
 	if err != nil {
 		t.Fatalf("match: %v", err)
 	}
-	if matcherQuery.Get("method") != "heuristic" || matcherQuery.Get("raw-text") != "Doe J. Alpha study. 2024" {
+	if matcherQuery.Get("method") != "heuristic" ||
+		matcherQuery.Get("raw-text") != "Doe J. Alpha study. 2024" {
 		t.Fatalf("matcher query = %s", matcherQuery)
 	}
-	if result := out.(map[string]any); result["matched"] != true || len(result["articles"].([]any)) != 2 {
+	if result := out.(map[string]any); result["matched"] != true ||
+		len(result["articles"].([]any)) != 2 {
 		t.Fatalf("match = %#v", result)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.convert_article_ids", Input: map[string]any{
-		"ids": []any{"10.1/x", "unknown"}, "idType": "doi",
-	}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "pubmed.convert_article_ids", Input: map[string]any{
+			"ids": []any{"10.1/x", "unknown"}, "idType": "doi",
+		}},
+	)
 	if err != nil {
 		t.Fatalf("convert: %v", err)
 	}
@@ -287,12 +334,14 @@ func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
 		t.Fatalf("first record = %#v", first)
 	}
 	second := records[1].(map[string]any)
-	if second["requestedId"] != "unknown" || second["pmid"] != nil || second["pmcid"] != nil || second["error"] != nil {
+	if second["requestedId"] != "unknown" || second["pmid"] != nil || second["pmcid"] != nil ||
+		second["error"] != nil {
 		t.Fatalf("second record = %#v", second)
 	}
 }
 
 func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
+	t.Parallel()
 	type reply struct {
 		status     int
 		retryAfter string
@@ -304,7 +353,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 		{status: http.StatusOK, body: pubmedTestXML},
 	}
 	var attempts int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		reply := replies[min(attempts, len(replies)-1)]
 		attempts++
 		if reply.retryAfter != "" {
@@ -312,8 +361,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 		}
 		w.WriteHeader(reply.status)
 		_, _ = io.WriteString(w, reply.body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newPubmedExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -324,18 +372,24 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	}
 	ctx := context.Background()
 	execute := func() error {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}})
+		_, err := executor.Execute(
+			ctx,
+			ExecuteRequest{ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}},
+		)
 		return err
 	}
 
 	if err := execute(); err != nil {
 		t.Fatalf("retried request: %v", err)
 	}
-	if attempts != 3 || len(delays) != 2 || delays[0] != 2*time.Second || delays[1] != 500*time.Millisecond {
+	if attempts != 3 || len(delays) != 2 || delays[0] != 2*time.Second ||
+		delays[1] != 500*time.Millisecond {
 		t.Fatalf("attempts = %d, delays = %v", attempts, delays)
 	}
 
-	replies = []reply{{status: http.StatusTooManyRequests, retryAfter: "60", body: `{"error":"slow"}`}}
+	replies = []reply{
+		{status: http.StatusTooManyRequests, retryAfter: "60", body: `{"error":"slow"}`},
+	}
 	attempts = 0
 	delays = nil
 	err := execute()
@@ -349,7 +403,8 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
 	var runtimeError *RuntimeError
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "nope" {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
+		runtimeError.Message != "nope" {
 		t.Fatalf("401 error = %v", err)
 	}
 
@@ -366,7 +421,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
 
-	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closed := newProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL
@@ -375,12 +430,14 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 		Credentials: `{"apiKey":"transport-secret"}`,
 		Input:       map[string]any{"pmid": "111"},
 	})
-	if err == nil || strings.Contains(err.Error(), "transport-secret") || !strings.Contains(err.Error(), "[REDACTED]") {
+	if err == nil || strings.Contains(err.Error(), "transport-secret") ||
+		!strings.Contains(err.Error(), "[REDACTED]") {
 		t.Fatalf("transport error leaked the key: %v", err)
 	}
 }
 
 func TestPubmedExecutorValidatesInput(t *testing.T) {
+	t.Parallel()
 	executor := newPubmedExecutor()
 	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "pubmed.missing"})
 	assertRuntimeCode(t, err, "action_not_found")

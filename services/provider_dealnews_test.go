@@ -5,12 +5,12 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
+	t.Parallel()
 	const feed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dealnews="https://www.dealnews.com/rss" xmlns:media="http://search.yahoo.com/mrss/">
 <channel>
@@ -45,15 +45,14 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	status := http.StatusOK
 	body := feed
 	var paths []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.RequestURI())
 		if accept := r.Header.Get("accept"); !strings.Contains(accept, "application/rss+xml") {
 			t.Errorf("accept = %q", accept)
 		}
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newDealNewsExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -85,19 +84,23 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 		t.Fatalf("items = %#v", items)
 	}
 	first := items[0].(map[string]any)
-	if first["title"] != "Great deal" || first["link"] != "https://www.dealnews.com/deal/1?ref=abc" {
+	if first["title"] != "Great deal" ||
+		first["link"] != "https://www.dealnews.com/deal/1?ref=abc" {
 		t.Fatalf("first = %#v", first)
 	}
 	if first["description"] != "<p>Nice</p>" {
 		t.Fatalf("description = %#v", first["description"])
 	}
-	if price := first["dealnews:price"].(map[string]any); price["value"] != "19.99" || price["currency"] != "USD" {
+	if price := first["dealnews:price"].(map[string]any); price["value"] != "19.99" ||
+		price["currency"] != "USD" {
 		t.Fatalf("price = %#v", price)
 	}
-	if media := first["media:content"].(map[string]any); media["url"] != "https://cdn.example.com/1.jpg" || media["medium"] != "image" {
+	if media := first["media:content"].(map[string]any); media["url"] != "https://cdn.example.com/1.jpg" ||
+		media["medium"] != "image" {
 		t.Fatalf("media = %#v", media)
 	}
-	if guid := first["guid"].(map[string]any); guid["value"] != "deal-1" || guid["isPermaLink"] != "false" {
+	if guid := first["guid"].(map[string]any); guid["value"] != "deal-1" ||
+		guid["isPermaLink"] != "false" {
 		t.Fatalf("guid = %#v", guid)
 	}
 	if paths[0] != "/?rss=1&sort=time" {
@@ -124,7 +127,10 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	}
 
 	for _, input := range []map[string]any{nil, {"categoryId": float64(0)}, {"categoryId": "142"}, {"categoryId": 1.5}} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input})
+		_, err := executor.Execute(
+			ctx,
+			ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input},
+		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.missing"})

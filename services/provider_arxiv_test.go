@@ -5,29 +5,31 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
+	t.Parallel()
 	var lastQuery url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/query" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
 		lastQuery = r.URL.Query()
 		_, _ = io.WriteString(w, arxivAtomFeed)
-	}))
-	defer server.Close()
+	})
 
 	executor := newArxivExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	execute := func(action string, input map[string]any) map[string]any {
 		t.Helper()
-		out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		out, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: action, Input: input},
+		)
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -39,7 +41,8 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 	}
 
 	result := execute("arxiv.search_papers", map[string]any{"query": "all:graphene"})
-	if lastQuery.Get("search_query") != "all:graphene" || lastQuery.Get("start") != "0" || lastQuery.Get("max_results") != "10" {
+	if lastQuery.Get("search_query") != "all:graphene" || lastQuery.Get("start") != "0" ||
+		lastQuery.Get("max_results") != "10" {
 		t.Fatalf("search query = %v", lastQuery)
 	}
 	if result["totalResults"] != 2 || result["startIndex"] != 0 || result["itemsPerPage"] != 2 {
@@ -56,19 +59,27 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 	if first["title"] != "A Title with space" || first["summary"] != "An abstract" {
 		t.Fatalf("paper text = %#v", first)
 	}
-	if authors, _ := first["authors"].([]string); strings.Join(authors, ",") != "Ada Lovelace,Alan Turing" {
+	if authors, _ := first["authors"].([]string); strings.Join(
+		authors,
+		",",
+	) != "Ada Lovelace,Alan Turing" {
 		t.Fatalf("authors = %#v", first["authors"])
 	}
-	if categories, _ := first["categories"].([]string); strings.Join(categories, ",") != "cs.AI,cs.LG" {
+	if categories, _ := first["categories"].([]string); strings.Join(
+		categories,
+		",",
+	) != "cs.AI,cs.LG" {
 		t.Fatalf("categories = %#v", first["categories"])
 	}
 	if first["primaryCategory"] != "cs.AI" || first["abstractUrl"] != "http://arxiv.org/abs/2301.00001v2" ||
 		first["pdfUrl"] != "http://arxiv.org/pdf/2301.00001v2" || first["doi"] != "10.1000/xyz" ||
-		first["journalRef"] != "J. Test 1" || first["comment"] != "3 pages" {
+		first["journalRef"] != "J. Test 1" ||
+		first["comment"] != "3 pages" {
 		t.Fatalf("paper links = %#v", first)
 	}
 	second, _ := papers[1].(map[string]any)
-	if second["version"] != nil || second["baseId"] != "2302.00002" || second["pdfUrl"] != nil || second["doi"] != nil {
+	if second["version"] != nil || second["baseId"] != "2302.00002" || second["pdfUrl"] != nil ||
+		second["doi"] != nil {
 		t.Fatalf("second paper = %#v", second)
 	}
 
@@ -84,13 +95,18 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 	if lastQuery.Get("search_query") != `abs:"graph theory"` {
 		t.Fatalf("abstract query = %v", lastQuery)
 	}
-	execute("arxiv.search_by_all_fields", map[string]any{"query": "foo", "category": "cs.AI", "sortBy": "relevance"})
-	if lastQuery.Get("search_query") != "all:foo AND cat:cs.AI" || lastQuery.Get("sortBy") != "relevance" {
+	execute(
+		"arxiv.search_by_all_fields",
+		map[string]any{"query": "foo", "category": "cs.AI", "sortBy": "relevance"},
+	)
+	if lastQuery.Get("search_query") != "all:foo AND cat:cs.AI" ||
+		lastQuery.Get("sortBy") != "relevance" {
 		t.Fatalf("all fields query = %v", lastQuery)
 	}
 
 	single := execute("arxiv.get_paper", map[string]any{"id": "2301.00001"})
-	if lastQuery.Get("id_list") != "2301.00001" || lastQuery.Get("max_results") != "1" || single["found"] != true {
+	if lastQuery.Get("id_list") != "2301.00001" || lastQuery.Get("max_results") != "1" ||
+		single["found"] != true {
 		t.Fatalf("get paper = %v %#v", lastQuery, single)
 	}
 	if paper, _ := single["paper"].(map[string]any); paper["id"] != "2301.00001v2" {
@@ -102,9 +118,14 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 		t.Fatalf("get papers = %v", lastQuery)
 	}
 
-	execute("arxiv.list_recent_papers", map[string]any{"category": "cs.AI", "start": float64(5), "maxResults": float64(3)})
+	execute(
+		"arxiv.list_recent_papers",
+		map[string]any{"category": "cs.AI", "start": float64(5), "maxResults": float64(3)},
+	)
 	if lastQuery.Get("search_query") != "cat:cs.AI" || lastQuery.Get("sortBy") != "submittedDate" ||
-		lastQuery.Get("sortOrder") != "descending" || lastQuery.Get("start") != "5" || lastQuery.Get("max_results") != "3" {
+		lastQuery.Get(
+			"sortOrder",
+		) != "descending" || lastQuery.Get("start") != "5" || lastQuery.Get("max_results") != "3" {
 		t.Fatalf("recent query = %v", lastQuery)
 	}
 
@@ -114,25 +135,36 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 }
 
 func TestArxivExecutorMapsErrors(t *testing.T) {
+	t.Parallel()
 	status, body := http.StatusOK, arxivAtomFeed
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newArxivExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	call := func(action string, input map[string]any) error {
 		t.Helper()
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		_, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: action, Input: input},
+		)
 		return err
 	}
 
 	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{}), "invalid_input")
-	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x", "start": float64(-1)}), "invalid_input")
-	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x", "maxResults": float64(101)}), "invalid_input")
+	assertRuntimeCode(
+		t,
+		call("arxiv.search_papers", map[string]any{"query": "x", "start": float64(-1)}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		call("arxiv.search_papers", map[string]any{"query": "x", "maxResults": float64(101)}),
+		"invalid_input",
+	)
 	assertRuntimeCode(t, call("arxiv.get_papers", map[string]any{"ids": []any{}}), "invalid_input")
 	assertRuntimeCode(t, call("arxiv.search_by_all_fields", map[string]any{}), "invalid_input")
 
@@ -140,7 +172,11 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "rate_limited")
 
 	status, body = http.StatusInternalServerError, "boom"
-	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "provider_error")
+	assertRuntimeCode(
+		t,
+		call("arxiv.search_papers", map[string]any{"query": "x"}),
+		"provider_error",
+	)
 
 	status, body = http.StatusUnauthorized, "no"
 	err := call("arxiv.search_papers", map[string]any{"query": "x"})
@@ -151,7 +187,11 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 	}
 
 	status, body = http.StatusOK, "not an atom feed"
-	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "provider_error")
+	assertRuntimeCode(
+		t,
+		call("arxiv.search_papers", map[string]any{"query": "x"}),
+		"provider_error",
+	)
 }
 
 const arxivAtomFeed = `<?xml version="1.0" encoding="UTF-8"?>

@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
@@ -14,16 +13,16 @@ import (
 // group. Every equities route is keyed (no free host), so each action is run
 // once with a credential and once without one.
 func TestDefillamaEquitiesRoutes(t *testing.T) {
+	t.Parallel()
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
@@ -206,14 +205,14 @@ func TestDefillamaEquitiesRoutes(t *testing.T) {
 // from the input but does not validate them (only path placeholders are
 // required), so an omitted parameter is simply absent rather than invented.
 func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
+	t.Parallel()
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
@@ -272,12 +271,12 @@ func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
 // the group: a missing, malformed, or blank credential never reaches the
 // network.
 func TestDefillamaEquitiesCredentialErrors(t *testing.T) {
+	t.Parallel()
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	request := ExecuteRequest{

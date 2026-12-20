@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
@@ -14,16 +13,16 @@ import (
 // definition group. Every ecosystem route is keyed-only (upstream `free` is
 // null), so the keyless path must be rejected before any request is made.
 func TestDefillamaEcosystemRoutes(t *testing.T) {
+	t.Parallel()
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	ctx := context.Background()
@@ -240,12 +239,12 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 // parameters of the ecosystem group: each missing value is invalid input and
 // no request is attempted.
 func TestDefillamaEcosystemRequiresPathParameters(t *testing.T) {
+	t.Parallel()
 	var requests int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newTestDefillamaExecutor(server)
 	cases := []struct {
@@ -258,7 +257,10 @@ func TestDefillamaEcosystemRequiresPathParameters(t *testing.T) {
 		{action: "get_bridges_bridge_by_id"},
 		{action: "get_bridges_bridgevolume_by_chain"},
 		{action: "get_bridges_bridgedaystats_by_timestamp_by_chain", input: map[string]any{"chain": "Ethereum"}},
-		{action: "get_bridges_bridgedaystats_by_timestamp_by_chain", input: map[string]any{"timestamp": float64(1700000000)}},
+		{
+			action: "get_bridges_bridgedaystats_by_timestamp_by_chain",
+			input:  map[string]any{"timestamp": float64(1700000000)},
+		},
 		{action: "get_bridges_transactions_by_id"},
 		{action: "get_rwa_chain_by_chain"},
 		{action: "get_rwa_chart_chain_by_chain"},

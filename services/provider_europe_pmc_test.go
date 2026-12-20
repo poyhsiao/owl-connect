@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 )
@@ -34,7 +33,7 @@ func newEuropePmcTestHarness(t *testing.T) *europePmcTestHarness {
 	t.Helper()
 
 	harness := &europePmcTestHarness{responses: map[string]europePmcTestResponse{}}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		harness.lastPath = r.URL.Path
 		harness.lastRawPath = r.URL.EscapedPath()
@@ -51,7 +50,7 @@ func newEuropePmcTestHarness(t *testing.T) *europePmcTestHarness {
 		}
 		w.WriteHeader(response.Status)
 		_, _ = io.WriteString(w, response.Body)
-	}))
+	})
 	t.Cleanup(server.Close)
 
 	harness.executor = newEuropePMCExecutor()
@@ -70,7 +69,10 @@ func (h *europePmcTestHarness) respond(path string, status int, body string) {
 func (h *europePmcTestHarness) execute(t *testing.T, action string, input map[string]any) any {
 	t.Helper()
 
-	out, err := h.executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+	out, err := h.executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: action, Input: input},
+	)
 	if err != nil {
 		t.Fatalf("%s: %v", action, err)
 	}
@@ -79,6 +81,7 @@ func (h *europePmcTestHarness) execute(t *testing.T, action string, input map[st
 }
 
 func TestEuropePMCExecutorPublicationActions(t *testing.T) {
+	t.Parallel()
 	h := newEuropePmcTestHarness(t)
 
 	h.respond("/rest/search", http.StatusOK, `{
@@ -116,7 +119,9 @@ func TestEuropePMCExecutorPublicationActions(t *testing.T) {
 	if publication["publicationYear"] != 2019 || publication["publicationDate"] != "2019-12-01" {
 		t.Fatalf("dates = %#v", publication)
 	}
-	if publication["citedByCount"] != 7 || publication["isOpenAccess"] != true || publication["hasFullText"] != false || publication["hasReferences"] != true {
+	if publication["citedByCount"] != 7 || publication["isOpenAccess"] != true ||
+		publication["hasFullText"] != false ||
+		publication["hasReferences"] != true {
 		t.Fatalf("flags = %#v", publication)
 	}
 	if publication["europePmcUrl"] != "https://europepmc.org/article/MED/123" {
@@ -146,7 +151,8 @@ func TestEuropePMCExecutorPublicationActions(t *testing.T) {
 	if got["found"] != true {
 		t.Fatalf("get_publication = %#v", got)
 	}
-	if publication := got["publication"].(map[string]any); publication["hasFullText"] != true || publication["isOpenAccess"] != false {
+	if publication := got["publication"].(map[string]any); publication["hasFullText"] != true ||
+		publication["isOpenAccess"] != false {
 		t.Fatalf("publication = %#v", publication)
 	}
 	if h.lastQuery.Get("resultType") != "core" || h.lastQuery.Get("format") != "json" {
@@ -167,11 +173,16 @@ func TestEuropePMCExecutorPublicationActions(t *testing.T) {
 	if related["page"] != 1 || related["pageSize"] != 25 || related["hitCount"] != 1 {
 		t.Fatalf("references = %#v", related)
 	}
-	if reference := related["references"].([]any)[0].(map[string]any); reference["matched"] != true || reference["publicationYear"] != 2001 {
+	if reference := related["references"].([]any)[0].(map[string]any); reference["matched"] != true ||
+		reference["publicationYear"] != 2001 {
 		t.Fatalf("reference = %#v", reference)
 	}
 
-	h.respond("/rest/MED/123/citations", http.StatusOK, `{"version": "6.9", "hitCount": "0", "citationList": {"citation": []}}`)
+	h.respond(
+		"/rest/MED/123/citations",
+		http.StatusOK,
+		`{"version": "6.9", "hitCount": "0", "citationList": {"citation": []}}`,
+	)
 	citations := h.execute(t, "europe_pmc.get_citations", map[string]any{
 		"source": "MED", "id": "123", "page": float64(2), "pageSize": float64(10),
 	}).(map[string]any)
@@ -192,14 +203,20 @@ func TestEuropePMCExecutorPublicationActions(t *testing.T) {
 	if len(links["categories"].([]map[string]any)) != 1 || links["hitCount"] != 2 {
 		t.Fatalf("data links = %#v", links)
 	}
-	if h.lastQuery.Get("tags") != "a,b" || h.lastQuery.Get("sectionLimit") != "5" || h.lastQuery.Get("category") != "ACCESSION" {
+	if h.lastQuery.Get("tags") != "a,b" || h.lastQuery.Get("sectionLimit") != "5" ||
+		h.lastQuery.Get("category") != "ACCESSION" {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
 
 	const xml = `<article><p>café</p></article>`
-	h.responses["/rest/PMC1/fullTextXML"] = europePmcTestResponse{Status: http.StatusOK, Body: xml, ContentType: "application/xml; charset=utf-8"}
+	h.responses["/rest/PMC1/fullTextXML"] = europePmcTestResponse{
+		Status:      http.StatusOK,
+		Body:        xml,
+		ContentType: "application/xml; charset=utf-8",
+	}
 	fullText := h.execute(t, "europe_pmc.get_full_text_xml", map[string]any{"pmcid": "PMC1"}).(map[string]any)
-	if fullText["xml"] != xml || fullText["contentLength"] != 30 || fullText["contentType"] != "application/xml; charset=utf-8" {
+	if fullText["xml"] != xml || fullText["contentLength"] != 30 ||
+		fullText["contentType"] != "application/xml; charset=utf-8" {
 		t.Fatalf("full text = %#v", fullText)
 	}
 
@@ -234,19 +251,22 @@ func TestEuropePMCExecutorPublicationActions(t *testing.T) {
 		t.Fatalf("body %q: %v", h.lastBody, err)
 	}
 	sentIds := sent["ids"].([]any)
-	if len(sentIds) != 2 || sentIds[0].(map[string]any)["src"] != "MED" || sentIds[1].(map[string]any)["extId"] != "P1" {
+	if len(sentIds) != 2 || sentIds[0].(map[string]any)["src"] != "MED" ||
+		sentIds[1].(map[string]any)["extId"] != "P1" {
 		t.Fatalf("sent = %#v", sent)
 	}
 	if status["metrics"].(map[string]any)["total"] != "2" {
 		t.Fatalf("metrics = %#v", status["metrics"])
 	}
 	update := status["updates"].([]any)[0].(map[string]any)
-	if update["externalId"] != "123" || len(update["statusUpdates"].([]string)) != 2 || len(update["links"].([]map[string]any)) != 1 {
+	if update["externalId"] != "123" || len(update["statusUpdates"].([]string)) != 2 ||
+		len(update["links"].([]map[string]any)) != 1 {
 		t.Fatalf("update = %#v", update)
 	}
 }
 
 func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
+	t.Parallel()
 	h := newEuropePmcTestHarness(t)
 
 	h.respond("/annotations/annotationsByArticleIds", http.StatusOK, `[{
@@ -254,25 +274,31 @@ func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
 		"annotations": [{"id": "a1", "type": "Gene", "subType": "disease", "tags": [{"name": "BRCA1", "uri": "http://x"}]}]
 	}]`)
 	out := h.execute(t, "europe_pmc.get_annotations_by_articles", map[string]any{
-		"articles":  []any{map[string]any{"source": "MED", "id": "1"}, map[string]any{"source": "PMC", "id": "2"}},
+		"articles": []any{
+			map[string]any{"source": "MED", "id": "1"},
+			map[string]any{"source": "PMC", "id": "2"},
+		},
 		"types":     []any{"Gene"},
 		"providers": []any{"Europe PMC"},
 	})
 	article := out.(map[string]any)["articles"].([]any)[0].(map[string]any)
-	if article["externalId"] != "1" || article["pmcid"] != "PMC1" || len(article["fullTextIds"].([]string)) != 1 {
+	if article["externalId"] != "1" || article["pmcid"] != "PMC1" ||
+		len(article["fullTextIds"].([]string)) != 1 {
 		t.Fatalf("article = %#v", article)
 	}
 	annotation := article["annotations"].([]any)[0].(map[string]any)
 	if annotation["subtype"] != "disease" {
 		t.Fatalf("annotation = %#v", annotation)
 	}
-	if tag := annotation["tags"].([]map[string]any)[0]; tag["name"] != "BRCA1" || tag["uri"] != "http://x" {
+	if tag := annotation["tags"].([]map[string]any)[0]; tag["name"] != "BRCA1" ||
+		tag["uri"] != "http://x" {
 		t.Fatalf("tag = %#v", tag)
 	}
 	if ids := h.lastQuery["articleIds"]; len(ids) != 2 || ids[0] != "MED:1" || ids[1] != "PMC:2" {
 		t.Fatalf("articleIds = %#v", ids)
 	}
-	if h.lastQuery["type"][0] != "Gene" || h.lastQuery["provider"][0] != "Europe PMC" || h.lastQuery.Get("format") != "JSON" {
+	if h.lastQuery["type"][0] != "Gene" || h.lastQuery["provider"][0] != "Europe PMC" ||
+		h.lastQuery.Get("format") != "JSON" {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
 
@@ -283,7 +309,8 @@ func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
 	result := h.execute(t, "europe_pmc.search_annotations_by_entity", map[string]any{
 		"entity": "BRCA1", "cursorMark": float64(3), "pageSize": float64(10),
 	}).(map[string]any)
-	if result["cursorMark"] != float64(3) || result["nextCursorMark"] != float64(4) || len(result["articles"].([]any)) != 1 {
+	if result["cursorMark"] != float64(3) || result["nextCursorMark"] != float64(4) ||
+		len(result["articles"].([]any)) != 1 {
 		t.Fatalf("entity result = %#v", result)
 	}
 	if h.lastQuery.Get("entity") != "BRCA1" || h.lastQuery.Get("filter") != "1" ||
@@ -295,12 +322,17 @@ func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
 	h.execute(t, "europe_pmc.search_annotations_by_relationship", map[string]any{
 		"firstEntity": "A", "secondEntity": "B", "onlyMatchingAnnotations": false,
 	})
-	if h.lastQuery.Get("firstEntity") != "A" || h.lastQuery.Get("secondEntity") != "B" || h.lastQuery.Get("filter") != "0" {
+	if h.lastQuery.Get("firstEntity") != "A" || h.lastQuery.Get("secondEntity") != "B" ||
+		h.lastQuery.Get("filter") != "0" {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
 
 	h.respond("/annotations/annotationsByProvider", http.StatusOK, `{}`)
-	h.execute(t, "europe_pmc.search_annotations_by_provider", map[string]any{"provider": "Europe PMC"})
+	h.execute(
+		t,
+		"europe_pmc.search_annotations_by_provider",
+		map[string]any{"provider": "Europe PMC"},
+	)
 	if h.lastQuery.Get("provider") != "Europe PMC" {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
@@ -314,12 +346,14 @@ func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
 	h.execute(t, "europe_pmc.search_annotations_by_section_or_type", map[string]any{
 		"type": "Gene", "subtype": "disease", "section": "INTRO",
 	})
-	if h.lastQuery.Get("type") != "Gene" || h.lastQuery.Get("subType") != "disease" || h.lastQuery.Get("section") != "INTRO" {
+	if h.lastQuery.Get("type") != "Gene" || h.lastQuery.Get("subType") != "disease" ||
+		h.lastQuery.Get("section") != "INTRO" {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
 }
 
 func TestEuropePMCExecutorGrantAction(t *testing.T) {
+	t.Parallel()
 	h := newEuropePmcTestHarness(t)
 
 	h.respond("/grist/get/query=malaria study&resultType=lite&page=2&format=json", http.StatusOK, `{
@@ -342,17 +376,21 @@ func TestEuropePMCExecutorGrantAction(t *testing.T) {
 	if h.lastRawPath != "/grist/get/query=malaria%20study&resultType=lite&page=2&format=json" {
 		t.Fatalf("path = %q", h.lastRawPath)
 	}
-	if out["hitCount"] != 2 || out["query"] != "malaria" || out["resultType"] != "core" || out["page"] != 3 {
+	if out["hitCount"] != 2 || out["query"] != "malaria" || out["resultType"] != "core" ||
+		out["page"] != 3 {
 		t.Fatalf("grant page = %#v", out)
 	}
 	grant := out["grants"].([]any)[0].(map[string]any)
-	if grant["amount"] != 1000.5 || grant["currency"] != "GBP" || grant["funderName"] != "Wellcome" {
+	if grant["amount"] != 1000.5 || grant["currency"] != "GBP" ||
+		grant["funderName"] != "Wellcome" {
 		t.Fatalf("grant = %#v", grant)
 	}
-	if len(grant["categories"].([]string)) != 2 || grant["abstracts"].([]map[string]any)[0]["text"] != "abstract" {
+	if len(grant["categories"].([]string)) != 2 ||
+		grant["abstracts"].([]map[string]any)[0]["text"] != "abstract" {
 		t.Fatalf("grant detail = %#v", grant)
 	}
-	if investigator := grant["investigators"].([]map[string]any)[0]; investigator["orcid"] != "0000-1" || investigator["familyName"] != "Smith" {
+	if investigator := grant["investigators"].([]map[string]any)[0]; investigator["orcid"] != "0000-1" ||
+		investigator["familyName"] != "Smith" {
 		t.Fatalf("investigator = %#v", investigator)
 	}
 	if institution := grant["institutions"].([]map[string]any)[0]; institution["rorId"] != "r1" {
@@ -361,13 +399,17 @@ func TestEuropePMCExecutorGrantAction(t *testing.T) {
 }
 
 func TestEuropePMCExecutorErrorMapping(t *testing.T) {
+	t.Parallel()
 	h := newEuropePmcTestHarness(t)
 	ctx := context.Background()
 
 	_, err := h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
-	_, err = h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{}})
+	_, err = h.executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
 	for _, testCase := range []struct {
@@ -381,22 +423,41 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 		{http.StatusInternalServerError, ``, "provider_error"},
 	} {
 		h.respond("/rest/search", testCase.status, testCase.body)
-		_, err = h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{"query": "x"}})
+		_, err = h.executor.Execute(
+			ctx,
+			ExecuteRequest{
+				ActionID: "europe_pmc.search_publications",
+				Input:    map[string]any{"query": "x"},
+			},
+		)
 		assertRuntimeCode(t, err, testCase.code)
 		if testCase.status == http.StatusUnauthorized {
 			var runtimeError *RuntimeError
-			if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "bad key" {
+			if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
+				runtimeError.Message != "bad key" {
 				t.Fatalf("401 error = %v", err)
 			}
 		}
 	}
 
 	h.respond("/rest/search", http.StatusOK, `not json`)
-	_, err = h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{"query": "x"}})
+	_, err = h.executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "europe_pmc.search_publications",
+			Input:    map[string]any{"query": "x"},
+		},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	h.respond("/rest/PMC1/fullTextXML", http.StatusOK, `not xml`)
-	_, err = h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.get_full_text_xml", Input: map[string]any{"pmcid": "PMC1"}})
+	_, err = h.executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "europe_pmc.get_full_text_xml",
+			Input:    map[string]any{"pmcid": "PMC1"},
+		},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	h.respond("/annotations/annotationsByArticleIds", http.StatusOK, `[{"extId": "1"}]`)
@@ -406,7 +467,14 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "provider_error")
 
-	h.respond("/grist/get/query=x&resultType=lite&page=1&format=json", http.StatusOK, `{"RecordList": {}}`)
-	_, err = h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.search_grants", Input: map[string]any{"query": "x"}})
+	h.respond(
+		"/grist/get/query=x&resultType=lite&page=1&format=json",
+		http.StatusOK,
+		`{"RecordList": {}}`,
+	)
+	_, err = h.executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "europe_pmc.search_grants", Input: map[string]any{"query": "x"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -4,23 +4,28 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Parallel()
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest/USD":
-			_, _ = io.WriteString(w, `{"result":"success","base_code":"USD","date":"2026-12-20","rates":{"EUR":0.9,"JPY":150},"attribution":"ECB"}`)
+			_, _ = io.WriteString(
+				w,
+				`{"result":"success","base_code":"USD","date":"2026-12-20","rates":{"EUR":0.9,"JPY":150},"attribution":"ECB"}`,
+			)
 		case "/latest/XXX":
 			w.WriteHeader(http.StatusNotFound)
-			_, _ = io.WriteString(w, `{"result":"error","error-type":"unsupported-code","message":"unsupported code XXX"}`)
+			_, _ = io.WriteString(
+				w,
+				`{"result":"error","error-type":"unsupported-code","message":"unsupported code XXX"}`,
+			)
 		default:
 			t.Errorf("path = %s", r.URL.Path)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newAllRatesTodayExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL

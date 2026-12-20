@@ -6,20 +6,20 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestKeenableExecutorSearchAndFetch(t *testing.T) {
+	t.Parallel()
 	type keenableRequest struct {
 		method, path, query, title, apiKey, body string
 	}
 	var requests []keenableRequest
 	status := http.StatusOK
 	body := `{"query":"golang","mode":"pro","results":[{"title":"Go","url":"https://go.dev"}]}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		requests = append(requests, keenableRequest{
 			method: r.Method,
@@ -31,8 +31,7 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		})
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newKeenableExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -56,7 +55,8 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		t.Fatalf("keyless search headers = %#v", last)
 	}
 	var sent map[string]any
-	if err := json.Unmarshal([]byte(last.body), &sent); err != nil || sent["query"] != "golang" || sent["max_results"] != float64(5) {
+	if err := json.Unmarshal([]byte(last.body), &sent); err != nil || sent["query"] != "golang" ||
+		sent["max_results"] != float64(5) {
 		t.Fatalf("search body = %s (err %v)", last.body, err)
 	}
 
@@ -91,7 +91,8 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
-	if query.Get("url") != "https://example.com/page" || query.Get("max_chars") != "100" || query.Get("live") != "true" {
+	if query.Get("url") != "https://example.com/page" || query.Get("max_chars") != "100" ||
+		query.Get("live") != "true" {
 		t.Fatalf("fetch query = %s", last.query)
 	}
 
@@ -112,7 +113,10 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"},
+	)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.missing"})
@@ -126,7 +130,8 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
 	var runtimeError *RuntimeError
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "bad key" {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
+		runtimeError.Message != "bad key" {
 		t.Fatalf("401 error = %v", err)
 	}
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -12,9 +11,13 @@ import (
 )
 
 func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
+	t.Parallel()
 	items := map[string]string{
 		"1": `{"id":1,"type":"story","title":"Root","by":"alice","score":10,"time":1700000000,"kids":[2,3]}`,
-		"2": `{"id":2,"type":"comment","by":"bob","parent":1,"time":1700000100,"kids":[4],"text":"` + strings.Repeat("x", 600) + `"}`,
+		"2": `{"id":2,"type":"comment","by":"bob","parent":1,"time":1700000100,"kids":[4],"text":"` + strings.Repeat(
+			"x",
+			600,
+		) + `"}`,
 		"3": `{"id":3,"type":"comment","by":"carol","parent":1,"kids":[]}`,
 		"4": `{"id":4,"type":"comment","by":"dave","parent":2,"text":"leaf"}`,
 	}
@@ -22,7 +25,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	var algoliaQueries []url.Values
 	forcedStatus := 0
 	forcedBody := ""
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if forcedStatus != 0 {
 			w.WriteHeader(forcedStatus)
 			_, _ = io.WriteString(w, forcedBody)
@@ -51,16 +54,21 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 					_, _ = io.WriteString(w, `null`)
 					return
 				}
-				_, _ = io.WriteString(w, `{"id":"alice","karma":12,"about":"hi","created":1600000000,"submitted":[1]}`)
+				_, _ = io.WriteString(
+					w,
+					`{"id":"alice","karma":12,"about":"hi","created":1600000000,"submitted":[1]}`,
+				)
 			default:
 				w.WriteHeader(http.StatusNotFound)
 			}
 			return
 		}
 		algoliaQueries = append(algoliaQueries, r.URL.Query())
-		_, _ = io.WriteString(w, `{"hits":[{"objectID":"1"}],"nbHits":1,"page":0,"nbPages":1,"hitsPerPage":5}`)
-	}))
-	defer server.Close()
+		_, _ = io.WriteString(
+			w,
+			`{"hits":[{"objectID":"1"}],"nbHits":1,"page":0,"nbPages":1,"hitsPerPage":5}`,
+		)
+	})
 
 	executor := newHackerNewsExecutor()
 	executor.client = server.Client()
@@ -71,10 +79,17 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("top stories: %v", err)
 	}
-	if record := out.(map[string]any); record["count"] != 3 || len(record["story_ids"].([]any)) != 3 {
+	if record := out.(map[string]any); record["count"] != 3 ||
+		len(record["story_ids"].([]any)) != 3 {
 		t.Fatalf("top stories = %#v", out)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_ask_stories", Input: map[string]any{"print": "pretty"}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "hackernews.get_ask_stories",
+			Input:    map[string]any{"print": "pretty"},
+		},
+	)
 	if err != nil {
 		t.Fatalf("ask stories: %v", err)
 	}
@@ -91,11 +106,18 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		}
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 1, "print": "pretty"}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "hackernews.get_item",
+			Input:    map[string]any{"id": 1, "print": "pretty"},
+		},
+	)
 	if err != nil || out.(map[string]any)["title"] != "Root" {
 		t.Fatalf("get item: %#v %v", out, err)
 	}
-	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 999}}); err != nil || out != nil {
+	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 999}}); err != nil ||
+		out != nil {
 		t.Fatalf("missing item: %#v %v", out, err)
 	}
 	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
@@ -107,29 +129,54 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		t.Fatalf("updates: %#v %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "alice"}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "alice"}},
+	)
 	if err != nil {
 		t.Fatalf("get user: %v", err)
 	}
-	if user := out.(map[string]any); user["username"] != "alice" || user["karma"] != 12.0 || user["about"] != "hi" {
+	if user := out.(map[string]any); user["username"] != "alice" || user["karma"] != 12.0 ||
+		user["about"] != "hi" {
 		t.Fatalf("user = %#v", user)
 	}
-	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "ghost"}}); err != nil || out != nil {
+	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "ghost"}}); err != nil ||
+		out != nil {
 		t.Fatalf("missing user: %#v %v", out, err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user_by_username", Input: map[string]any{"username": "alice"}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "hackernews.get_user_by_username",
+			Input:    map[string]any{"username": "alice"},
+		},
+	)
 	if err != nil || out.(map[string]any)["created"] != 1600000000.0 {
 		t.Fatalf("user by username: %#v %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_latest_posts", Input: map[string]any{"page": 2, "size": 0, "tags": []any{"story", "author_alice"}}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "hackernews.get_latest_posts",
+			Input:    map[string]any{"page": 2, "size": 0, "tags": []any{"story", "author_alice"}},
+		},
+	)
 	if err != nil || out.(map[string]any)["nbHits"] != 1.0 {
 		t.Fatalf("latest posts: %#v %v", out, err)
 	}
-	if query := algoliaQueries[0]; query.Get("page") != "2" || query.Get("hitsPerPage") != "20" || query.Get("tags") != "story,author_alice" || query.Has("query") {
+	if query := algoliaQueries[0]; query.Get("page") != "2" || query.Get("hitsPerPage") != "20" ||
+		query.Get("tags") != "story,author_alice" ||
+		query.Has("query") {
 		t.Fatalf("latest posts query = %v", query)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.search_posts", Input: map[string]any{"query": "owl", "page": 0, "size": 5}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{
+			ActionID: "hackernews.search_posts",
+			Input:    map[string]any{"query": "owl", "page": 0, "size": 5},
+		},
+	)
 	if err != nil {
 		t.Fatalf("search posts: %v", err)
 	}
@@ -137,9 +184,12 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		t.Fatalf("search posts query = %v", query)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
-		"item_id": "1", "max_depth": 1, "max_children": 1, "truncate_text": true,
-	}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+			"item_id": "1", "max_depth": 1, "max_children": 1, "truncate_text": true,
+		}},
+	)
 	if err != nil {
 		t.Fatalf("item tree: %v", err)
 	}
@@ -149,29 +199,41 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 	root := tree["item"].(map[string]any)
 	children := root["children"].([]any)
-	if len(children) != 1 || root["children_truncated"] != true || root["total_children_count"] != 2 || root["max_depth_reached"] != false || root["children_shown"] != 1 {
+	if len(children) != 1 || root["children_truncated"] != true ||
+		root["total_children_count"] != 2 ||
+		root["max_depth_reached"] != false ||
+		root["children_shown"] != 1 {
 		t.Fatalf("root = %#v", root)
 	}
 	child := children[0].(map[string]any)
-	if child["max_depth_reached"] != true || len(child["children"].([]any)) != 0 || child["total_children_count"] != 1 || child["story_id"] != int64(1) {
+	if child["max_depth_reached"] != true || len(child["children"].([]any)) != 0 ||
+		child["total_children_count"] != 1 ||
+		child["story_id"] != int64(1) {
 		t.Fatalf("child = %#v", child)
 	}
 	if text := child["text"].(string); len(text) != 500 {
 		t.Fatalf("text length = %d, want 500", len(text))
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
-		"item_id": 2, "max_depth": 0, "max_children": 0, "truncate_text": false,
-	}})
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+			"item_id": 2, "max_depth": 0, "max_children": 0, "truncate_text": false,
+		}},
+	)
 	if err != nil {
 		t.Fatalf("untruncated tree: %v", err)
 	}
 	if text := out.(map[string]any)["item"].(map[string]any)["text"].(string); len(text) != 600 {
 		t.Fatalf("text length = %d, want 600", len(text))
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
-		"item_id": 999, "max_depth": 2, "max_children": 10, "truncate_text": false,
-	}})
-	if err != nil || out.(map[string]any)["found"] != false || !strings.Contains(out.(map[string]any)["error_message"].(string), "999") {
+	out, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+			"item_id": 999, "max_depth": 2, "max_children": 10, "truncate_text": false,
+		}},
+	)
+	if err != nil || out.(map[string]any)["found"] != false ||
+		!strings.Contains(out.(map[string]any)["error_message"].(string), "999") {
 		t.Fatalf("missing tree: %#v %v", out, err)
 	}
 
@@ -216,8 +278,9 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 }
 
 func TestHackerNewsTreeExpansionSharesNodeBudget(t *testing.T) {
+	t.Parallel()
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		rawID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v0/item/"), ".json")
 		id, err := strconv.ParseInt(rawID, 10, 64)
@@ -229,16 +292,27 @@ func TestHackerNewsTreeExpansionSharesNodeBudget(t *testing.T) {
 		for i := range kids {
 			kids[i] = strconv.FormatInt(id*10+int64(i)+1, 10)
 		}
-		_, _ = io.WriteString(w, `{"id":`+strconv.FormatInt(id, 10)+`,"type":"comment","kids":[`+strings.Join(kids, ",")+`]}`)
-	}))
-	defer server.Close()
+		_, _ = io.WriteString(
+			w,
+			`{"id":`+strconv.FormatInt(
+				id,
+				10,
+			)+`,"type":"comment","kids":[`+strings.Join(
+				kids,
+				",",
+			)+`]}`,
+		)
+	})
 
 	executor := newHackerNewsExecutor()
 	executor.client, executor.firebaseURL = server.Client(), server.URL+"/v0"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
-		"item_id": "1", "max_depth": 10, "max_children": 100,
-	}})
+	out, err := executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+			"item_id": "1", "max_depth": 10, "max_children": 100,
+		}},
+	)
 	if err != nil {
 		t.Fatalf("item tree: %v", err)
 	}

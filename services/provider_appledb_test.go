@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestAppledbExecutorLookupsAndSearches(t *testing.T) {
+	t.Parallel()
 	var path, accept string
 	calendar := `BEGIN:VCALENDAR
 BEGIN:VEVENT
@@ -31,7 +31,7 @@ DTSTART:20240918
 SUMMARY:iOS 18.1 beta 1 (22B5000)
 END:VEVENT
 END:VCALENDAR`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		path, accept = r.URL.EscapedPath(), r.Header.Get("accept")
 		switch r.URL.Path {
 		case "/device/iPhone17,1.json":
@@ -49,8 +49,7 @@ END:VCALENDAR`
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newAppledbExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -69,7 +68,10 @@ END:VCALENDAR`
 		t.Fatalf("device = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "../secret"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "../secret"}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(context.Background(), ExecuteRequest{
@@ -91,7 +93,10 @@ END:VCALENDAR`
 		t.Fatalf("search path = %s", path)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "iphone", "limit": 0}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "iphone", "limit": 0}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(context.Background(), ExecuteRequest{
@@ -144,13 +149,13 @@ END:VCALENDAR`
 }
 
 func TestAppledbExecutorErrors(t *testing.T) {
+	t.Parallel()
 	status := http.StatusOK
 	body := `{}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newAppledbExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -159,22 +164,37 @@ func TestAppledbExecutorErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "action_not_found")
 
 	status = http.StatusNotFound
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "missing"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "missing"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "blocked"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "blocked"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusInternalServerError
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "broken"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "broken"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `not json`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "bad"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "bad"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `{"not":"an array"}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "x"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "x"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 }

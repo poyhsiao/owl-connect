@@ -4,23 +4,27 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
+	t.Parallel()
 	var paths []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
 		switch r.URL.Path {
+		case "/api/public/creators/getCreator":
+			_, _ = io.WriteString(w, `{"name":"creator"}`)
 		case "/api/public/projects/getActiveCrowdfundingProjects":
 			_, _ = io.WriteString(w, `[{"projectName":"one"}]`)
-		default:
+		case "/api/public/projects/getCrowdfundingProject":
 			_, _ = io.WriteString(w, `{"name":"creator"}`)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newIndieGoGoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -55,7 +59,8 @@ func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
 	if !strings.Contains(paths[0], "urlName=some+creator") {
 		t.Fatalf("query was not forwarded: %s", paths[0])
 	}
-	if !strings.HasPrefix(paths[2], "/api/public/projects/getCrowdfundingProject?") || !strings.Contains(paths[2], "urlName=some-project") {
+	if !strings.HasPrefix(paths[2], "/api/public/projects/getCrowdfundingProject?") ||
+		!strings.Contains(paths[2], "urlName=some-project") {
 		t.Fatalf("project path = %s", paths[2])
 	}
 }

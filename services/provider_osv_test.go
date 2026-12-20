@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestOSVExecutorQueryAndGet(t *testing.T) {
+	t.Parallel()
 	var queryBody map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/query":
 			raw, _ := io.ReadAll(r.Body)
@@ -23,8 +23,7 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"message":"missing"}`)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newOSVExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -44,11 +43,17 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 		t.Fatalf("query body = %#v", queryBody)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "GHSA-1"}})
+	out, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "GHSA-1"}},
+	)
 	if err != nil || out.(map[string]any)["summary"] != "issue" {
 		t.Fatalf("get: %#v %v", out, err)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "missing"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "missing"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 }

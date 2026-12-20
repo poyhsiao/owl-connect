@@ -5,33 +5,50 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestBiorxivMedrxivExecutorActions(t *testing.T) {
+	t.Parallel()
 	var paths []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/details/biorxiv/10.1101/"):
-			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"collection":[{"doi":"10.1101/339747","title":"One","date":"2024-01-01","version":"1"}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"ok"}],"collection":[{"doi":"10.1101/339747","title":"One","date":"2024-01-01","version":"1"}]}`,
+			)
 		case strings.HasPrefix(r.URL.Path, "/details/biorxiv/"):
-			_, _ = io.WriteString(w, `{"messages":[{"status":"ok","cursor":0,"count":2,"total":5}],"collection":[{},{}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"ok","cursor":0,"count":2,"total":5}],"collection":[{},{}]}`,
+			)
 		case strings.HasPrefix(r.URL.Path, "/pub/"):
-			_, _ = io.WriteString(w, `{"messages":[{"status":"ok","cursor":3,"count":"1","total":"9"}],"collection":[{"biorxiv_doi":"10.1101/1"}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"ok","cursor":3,"count":"1","total":"9"}],"collection":[{"biorxiv_doi":"10.1101/1"}]}`,
+			)
 		case strings.HasPrefix(r.URL.Path, "/publisher/"):
-			_, _ = io.WriteString(w, `{"messages":[{"status":"no articles found"}],"collection":[]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"no articles found"}],"collection":[]}`,
+			)
 		case r.URL.Path == "/sum/m/json":
-			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"sum":[{"month":"2024-01","count":2}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"ok"}],"sum":[{"month":"2024-01","count":2}]}`,
+			)
 		case r.URL.Path == "/usage/y/medrxiv/json":
-			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"usage":[{"year":"2024","count":3}]}`)
+			_, _ = io.WriteString(
+				w,
+				`{"messages":[{"status":"ok"}],"usage":[{"year":"2024","count":3}]}`,
+			)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newBiorxivMedrxivExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -50,7 +67,8 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("list preprints: %v", err)
 	}
 	page := out.(map[string]any)
-	if page["cursor"] != 0 || page["count"] != 2 || page["total"] != 5 || len(page["preprints"].([]any)) != 2 {
+	if page["cursor"] != 0 || page["count"] != 2 || page["total"] != 5 ||
+		len(page["preprints"].([]any)) != 2 {
 		t.Fatalf("page = %#v", page)
 	}
 	if paths[0] != "/details/biorxiv/2024-01-01/2024-01-31/2/json?category=genomics" {
@@ -64,7 +82,8 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get preprint: %v", err)
 	}
-	if out.(map[string]any)["found"] != true || len(out.(map[string]any)["preprints"].([]any)) != 1 {
+	if out.(map[string]any)["found"] != true ||
+		len(out.(map[string]any)["preprints"].([]any)) != 1 {
 		t.Fatalf("out = %#v", out)
 	}
 	if paths[1] != "/details/biorxiv/10.1101/339747/na/json?" {
@@ -79,7 +98,8 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("published: %v", err)
 	}
 	page = out.(map[string]any)
-	if page["cursor"] != 3 || page["count"] != 1 || page["total"] != 9 || len(page["publications"].([]any)) != 1 {
+	if page["cursor"] != 3 || page["count"] != 1 || page["total"] != 9 ||
+		len(page["publications"].([]any)) != 1 {
 		t.Fatalf("page = %#v", page)
 	}
 	if paths[2] != "/pub/2024-01-01/2024-01-31/4/json?" {
@@ -88,7 +108,11 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 
 	out, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.list_publisher_articles",
-		Input:    map[string]any{"startDate": "2024-01-01", "endDate": "2024-01-31", "publisherPrefix": "10.15252"},
+		Input: map[string]any{
+			"startDate":       "2024-01-01",
+			"endDate":         "2024-01-31",
+			"publisherPrefix": "10.15252",
+		},
 	})
 	if err != nil {
 		t.Fatalf("publisher: %v", err)
@@ -107,7 +131,8 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("content statistics: %v", err)
 	}
-	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 || rows[0].(map[string]any)["month"] != "2024-01" {
+	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 ||
+		rows[0].(map[string]any)["month"] != "2024-01" {
 		t.Fatalf("rows = %#v", out)
 	}
 
@@ -118,7 +143,8 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("usage statistics: %v", err)
 	}
-	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 || rows[0].(map[string]any)["year"] != "2024" {
+	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 ||
+		rows[0].(map[string]any)["year"] != "2024" {
 		t.Fatalf("rows = %#v", out)
 	}
 	if paths[5] != "/usage/y/medrxiv/json?" {
@@ -127,28 +153,53 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 }
 
 func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
+	t.Parallel()
 	status := http.StatusOK
 	body := `{"messages":[{"status":"ok"}],"collection":[]}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := newBiorxivMedrxivExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	list := func(input map[string]any) error {
 		t.Helper()
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "biorxiv_medrxiv.list_preprints", Input: input})
+		_, err := executor.Execute(
+			context.Background(),
+			ExecuteRequest{ActionID: "biorxiv_medrxiv.list_preprints", Input: input},
+		)
 		return err
 	}
 	valid := map[string]any{"server": "biorxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"})
+	_, err := executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"},
+	)
 	assertRuntimeCode(t, err, "action_not_found")
-	assertRuntimeCode(t, list(map[string]any{"server": "arxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}), "invalid_input")
-	assertRuntimeCode(t, list(map[string]any{"server": "biorxiv", "startDate": "..", "endDate": "2024-01-31"}), "invalid_input")
-	assertRuntimeCode(t, list(map[string]any{"server": "biorxiv", "startDate": "2024-01-01", "endDate": "2024-01-31", "cursor": -1}), "invalid_input")
+	assertRuntimeCode(
+		t,
+		list(map[string]any{"server": "arxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		list(map[string]any{"server": "biorxiv", "startDate": "..", "endDate": "2024-01-31"}),
+		"invalid_input",
+	)
+	assertRuntimeCode(
+		t,
+		list(
+			map[string]any{
+				"server":    "biorxiv",
+				"startDate": "2024-01-01",
+				"endDate":   "2024-01-31",
+				"cursor":    -1,
+			},
+		),
+		"invalid_input",
+	)
 	_, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_preprint",
 		Input:    map[string]any{"server": "biorxiv", "doi": "no-slash"},

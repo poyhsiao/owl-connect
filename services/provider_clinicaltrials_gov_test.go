@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -30,8 +29,9 @@ const clinicalTrialsStudyJSON = `{
 }`
 
 func TestClinicalTrialsGovExecutorActions(t *testing.T) {
+	t.Parallel()
 	var requests []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, r.URL.Path+"?"+r.URL.RawQuery)
 		switch {
 		case r.URL.Path == "/api/v2/studies" && r.URL.Query().Get("filter.ids") != "":
@@ -45,26 +45,41 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 				if id == "NCT00000002" {
 					canonical = "NCT04280705"
 				}
-				studies = append(studies, `{"protocolSection":{"identificationModule":{"nctId":"`+canonical+`","briefTitle":"Batch","nctIdAliases":["NCT00000002"]},"statusModule":{"overallStatus":"RECRUITING"}},"hasResults":false}`)
+				studies = append(
+					studies,
+					`{"protocolSection":{"identificationModule":{"nctId":"`+canonical+`","briefTitle":"Batch","nctIdAliases":["NCT00000002"]},"statusModule":{"overallStatus":"RECRUITING"}},"hasResults":false}`,
+				)
 			}
 			_, _ = io.WriteString(w, `{"studies":[`+strings.Join(studies, ",")+`]}`)
 		case r.URL.Path == "/api/v2/studies":
-			_, _ = io.WriteString(w, `{"studies":[`+clinicalTrialsStudyJSON+`],"totalCount":1,"nextPageToken":"abc"}`)
+			_, _ = io.WriteString(
+				w,
+				`{"studies":[`+clinicalTrialsStudyJSON+`],"totalCount":1,"nextPageToken":"abc"}`,
+			)
 		case r.URL.Path == "/api/v2/studies/NCT99999999":
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"message":"not found"}`)
 		case strings.HasPrefix(r.URL.Path, "/api/v2/studies/NCT"):
 			_, _ = io.WriteString(w, clinicalTrialsStudyJSON)
 		case r.URL.Path == "/api/v2/studies/metadata":
-			_, _ = io.WriteString(w, `[{"name":"NCTId","piece":"IdentificationModule"},{"name":"BriefTitle","piece":"IdentificationModule"}]`)
+			_, _ = io.WriteString(
+				w,
+				`[{"name":"NCTId","piece":"IdentificationModule"},{"name":"BriefTitle","piece":"IdentificationModule"}]`,
+			)
 		case r.URL.Path == "/api/v2/studies/search-areas":
 			_, _ = io.WriteString(w, `[{"name":"ConditionSearch","parts":["Conditions"]}]`)
 		case r.URL.Path == "/api/v2/studies/enums":
-			_, _ = io.WriteString(w, `[{"type":"Status","pieces":["OverallStatus"],"values":[{"value":"Recruiting","legacyValue":"RECRUITING","exceptions":{"one":true}},{"value":"Completed","legacyValue":"COMPLETED"}]}]`)
+			_, _ = io.WriteString(
+				w,
+				`[{"type":"Status","pieces":["OverallStatus"],"values":[{"value":"Recruiting","legacyValue":"RECRUITING","exceptions":{"one":true}},{"value":"Completed","legacyValue":"COMPLETED"}]}]`,
+			)
 		case r.URL.Path == "/api/v2/stats/size":
 			_, _ = io.WriteString(w, `{"totalStudies":500000,"recruitingStudies":50000}`)
 		case r.URL.Path == "/api/v2/stats/field/values":
-			_, _ = io.WriteString(w, `[{"field":"Phase","pieces":["Phase"],"topValues":[{"value":"PHASE2","studiesCount":10}]}]`)
+			_, _ = io.WriteString(
+				w,
+				`[{"field":"Phase","pieces":["Phase"],"topValues":[{"value":"PHASE2","studiesCount":10}]}]`,
+			)
 		case r.URL.Path == "/api/v2/stats/field/sizes":
 			_, _ = io.WriteString(w, `[{"field":"Condition","maxSize":20}]`)
 		case r.URL.Path == "/api/v2/version":
@@ -72,8 +87,7 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newClinicalTrialsExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v2"
@@ -100,7 +114,8 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 		})
 		record := out.(map[string]any)
 		studies := record["studies"].([]map[string]any)
-		if len(studies) != 1 || studies[0]["nctId"] != "NCT04280705" || studies[0]["studyUrl"] != "https://clinicaltrials.gov/study/NCT04280705" {
+		if len(studies) != 1 || studies[0]["nctId"] != "NCT04280705" ||
+			studies[0]["studyUrl"] != "https://clinicaltrials.gov/study/NCT04280705" {
 			t.Fatalf("studies = %#v", studies)
 		}
 		if studies[0]["officialTitle"] != "Official title" || studies[0]["hasResults"] != true {
@@ -134,7 +149,9 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 		}).(map[string]any)
 		found := record["foundNctIds"].([]string)
 		notFound := record["notFoundNctIds"].([]string)
-		if len(found) != 1 || found[0] != "NCT04280705" || len(notFound) != 1 || notFound[0] != "NCT00000003" || record["count"] != 1 {
+		if len(found) != 1 || found[0] != "NCT04280705" || len(notFound) != 1 ||
+			notFound[0] != "NCT00000003" ||
+			record["count"] != 1 {
 			t.Fatalf("record = %#v", record)
 		}
 		last := requests[len(requests)-1]
@@ -146,16 +163,19 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 	t.Run("study_views", func(t *testing.T) {
 		eligibility := execute(t, "clinicaltrials_gov.get_study_eligibility", map[string]any{"nctId": "NCT04280705"}).(map[string]any)
 		details := eligibility["eligibility"].(map[string]any)
-		if details["criteria"] != "Adults" || details["healthyVolunteers"] != true || len(details["standardAges"].([]string)) != 2 {
+		if details["criteria"] != "Adults" || details["healthyVolunteers"] != true ||
+			len(details["standardAges"].([]string)) != 2 {
 			t.Fatalf("eligibility = %#v", eligibility)
 		}
 
 		locations := execute(t, "clinicaltrials_gov.get_study_locations", map[string]any{"nctId": "NCT04280705"}).(map[string]any)
 		location := locations["locations"].([]map[string]any)[0]
-		if location["facility"] != "Clinic" || location["postalCode"] != "100" || location["geoPoint"].(map[string]any)["latitude"] != 25.03 {
+		if location["facility"] != "Clinic" || location["postalCode"] != "100" ||
+			location["geoPoint"].(map[string]any)["latitude"] != 25.03 {
 			t.Fatalf("locations = %#v", locations)
 		}
-		if len(locations["centralContacts"].([]map[string]any)) != 1 || locations["centralContacts"].([]map[string]any)[0]["phoneExtension"] != "1" {
+		if len(locations["centralContacts"].([]map[string]any)) != 1 ||
+			locations["centralContacts"].([]map[string]any)[0]["phoneExtension"] != "1" {
 			t.Fatalf("central contacts = %#v", locations["centralContacts"])
 		}
 
@@ -166,7 +186,8 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 
 		documents := execute(t, "clinicaltrials_gov.get_study_documents", map[string]any{"nctId": "NCT04280705"}).(map[string]any)
 		document := documents["documents"].([]map[string]any)[0]
-		if documents["noStatisticalAnalysisPlan"] != true || document["sizeBytes"] != 1024 || document["hasStatisticalAnalysisPlan"] != false {
+		if documents["noStatisticalAnalysisPlan"] != true || document["sizeBytes"] != 1024 ||
+			document["hasStatisticalAnalysisPlan"] != false {
 			t.Fatalf("documents = %#v", documents)
 		}
 	})
@@ -177,7 +198,8 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 			t.Fatalf("metadata = %#v", metadata)
 		}
 		last := requests[len(requests)-1]
-		if !strings.Contains(last, "includeIndexedOnly=true") || !strings.Contains(last, "includeHistoricOnly=false") {
+		if !strings.Contains(last, "includeIndexedOnly=true") ||
+			!strings.Contains(last, "includeHistoricOnly=false") {
 			t.Fatalf("request = %s", last)
 		}
 
@@ -188,7 +210,9 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 
 		enums := execute(t, "clinicaltrials_gov.list_enums", nil).(map[string]any)
 		values := enums["enums"].([]map[string]any)[0]["values"].([]map[string]any)
-		if enums["count"] != 1 || values[0]["legacyValue"] != "RECRUITING" || values[0]["exceptions"] == nil || values[1]["exceptions"] != nil {
+		if enums["count"] != 1 || values[0]["legacyValue"] != "RECRUITING" ||
+			values[0]["exceptions"] == nil ||
+			values[1]["exceptions"] != nil {
 			t.Fatalf("enums = %#v", enums)
 		}
 
@@ -219,8 +243,9 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 }
 
 func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
+	t.Parallel()
 	redirectQuery := ""
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v2/version":
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -242,7 +267,10 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 			w.WriteHeader(http.StatusFound)
 		case "/api/v2/studies/NCT04280705":
 			redirectQuery = r.URL.RawQuery
-			_, _ = io.WriteString(w, `{"protocolSection":{"identificationModule":{"nctId":"NCT04280705","briefTitle":"Redirected"},"statusModule":{}},"hasResults":false}`)
+			_, _ = io.WriteString(
+				w,
+				`{"protocolSection":{"identificationModule":{"nctId":"NCT04280705","briefTitle":"Redirected"},"statusModule":{}},"hasResults":false}`,
+			)
 		case "/api/v2/studies/NCT33333333":
 			w.Header().Set("Location", "https://example.com/api/v2/studies/1")
 			w.WriteHeader(http.StatusFound)
@@ -260,8 +288,7 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newClinicalTrialsExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v2"
@@ -298,7 +325,8 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 	if out.(map[string]any)["study"].(map[string]any)["briefTitle"] != "Redirected" {
 		t.Fatalf("out = %#v", out)
 	}
-	if !strings.Contains(redirectQuery, "pageSize=5") || !strings.Contains(redirectQuery, "fields=") {
+	if !strings.Contains(redirectQuery, "pageSize=5") ||
+		!strings.Contains(redirectQuery, "fields=") {
 		t.Fatalf("redirect query was not merged: %s", redirectQuery)
 	}
 
@@ -310,15 +338,27 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 	_, err = run("clinicaltrials_gov.search_studies", nil)
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = run("clinicaltrials_gov.search_studies", map[string]any{"nctIds": []any{"NCT04280705"}, "idQuery": "NCT04280705"})
+	_, err = run(
+		"clinicaltrials_gov.search_studies",
+		map[string]any{"nctIds": []any{"NCT04280705"}, "idQuery": "NCT04280705"},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = run("clinicaltrials_gov.search_studies", map[string]any{"conditionQuery": strings.Repeat("a", 8000)})
+	_, err = run(
+		"clinicaltrials_gov.search_studies",
+		map[string]any{"conditionQuery": strings.Repeat("a", 8000)},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = run("clinicaltrials_gov.get_study", map[string]any{"nctId": "NCT04280705", "markupFormat": "bogus"})
+	_, err = run(
+		"clinicaltrials_gov.get_study",
+		map[string]any{"nctId": "NCT04280705", "markupFormat": "bogus"},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = run("clinicaltrials_gov.get_studies_by_nct_ids", map[string]any{"nctIds": []any{"bad"}})
+	_, err = run(
+		"clinicaltrials_gov.get_studies_by_nct_ids",
+		map[string]any{"nctIds": []any{"bad"}},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 }

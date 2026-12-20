@@ -4,22 +4,21 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 )
 
 func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
+	t.Parallel()
 	var queries []url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		queries = append(queries, r.URL.Query())
 		if r.URL.Path == "/lookup" && r.URL.Query().Get("id") == "broken" {
 			_, _ = io.WriteString(w, `{"resultCount":0}`)
 			return
 		}
 		_, _ = io.WriteString(w, `{"resultCount":2,"results":[{"id":1},{"id":2}]}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newITunesSearchExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -31,7 +30,8 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	if out.(map[string]any)["returnedCount"] != 2 || queries[0].Get("explicit") != "No" || queries[0].Get("limit") != "5" {
+	if out.(map[string]any)["returnedCount"] != 2 || queries[0].Get("explicit") != "No" ||
+		queries[0].Get("limit") != "5" {
 		t.Fatalf("search out=%#v query=%v", out, queries[0])
 	}
 
@@ -51,6 +51,9 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "itunes_search.lookup_store", Input: map[string]any{"id": "broken"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{ActionID: "itunes_search.lookup_store", Input: map[string]any{"id": "broken"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -5,15 +5,15 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
+	t.Parallel()
 	status := http.StatusOK
 	body := `{"success":true,"url":"https://quickchart.io/chart/abc"}`
 	var request map[string]any
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/chart/create" || r.Method != http.MethodPost {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -21,8 +21,7 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 		_ = json.Unmarshal(raw, &request)
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
-	defer server.Close()
+	})
 
 	executor := QuickChartExecutor{Client: server.Client(), BaseURL: server.URL}
 

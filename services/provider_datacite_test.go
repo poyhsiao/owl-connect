@@ -5,13 +5,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
+	t.Parallel()
 	type dataCiteCall struct {
 		path          string
 		escapedPath   string
@@ -20,7 +20,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		authorization string
 	}
 	var calls []dataCiteCall
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, dataCiteCall{
 			path:          r.URL.Path,
 			escapedPath:   r.URL.EscapedPath(),
@@ -33,7 +33,10 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		case "/dois/10.14454/qdd3-ps68":
 			_, _ = io.WriteString(w, `{"data":{"id":"10.14454/qdd3-ps68","type":"dois","attributes":{"titles":[]}}}`)
 		case "/dois":
-			_, _ = io.WriteString(w, `{"data":[{"id":"10.14454/qdd3-ps68","type":"dois","attributes":{}}],"meta":{"total":1},"links":{"next":"cursor"}}`)
+			_, _ = io.WriteString(
+				w,
+				`{"data":[{"id":"10.14454/qdd3-ps68","type":"dois","attributes":{}}],"meta":{"total":1},"links":{"next":"cursor"}}`,
+			)
 		case "/dois/unauthorized":
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, `{"errors":[{"title":"Unauthorized","detail":"bad API key"}]}`)
@@ -45,8 +48,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		default:
 			http.NotFound(w, r)
 		}
-	}))
-	defer server.Close()
+	})
 
 	executor := newDataCiteExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -63,7 +65,8 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		t.Fatalf("get_doi out = %#v", out)
 	}
 	last := calls[len(calls)-1]
-	if last.escapedPath != "/dois/10.14454%2Fqdd3-ps68" || last.query.Get("affiliation") != "true" || last.query.Has("publisher") {
+	if last.escapedPath != "/dois/10.14454%2Fqdd3-ps68" || last.query.Get("affiliation") != "true" ||
+		last.query.Has("publisher") {
 		t.Fatalf("get_doi call = %#v", last)
 	}
 	if last.accept != "application/vnd.api+json" || last.authorization != "" {
@@ -120,19 +123,32 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.missing", Input: map[string]any{}})
 	assertRuntimeCode(t, err, "action_not_found")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"},
+	)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 	var runtimeError *RuntimeError
-	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || !strings.Contains(runtimeError.Message, "bad API key") {
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
+		!strings.Contains(runtimeError.Message, "bad API key") {
 		t.Fatalf("401 error = %#v", err)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}},
+	)
 	assertRuntimeCode(t, err, "rate_limited")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}})
+	_, err = executor.Execute(
+		ctx,
+		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}},
+	)
 	assertRuntimeCode(t, err, "provider_error")
 }

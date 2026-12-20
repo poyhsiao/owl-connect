@@ -4,14 +4,14 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 )
 
 func TestWttrInExecutorNormalizesPayload(t *testing.T) {
+	t.Parallel()
 	var query url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.Query()
 		_, _ = io.WriteString(w, `{
 			"current_condition":[{"observation_time":"10:00","weatherDesc":[{"value":"Sunny "}],"weatherCode":"113","temp_C":"20","FeelsLikeC":"19","humidity":"50","weatherIconUrl":[{"value":"https://icon"}]}],
@@ -19,8 +19,7 @@ func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 			"request":[{"query":"Taipei","type":"City"}],
 			"weather":[{"date":"2026-12-20","mintempC":"10","uvIndex":"3","astronomy":[{"sunrise":"06:00","moon_phase":"Waxing","moon_illumination":"80"}]}]
 		}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newWttrInExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -42,7 +41,8 @@ func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 	if location["name"] != "Taipei" || location["latitude"] != 25.0 {
 		t.Fatalf("location = %#v", location)
 	}
-	if astronomy := forecast["astronomy"].(map[string]any); astronomy["sunrise"] != "06:00" || astronomy["moonPhase"] != "Waxing" {
+	if astronomy := forecast["astronomy"].(map[string]any); astronomy["sunrise"] != "06:00" ||
+		astronomy["moonPhase"] != "Waxing" {
 		t.Fatalf("astronomy = %#v", astronomy)
 	}
 	if query.Get("format") != "j1" || !query.Has("m") {

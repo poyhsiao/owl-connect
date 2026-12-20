@@ -4,12 +4,12 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Parallel()
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("match") != "ILIKE" || r.URL.Query().Get("output") != "json" {
 			t.Errorf("query = %s", r.URL.RawQuery)
 		}
@@ -18,8 +18,7 @@ func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 			{"id":3,"common_name":"b.example.com"},
 			{"id":4}
 		]`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newCrtshExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -44,6 +43,12 @@ func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 		t.Fatalf("second = %#v", second)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "crtsh.search_certificates", Input: map[string]any{"domain": "https://example.com"}})
+	_, err = executor.Execute(
+		context.Background(),
+		ExecuteRequest{
+			ActionID: "crtsh.search_certificates",
+			Input:    map[string]any{"domain": "https://example.com"},
+		},
+	)
 	assertRuntimeCode(t, err, "invalid_input")
 }

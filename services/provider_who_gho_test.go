@@ -4,19 +4,18 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
+	t.Parallel()
 	var queries []url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		queries = append(queries, r.URL.Query())
 		_, _ = io.WriteString(w, `{"value":[{"code":"A"},{"code":"B"}]}`)
-	}))
-	defer server.Close()
+	})
 
 	executor := newWhoGhoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
@@ -45,7 +44,8 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		t.Fatalf("indicator data: %v", err)
 	}
 	filter := queries[1].Get("$filter")
-	if !strings.Contains(filter, "SpatialDim eq 'GLOBAL'") || !strings.Contains(filter, "TimeDim ge 2020") || !strings.Contains(filter, "TimeDim le 2021") {
+	if !strings.Contains(filter, "SpatialDim eq 'GLOBAL'") || !strings.Contains(filter, "TimeDim ge 2020") ||
+		!strings.Contains(filter, "TimeDim le 2021") {
 		t.Fatalf("filter = %q", filter)
 	}
 
