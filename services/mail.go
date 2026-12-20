@@ -97,6 +97,9 @@ func MailProvider(opts MailProviderOptions) *Provider {
 					"type": "object",
 					"properties": map[string]any{
 						"to":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+						"cc":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+						"bcc":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+						"replyTo": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 						"subject": map[string]any{"type": "string"},
 						"text":    map[string]any{"type": "string"},
 						"html":    map[string]any{"type": "string"},
@@ -177,6 +180,15 @@ func parseMailSendInput(input map[string]any) (MailSendInput, error) {
 		return in, runtimeErr(ErrInvalidInput, "send_email requires a non-empty to list.")
 	}
 	in.To = to
+	if in.Cc, err = optionalMailAddressList(input["cc"]); err != nil {
+		return in, runtimeErr(ErrInvalidInput, "send_email cc must be a list of addresses.")
+	}
+	if in.Bcc, err = optionalMailAddressList(input["bcc"]); err != nil {
+		return in, runtimeErr(ErrInvalidInput, "send_email bcc must be a list of addresses.")
+	}
+	if in.ReplyTo, err = optionalMailAddressList(input["replyTo"]); err != nil {
+		return in, runtimeErr(ErrInvalidInput, "send_email replyTo must be a list of addresses.")
+	}
 	in.Subject, _ = input["subject"].(string)
 	in.Text, _ = input["text"].(string)
 	in.Html, _ = input["html"].(string)
@@ -185,6 +197,15 @@ func parseMailSendInput(input map[string]any) (MailSendInput, error) {
 	}
 
 	return in, nil
+}
+
+// optionalMailAddressList parses a list that may be absent.
+func optionalMailAddressList(value any) ([]string, error) {
+	if value == nil {
+		return nil, nil
+	}
+
+	return mailAddressList(value)
 }
 
 func mailAddressList(value any) ([]string, error) {
