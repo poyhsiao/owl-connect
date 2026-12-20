@@ -79,7 +79,7 @@ func (c *Connection) SetCredentials(plain string) {
 // credential instead of this deployment (ADR-0012). A connection without a
 // managed project is always self-hosted.
 func (c *Connection) UsesHostedCredentials() bool {
-	return c != nil && c.Source == ConnectionSourceSaas
+	return c != nil && c.Source == ConnectionSourceSaas && c.ManagedProjectID != nil
 }
 
 // ForWorkspace scopes connections to a workspace.

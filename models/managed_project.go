@@ -12,7 +12,10 @@ type ManagedProject struct {
 	ProjectID        string                   `json:"project_id"`
 	BaseURL          string                   `json:"base_url"`
 	Value            *crypt.Encrypted[string] `json:"-" db:"value"`
-	CleanupPaused    int                      `json:"cleanup_paused" db:"cleanup_paused,default"`
+	// CleanupPaused is the Unix second until which remote cleanup is paused,
+	// or 0 when it runs. The pause is time-boxed so a corrected project key
+	// resumes cleanup without manual SQL.
+	CleanupPaused int `json:"cleanup_paused" db:"cleanup_paused,default"`
 }
 
 func (ManagedProject) TableName() string { return "managed_project" }

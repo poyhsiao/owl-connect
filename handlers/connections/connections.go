@@ -2,6 +2,9 @@ package connections
 
 import (
 	"errors"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"app/models"
 	"app/policies"
@@ -17,16 +20,17 @@ import (
 )
 
 type requestForm struct {
-	Provider string `json:"provider"`
-	Name     string `json:"name"`
-	Value    string `json:"value"`
+	Provider  string `json:"provider"`
+	Name      string `json:"name"`
+	Value     string `json:"value"`
+	ReturnURI string `json:"return_uri"`
 }
 
 func (f *requestForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
-		rule.Field(&f.Value, rule.Required),
+		rule.Field(&f.ReturnURI, rule.Max(2048)),
 	)
 }
 
@@ -77,9 +81,11 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-// StoreRequest starts a local Connection Request for the Workspace. The
-// credential travels with the request and is cleared when it settles.
-// Requires connections.write.
+// StoreRequest starts a Connection Request for the Workspace. When the
+// deployment has a managed project and a hosted OAuth source for the provider,
+// the request is hosted and the browser is sent to the authorization URL;
+// otherwise it is a local request carrying the credential. Requires
+// connections.write.
 func StoreRequest(r *web.Request) *web.Response {
 	workspace, err := workspaceFrom(r)
 	if err != nil {
@@ -91,6 +97,27 @@ func StoreRequest(r *web.Request) *web.Response {
 	form, err := r.Validate[requestForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.ReturnURI != "" {
+		if _, ok := localReturnPath(form.ReturnURI); !ok {
+			return web.Invalid("return_uri", "The return URI must be a path on this site.")
+		}
+	}
+
+	input := services.SaasRequestInput{WorkspaceID: workspace.ID, Provider: form.Provider, Name: form.Name}
+	if form.ReturnURI != "" {
+		input.ReturnURI = &form.ReturnURI
+	}
+	hosted, err := services.NewSaasService().StartRequest(r, input)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if hosted != nil {
+		return web.Redirect(hosted.AuthorizationURL)
+	}
+
+	if form.Value == "" {
+		return web.Invalid("value", "The value field is required.")
 	}
 	request, err := services.NewConnectionService().StartRequest(r, services.RequestInput{
 		WorkspaceID: workspace.ID,
@@ -105,6 +132,48 @@ func StoreRequest(r *web.Request) *web.Response {
 	r.Session().Put("request_state", request.State)
 
 	return web.Back()
+}
+
+// SaasComplete is the public completion callback the hosted OAuth returnUri
+// points at. The state is the only handle the browser carries back: it polls
+// the request under a lease and then redirects to the stored return URI, which
+// must be a local path.
+func SaasComplete(r *web.Request) *web.Response {
+	state := r.URL.Query().Get("request")
+	if state == "" || len(state) > 64 {
+		return web.Abort(http.StatusBadRequest)
+	}
+	request, err := services.NewSaasService().CompleteByState(r, state)
+	if err != nil {
+		if errors.Is(err, services.ErrConnectionRecordNotFound) {
+			return web.Abort(http.StatusNotFound)
+		}
+
+		return web.Fail(err)
+	}
+	target := "/"
+	if request.ReturnURI != nil {
+		if path, ok := localReturnPath(*request.ReturnURI); ok {
+			target = path
+		}
+	}
+
+	return web.Redirect(target)
+}
+
+// localReturnPath accepts only a path on this site, never another origin or a
+// scheme-relative URL, so a stored return URI cannot be used as an open
+// redirect.
+func localReturnPath(raw string) (string, bool) {
+	if raw == "" || strings.Contains(raw, "\\") || strings.HasPrefix(raw, "//") {
+		return "", false
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "" || parsed.Host != "" || !strings.HasPrefix(parsed.Path, "/") {
+		return "", false
+	}
+
+	return parsed.RequestURI(), true
 }
 
 // Update completes a pending local Connection Request, creating or rotating

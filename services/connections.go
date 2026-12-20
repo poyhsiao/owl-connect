@@ -205,27 +205,39 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 // A hosted request queues its remote resources for cleanup first: once the
 // request is settled, nothing else remembers them.
 func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
-	if _, err := db.Exec(ctx, `insert into saas_cleanup
-		(id, managed_project_id, provider_config_id, external_user_id, remote_request_id, remote_account_id, status, created_at, service, request_expires_at)
-		select 'request:' || state, managed_project_id, coalesce(provider_config_id, ''), coalesce(external_user_id, ''),
-			remote_request_id, remote_account_id,
-			case when remote_request_id is null and remote_account_id is null then 'manual' else 'pending' end,
-			?, provider, ?
-		from connection_requests
-		where kind = 'saas' and status = 'initiated' and expires_at <= ?
-		on conflict (id) do nothing`, now.UnixMilli(), now.UTC().Format(time.RFC3339), now); err != nil {
+	var expired []models.ConnectionRequest
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		rows, err := db.Select[models.ConnectionRequest](ctx, `update connection_requests
+			set status = ?, value = null, candidate_value = null, lease_id = null, lease_until = null,
+				error_code = ?, error_message = ?
+			where status = ? and expires_at <= ?
+			returning *`,
+			models.ConnectionRequestExpired,
+			"connection_request_expired",
+			"the connection request expired before it was completed",
+			models.ConnectionRequestInitiated,
+			now,
+		)
+		if err != nil {
+			return err
+		}
+		expired = rows
+		for i := range rows {
+			if rows[i].Kind != models.ConnectionRequestSaas {
+				continue
+			}
+			if err := queueRequestCleanup(ctx, &rows[i]); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
 		return 0, err
 	}
 
-	return model.Query[models.ConnectionRequest]().
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Where("expires_at", "<=", now).
-		Update(ctx, db.Values{
-			"status":        models.ConnectionRequestExpired,
-			"value":         nil,
-			"error_code":    "connection_request_expired",
-			"error_message": "the connection request expired before it was completed",
-		})
+	return int64(len(expired)), nil
 }
 
 // UpdateConnection replaces a Connection credential and bumps the revision.
@@ -280,6 +292,9 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := model.Query[models.Connection]().WhereEq("id", connection.ID).
 			Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
+			return err
+		}
+		if err := queueAccountCleanup(ctx, &connection); err != nil {
 			return err
 		}
 

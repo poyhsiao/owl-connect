@@ -176,6 +176,42 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 	return s.advance(ctx, request, leaseID)
 }
 
+// CompleteByState advances a hosted request from the public completion
+// callback. The state is the only handle the browser carries back, so the
+// request is looked up by state and polled inside its own Workspace. It is
+// safe to call repeatedly: a settled request is returned unchanged and a lease
+// held by another poller makes the poll a no-op.
+func (s *SaasService) CompleteByState(ctx context.Context, state string) (*models.ConnectionRequest, error) {
+	request, err := model.Query[models.ConnectionRequest]().
+		WhereEq("state", state).
+		WhereEq("kind", models.ConnectionRequestSaas).
+		First(ctx)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil, ErrConnectionRecordNotFound
+		}
+
+		return nil, err
+	}
+	if request.Status == models.ConnectionRequestInitiated {
+		now := time.Now()
+		if _, err := model.Query[models.ConnectionRequest]().
+			WhereEq("id", request.ID).
+			WhereEq("status", models.ConnectionRequestInitiated).
+			WhereRaw("(lease_until is null or lease_until <= ?)", now.UnixMilli()).
+			Update(ctx, db.Values{"next_poll_at": now.UnixMilli()}); err != nil {
+			return nil, err
+		}
+		if _, err := s.PollRequest(ctx, request.WorkspaceID, state); err != nil {
+			return nil, err
+		}
+
+		return s.request(ctx, request.WorkspaceID, state)
+	}
+
+	return &request, nil
+}
+
 // PollDue advances every hosted request whose poll schedule is due. Each
 // request is polled inside its own Workspace.
 func (s *SaasService) PollDue(ctx context.Context) error {
@@ -363,7 +399,7 @@ func (s *SaasService) release(ctx context.Context, request *models.ConnectionReq
 }
 
 func (s *SaasService) failRequest(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (*models.ConnectionRequest, error) {
-	if err := s.queueRequestCleanup(ctx, request); err != nil {
+	if err := queueRequestCleanup(ctx, request); err != nil {
 		return nil, err
 	}
 	query := model.Query[models.ConnectionRequest]().
@@ -420,6 +456,16 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			if existing.Status == models.ConnectionRetired {
 				return ErrConnectionRetired
 			}
+			if existing.RemoteAccountID != nil &&
+				(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
+				if err := queueAccountCleanup(ctx, &existing); err != nil {
+					return err
+				}
+			}
+			providerID := providerAccountID
+			if providerID == nil {
+				providerID = existing.ProviderAccountID
+			}
 			revision := existing.Revision + 1
 			rows, err := model.Query[models.Connection]().
 				WhereEq("id", existing.ID).
@@ -433,7 +479,7 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 					"external_user_id":    request.ExternalUserID,
 					"remote_account_id":   request.RemoteAccountID,
 					"local_request_id":    request.State,
-					"provider_account_id": providerAccountID,
+					"provider_account_id": providerID,
 				})
 			if err != nil {
 				return err
@@ -441,8 +487,11 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			if rows != 1 {
 				return ErrConnectionStaleRevision
 			}
-			existing.Revision = revision
-			connection = &existing
+			refreshed, err := model.Query[models.Connection]().WhereEq("id", existing.ID).First(ctx)
+			if err != nil {
+				return err
+			}
+			connection = &refreshed
 		case db.IsNotFound(err):
 			created := &models.Connection{
 				WorkspaceID:       request.WorkspaceID,
@@ -502,8 +551,9 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 }
 
 // queueRequestCleanup records the remote resources of a request that will
-// never finish, so the cleanup job can release them.
-func (s *SaasService) queueRequestCleanup(ctx context.Context, request *models.ConnectionRequest) error {
+// never finish, so the cleanup job can release them. Every path that settles a
+// hosted request uses this one statement.
+func queueRequestCleanup(ctx context.Context, request *models.ConnectionRequest) error {
 	status := models.SaasCleanupManual
 	if request.RemoteRequestID != nil || request.RemoteAccountID != nil {
 		status = models.SaasCleanupPending
@@ -522,6 +572,31 @@ func (s *SaasService) queueRequestCleanup(ctx context.Context, request *models.C
 		time.Now().UnixMilli(),
 		request.Provider,
 		request.ExpiresAt.UTC().Format(time.RFC3339),
+	)
+
+	return err
+}
+
+// queueAccountCleanup records a remote account that no local Connection
+// references any more. The cleanup job releases it; the id matches the
+// reference's account:<managed project>:<remote account> key.
+func queueAccountCleanup(ctx context.Context, connection *models.Connection) error {
+	if connection == nil || connection.Source != models.ConnectionSourceSaas ||
+		connection.ManagedProjectID == nil || connection.RemoteAccountID == nil ||
+		*connection.RemoteAccountID == "" {
+		return nil
+	}
+	_, err := db.Exec(ctx, `insert into saas_cleanup
+		(id, managed_project_id, provider_config_id, external_user_id, remote_account_id, created_at, service)
+		values (?, ?, ?, ?, ?, ?, ?)
+		on conflict (id) do nothing`,
+		"account:"+*connection.ManagedProjectID+":"+*connection.RemoteAccountID,
+		*connection.ManagedProjectID,
+		ptrValue(connection.ProviderConfigID),
+		ptrValue(connection.ExternalUserID),
+		*connection.RemoteAccountID,
+		time.Now().UnixMilli(),
+		connection.Provider,
 	)
 
 	return err

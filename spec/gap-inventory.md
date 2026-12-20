@@ -81,13 +81,13 @@
 
 - runtime-api：`/v1` 非破壞性新增、`/v2` 並行 → ADR-0006 的版本流程。
 - deployment-current-state：單機部署、約束 1–5 → ADR-0003；`compose.yaml` 即實作，Feature 自述為設計檢查。
-- hosted-source-reserved：self-hosted、無 managed_project 單例、介面可擴充 → ADR-0012（ADR-0002 已被取代）。
+- hosted-source-reserved：self-hosted 預設、設定 managed_project 後可走 hosted、介面可擴充 → ADR-0012（ADR-0002 已被取代）。
 - legacy-and-clients：舊資料不遷移 → ADR-0009（綠地重建）。
 - provider-batch-migration：批次順序 → provider-readiness 與 catalog-import backlog 的流程。
 
 **明確延後**
 
-- saas-hosting 5 個 Scenario → #25/#26 實作中（ADR-0012）。
+- saas-hosting 5 個 Scenario → 已綁定 `tests/feature/saas_*_test.go`（API/服務層，ADR-0012）；Console 頁面依 ADR-0010 延後。
 
 **後續票／backlog**
 

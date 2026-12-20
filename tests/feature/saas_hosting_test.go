@@ -213,7 +213,7 @@ func TestSaasConnectionStoresNoLocalCredential(t *testing.T) {
 	}
 }
 
-func TestManagedProjectAndCandidateSecretsAreCiphertextAtRest(t *testing.T) {
+func TestManagedProjectSecretIsCiphertextAtRest(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
 	ctx := client.Context()
@@ -229,30 +229,6 @@ func TestManagedProjectAndCandidateSecretsAreCiphertextAtRest(t *testing.T) {
 	}
 	if rawProject == "" || strings.Contains(rawProject, "managed-project-secret") {
 		t.Fatalf("managed_project.value = %q, want ciphertext", rawProject)
-	}
-
-	workspace := client.Create(factories.Workspace)
-	request := &models.ConnectionRequest{
-		WorkspaceID:      workspace.ID,
-		Provider:         "example",
-		Name:             "hosted",
-		Kind:             models.ConnectionRequestSaas,
-		State:            "state-candidate",
-		Status:           models.ConnectionRequestInitiated,
-		ManagedProjectID: new("mp_1"),
-		ProviderConfigID: new("pc_1"),
-		ExpiresAt:        time.Now().Add(time.Hour),
-	}
-	request.SetCandidateValue("candidate-secret")
-	if err := model.Create(ctx, request); err != nil {
-		t.Fatalf("create request: %v", err)
-	}
-	rawCandidate, err := db.From(ctx).SelectOne[*string](ctx, "SELECT candidate_value FROM connection_requests WHERE id = ?", request.ID)
-	if err != nil {
-		t.Fatalf("raw candidate value: %v", err)
-	}
-	if rawCandidate == nil || *rawCandidate == "" || strings.Contains(*rawCandidate, "candidate-secret") {
-		t.Fatalf("connection_requests.candidate_value = %v, want ciphertext", rawCandidate)
 	}
 }
 
@@ -274,18 +250,31 @@ func TestInstanceIdentityDoesNotLeakAcrossWorkspaces(t *testing.T) {
 	requestA := createSaasRequest(t, client, workspaceA.ID, "state-a")
 	requestB := createSaasRequest(t, client, workspaceB.ID, "state-b")
 
-	view, err := models.SaasForWorkspace(ctx, workspaceB.ID)
+	connections, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspaceB.ID)).
+		OrderBy("id").
+		Get(ctx)
 	if err != nil {
-		t.Fatalf("workspace saas view: %v", err)
+		t.Fatalf("workspace connections: %v", err)
 	}
-	if len(view.Connections) != 1 || view.Connections[0].ID != connectionB.ID {
-		t.Fatalf("connections = %+v, want only workspace B's", view.Connections)
+	if len(connections) != 1 || connections[0].ID != connectionB.ID {
+		t.Fatalf("connections = %+v, want only workspace B's", connections)
 	}
-	if len(view.Requests) != 1 || view.Requests[0].ID != requestB.ID {
-		t.Fatalf("requests = %+v, want only workspace B's", view.Requests)
+	requests, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(workspaceB.ID)).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		t.Fatalf("workspace requests: %v", err)
+	}
+	if len(requests) != 1 || requests[0].ID != requestB.ID {
+		t.Fatalf("requests = %+v, want only workspace B's", requests)
 	}
 
-	encoded, err := json.Marshal(view)
+	encoded, err := json.Marshal(struct {
+		Connections []models.Connection
+		Requests    []models.ConnectionRequest
+	}{connections, requests})
 	if err != nil {
 		t.Fatalf("marshal view: %v", err)
 	}
@@ -361,5 +350,19 @@ func TestSaasCleanupRecordRepresentsPendingAndManualFailure(t *testing.T) {
 	}
 	if stored.Status != models.SaasCleanupManual || stored.ErrorCode == nil || *stored.ErrorCode != "invalid_key" {
 		t.Fatalf("manual cleanup = %+v, want manual with a reason", stored)
+	}
+}
+
+// Hosted credentials require both the hosted source and the managed project
+// that holds them: a bare source value is not enough.
+func TestUsesHostedCredentialsRequiresManagedProject(t *testing.T) {
+	connection := &models.Connection{Source: models.ConnectionSourceSaas}
+	if connection.UsesHostedCredentials() {
+		t.Fatal("connection without a managed project claims hosted credentials")
+	}
+
+	connection.ManagedProjectID = new("mp_1")
+	if !connection.UsesHostedCredentials() {
+		t.Fatal("hosted connection with a managed project does not report hosted credentials")
 	}
 }

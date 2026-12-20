@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net/url"
 	"testing"
 	"time"
 
@@ -316,5 +317,323 @@ func TestSaasOAuthPollFailsUnconfirmedCreation(t *testing.T) {
 	if result.Request.Status != models.ConnectionRequestFailed ||
 		result.Request.ErrorCode == nil || *result.Request.ErrorCode != "oauth_source_result_unknown" {
 		t.Fatalf("request = %+v, want failed with a reason", result.Request)
+	}
+}
+
+// Scenario: 啟用託管來源後 OAuth 流程走 SaaS (HTTP entry point)
+func TestStoreConnectionRequestUsesHostedSourceWhenConfigured(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	createManagedProject(t, fixture.client, "https://saas.example")
+	createOAuthSource(t, fixture.client, "example", "pc_1")
+	httpclienttest.New(fixture.client).
+		Respond("saas.example/v1/saas/connected-accounts/link", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+			body := req.Data()
+			alias, _ := body["alias"].(string)
+			externalUserID, _ := body["userId"].(string)
+
+			return saasEnvelope(remoteRequestData(alias, externalUserID, "initiated"))
+		})).
+		PreventStrayRequests()
+
+	fixture.client.ActingAs(&fixture.owner).WithoutRedirects().
+		Post("/console/connections/requests", url.Values{
+			"provider":   {"example"},
+			"name":       {"hosted"},
+			"return_uri": {"/console/connections?done=1"},
+		}).
+		AssertRedirect("https://saas.example/oauth/authorize?state=x")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(fixture.workspace.ID)).
+		WhereEq("name", "hosted").
+		First(ctx)
+	if err != nil {
+		t.Fatalf("read request: %v", err)
+	}
+	if request.Kind != models.ConnectionRequestSaas ||
+		request.ManagedProjectID == nil || *request.ManagedProjectID != "mp_1" ||
+		request.ProviderConfigID == nil || *request.ProviderConfigID != "pc_1" {
+		t.Fatalf("request = %+v, want a hosted request", request)
+	}
+	if request.ReturnURI == nil || *request.ReturnURI != "/console/connections?done=1" {
+		t.Fatalf("return uri = %v, want the submitted local path", request.ReturnURI)
+	}
+}
+
+// A return URI is where a browser is sent after the hosted flow: only a local
+// path is accepted, never another origin.
+func TestStoreConnectionRequestRejectsExternalReturnURI(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	createManagedProject(t, fixture.client, "https://saas.example")
+	createOAuthSource(t, fixture.client, "example", "pc_1")
+	fake := httpclienttest.New(fixture.client).PreventStrayRequests()
+
+	fixture.client.ActingAs(&fixture.owner).WithoutRedirects().
+		Post("/console/connections/requests", url.Values{
+			"provider":   {"example"},
+			"name":       {"hosted"},
+			"return_uri": {"https://evil.example/steal"},
+		}).
+		AssertInvalid("return_uri")
+	fake.AssertNothingSent()
+}
+
+// Scenario: 輪詢完成後建立 saas Connection (completion callback)
+func TestSaasCompletionCallbackPollsAndRedirectsToReturnURI(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ctx := client.Context()
+	createManagedProject(t, client, "https://saas.example")
+	workspace := client.Create(factories.Workspace)
+
+	state := "state-callback-1"
+	request := &models.ConnectionRequest{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		Kind:             models.ConnectionRequestSaas,
+		State:            state,
+		Status:           models.ConnectionRequestInitiated,
+		ManagedProjectID: new("mp_1"),
+		ProviderConfigID: new("pc_1"),
+		ExternalUserID:   new("open-connector:instance_1"),
+		RemoteRequestID:  new("remote_1"),
+		ReturnURI:        new("/console/connections?done=1"),
+		SaasPhase:        new(models.SaasPhasePending),
+		ExpiresAt:        time.Now().Add(time.Hour),
+	}
+	if err := model.Create(ctx, request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	httpclienttest.New(client).
+		Respond("saas.example/v1/saas/connection-requests/remote_1", saasEnvelope(
+			remoteRequestData("connect-"+state, "open-connector:instance_1", "connected"),
+		)).
+		Respond("saas.example/v1/saas/connected-accounts/account_1*", saasEnvelope(map[string]any{
+			"projectId":          "project_1",
+			"providerConfigId":   "pc_1",
+			"service":            "example",
+			"externalUserId":     "open-connector:instance_1",
+			"connectedAccountId": "account_1",
+			"alias":              "connect-" + state,
+			"status":             "active",
+			"providerAccountId":  "provider-account-1",
+		})).
+		PreventStrayRequests()
+
+	client.WithoutRedirects().Get("/oauth/saas/complete?request=" + state).
+		AssertRedirect("/console/connections?done=1")
+
+	connection, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspace.ID)).
+		WhereEq("name", "hosted").
+		First(ctx)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if connection.Source != models.ConnectionSourceSaas || connection.RemoteAccountID == nil || *connection.RemoteAccountID != "account_1" {
+		t.Fatalf("connection = %+v, want a completed hosted connection", connection)
+	}
+}
+
+// A stored return URI is re-validated: a non-local value can never redirect
+// the browser away from this origin.
+func TestSaasCompletionCallbackIgnoresExternalReturnURI(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ctx := client.Context()
+	workspace := client.Create(factories.Workspace)
+
+	request := &models.ConnectionRequest{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		Kind:             models.ConnectionRequestSaas,
+		State:            "state-callback-2",
+		Status:           models.ConnectionRequestConnected,
+		ManagedProjectID: new("mp_1"),
+		ReturnURI:        new("https://evil.example/steal"),
+		ExpiresAt:        time.Now().Add(time.Hour),
+	}
+	if err := model.Create(ctx, request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	client.WithoutRedirects().Get("/oauth/saas/complete?request=" + request.State).
+		AssertRedirect("/")
+}
+
+// Scenario: 輪詢重試保留 provider_account_id
+func TestSaasPollRetryPreservesProviderAccountID(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ctx := client.Context()
+	createManagedProject(t, client, "https://saas.example")
+	workspace := client.Create(factories.Workspace)
+
+	connection := &models.Connection{
+		WorkspaceID:       workspace.ID,
+		Provider:          "example",
+		Name:              "hosted",
+		AuthType:          models.AuthOAuth2,
+		Status:            models.ConnectionActive,
+		Revision:          1,
+		Source:            models.ConnectionSourceSaas,
+		ManagedProjectID:  new("mp_1"),
+		ProviderConfigID:  new("pc_1"),
+		ExternalUserID:    new("open-connector:instance_1"),
+		RemoteAccountID:   new("account_1"),
+		ProviderAccountID: new("provider-account-1"),
+	}
+	if err := model.Create(ctx, connection); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+
+	request := &models.ConnectionRequest{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		Kind:             models.ConnectionRequestSaas,
+		State:            "state-retry",
+		Status:           models.ConnectionRequestInitiated,
+		ManagedProjectID: new("mp_1"),
+		ProviderConfigID: new("pc_1"),
+		ExternalUserID:   new("open-connector:instance_1"),
+		RemoteAccountID:  new("account_1"),
+		SaasPhase:        new(models.SaasPhaseCandidate),
+		ExpiresAt:        time.Now().Add(time.Hour),
+	}
+	if err := model.Create(ctx, request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	if err != nil {
+		t.Fatalf("poll request: %v", err)
+	}
+	if result.Connection == nil {
+		t.Fatalf("poll did not complete the candidate request: %+v", result.Request)
+	}
+	if result.Connection.ProviderAccountID == nil || *result.Connection.ProviderAccountID != "provider-account-1" {
+		t.Fatalf("provider account = %v, want the already persisted value", result.Connection.ProviderAccountID)
+	}
+	stored, err := model.Query[models.Connection]().WhereEq("id", connection.ID).First(ctx)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "provider-account-1" {
+		t.Fatalf("stored provider account = %v, want the already persisted value", stored.ProviderAccountID)
+	}
+}
+
+// Scenario: 重新授權時舊的遠端帳號排入清理
+func TestSaasReauthorizationQueuesReplacedRemoteAccount(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ctx := client.Context()
+	createManagedProject(t, client, "https://saas.example")
+	workspace := client.Create(factories.Workspace)
+
+	connection := &models.Connection{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		AuthType:         models.AuthOAuth2,
+		Status:           models.ConnectionActive,
+		Revision:         1,
+		Source:           models.ConnectionSourceSaas,
+		ManagedProjectID: new("mp_1"),
+		ProviderConfigID: new("pc_1"),
+		ExternalUserID:   new("open-connector:instance_1"),
+		RemoteAccountID:  new("account-old"),
+	}
+	if err := model.Create(ctx, connection); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+
+	request := &models.ConnectionRequest{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		Kind:             models.ConnectionRequestSaas,
+		State:            "state-reauth",
+		Status:           models.ConnectionRequestInitiated,
+		ManagedProjectID: new("mp_1"),
+		ProviderConfigID: new("pc_1"),
+		ExternalUserID:   new("open-connector:instance_1"),
+		RemoteAccountID:  new("account-new"),
+		SaasPhase:        new(models.SaasPhaseCandidate),
+		ExpiresAt:        time.Now().Add(time.Hour),
+	}
+	if err := model.Create(ctx, request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	if _, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State); err != nil {
+		t.Fatalf("poll request: %v", err)
+	}
+
+	cleanup, err := model.Query[models.SaasCleanup]().WhereEq("id", "account:mp_1:account-old").First(ctx)
+	if err != nil {
+		t.Fatalf("read cleanup for the replaced account: %v", err)
+	}
+	if cleanup.RemoteAccountID == nil || *cleanup.RemoteAccountID != "account-old" {
+		t.Fatalf("cleanup = %+v, want the replaced account", cleanup)
+	}
+}
+
+// Scenario: 輪詢完成後建立 saas Connection 時回傳最新狀態
+func TestSaasPollReturnsReloadedConnectionAfterRotation(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ctx := client.Context()
+	createManagedProject(t, client, "https://saas.example")
+	workspace := client.Create(factories.Workspace)
+
+	connection := &models.Connection{
+		WorkspaceID: workspace.ID,
+		Provider:    "example",
+		Name:        "hosted",
+		AuthType:    models.AuthAPIKey,
+		Status:      models.ConnectionActive,
+		Revision:    1,
+	}
+	connection.SetCredentials("old-local-secret")
+	if err := model.Create(ctx, connection); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+
+	request := &models.ConnectionRequest{
+		WorkspaceID:      workspace.ID,
+		Provider:         "example",
+		Name:             "hosted",
+		Kind:             models.ConnectionRequestSaas,
+		State:            "state-rotate",
+		Status:           models.ConnectionRequestInitiated,
+		ManagedProjectID: new("mp_1"),
+		ProviderConfigID: new("pc_1"),
+		ExternalUserID:   new("open-connector:instance_1"),
+		RemoteAccountID:  new("account-1"),
+		SaasPhase:        new(models.SaasPhaseCandidate),
+		ExpiresAt:        time.Now().Add(time.Hour),
+	}
+	if err := model.Create(ctx, request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	if err != nil {
+		t.Fatalf("poll request: %v", err)
+	}
+	if result.Connection == nil {
+		t.Fatalf("poll did not rotate the connection: %+v", result.Request)
+	}
+	if result.Connection.Source != models.ConnectionSourceSaas || !result.Connection.UsesHostedCredentials() {
+		t.Fatalf("returned connection = %+v, want the rotated hosted state", result.Connection)
+	}
+	if result.Connection.Credentials != nil || result.Connection.CredentialJSON() != "" {
+		t.Fatalf("returned connection still carries the old credential: %q", result.Connection.CredentialJSON())
 	}
 }

@@ -7,7 +7,7 @@
 | ADR | 主題 | BDD Feature | 驗證方式 |
 |---|---|---|---|
 | 0001 | 分階段全量、Go 原生 executor、未就緒不出現在介面、批次順序 | `provider-batch-migration.feature`、`runtime-api.feature` | 功能測試 + 靜態檢查 |
-| 0002 | hosted source 僅預留介面、唯一實作 self-hosted | `hosted-source-reserved.feature` | 功能測試 + 介面設計檢查 |
+| 0002（SaaS 部分已被 0012 取代） | hosted source：ADR-0012 後已實作 SaaS 來源 | `hosted-source-reserved.feature`、`saas-hosting.feature` | 功能測試 + 介面設計檢查 |
 | 0003 | 單機 Docker Compose 現行、K8s 相容約束 | `deployment-current-state.feature` | 部署盤點/契約檢查（非功能測試） |
 | 0004 | Runtime API 功能對齊、wire 重新定義、不做舊相容層 | `runtime-api.feature`、`legacy-and-clients.feature` | 功能測試 |
 | 0005 | OAuth App 歸 Workspace、憑證密文落庫、token 只存 hash | `credential-security.feature` | 功能測試 + 資料庫檢查 |

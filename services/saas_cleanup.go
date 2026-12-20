@@ -15,6 +15,9 @@ import (
 const (
 	cleanupLease    = 45 * time.Second
 	cleanupMaxBatch = 10
+	// cleanupPause is how long a rejected project key stops cleanup. It is
+	// bounded so a corrected key resumes without manual SQL.
+	cleanupPause = 15 * time.Minute
 )
 
 // RunCleanup releases queued remote SaaS resources. Each row is leased, so
@@ -30,7 +33,12 @@ func (s *SaasService) RunCleanup(ctx context.Context) error {
 			return err
 		}
 		if project.CleanupPaused != 0 {
-			return nil
+			if time.Now().Before(time.Unix(int64(project.CleanupPaused), 0)) {
+				return nil
+			}
+			if err := s.resumeCleanup(ctx, project); err != nil {
+				return err
+			}
 		}
 		task, err := s.claimCleanup(ctx, project.ManagedProjectID)
 		if err != nil {
@@ -142,17 +150,17 @@ func (s *SaasService) retryCleanupFailure(ctx context.Context, project *models.M
 			delay = saasErr.RetryAfter
 		}
 		paused = code == "oauth_source_unauthorized"
-		manual = code == "oauth_source_mismatch" || code == "oauth_source_protocol_error"
+		manual = code == "oauth_source_mismatch" || code == "oauth_source_protocol_error" ||
+			(code == "oauth_source_not_found" && ptrValue(task.RemoteAccountID) == "")
 	}
 
-	retryErr := s.retryCleanup(ctx, task, time.Now().Add(delay), code, manual)
 	if paused {
 		if err := s.pauseCleanup(ctx, project, task); err != nil {
 			return true, err
 		}
 	}
 
-	return paused, retryErr
+	return paused, s.retryCleanup(ctx, task, time.Now().Add(delay), code, manual)
 }
 
 func (s *SaasService) retryCleanup(ctx context.Context, task *models.SaasCleanup, next time.Time, code string, manual bool) error {
@@ -193,12 +201,37 @@ func (s *SaasService) saveCleanupAccount(ctx context.Context, task *models.SaasC
 	return rows == 1, err
 }
 
-// pauseCleanup stops the cleanup loop after the project key was rejected, so
-// every task does not repeat the same unauthorized call.
+// pauseCleanup stops the cleanup loop for a bounded time after the project key
+// was rejected, so every task does not repeat the same unauthorized call. It
+// re-reads the key first: a key already fixed must not be paused, and the task
+// must still be leased by this runner.
 func (s *SaasService) pauseCleanup(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup) error {
+	current, err := s.Project(ctx)
+	if err != nil {
+		return err
+	}
+	if current.ValuePlain() != project.ValuePlain() {
+		return nil
+	}
+	_, err = db.Exec(ctx, `update managed_project set cleanup_paused = ?
+		where id = ? and exists (
+			select 1 from saas_cleanup where id = ? and lease_id = ? and lease_until > ?
+		)`,
+		time.Now().Add(cleanupPause).Unix(),
+		project.ID,
+		task.ID,
+		ptrValue(task.LeaseID),
+		time.Now().UnixMilli(),
+	)
+
+	return err
+}
+
+// resumeCleanup clears an elapsed pause so the next task runs.
+func (s *SaasService) resumeCleanup(ctx context.Context, project *models.ManagedProject) error {
 	_, err := model.Query[models.ManagedProject]().
 		WhereEq("id", project.ID).
-		Update(ctx, db.Values{"cleanup_paused": 1})
+		Update(ctx, db.Values{"cleanup_paused": 0})
 
 	return err
 }

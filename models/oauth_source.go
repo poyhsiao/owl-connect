@@ -12,6 +12,3 @@ type OAuthSource struct {
 }
 
 func (OAuthSource) TableName() string { return "oauth_sources" }
-
-// Service is the provider service this source applies to.
-func (s OAuthSource) Service() string { return s.ID }

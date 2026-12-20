@@ -87,23 +87,6 @@ func (r *ConnectionRequest) SetValue(plain string) {
 	r.Value = &value
 }
 
-// CandidateValuePlain returns the decrypted remote candidate credential, or
-// "" when unset.
-func (r *ConnectionRequest) CandidateValuePlain() string {
-	if r == nil || r.CandidateValue == nil {
-		return ""
-	}
-
-	return r.CandidateValue.Value
-}
-
-// SetCandidateValue encrypts the candidate credential the remote SaaS returns
-// while it finishes the OAuth exchange.
-func (r *ConnectionRequest) SetCandidateValue(plain string) {
-	value := crypt.NewEncrypted(plain)
-	r.CandidateValue = &value
-}
-
 // ConnectionRequestForWorkspace scopes requests to a workspace (ADR-0006).
 func ConnectionRequestForWorkspace(workspaceID int64) func(q *model.Builder[ConnectionRequest]) *model.Builder[ConnectionRequest] {
 	return func(q *model.Builder[ConnectionRequest]) *model.Builder[ConnectionRequest] {
