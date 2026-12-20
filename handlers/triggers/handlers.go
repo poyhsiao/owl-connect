@@ -73,7 +73,7 @@ func Execute(r *web.Request) *web.Response {
 	if body.Operation != "" {
 		op = body.Operation
 	}
-	out, err := services.DefaultTriggerService().Execute(r, &trigger, op, body.Input)
+	out, err := services.DefaultTriggerService().Execute(r, &trigger, op, body.Input, token.ID)
 	if err != nil {
 		return failTrigger(err)
 	}

@@ -27,5 +27,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000021_create_connection_requests_table", Run: createConnectionRequestsTable},
 	{Name: "0001_01_01_000022_create_connection_retirements_table", Run: createConnectionRetirementsTable},
 	{Name: "0001_01_01_000023_create_run_connection_references_table", Run: createRunConnectionReferencesTable},
+	{Name: "0001_01_01_000024_add_provider_account_id_to_connections", Run: addProviderAccountIDToConnections},
+	{Name: "0001_01_01_000025_add_subscription_ownership_to_triggers", Run: addSubscriptionOwnershipToTriggers},
 	{Name: "2026_12_18_085006_add_run_audit_columns_to_runs", Run: addRunAuditColumnsToRuns},
 }

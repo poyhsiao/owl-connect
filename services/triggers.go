@@ -89,13 +89,16 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 	}
 	config["connection"] = connection
 	config["secret"] = in.Secret
+	tokenID := token.ID
 	trigger := &models.Trigger{
-		WorkspaceID: token.WorkspaceID,
-		Provider:    provider.Service,
-		TriggerID:   def.ID,
-		Operation:   op,
-		Config:      db.JSON[map[string]any]{V: config},
-		Status:      models.TriggerActive,
+		WorkspaceID:  token.WorkspaceID,
+		TokenID:      &tokenID,
+		ConnectionID: findConnectionID(ctx, token.WorkspaceID, provider.Service, connection),
+		Provider:     provider.Service,
+		TriggerID:    def.ID,
+		Operation:    op,
+		Config:       db.JSON[map[string]any]{V: config},
+		Status:       models.TriggerActive,
 	}
 	if err := model.Create(ctx, trigger); err != nil {
 		return nil, err
@@ -104,8 +107,13 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 }
 
 // Execute runs one operation of a persisted trigger and audits the Run.
-func (s *TriggerService) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, error) {
-	return s.execute(ctx, trigger, op, input, models.CallerHTTP, nil)
+// A subscription is owned by the Runtime Token that created it: another token
+// gets the same not-found answer as another Workspace (reference 0017).
+func (s *TriggerService) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, tokenID int64) (any, error) {
+	if trigger != nil && trigger.TokenID != nil && *trigger.TokenID != tokenID {
+		return nil, runtimeErr(ErrTriggerNotFound, "Trigger does not exist.")
+	}
+	return s.execute(ctx, trigger, op, input, models.CallerHTTP, &tokenID)
 }
 
 func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
@@ -141,7 +149,13 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 		name = "default"
 	}
 	var conn *models.Connection
-	if c, err := model.Query[models.Connection]().
+	if trigger.ConnectionID != nil {
+		if c, err := model.Query[models.Connection]().
+			Scope(models.ConnectionForWorkspace(trigger.WorkspaceID)).
+			WhereEq("id", *trigger.ConnectionID).First(ctx); err == nil {
+			conn = &c
+		}
+	} else if c, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(trigger.WorkspaceID)).
 		WhereEq("provider", provider.Service).
 		WhereEq("name", name).First(ctx); err == nil {
@@ -150,6 +164,7 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 	credentials := ""
 	if conn != nil {
 		credentials = conn.CredentialJSON()
+		name = conn.Name
 	}
 	out, err := provider.TriggerExecutor.Execute(ctx, TriggerExecuteRequest{
 		TriggerID:      def.ID,
@@ -244,6 +259,22 @@ func (s *TriggerService) ReceiveWebhook(ctx context.Context, triggerID int64, bo
 		}
 	}
 	return s.execute(ctx, &trigger, models.TriggerReceive, payload, models.CallerWeb, nil)
+}
+
+// findConnectionID resolves the subscription's Connection at subscribe time so
+// later renames or credential rotations still deliver to the same connection.
+// A missing connection leaves the subscription unbound; dispatch falls back to
+// the configured name.
+func findConnectionID(ctx context.Context, workspaceID int64, provider, name string) *int64 {
+	conn, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspaceID)).
+		WhereEq("provider", provider).
+		WhereEq("name", name).First(ctx)
+	if err != nil {
+		return nil
+	}
+	id := conn.ID
+	return &id
 }
 
 func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
