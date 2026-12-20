@@ -141,15 +141,15 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return actionOutcome{}, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
 	}
 
-	policy, err := loadPolicy(ctx, token.WorkspaceID)
+	scope, err := loadRuntimeScope(ctx, token)
 	if err != nil {
 		return actionOutcome{}, err
 	}
-	if err := checkPolicy(policy, token, def, ""); err != nil {
+	if err := scope.checkAction(def.ID); err != nil {
 		return actionOutcome{}, err
 	}
 
-	conn, err := resolveConnection(ctx, token, provider.Service, in.ConnectionName)
+	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName)
 	if err != nil {
 		return actionOutcome{}, err
 	}
@@ -255,34 +255,6 @@ func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) 
 	return &p, nil
 }
 
-// checkPolicy evaluates the workspace runtime policy layer, then the token
-// grant layer. Blocked matches deny first; empty allowed passes; non-empty
-// allowed must match. Proxy uses the same shape with the service as subject.
-func checkPolicy(policy *models.RuntimePolicy, token *models.RuntimeToken, def ActionDefinition, service string) error {
-	if def.ID != "" {
-		if matchesRule(policy.BlockedActions.V, def.ID) {
-			return runtimeErr(ErrPolicyDenied, "Action %s is blocked by workspace policy.", def.ID)
-		}
-		if !allowedPass(policy.AllowedActions.V, def.ID) {
-			return runtimeErr(ErrPolicyDenied, "Action %s is not allowed by workspace policy.", def.ID)
-		}
-		if len(token.AllowedActions.V) > 0 && !matchesRule(token.AllowedActions.V, def.ID) {
-			return runtimeErr(ErrPolicyDenied, "Action %s is not allowed for this token.", def.ID)
-		}
-	}
-
-	if service != "" {
-		if matchesRule(policy.BlockedProxies.V, service) {
-			return runtimeErr(ErrPolicyDenied, "Proxy to %s is blocked by workspace policy.", service)
-		}
-		if !allowedPass(policy.AllowedProxies.V, service) {
-			return runtimeErr(ErrPolicyDenied, "Proxy to %s is not allowed by workspace policy.", service)
-		}
-	}
-
-	return nil
-}
-
 func allowedPass(allowed []string, subject string) bool {
 	return len(allowed) == 0 || matchesRule(allowed, subject)
 }
@@ -308,7 +280,7 @@ func matchesRule(rules []string, subject string) bool {
 	return false
 }
 
-func resolveConnection(ctx context.Context, token *models.RuntimeToken, service, name string) (*models.Connection, error) {
+func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *runtimeScope, service, name string) (*models.Connection, error) {
 	if name == "" {
 		name = "default"
 	}
@@ -324,8 +296,8 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, service,
 		return nil, err
 	}
 
-	if len(token.AllowedConnections.V) > 0 && !matchesRule(token.AllowedConnections.V, c.Name) {
-		return nil, runtimeErr(ErrPolicyDenied, "Connection %q is not allowed for this token.", c.Name)
+	if err := scope.checkConnection(c.Name); err != nil {
+		return nil, err
 	}
 
 	if c.Status != models.ConnectionActive {
