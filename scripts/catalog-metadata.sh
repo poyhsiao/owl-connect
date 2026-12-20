@@ -12,8 +12,8 @@ fi
 
 service=$1
 output=$2
-if [[ ! $service =~ ^[a-z0-9_]+$ ]]; then
-  echo "invalid service name: $service (expected lowercase letters, digits, underscores)" >&2
+if [[ ! $service =~ ^[a-z0-9_-]+$ ]]; then
+  echo "invalid service name: $service (expected lowercase letters, digits, underscores, hyphens)" >&2
   exit 2
 fi
 

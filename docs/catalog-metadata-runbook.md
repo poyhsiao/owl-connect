@@ -27,7 +27,8 @@ write `services/catalog` unless that is the output path you pass.
 ## Steps
 
 1. Choose the provider's `service` id (the directory name under
-   `_reference/src/providers/`, for example `accuweather`).
+   `_reference/src/providers/`, for example `accuweather` or `fusion-api`).
+   Hyphens are valid; dots and slashes are not.
 
 2. Generate metadata to a temporary path first:
 
