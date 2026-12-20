@@ -216,6 +216,7 @@ func newDefaultCatalog() *Catalog {
 		ExampleProvider(),
 		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
+		mustImportedProvider("api2pdf", newAPI2PDFExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
