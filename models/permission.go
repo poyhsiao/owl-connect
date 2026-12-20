@@ -2,10 +2,14 @@ package models
 
 import (
 	"time"
+
+	"go.laravel.com/model"
 )
 
 // Permission is a named capability (key) within a workspace (ADR-0007/GLOSSARY).
 type Permission struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Key       string    `json:"key"`
 	Label     string    `json:"label"`
@@ -16,25 +20,25 @@ type Permission struct {
 
 // Permission keys (workspace-scoped capabilities).
 const (
-	PermissionWorkspaceRead    = "workspace.read"
-	PermissionWorkspaceUpdate  = "workspace.update"
-	PermissionWorkspaceDelete  = "workspace.delete"
-	PermissionMembersRead      = "members.read"
-	PermissionMembersManage    = "members.manage"
-	PermissionRolesRead        = "roles.read"
-	PermissionRolesManage      = "roles.manage"
-	PermissionConnectionsRead  = "connections.read"
-	PermissionConnectionsWrite = "connections.write"
+	PermissionWorkspaceRead     = "workspace.read"
+	PermissionWorkspaceUpdate   = "workspace.update"
+	PermissionWorkspaceDelete   = "workspace.delete"
+	PermissionMembersRead       = "members.read"
+	PermissionMembersManage     = "members.manage"
+	PermissionRolesRead         = "roles.read"
+	PermissionRolesManage       = "roles.manage"
+	PermissionConnectionsRead   = "connections.read"
+	PermissionConnectionsWrite  = "connections.write"
 	PermissionConnectionsDelete = "connections.delete"
-	PermissionOAuthAppsRead    = "oauth_apps.read"
-	PermissionOAuthAppsWrite   = "oauth_apps.write"
-	PermissionTokensRead       = "tokens.read"
-	PermissionTokensManage     = "tokens.manage"
-	PermissionRunsRead         = "runs.read"
-	PermissionTriggersRead     = "triggers.read"
-	PermissionTriggersManage   = "triggers.manage"
-	PermissionFilesRead        = "files.read"
-	PermissionFilesWrite       = "files.write"
+	PermissionOAuthAppsRead     = "oauth_apps.read"
+	PermissionOAuthAppsWrite    = "oauth_apps.write"
+	PermissionTokensRead        = "tokens.read"
+	PermissionTokensManage      = "tokens.manage"
+	PermissionRunsRead          = "runs.read"
+	PermissionTriggersRead      = "triggers.read"
+	PermissionTriggersManage    = "triggers.manage"
+	PermissionFilesRead         = "files.read"
+	PermissionFilesWrite        = "files.write"
 )
 
 // AllPermissions returns the canonical permission catalog for seeding.

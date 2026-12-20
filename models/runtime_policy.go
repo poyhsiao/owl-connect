@@ -4,12 +4,15 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // RuntimePolicy is the per-workspace allow/block policy (was a singleton upstream; now per Workspace, ADR-0003).
 type RuntimePolicy struct {
-	ID                 int64           `json:"id"`
-	WorkspaceID        int64           `json:"workspace_id"`
+	model.Model
+
+	ID                 int64             `json:"id"`
+	WorkspaceID        int64             `json:"workspace_id"`
 	AllowedActions     db.JSON[[]string] `json:"allowed_actions,omitempty"`
 	BlockedActions     db.JSON[[]string] `json:"blocked_actions,omitempty"`
 	AllowedProxies     db.JSON[[]string] `json:"allowed_proxies,omitempty"`
@@ -17,6 +20,6 @@ type RuntimePolicy struct {
 	AllowedTriggers    db.JSON[[]string] `json:"allowed_triggers,omitempty"`
 	BlockedTriggers    db.JSON[[]string] `json:"blocked_triggers,omitempty"`
 	BlockedConnections db.JSON[[]string] `json:"blocked_connections,omitempty"`
-	CreatedAt          time.Time       `json:"created_at"`
-	UpdatedAt          time.Time       `json:"updated_at"`
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
 }

@@ -123,7 +123,7 @@ func seedTemplateRoles(ctx context.Context, workspaceID int64) (int64, error) {
 			}
 		}
 		if len(ids) > 0 {
-			if err := model.Attach(ctx, role, "permissions", ids...); err != nil {
+			if err := model.AttachTo(ctx, role, "permissions", ids...); err != nil {
 				return 0, err
 			}
 		}
@@ -139,7 +139,7 @@ func uniqueWorkspaceSlug(ctx context.Context, user *models.User) string {
 	if base == "" {
 		base = fmt.Sprintf("user-%d", user.ID)
 	}
-	 slug := base
+	slug := base
 	for n := 2; ; n++ {
 		exists, err := model.Query[models.Workspace]().WhereEq("slug", slug).Exists(ctx)
 		if err != nil || !exists {

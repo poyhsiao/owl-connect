@@ -25,16 +25,18 @@ const (
 )
 
 type Trigger struct {
-	ID          int64            `json:"id"`
-	WorkspaceID int64            `json:"workspace_id"`
-	Provider    string           `json:"provider"`
-	TriggerID   string           `json:"trigger_id"`
-	Operation   TriggerOperation `json:"operation"`
+	model.Model
+
+	ID          int64                   `json:"id"`
+	WorkspaceID int64                   `json:"workspace_id"`
+	Provider    string                  `json:"provider"`
+	TriggerID   string                  `json:"trigger_id"`
+	Operation   TriggerOperation        `json:"operation"`
 	Config      db.JSON[map[string]any] `json:"config,omitempty"`
-	Checkpoint  *string          `json:"checkpoint,omitempty"`
-	Status      TriggerStatus    `json:"status" db:"status,default"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
+	Checkpoint  *string                 `json:"checkpoint,omitempty"`
+	Status      TriggerStatus           `json:"status" db:"status,default"`
+	CreatedAt   time.Time               `json:"created_at"`
+	UpdatedAt   time.Time               `json:"updated_at"`
 }
 
 // ForWorkspace scopes triggers to a workspace.
