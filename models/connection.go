@@ -25,6 +25,16 @@ const (
 	ConnectionRetired  ConnectionStatus = "retired"
 )
 
+// ConnectionSource says who holds the provider credential: the Workspace
+// (self-hosted) or a managed project (SaaS). The stored values stay "local"
+// and "saas" to match the reference schema.
+type ConnectionSource string
+
+const (
+	ConnectionSourceSelfHosted ConnectionSource = "local"
+	ConnectionSourceSaas       ConnectionSource = "saas"
+)
+
 // Connection is a workspace-owned provider credential (ADR-0005/0006).
 // Credentials stores the encrypted credential JSON (or raw credential text);
 // it is never serialized and never stored as plaintext.
@@ -39,6 +49,12 @@ type Connection struct {
 	Credentials       *crypt.Encrypted[string] `json:"-" db:"credentials"`
 	Status            ConnectionStatus         `json:"status" db:"status,default"`
 	Revision          int64                    `json:"revision" db:"revision,default"`
+	Source            ConnectionSource         `json:"source" db:"source,default"`
+	ManagedProjectID  *string                  `json:"managed_project_id,omitempty"`
+	ProviderConfigID  *string                  `json:"provider_config_id,omitempty"`
+	ExternalUserID    *string                  `json:"external_user_id,omitempty"`
+	RemoteAccountID   *string                  `json:"remote_account_id,omitempty"`
+	LocalRequestID    *string                  `json:"local_request_id,omitempty"`
 	ProviderAccountID *string                  `json:"provider_account_id,omitempty"`
 	Metadata          *string                  `json:"metadata,omitempty"`
 	CreatedAt         time.Time                `json:"created_at"`
@@ -57,6 +73,13 @@ func (c *Connection) CredentialJSON() string {
 func (c *Connection) SetCredentials(plain string) {
 	enc := crypt.NewEncrypted(plain)
 	c.Credentials = &enc
+}
+
+// UsesHostedCredentials reports whether a managed project holds the provider
+// credential instead of this deployment (ADR-0012). A connection without a
+// managed project is always self-hosted.
+func (c *Connection) UsesHostedCredentials() bool {
+	return c != nil && c.Source == ConnectionSourceSaas && c.ManagedProjectID != nil
 }
 
 // ForWorkspace scopes connections to a workspace.

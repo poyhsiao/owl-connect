@@ -25,6 +25,10 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", welcome.Show)
 
+	// Public completion callback for hosted OAuth: the browser returns from
+	// the SaaS provider with only the opaque request state.
+	route.Get("/oauth/saas/complete", connections.SaasComplete)
+
 	// Guest-only auth pages: an already signed-in user goes to their home.
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")

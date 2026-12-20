@@ -6,7 +6,7 @@
 權威來源：
 
 - `_reference/` 是行為規格來源（ADR-0009）；本文件逐項標記與它的落差。
-- 託管連接來源（SaaS）以 ADR-0002 為準：現階段只預留介面、不實作。
+- 託管連接來源（SaaS）以 ADR-0012 為準：ADR-0002 的延後決策已被取代（2026-12-20），#25/#26 實作中。
 - 部署形態以 ADR-0003 為準：單機 Docker Compose、PostgreSQL；K8s 只預留。
 - Console 頁面範圍以 ADR-0010 為準。
 - Provider 覆蓋率不在本文件；由 `docs/provider-readiness.md` 追蹤（ADR-0004）。
@@ -23,7 +23,7 @@
 | trigger-subscriptions | 已整合 | #22（PR #37） |
 | run-audit | 已整合 | #23（PR #34） |
 | marketplace | 已整合 | #24（PR #34） |
-| saas-hosting | 明確延後 | #25、#26 未實作；ADR-0002 仍有效（2026-12-20 決策） |
+| saas-hosting | 進行中 | #25、#26；ADR-0012 取代 ADR-0002 的延後決策 |
 | misc-services | 已整合（mail） | #27（PR #34）；web/deploy 介面待 #32 決策 |
 
 ## 2. Upstream migration 對照
@@ -43,8 +43,8 @@
 | 0011_runtime_token_connection_scope | runtime-access | 已整合 | allowed_connections（#20） |
 | 0012_marketplace | marketplace | 已整合 | marketplace_config、provider_preferences（#24） |
 | 0013_connection_requests | connection-lifecycle | 已整合 | Connection Request（#19） |
-| 0014_saas_project | saas-hosting | 明確延後 | #25 未實作（ADR-0002） |
-| 0015_saas_cleanup_runtime | saas-hosting | 明確延後 | #25/#26 未實作（ADR-0002） |
+| 0014_saas_project | saas-hosting | 進行中 | #25（ADR-0012） |
+| 0015_saas_cleanup_runtime | saas-hosting | 進行中 | #25/#26（ADR-0012） |
 | 0016_trigger_policy | runtime-access / trigger-subscriptions | 已整合 | Workspace 與 Token trigger 疊層（#20/#22） |
 | 0017_trigger_subscriptions | trigger-subscriptions | 已整合 | 訂閱歸屬（#22）。`connections.provider_account_id`（migration 0024）目前只有欄位，沒有任何寫入或讀取者；provider-account 驗證流程尚未實作 |
 | 0018_connection_retirement | connection-lifecycle | 已整合 | 退役與稽核保留（#19） |
@@ -55,7 +55,7 @@
 |---|---|---|
 | `src/mail/imap-smtp` | 已整合 | #27：IMAP/SMTP、STARTTLS；其餘 10 個 action 在 #29，真伺服器冒煙在 #31，web/deploy 介面在 #32 |
 | `src/marketplace` | 已整合 | #24 後端設定；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
-| `src/saas` | 明確延後 | #25/#26；ADR-0002 |
+| `src/saas` | 進行中 | #25/#26；ADR-0012 |
 | `web/`（Console） | 已整合（Phase 0） | ADR-0010 七頁 + 成員/角色/設定；SaaS 設定頁延後。**範圍增補**：`/console/connections`（`resources/js/pages/connections/Connections.tsx`）不在 ADR-0010 的 Phase 0 七頁之內，但是 connection-lifecycle 交付、有測試的營運頁面，明確保留為本次整合的增補範圍 |
 | `deploy/helm`、`fly.toml`、`wrangler*` | 不適用 | ADR-0003：單機 Docker Compose 為唯一正式部署，K8s 只預留 |
 | `src/server/storage/{d1,sqlite}`、Cloudflare runtime | 不適用 | ADR-0003：PostgreSQL 為唯一支援資料庫 |
@@ -81,13 +81,13 @@
 
 - runtime-api：`/v1` 非破壞性新增、`/v2` 並行 → ADR-0006 的版本流程。
 - deployment-current-state：單機部署、約束 1–5 → ADR-0003；`compose.yaml` 即實作，Feature 自述為設計檢查。
-- hosted-source-reserved：self-hosted、無 managed_project 單例、介面可擴充 → ADR-0002；SaaS 已延後。
+- hosted-source-reserved：self-hosted 預設、設定 managed_project 後可走 hosted、介面可擴充 → ADR-0012（ADR-0002 已被取代）。
 - legacy-and-clients：舊資料不遷移 → ADR-0009（綠地重建）。
 - provider-batch-migration：批次順序 → provider-readiness 與 catalog-import backlog 的流程。
 
 **明確延後**
 
-- saas-hosting 5 個 Scenario → #25/#26（ADR-0002）。
+- saas-hosting 5 個 Scenario → 已綁定 `tests/feature/saas_*_test.go`（API/服務層，ADR-0012）；Console 頁面依 ADR-0010 延後。
 
 **後續票／backlog**
 
