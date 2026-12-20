@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"app/database/factories"
+	"app/jobs"
 	"app/models"
 	"app/services"
 	"app/tests"
@@ -161,6 +162,79 @@ func TestConnectionRequestBelongsToWorkspaceAndCompletes(t *testing.T) {
 	other := fixture.client.Create(factories.Workspace)
 	if _, err := service.GetRequest(ctx, other.ID, request.State); err != services.ErrConnectionRecordNotFound {
 		t.Fatalf("cross-workspace read err = %v, want not found", err)
+	}
+}
+
+// The Connection Request credential is a secret: it is stored encrypted and
+// round-trips through the model.
+func TestConnectionRequestValueIsCiphertextAtRest(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+
+	value := "request-credential-value"
+	request, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{
+		WorkspaceID: fixture.workspace.ID,
+		Provider:    "example",
+		Name:        "encrypted",
+		Value:       &value,
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	raw, err := db.From(ctx).SelectOne[*string](ctx, "SELECT value FROM connection_requests WHERE id = ?", request.ID)
+	if err != nil {
+		t.Fatalf("raw select: %v", err)
+	}
+	if raw == nil || *raw == "" {
+		t.Fatal("connection_requests.value is empty")
+	}
+	if strings.Contains(*raw, value) {
+		t.Fatal("plaintext credential found in connection_requests.value")
+	}
+
+	reloaded, err := model.Find[models.ConnectionRequest](ctx, request.ID)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if reloaded.ValuePlain() != value {
+		t.Fatal("Connection Request credential does not round-trip")
+	}
+}
+
+// The scheduled expiry job clears the credential of an abandoned request.
+func TestExpireConnectionRequestsClearsValue(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	fixture.client.Freeze()
+
+	value := "abandoned-secret"
+	request, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{
+		WorkspaceID: fixture.workspace.ID,
+		Provider:    "example",
+		Name:        "abandoned",
+		Value:       &value,
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	fixture.client.Travel(16 * time.Minute)
+	fixture.client.Attempt(jobs.ExpireConnectionRequests{}).AssertSucceeded()
+
+	stored, err := model.Find[models.ConnectionRequest](ctx, request.ID)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if stored.Status != models.ConnectionRequestExpired || stored.Value != nil {
+		t.Fatalf("request = %+v, want expired with a cleared value", stored)
+	}
+	raw, err := db.From(ctx).SelectOne[*string](ctx, "SELECT value FROM connection_requests WHERE id = ?", request.ID)
+	if err != nil {
+		t.Fatalf("raw select: %v", err)
+	}
+	if raw != nil {
+		t.Fatalf("connection_requests.value = %q, want NULL", *raw)
 	}
 }
 

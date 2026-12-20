@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -17,8 +20,13 @@ const DefaultProxyMaxResponseBytes int64 = 20 << 20
 var (
 	ErrProxyNotSupported     = &RuntimeError{Code: "proxy_not_supported", Status: 502}
 	ErrProxyResponseTooLarge = &RuntimeError{Code: "proxy_response_too_large", Status: 502}
+	ErrProxyTargetBlocked    = &RuntimeError{Code: "proxy_target_blocked", Status: 403}
 	ErrProviderRequest       = &RuntimeError{Code: "provider_error", Status: 502}
 )
+
+// errProxyTargetBlocked is returned by the address check and the redirect
+// policy; Proxy maps it to ErrProxyTargetBlocked.
+var errProxyTargetBlocked = errors.New("proxy: target address is not allowed")
 
 // blockedProxyHeaders are hop-by-hop or credential-bearing request headers a
 // caller may not set on a proxied call; the provider auth decides them.
@@ -39,6 +47,9 @@ type HTTPProxyExecutor struct {
 	// body is read through io.LimitReader, so an oversized response never
 	// grows past this cap.
 	MaxResponseBytes int64
+	// Resolve resolves a target hostname for the private-address check. It is
+	// nil in production (net.LookupIP) and overridden by tests.
+	Resolve func(host string) ([]net.IP, error)
 }
 
 // NewHTTPProxyExecutor returns the default bounded executor.
@@ -60,6 +71,9 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, runtimeErr(ErrCredentialInvalid, "The Connection credential needs a valid baseUrl.")
 	}
+	if err := e.checkProxyTarget(base.Hostname()); err != nil {
+		return nil, proxyTargetError(err)
+	}
 
 	endpoint, err := normalizeProxyEndpoint(req.Path)
 	if err != nil {
@@ -78,7 +92,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 	}
 	u.RawQuery = query.Encode()
 
-	client := httpclient.Headers(proxyRequestHeaders(req.Headers))
+	client := httpclient.Headers(proxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
 	if credential.APIKey != "" {
 		client = client.Header("Authorization", "Bearer "+credential.APIKey)
 	}
@@ -97,6 +111,9 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 
 	res, err := client.Stream(ctx, req.Method, u.String())
 	if err != nil {
+		if errors.Is(err, errProxyTargetBlocked) {
+			return nil, proxyTargetError(err)
+		}
 		return nil, runtimeErr(ErrProviderRequest, "Provider request failed: %s", err)
 	}
 	defer res.Body.Close()
@@ -126,6 +143,63 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 		ContentType: res.Header.Get("Content-Type"),
 		Body:        body,
 	}, nil
+}
+
+// checkProxyTarget resolves host and rejects loopback, private, link-local,
+// unspecified and multicast addresses. It fails closed: a host that cannot be
+// resolved is not requested.
+func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return errProxyTargetBlocked
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if blockedProxyIP(ip) {
+			return errProxyTargetBlocked
+		}
+		return nil
+	}
+	resolve := e.Resolve
+	if resolve == nil {
+		resolve = net.LookupIP
+	}
+	ips, err := resolve(host)
+	if err != nil {
+		return err
+	}
+	if len(ips) == 0 {
+		return errProxyTargetBlocked
+	}
+	for _, ip := range ips {
+		if blockedProxyIP(ip) {
+			return errProxyTargetBlocked
+		}
+	}
+
+	return nil
+}
+
+// redirectPolicy re-checks every redirect target, so a public URL cannot
+// bounce the request into a private address.
+func (e *HTTPProxyExecutor) redirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("proxy: stopped after 10 redirects")
+	}
+
+	return e.checkProxyTarget(req.URL.Hostname())
+}
+
+func blockedProxyIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+}
+
+func proxyTargetError(err error) error {
+	if errors.Is(err, errProxyTargetBlocked) {
+		return runtimeErr(ErrProxyTargetBlocked, "The provider address is not allowed.")
+	}
+
+	return runtimeErr(ErrProviderRequest, "Provider host could not be resolved.")
 }
 
 // normalizeProxyEndpoint accepts only a relative path: no absolute URL, no
