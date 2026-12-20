@@ -10,7 +10,9 @@ anything else is absent — indistinguishable from nonexistent.
 | Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
 | crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
+| FXMacroData | `fxmacrodata` | no_auth, api_key | ready | `fxmacrodata.get_announcements`, `fxmacrodata.get_latest_announcements`, `fxmacrodata.get_release_calendar`, `fxmacrodata.get_data_catalogue`, `fxmacrodata.get_forex`, `fxmacrodata.get_cot` |
 | GreyNoise | `greynoise` | no_auth | ready | `greynoise.lookup_ip` |
+| Hacker News | `hackernews` | no_auth | ready | `hackernews.get_ask_stories`, `hackernews.get_best_stories`, `hackernews.get_item`, `hackernews.get_item_with_id`, `hackernews.get_job_stories`, `hackernews.get_latest_posts`, `hackernews.get_max_item_id`, `hackernews.get_new_stories`, `hackernews.get_show_stories`, `hackernews.get_top_stories`, `hackernews.get_updates`, `hackernews.get_user`, `hackernews.get_user_by_username`, `hackernews.search_posts` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
 | OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
