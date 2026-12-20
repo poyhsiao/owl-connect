@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/pem"
 	"math/big"
 	"net"
@@ -107,7 +108,7 @@ func handleSMTPConnection(conn net.Conn, cert tls.Certificate, lines chan<- stri
 	if !readSMTPLine(reader, lines) {
 		return
 	}
-	_, _ = conn.Write([]byte("250-test.local\r\n250 STARTTLS\r\n"))
+	_, _ = conn.Write([]byte("250-test.local\r\n250-AUTH PLAIN\r\n250 STARTTLS\r\n"))
 	if !readSMTPLine(reader, lines) {
 		return
 	}
@@ -116,7 +117,13 @@ func handleSMTPConnection(conn net.Conn, cert tls.Certificate, lines chan<- stri
 	if err := secure.Handshake(); err != nil {
 		return
 	}
-	serveSMTP(textproto.NewConn(secure), lines)
+	serveSMTP(textproto.NewConn(secure), lines, mailAuthPayload())
+}
+
+// mailAuthPayload is the AUTH PLAIN payload for agent@example.com/secret,
+// the credential the feature test sends.
+func mailAuthPayload() string {
+	return base64.StdEncoding.EncodeToString([]byte("\x00agent@example.com\x00secret"))
 }
 
 func readSMTPLine(reader *bufio.Reader, lines chan<- string) bool {
@@ -129,7 +136,7 @@ func readSMTPLine(reader *bufio.Reader, lines chan<- string) bool {
 	return true
 }
 
-func serveSMTP(conn *textproto.Conn, lines chan<- string) {
+func serveSMTP(conn *textproto.Conn, lines chan<- string, authPayload string) {
 	for {
 		line, err := conn.ReadLine()
 		if err != nil {
@@ -138,7 +145,17 @@ func serveSMTP(conn *textproto.Conn, lines chan<- string) {
 		lines <- line
 		switch {
 		case strings.HasPrefix(line, "EHLO"):
-			_ = conn.PrintfLine("250 test.local")
+			if authPayload != "" {
+				_ = conn.PrintfLine("250-test.local\r\n250 AUTH PLAIN")
+			} else {
+				_ = conn.PrintfLine("250 test.local")
+			}
+		case strings.HasPrefix(line, "AUTH PLAIN"):
+			if strings.TrimSpace(strings.TrimPrefix(line, "AUTH PLAIN")) == authPayload {
+				_ = conn.PrintfLine("235 2.7.0 Authentication successful")
+			} else {
+				_ = conn.PrintfLine("535 5.7.8 Authentication credentials invalid")
+			}
 		case line == "QUIT":
 			_ = conn.PrintfLine("221 Bye")
 
@@ -198,6 +215,9 @@ func TestMailSendUpgradesPlaintextSMTPWithSTARTTLS(t *testing.T) {
 	joined := strings.Join(seen, "\n")
 	if !strings.Contains(joined, "STARTTLS") {
 		t.Fatalf("server saw no STARTTLS:\n%s", joined)
+	}
+	if !strings.Contains(joined, "AUTH PLAIN") {
+		t.Fatalf("server advertised AUTH but the client did not authenticate:\n%s", joined)
 	}
 	if strings.Contains(joined, "secret") || strings.Contains(resp.Body, "secret") {
 		t.Fatalf("credential leaked: response=%s\nserver saw:\n%s", resp.Body, joined)

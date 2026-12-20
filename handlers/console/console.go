@@ -388,7 +388,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		return nil, err
 	}
 	tokens, err := model.Query[models.RuntimeToken]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.TokenForWorkspace(workspaceID)).
 		OrderBy("id").
 		Get(r)
 	if err != nil {

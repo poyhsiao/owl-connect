@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"net"
 	"net/textproto"
 	"strings"
@@ -24,6 +25,9 @@ type smtpServerOptions struct {
 	implicitTLS       bool
 	advertiseSTARTTLS bool
 	rejectSTARTTLS    bool
+	// authPayload, when set, makes the server advertise AUTH PLAIN and
+	// accept only this exact base64 payload.
+	authPayload string
 }
 
 // startSMTPServer is a minimal SMTP server for the protocol tests.
@@ -51,7 +55,7 @@ func startSMTPServer(t *testing.T, cert tls.Certificate, opts smtpServerOptions)
 			lines <- "implicit TLS"
 			conn := textproto.NewConn(secure)
 			_ = conn.PrintfLine("220 test.local ESMTP")
-			serveSMTP(conn, lines)
+			serveSMTP(conn, lines, opts.authPayload)
 
 			return
 		}
@@ -63,7 +67,9 @@ func startSMTPServer(t *testing.T, cert tls.Certificate, opts smtpServerOptions)
 		}
 		lines <- strings.TrimSpace(line)
 		if opts.advertiseSTARTTLS {
-			_, _ = conn.Write([]byte("250-test.local\r\n250 STARTTLS\r\n"))
+			_, _ = conn.Write([]byte("250-test.local\r\n250-AUTH PLAIN\r\n250 STARTTLS\r\n"))
+		} else if opts.authPayload != "" {
+			_, _ = conn.Write([]byte("250-test.local\r\n250 AUTH PLAIN\r\n"))
 		} else {
 			_, _ = conn.Write([]byte("250 test.local\r\n"))
 		}
@@ -82,14 +88,14 @@ func startSMTPServer(t *testing.T, cert tls.Certificate, opts smtpServerOptions)
 		if err := secure.Handshake(); err != nil {
 			return
 		}
-		serveSMTP(textproto.NewConn(secure), lines)
+		serveSMTP(textproto.NewConn(secure), lines, opts.authPayload)
 	}()
 	addr := listener.Addr().(*net.TCPAddr)
 
 	return addr.IP.String(), addr.Port, lines
 }
 
-func serveSMTP(conn *textproto.Conn, received chan<- string) {
+func serveSMTP(conn *textproto.Conn, received chan<- string, authPayload string) {
 	for {
 		line, err := conn.ReadLine()
 		if err != nil {
@@ -98,7 +104,17 @@ func serveSMTP(conn *textproto.Conn, received chan<- string) {
 		received <- line
 		switch {
 		case strings.HasPrefix(line, "EHLO"):
-			_ = conn.PrintfLine("250 test.local")
+			if authPayload != "" {
+				_ = conn.PrintfLine("250-test.local\r\n250 AUTH PLAIN")
+			} else {
+				_ = conn.PrintfLine("250 test.local")
+			}
+		case strings.HasPrefix(line, "AUTH PLAIN"):
+			if strings.TrimSpace(strings.TrimPrefix(line, "AUTH PLAIN")) == authPayload {
+				_ = conn.PrintfLine("235 2.7.0 Authentication successful")
+			} else {
+				_ = conn.PrintfLine("535 5.7.8 Authentication credentials invalid")
+			}
 		case line == "QUIT":
 			_ = conn.PrintfLine("221 Bye")
 
@@ -155,8 +171,15 @@ func TestSMTPImplicitTLSDecision(t *testing.T) {
 	}
 }
 
+func smtpAuthPayload(email, code string) string {
+	return base64.StdEncoding.EncodeToString([]byte("\x00" + email + "\x00" + code))
+}
+
 func TestSMTPSendMailUsesImplicitTLS(t *testing.T) {
-	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{implicitTLS: true})
+	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
+		implicitTLS: true,
+		authPayload: smtpAuthPayload("sender@example.com", "secret-app-password"),
+	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
 	secure := true
 	result, err := protocol.SendMail(context.Background(), MailCredential{
@@ -175,10 +198,16 @@ func TestSMTPSendMailUsesImplicitTLS(t *testing.T) {
 	if strings.Count(joined, "EHLO") != 1 {
 		t.Fatalf("expected a single EHLO on implicit TLS:\n%s", joined)
 	}
+	if !strings.Contains(joined, "AUTH PLAIN") {
+		t.Fatalf("server advertised AUTH but the client did not authenticate:\n%s", joined)
+	}
 }
 
 func TestSMTPSendMailUpgradesWithStartTLS(t *testing.T) {
-	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{advertiseSTARTTLS: true})
+	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
+		advertiseSTARTTLS: true,
+		authPayload:       smtpAuthPayload("sender@example.com", "secret-app-password"),
+	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
 	result, err := protocol.SendMail(context.Background(), MailCredential{
 		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port,
@@ -195,6 +224,33 @@ func TestSMTPSendMailUpgradesWithStartTLS(t *testing.T) {
 	}
 	if strings.Count(joined, "EHLO") != 2 {
 		t.Fatalf("expected EHLO before and after STARTTLS:\n%s", joined)
+	}
+	if !strings.Contains(joined, "AUTH PLAIN") {
+		t.Fatalf("server advertised AUTH but the client did not authenticate:\n%s", joined)
+	}
+}
+
+func TestSMTPSendMailFailsOnBadCredential(t *testing.T) {
+	host, port, received := startSMTPServer(t, testCertificate(t), smtpServerOptions{
+		implicitTLS: true,
+		authPayload: smtpAuthPayload("sender@example.com", "secret-app-password"),
+	})
+	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
+	secure := true
+	_, err := protocol.SendMail(context.Background(), MailCredential{
+		Email: "sender@example.com", AuthorizationCode: "wrong-password", SMTPHost: host, SMTPPort: port, SMTPSecure: &secure,
+	}, MailSendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
+	if err == nil {
+		t.Fatal("expected an authentication error")
+	}
+	if !strings.Contains(err.Error(), "authentication failed") {
+		t.Fatalf("err = %v, want an authentication failure", err)
+	}
+	if strings.Contains(err.Error(), "wrong-password") {
+		t.Fatalf("error leaked the credential: %v", err)
+	}
+	if joined := strings.Join(drain(received), "\n"); !strings.Contains(joined, "AUTH PLAIN") {
+		t.Fatalf("client never attempted AUTH:\n%s", joined)
 	}
 }
 

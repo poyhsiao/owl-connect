@@ -16,6 +16,17 @@ Feature: 憑證與金鑰安全
     Then 資料庫該 Connection 的憑證欄位為密文
     And 資料庫中不出現明文 secret 值
 
+  Scenario: Connection Request 憑證以密文落庫
+    When 甲 Owner 發起一筆帶憑證的 local Connection Request
+    Then 資料庫該 Request 的 value 欄位為密文
+    And 資料庫中不出現明文憑證值
+    And 讀回 Request 可還原原始憑證值
+
+  Scenario: Marketplace API key 以密文落庫
+    When 管理員設定 Marketplace API key
+    Then 資料庫該 API key 欄位為密文
+    And 資料庫中不出現明文 API key
+
   Scenario: OAuth secret 以密文落庫
     When 甲 Owner 在本 Workspace 設定 OAuth App（secret 值）
     Then 資料庫該 OAuth App 的 secret 欄位為密文

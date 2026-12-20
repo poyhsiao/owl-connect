@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"fmt"
 	"mime"
 	"mime/multipart"
@@ -13,6 +14,7 @@ import (
 	"net/textproto"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -178,11 +180,15 @@ func parseIMAPListLine(line string) (MailFolder, bool) {
 		return MailFolder{}, false
 	}
 	rest := strings.TrimPrefix(line, "* LIST ")
-	open := strings.LastIndex(rest, "(")
+	open := strings.Index(rest, "(")
 	if open < 0 {
 		return MailFolder{}, false
 	}
-	flags := strings.Fields(rest[open+1 : strings.Index(rest[open:], ")")+open])
+	close := strings.Index(rest[open+1:], ")")
+	if close < 0 {
+		return MailFolder{}, false
+	}
+	flags := strings.Fields(rest[open+1 : open+1+close])
 	quoted := imapQuotedValues(rest)
 	if len(quoted) < 2 {
 		return MailFolder{}, false
@@ -268,8 +274,9 @@ func mailRecipients(addresses []string) []string {
 }
 
 // mailMessage renders a minimal RFC 5322 message, multipart when both text
-// and HTML bodies are supplied.
-func mailMessage(from string, in MailSendInput) ([]byte, error) {
+// and HTML bodies are supplied. messageID is written verbatim so the caller
+// reports exactly the header it sent.
+func mailMessage(from string, in MailSendInput, messageID string) ([]byte, error) {
 	var body bytes.Buffer
 	header := func(key, value string) {
 		body.WriteString(key + ": " + value + "\r\n")
@@ -279,8 +286,12 @@ func mailMessage(from string, in MailSendInput) ([]byte, error) {
 	if len(in.Cc) > 0 {
 		header("Cc", strings.Join(in.Cc, ", "))
 	}
+	if len(in.ReplyTo) > 0 {
+		header("Reply-To", strings.Join(in.ReplyTo, ", "))
+	}
 	header("Subject", mime.QEncoding.Encode("utf-8", in.Subject))
 	header("Date", time.Now().Format(time.RFC1123Z))
+	header("Message-ID", messageID)
 	header("MIME-Version", "1.0")
 	if in.Html != "" && in.Text != "" {
 		var writer *multipart.Writer
@@ -327,14 +338,17 @@ func mailMessage(from string, in MailSendInput) ([]byte, error) {
 	return body.Bytes(), nil
 }
 
-func messageID(message []byte) string {
-	return fmt.Sprintf("<%d.%d@mail.local>", time.Now().UnixNano(), len(message))
+var messageIDSeq atomic.Uint64
+
+func messageID() string {
+	return fmt.Sprintf("<%d.%d@mail.local>", time.Now().UnixNano(), messageIDSeq.Add(1))
 }
 
 type smtpClient struct {
 	conn net.Conn
 	text *textproto.Conn
 	host string
+	auth bool
 }
 
 // smtpUsesImplicitTLS reports whether SMTP starts with TLS established: port
@@ -361,6 +375,10 @@ func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredenti
 			_ = conn.Close()
 			return nil, err
 		}
+		if err := client.authenticate(credential.Email, credential.AuthorizationCode); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
 
 		return client, nil
 	}
@@ -374,6 +392,10 @@ func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredenti
 		_ = conn.Close()
 		return nil, err
 	}
+	if err := client.authenticate(credential.Email, credential.AuthorizationCode); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
 
 	return client, nil
 }
@@ -382,11 +404,38 @@ func (c *smtpClient) hello() error {
 	if _, _, err := c.text.ReadResponse(220); err != nil {
 		return err
 	}
+
+	return c.ehlo()
+}
+
+// ehlo greets the server and remembers whether it advertises AUTH.
+func (c *smtpClient) ehlo() error {
 	if err := c.text.PrintfLine("EHLO %s", c.host); err != nil {
 		return err
 	}
-	if _, _, err := c.text.ReadResponse(250); err != nil {
+	_, message, err := c.text.ReadResponse(250)
+	if err != nil {
 		return err
+	}
+	c.auth = false
+	for _, line := range strings.Split(message, "\n") {
+		if fields := strings.Fields(strings.ToUpper(line)); len(fields) > 0 && fields[0] == "AUTH" {
+			c.auth = true
+		}
+	}
+
+	return nil
+}
+
+// authenticate sends AUTH PLAIN when the server advertised it. The credential
+// is the mailbox authorization code, never logged.
+func (c *smtpClient) authenticate(email, code string) error {
+	if !c.auth {
+		return nil
+	}
+	payload := base64.StdEncoding.EncodeToString([]byte("\x00" + email + "\x00" + code))
+	if err := c.command(235, "AUTH PLAIN %s", payload); err != nil {
+		return fmt.Errorf("smtp authentication failed: %w", err)
 	}
 
 	return nil
@@ -409,12 +458,8 @@ func (c *smtpClient) startTLS(ctx context.Context) error {
 	}
 	c.conn = secure
 	c.text = textproto.NewConn(secure)
-	if err := c.text.PrintfLine("EHLO %s", c.host); err != nil {
-		return err
-	}
-	_, _, err := c.text.ReadResponse(250)
 
-	return err
+	return c.ehlo()
 }
 
 func (c *smtpClient) Close() error {
@@ -440,7 +485,8 @@ func (p *imapSMTPProtocol) SendMail(ctx context.Context, credential MailCredenti
 			return MailSendResult{}, err
 		}
 	}
-	message, err := mailMessage(credential.Email, in)
+	id := messageID()
+	message, err := mailMessage(credential.Email, in, id)
 	if err != nil {
 		return MailSendResult{}, err
 	}
@@ -448,5 +494,5 @@ func (p *imapSMTPProtocol) SendMail(ctx context.Context, credential MailCredenti
 		return MailSendResult{}, err
 	}
 
-	return MailSendResult{Accepted: to, MessageID: messageID(message)}, nil
+	return MailSendResult{Accepted: to, MessageID: id}, nil
 }

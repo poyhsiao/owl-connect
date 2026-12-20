@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,7 +27,11 @@ func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laravel
 	services.From(client.Context()).Files = services.NewFileService(store)
 
 	provider := services.ExampleProvider()
-	provider.Proxy = &services.HTTPProxyExecutor{MaxResponseBytes: maxBytes}
+	provider.Proxy = &services.HTTPProxyExecutor{
+		MaxResponseBytes: maxBytes,
+		// The fake client never resolves provider.test; treat it as public.
+		Resolve: func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil },
+	}
 	catalog := services.NewCatalog(provider)
 	services.From(client.Context()).Catalog = catalog
 	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
@@ -105,6 +110,30 @@ func TestProxyUsesConnectionCredentialAndCreatesRun(t *testing.T) {
 			t.Fatalf("run summary leaked the connection credential: %+v", runs[0])
 		}
 	}
+}
+
+func TestProxyRejectsPrivateTarget(t *testing.T) {
+	client, fake := proxyTestClient(t, newMemoryStore(), 1024)
+	ws := client.Create(factories.Workspace)
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"baseUrl":"http://169.254.169.254","apiKey":"sekret-value"}`)
+	})
+	token := proxyToken(t, client, ws.ID, "example")
+
+	resp := client.WithToken(token).PostJSON("/v1/proxy/example", map[string]any{
+		"endpoint": "/latest/meta-data",
+		"method":   "GET",
+	})
+	resp.AssertStatus(403)
+	if !strings.Contains(resp.Body, "proxy_target_blocked") {
+		t.Fatalf("body = %s, want proxy_target_blocked", resp.Body)
+	}
+	fake.AssertNothingSent()
 }
 
 func TestProxyPolicyDenied(t *testing.T) {

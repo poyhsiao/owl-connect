@@ -145,12 +145,18 @@ func TestRunAuditIsNotReadableAcrossWorkspaces(t *testing.T) {
 		t.Fatalf("provision: %v", err)
 	}
 	other := client.Create(factories.Workspace)
-	runAuditRecord(t, client, other.ID, time.Now())
+	now := time.Now()
+	ownRun := &models.Run{WorkspaceID: ws.ID, Provider: "own-provider", Service: "own-provider", Action: "own.action", Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess, CreatedAt: now, UpdatedAt: now}
+	foreignRun := &models.Run{WorkspaceID: other.ID, Provider: "foreign-provider", Service: "foreign-provider", Action: "foreign.action", Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess, CreatedAt: now, UpdatedAt: now}
+	for _, run := range []*models.Run{ownRun, foreignRun} {
+		if err := model.Create(client.Context(), run); err != nil {
+			t.Fatalf("run: %v", err)
+		}
+	}
 
 	page := client.ActingAs(&member).Get("/console/runs").AssertOK().AssertInertia("console/Console")
-	page.AssertPropMissing("data.runs.0")
-	if strings.Contains(page.Body, "other-provider") {
+	page.AssertProp("data.runs.0.provider", "own-provider")
+	if strings.Contains(page.Body, "foreign-provider") {
 		t.Fatal("console leaked a run from another workspace")
 	}
-	_ = ws
 }

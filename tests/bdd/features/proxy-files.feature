@@ -38,3 +38,10 @@ Feature: Provider Proxy 執行與暫存檔案
     Given 一筆暫存檔案超過保留期限
     When 清理工作執行
     Then 該暫存檔案被刪除
+
+  Scenario: Proxy 拒絕私有位址
+    Given Connection 的 baseUrl 指向 loopback、私有或 link-local 位址
+    When Agent 呼叫 proxy 端點
+    Then 系統在送出請求前拒絕
+    And 回傳 proxy_target_blocked
+    And 重新導向的目標位址也會重新檢查

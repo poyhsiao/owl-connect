@@ -64,10 +64,12 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 		Kind:             in.Kind,
 		State:            uuid.NewString(),
 		Status:           models.ConnectionRequestInitiated,
-		Value:            in.Value,
 		ManagedProjectID: in.ManagedProjectID,
 		ProviderConfigID: in.ProviderConfigID,
 		ExpiresAt:        time.Now().Add(in.TTL),
+	}
+	if in.Value != nil {
+		request.SetValue(*in.Value)
 	}
 	if err := model.Create(ctx, request); err != nil {
 		return nil, err
@@ -121,9 +123,10 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 
 		return nil, request, ErrConnectionRequestExpired
 	}
-	if request.Kind != models.ConnectionRequestLocal {
+	if request.Kind != models.ConnectionRequestLocal || request.Value == nil {
 		return nil, request, ErrConnectionRequestSettled
 	}
+	credential := request.Value.Value
 
 	var connection *models.Connection
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -141,7 +144,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 			rows, err := model.Query[models.Connection]().
 				WhereEq("id", existing.ID).
 				WhereEq("revision", existing.Revision).
-				Update(ctx, db.Values{"revision": revision, "credentials": *request.Value})
+				Update(ctx, db.Values{"revision": revision, "credentials": credential})
 			if err != nil {
 				return err
 			}
@@ -159,7 +162,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				Status:      models.ConnectionActive,
 				Revision:    1,
 			}
-			created.SetCredentials(*request.Value)
+			created.SetCredentials(credential)
 			if err := model.Create(ctx, created); err != nil {
 				return err
 			}
@@ -195,6 +198,20 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 	}
 
 	return connection, request, nil
+}
+
+// ExpireRequests marks pending requests past their expiry as expired and
+// clears their credential, so an abandoned request cannot keep it forever.
+func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
+	return model.Query[models.ConnectionRequest]().
+		WhereEq("status", models.ConnectionRequestInitiated).
+		Where("expires_at", "<=", now).
+		Update(ctx, db.Values{
+			"status":        models.ConnectionRequestExpired,
+			"value":         nil,
+			"error_code":    "connection_request_expired",
+			"error_message": "the connection request expired before it was completed",
+		})
 }
 
 // UpdateConnection replaces a Connection credential and bumps the revision.

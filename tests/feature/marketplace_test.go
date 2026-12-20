@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/database/factories"
@@ -35,6 +36,35 @@ func TestMarketplaceProvidersFollowPlatformConfig(t *testing.T) {
 	}
 	page = client.ActingAs(&user).Get("/console/providers").AssertOK().AssertInertia("console/Console")
 	page.AssertPropMissing("data.providers.0")
+}
+
+func TestMarketplaceAPIKeyIsCiphertextAtRest(t *testing.T) {
+	client := tests.New(t)
+	secret := "marketplace-api-key-value"
+	settings := &models.MarketplaceSetting{}
+	settings.SetAPIKey(secret)
+	if err := model.Create(client.Context(), settings); err != nil {
+		t.Fatalf("marketplace settings: %v", err)
+	}
+
+	raw, err := db.From(client.Context()).SelectOne[string](client.Context(), "SELECT api_key FROM marketplace_config WHERE id = ?", settings.ID)
+	if err != nil {
+		t.Fatalf("raw select: %v", err)
+	}
+	if raw == "" {
+		t.Fatal("marketplace_config.api_key is empty")
+	}
+	if strings.Contains(raw, secret) {
+		t.Fatal("plaintext API key found in marketplace_config.api_key")
+	}
+
+	reloaded, err := model.Find[models.MarketplaceSetting](client.Context(), settings.ID)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if reloaded.APIKeyValue() != secret {
+		t.Fatal("marketplace API key does not round-trip")
+	}
 }
 
 func TestWorkspaceProviderPreferenceIsIsolated(t *testing.T) {

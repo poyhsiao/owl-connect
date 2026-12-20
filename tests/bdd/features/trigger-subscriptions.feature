@@ -32,6 +32,12 @@ Feature: Trigger 訂閱與 Trigger Policy
     Then 只有甲的訂閱收到事件
     And 乙的訂閱不受影響
 
+  Scenario: Trigger Run 的輸入與錯誤去識別化
+    Given Trigger 執行收到含憑證形狀的輸入或 Provider 錯誤
+    When Trigger 執行並記錄 Run
+    Then Run 的 Service 為該 Provider
+    And Run 的摘要與錯誤訊息不含明文憑證
+
   Scenario: Trigger checkpoint 持久化且隔離
     Given Trigger 為 poll 類型
     When 排程 job 輪詢並推進 checkpoint
