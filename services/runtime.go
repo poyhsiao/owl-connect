@@ -115,7 +115,13 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 		status = 200
 	}
 
-	_ = recordRun(ctx, wsID, token, in, result, runErr, dur)
+	if result.Action == "" {
+		result.Action = in.ActionID
+	}
+	if result.Kind == "" {
+		result.Kind = models.RunKindAction
+	}
+	_ = recordRun(ctx, wsID, token, in.Caller, result, runErr, dur)
 
 	body, err := json.Marshal(result.Output)
 	if err != nil {
@@ -168,28 +174,33 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return actionOutcome{Provider: provider.Service, Action: def.ID, Connection: conn}, err
 	}
 
-	return actionOutcome{Provider: provider.Service, Action: def.ID, Connection: conn, Output: out, Status: 200}, nil
+	return actionOutcome{Provider: provider.Service, Kind: models.RunKindAction, Action: def.ID, Connection: conn, Input: in.Input, Output: out, Status: 200}, nil
 }
 
 type actionOutcome struct {
 	Provider   string
+	Kind       models.RunKind
 	Action     string
 	Connection *models.Connection
+	Input      any
 	Output     any
 	Status     int
 }
 
-func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in ExecuteActionInput, out actionOutcome, runErr error, dur int) error {
-	caller := in.Caller
+func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, caller models.RunCaller, out actionOutcome, runErr error, dur int) error {
 	if caller == "" {
 		caller = models.CallerHTTP
+	}
+	kind := out.Kind
+	if kind == "" {
+		kind = models.RunKindAction
 	}
 	run := models.Run{
 		WorkspaceID: wsID,
 		Provider:    out.Provider,
 		Service:     out.Provider,
-		Action:      in.ActionID,
-		Kind:        models.RunKindAction,
+		Action:      out.Action,
+		Kind:        kind,
 		Caller:      caller,
 		DurationMs:  &dur,
 	}
@@ -208,7 +219,7 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, in E
 		run.ErrorMessage = &msg
 	} else {
 		run.Status = models.RunSuccess
-		if s := summarizeForRunLog(in.Input); s != "" {
+		if s := summarizeForRunLog(out.Input); s != "" {
 			run.InputSummary = &s
 		}
 		if s := summarizeForRunLog(out.Output); s != "" {

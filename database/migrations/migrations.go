@@ -28,4 +28,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000022_create_connection_retirements_table", Run: createConnectionRetirementsTable},
 	{Name: "0001_01_01_000023_create_run_connection_references_table", Run: createRunConnectionReferencesTable},
 	{Name: "2026_12_18_085006_add_run_audit_columns_to_runs", Run: addRunAuditColumnsToRuns},
+	{Name: "2026_12_20_000000_add_transit_expiry_to_files", Run: addTransitExpiryToFiles},
 }

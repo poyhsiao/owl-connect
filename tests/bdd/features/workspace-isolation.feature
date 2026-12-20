@@ -29,6 +29,7 @@ Feature: Workspace 資料隔離
       | Connection-Request       |
       | Connection-Retirement    |
       | Run-Connection-Reference |
+      | Transit-File             |
 
   Scenario: SuperAdmin 也看不到 Workspace 資料
     Given Platform SuperAdmin 已登入但不是甲的 Member

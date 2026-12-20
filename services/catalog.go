@@ -77,6 +77,14 @@ type ProxyExecutor interface {
 	Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error)
 }
 
+// ProxyFile is a transit file handed to a proxy executor as execution input.
+type ProxyFile struct {
+	ID       int64
+	Name     string
+	MimeType string
+	Body     []byte
+}
+
 // ProxyRequest describes one proxied call.
 type ProxyRequest struct {
 	Service     string
@@ -87,6 +95,7 @@ type ProxyRequest struct {
 	Body        []byte
 	ContentType string
 	Credentials string
+	File        *ProxyFile
 }
 
 // ProxyResponse is the upstream reply, returned verbatim to the caller.

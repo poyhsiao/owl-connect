@@ -31,6 +31,7 @@ func ExampleProvider() *Provider {
 		}},
 		Executor:        exampleExecutor{},
 		TriggerExecutor: exampleTriggerExecutor{},
+		Proxy:           NewHTTPProxyExecutor(),
 	}
 }
 

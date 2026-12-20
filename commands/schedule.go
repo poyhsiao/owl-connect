@@ -12,4 +12,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command("inspire").Hourly()
 	s.Job(jobs.PollTriggers{}).WithoutOverlapping().EveryMinute()
 	s.Job(jobs.PruneRuns{}).WithoutOverlapping().Hourly()
+	s.Job(jobs.PruneTransitFiles{}).WithoutOverlapping().Hourly()
 }
