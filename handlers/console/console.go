@@ -181,7 +181,7 @@ func Show(r *web.Request, section, permission string) *web.Response {
 		return inertia.Render("console/Console", base)
 	}
 
-	access, ok, err := services.LoadAccess(r, user, workspaceID)
+	access, ok, err := services.AccessFor(r, user, workspaceID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -624,7 +624,7 @@ func requireAccess(r *web.Request, permission string) (*services.WorkspaceAccess
 	if err != nil {
 		return nil, web.Fail(err)
 	}
-	access, ok, err := services.LoadAccess(r, models.CurrentUser(r.Context()), workspaceID)
+	access, ok, err := services.AccessFor(r, models.CurrentUser(r.Context()), workspaceID)
 	if err != nil {
 		return nil, web.Fail(err)
 	}

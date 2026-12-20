@@ -33,7 +33,7 @@ func Show(r *web.Request) *web.Response {
 	var current *models.Workspace
 	var permissions []string
 	if workspaceID != 0 {
-		access, ok, err := services.LoadAccess(r, user, workspaceID)
+		access, ok, err := services.AccessFor(r, user, workspaceID)
 		if err != nil {
 			return web.Fail(err)
 		}
