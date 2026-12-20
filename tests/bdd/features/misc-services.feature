@@ -96,7 +96,9 @@ Feature: Mail（IMAP/SMTP）整合
     Given mail Connection 可連線 IMAP
     When 成員或 Agent 把指定 UID 移到目標資料夾
     Then 系統以 UID MOVE 移動訊息
-    And 伺服器不支援 MOVE 時改用 COPY、刪除與 EXPUNGE
+    And 伺服器不支援 MOVE 時改用 COPY、標記刪除與 EXPUNGE
+    And 伺服器支援 UID EXPUNGE 時只清除該訊息
+    And 伺服器不支援 UID EXPUNGE 時，EXPUNGE 會一併清除其他已刪除訊息
     And 回傳來源、目標與 moved 狀態
 
   Scenario: 移動信件受 Runtime Policy 限制

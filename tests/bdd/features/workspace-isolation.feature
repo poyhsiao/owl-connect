@@ -31,6 +31,12 @@ Feature: Workspace 資料隔離
       | Run-Connection-Reference |
       | Transit-File             |
 
+  Scenario: 郵件附件的 transit file 不跨 Workspace
+    Given 甲與乙都有可連線 IMAP 的 mail Connection 與 Runtime Token
+    When 甲的 Runtime Token 下載附件並取得 transit file
+    Then 該檔案的儲存路徑以甲的 Workspace 為前綴
+    And 乙的 Runtime Token 取得該檔案時回傳 404
+
   Scenario: SuperAdmin 也看不到 Workspace 資料
     Given Platform SuperAdmin 已登入但不是甲的 Member
     When SuperAdmin 請求甲的 Connection 清單

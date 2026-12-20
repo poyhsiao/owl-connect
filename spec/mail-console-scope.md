@@ -21,7 +21,7 @@
 
 連線設定不是郵件專屬表單，而是 Providers 頁依 provider definition 的 auth 欄位通用渲染（`_reference/web/src/providers-page.tsx:1744-1745` 取得 `credentialFieldsFor(auth)`，`:1820-1824` 以 `custom_credential` 送出）。也就是說，上游的「郵件連線設定」等同「在 Providers 頁對 `generic_imap`、`gmail` 等 provider 建立 Connection」，沒有另一個頁面。
 
-寄信與資料夾瀏覽在上游 web 同樣沒有介面；它們是 provider Actions，只能經 Runtime API／MCP 呼叫，並在 Runs 留下稽核紀錄。Actions 頁只呈現 catalog，不提供執行表單。
+寄信與資料夾瀏覽在上游 web 沒有郵件專屬介面；它們是 provider Actions，由 Actions 頁的通用 Run Action 對話框（`_reference/web/src/actions-page.tsx` 的 `RunActionModal`，POST `/v1/actions/${action.id}`，含 JSON 輸入編輯器與 Connection 選擇器）、Runtime API 或 MCP 呼叫，並在 Runs 留下稽核紀錄。本專案的 Console 依 ADR-0010 沒有這個通用 runner，因此在本專案只能經 Runtime API／MCP 執行。
 
 ### 上游 Server（`_reference/src/server` 與郵件核心）
 
@@ -34,7 +34,7 @@
 ### 本專案現況
 
 - 連線設定：`/console/connections`（`routes/web.go:78-82`）已提供建立 Connection Request 與更新 credential；`/console/providers` 讀取 catalog。
-- 執行：Runtime API `/v1/actions/mail.send_email`、`/v1/actions/mail.list_folders`（`services/mail.go` 定義 `MailService` 與兩個 action id）；MCP 走同一套 action 名稱。
+- 執行：Runtime API `/v1/actions/mail.<action>`（`services/mail.go` 定義 `MailService` 與 12 個 action id：寄信、資料夾與訊息讀取、附件下載、標記已讀／未讀、移動、刪除、資料夾狀態、回覆與轉寄）；MCP 走同一套 action 名稱。
 - 稽核：`/console/runs` 顯示 Run 紀錄。
 - 權限：`models/permission.go` 沒有郵件專屬 permission；目前以 `connections.read/write`、`runs.read` 與 Runtime Policy 覆蓋。
 - BDD：`misc-services.feature` 的郵件場景全部是 runtime 行為（IMAP 憑證、policy 封鎖寄信、Workspace 隔離、STARTTLS、驗證失敗、cc/bcc/replyTo、465 隱式 TLS），沒有任何 Console UI 場景。

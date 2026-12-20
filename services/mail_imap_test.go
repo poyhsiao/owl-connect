@@ -2,8 +2,10 @@ package services
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
@@ -27,9 +29,11 @@ type fakeIMAPMessage struct {
 // understands the commands the mail provider issues and keeps mailbox state
 // so STORE and MOVE can be asserted.
 type fakeIMAPServer struct {
-	mu       sync.Mutex
-	messages []*fakeIMAPMessage
-	commands []string
+	mu               sync.Mutex
+	messages         []*fakeIMAPMessage
+	commands         []string
+	rejectMove       bool
+	rejectUIDExpunge bool
 }
 
 func startFakeIMAPServer(t *testing.T, messages []*fakeIMAPMessage) (*fakeIMAPServer, string, int) {
@@ -94,9 +98,22 @@ func (s *fakeIMAPServer) handle(w *bufio.Writer, tag, command string) {
 		s.handleFetch(w, tag, command)
 	case strings.HasPrefix(command, "UID STORE"):
 		s.handleStore(w, tag, command)
-	case strings.HasPrefix(command, "UID MOVE"), strings.HasPrefix(command, "UID COPY"),
-		strings.HasPrefix(command, "UID EXPUNGE"), strings.HasPrefix(command, "EXPUNGE"):
+	case strings.HasPrefix(command, "UID MOVE"):
+		if s.rejectMove {
+			fmt.Fprintf(w, "%s BAD Unknown command\r\n", tag)
+			return
+		}
 		fmt.Fprintf(w, "%s OK completed\r\n", tag)
+	case strings.HasPrefix(command, "UID COPY"):
+		fmt.Fprintf(w, "%s OK completed\r\n", tag)
+	case strings.HasPrefix(command, "UID EXPUNGE"):
+		if s.rejectUIDExpunge {
+			fmt.Fprintf(w, "%s BAD Unknown command\r\n", tag)
+			return
+		}
+		s.expunge(tag, strings.TrimSpace(strings.TrimPrefix(command, "UID EXPUNGE")), w)
+	case strings.HasPrefix(command, "EXPUNGE"):
+		s.expunge(tag, "", w)
 	case strings.HasPrefix(command, "STATUS"):
 		s.handleStatus(w, tag)
 	case strings.HasPrefix(command, "LOGOUT"):
@@ -151,17 +168,30 @@ func (s *fakeIMAPServer) handleFetch(w *bufio.Writer, tag, command string) {
 		if strings.Contains(items, "BODYSTRUCTURE") {
 			b.WriteString(" BODYSTRUCTURE " + message.structure)
 		}
-		if strings.Contains(items, "BODY.PEEK[]") {
-			fmt.Fprintf(&b, " BODY[] {%d}\r\n%s", len(message.raw), message.raw)
-		} else if index := strings.Index(items, "BODY.PEEK["); index >= 0 {
-			section := items[index+len("BODY.PEEK["):]
-			if end := strings.Index(section, "]"); end >= 0 {
-				section = section[:end]
+		for remaining := items; ; {
+			index := strings.Index(remaining, "BODY.PEEK[")
+			if index < 0 {
+				break
 			}
-			if id := strings.TrimSuffix(section, ".MIME"); id != section {
-				part := message.parts[id]
-				fmt.Fprintf(&b, " BODY[%s.MIME] {%d}\r\n%s", id, len(part), part)
+			rest := remaining[index+len("BODY.PEEK["):]
+			end := strings.Index(rest, "]")
+			if end < 0 {
+				break
 			}
+			section := rest[:end]
+			remaining = rest[end+1:]
+			if section == "" {
+				fmt.Fprintf(&b, " BODY[] {%d}\r\n%s", len(message.raw), message.raw)
+				continue
+			}
+			id := strings.TrimSuffix(section, ".MIME")
+			header, body := splitIMAPPart(message.parts[id])
+			if id != section {
+				// RFC 3501: BODY[<part>.MIME] is the part header only.
+				fmt.Fprintf(&b, " BODY[%s.MIME] {%d}\r\n%s", id, len(header), header)
+				continue
+			}
+			fmt.Fprintf(&b, " BODY[%s] {%d}\r\n%s", section, len(body), body)
 		}
 		b.WriteString(")\r\n")
 		_, _ = w.WriteString(b.String())
@@ -222,6 +252,32 @@ func (s *fakeIMAPServer) handleStatus(w *bufio.Writer, tag string) {
 	fmt.Fprintf(w, "* STATUS \"INBOX\" (MESSAGES %d RECENT 0 UNSEEN %d UIDNEXT %d UIDVALIDITY 7)\r\n%s OK completed\r\n", len(s.messages), unseen, next, tag)
 }
 
+// splitIMAPPart separates a stored part into its MIME header (including the
+// terminating blank line) and body.
+func splitIMAPPart(part string) (header, body string) {
+	if index := strings.Index(part, "\r\n\r\n"); index >= 0 {
+		return part[:index+4], part[index+4:]
+	}
+
+	return part, ""
+}
+
+// expunge removes \Deleted messages, all of them when uid is empty.
+func (s *fakeIMAPServer) expunge(tag, uid string, w *bufio.Writer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	wanted, _ := strconv.Atoi(uid)
+	kept := s.messages[:0]
+	for _, message := range s.messages {
+		if (wanted == 0 || message.uid == wanted) && mailHasFlag(message.flags, `\Deleted`) {
+			continue
+		}
+		kept = append(kept, message)
+	}
+	s.messages = kept
+	fmt.Fprintf(w, "%s OK completed\r\n", tag)
+}
+
 func (s *fakeIMAPServer) message(uid int) *fakeIMAPMessage {
 	for _, message := range s.messages {
 		if message.uid == uid {
@@ -237,6 +293,14 @@ func (s *fakeIMAPServer) seenCommands() []string {
 	defer s.mu.Unlock()
 
 	return append([]string{}, s.commands...)
+}
+
+// messageExists reports whether uid is still in the mailbox.
+func (s *fakeIMAPServer) messageExists(uid int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.message(uid) != nil
 }
 
 func (s *fakeIMAPServer) messageFlags(uid int) []string {
@@ -457,5 +521,155 @@ func TestIMAPListFolders(t *testing.T) {
 	}
 	if len(folders) != 0 {
 		t.Fatalf("folders = %+v", folders)
+	}
+}
+
+// get_email returns attachment metadata without decoding part bodies: a
+// corrupt base64 attachment body would fail the parse if it were read.
+func TestIMAPFetchMessageDoesNotDecodeAttachmentBodies(t *testing.T) {
+	raw := "From: Alice <alice@example.com>\r\nSubject: Broken attachment\r\n" +
+		"Content-Type: multipart/mixed; boundary=\"mix\"\r\n\r\n" +
+		"--mix\r\nContent-Type: text/plain\r\n\r\nHello\r\n" +
+		"--mix\r\nContent-Type: application/pdf; name=\"broken.pdf\"\r\n" +
+		"Content-Disposition: attachment; filename=\"broken.pdf\"\r\n" +
+		"Content-Transfer-Encoding: base64\r\n\r\n!!!not-base64!!!\r\n" +
+		"--mix--\r\n"
+	message, err := parseMailMessage([]byte(raw), MailMessageFetchByteLimit)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(message.Attachments) != 1 || message.Attachments[0].AttachmentID != "2" || message.Attachments[0].Size != nil {
+		t.Fatalf("attachments = %+v, want metadata without a size", message.Attachments)
+	}
+	if message.Truncated || !strings.Contains(message.Text, "Hello") {
+		t.Fatalf("truncated = %v text = %q", message.Truncated, message.Text)
+	}
+}
+
+// The attachment ceiling matches what the transit file store accepts, and one
+// byte over is rejected before storage.
+func TestMailAttachmentLimitMatchesTransitStorage(t *testing.T) {
+	if MailAttachmentDownloadByteLimit != MaxFileBytes {
+		t.Fatalf("attachment limit = %d, want the transit file limit %d", MailAttachmentDownloadByteLimit, MaxFileBytes)
+	}
+	header := []byte("Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n\r\n")
+	body := bytes.Repeat([]byte("a"), MaxFileBytes)
+	content, err := parseMailAttachmentParts("1", header, body)
+	if err != nil || len(content.Body) != MaxFileBytes {
+		t.Fatalf("content = %d bytes, err = %v, want exactly the limit accepted", len(content.Body), err)
+	}
+	_, err = parseMailAttachmentParts("1", header, append(body, 'a'))
+	var re *RuntimeError
+	if !errors.As(err, &re) || re.Code != ErrFileTooLarge.Code {
+		t.Fatalf("err = %v, want %s", err, ErrFileTooLarge.Code)
+	}
+}
+
+func TestIMAPFetchMessageReturnsEmptyAttachmentArray(t *testing.T) {
+	_, host, port := startFakeIMAPServer(t, imapTestMessages())
+	message, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if message.Attachments == nil || len(message.Attachments) != 0 {
+		t.Fatalf("attachments = %#v, want an empty array", message.Attachments)
+	}
+}
+
+func TestIMAPFetchMessageSinglePartAttachmentIsPartOne(t *testing.T) {
+	raw := "From: Alice <alice@example.com>\r\nSubject: One\r\n" +
+		"Content-Type: application/pdf; name=\"one.pdf\"\r\n" +
+		"Content-Disposition: attachment; filename=\"one.pdf\"\r\n" +
+		"Content-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n"
+	_, host, port := startFakeIMAPServer(t, []*fakeIMAPMessage{{uid: 1, raw: raw, parts: map[string]string{"1": raw}}})
+	credential := MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}
+	message, err := imapTestProtocol(port).FetchMessage(context.Background(), credential, MailMessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if len(message.Attachments) != 1 || message.Attachments[0].AttachmentID != "1" {
+		t.Fatalf("attachments = %+v, want the sole part numbered 1", message.Attachments)
+	}
+	content, err := imapTestProtocol(port).DownloadAttachment(context.Background(), credential, MailMessageRef{Folder: "INBOX", UID: 1}, "1")
+	if err != nil {
+		t.Fatalf("download: %v", err)
+	}
+	if content.Filename != "one.pdf" || string(content.Body) != "%PDF-" {
+		t.Fatalf("content = %+v body = %q", content, content.Body)
+	}
+}
+
+// A server-declared literal is rejected before it is allocated, so the fetch
+// budget really bounds memory.
+func TestIMAPReadLineRejectsOversizedLiteral(t *testing.T) {
+	client := &imapClient{r: bufio.NewReader(strings.NewReader("* 1 FETCH (BODY[] {64}\r\n"))}
+	client.maxLiteral = 16
+	_, err := client.readLine()
+	if err == nil || !strings.Contains(err.Error(), "exceeds the 16 byte limit") {
+		t.Fatalf("err = %v, want a literal limit error", err)
+	}
+}
+
+func TestIMAPFetchMessageRejectsOversizedLiteral(t *testing.T) {
+	raw := "Subject: big\r\n\r\n" + strings.Repeat("x", 128)
+	_, host, port := startFakeIMAPServer(t, []*fakeIMAPMessage{{uid: 1, raw: raw}})
+	_, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 1}, 64)
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("err = %v, want a literal limit error", err)
+	}
+}
+
+func TestParseIMAPStatusWithParenthesisInFolder(t *testing.T) {
+	status := parseIMAPStatus("INBOX (old)", `* STATUS "INBOX (old)" (MESSAGES 5 RECENT 0 UNSEEN 2 UIDNEXT 9 UIDVALIDITY 7)`)
+	if status.Messages == nil || *status.Messages != 5 || status.Recent == nil || *status.Recent != 0 ||
+		status.Unseen == nil || *status.Unseen != 2 || status.UIDNext == nil || *status.UIDNext != 9 ||
+		status.UIDValidity == nil || *status.UIDValidity != "7" {
+		t.Fatalf("status = %+v", status)
+	}
+}
+
+func TestIMAPMoveFallsBackToCopyAndUIDExpunge(t *testing.T) {
+	messages := imapTestMessages()
+	messages[0].flags = append(messages[0].flags, `\Deleted`)
+	server, host, port := startFakeIMAPServer(t, messages)
+	server.rejectMove = true
+	err := imapTestProtocol(port).MoveEmail(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, "Archive")
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	joined := strings.Join(server.seenCommands(), "\n")
+	for _, want := range []string{`UID MOVE 2 "Archive"`, `UID COPY 2 "Archive"`, `UID STORE 2 +FLAGS.SILENT (\Deleted)`, `UID EXPUNGE 2`} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("commands missing %q:\n%s", want, joined)
+		}
+	}
+	if !server.messageExists(1) {
+		t.Fatal("UID EXPUNGE removed an unrelated \\Deleted message")
+	}
+}
+
+// Without UIDPLUS the fallback ends in a plain EXPUNGE, which also clears any
+// other message already marked \Deleted.
+func TestIMAPMoveFallbackExpungeClearsOtherDeletedMessages(t *testing.T) {
+	messages := imapTestMessages()
+	messages[0].flags = append(messages[0].flags, `\Deleted`)
+	server, host, port := startFakeIMAPServer(t, messages)
+	server.rejectMove = true
+	server.rejectUIDExpunge = true
+	err := imapTestProtocol(port).MoveEmail(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, "Archive")
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	plainExpunge := false
+	for _, command := range server.seenCommands() {
+		if strings.HasSuffix(command, " EXPUNGE") {
+			plainExpunge = true
+		}
+	}
+	if !plainExpunge {
+		t.Fatalf("commands missing a plain EXPUNGE:\n%s", strings.Join(server.seenCommands(), "\n"))
+	}
+	if server.messageExists(1) || server.messageExists(2) {
+		t.Fatal("plain EXPUNGE should clear every \\Deleted message")
 	}
 }

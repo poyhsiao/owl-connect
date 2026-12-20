@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -181,6 +182,53 @@ func TestMailDownloadAttachmentAction(t *testing.T) {
 	if !strings.Contains(resp.Body, `"fileId":77`) || !strings.Contains(resp.Body, `"downloadUrl":"/v1/files/77"`) {
 		t.Fatalf("body = %s", resp.Body)
 	}
+}
+
+// BDD workspace-isolation.feature: mail attachment transit files stay in the
+// workspace that downloaded them.
+func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
+	store := newMemoryStore()
+	client := tests.New(t)
+	services.From(client.Context()).Files = services.NewFileService(store)
+	catalog := services.NewCatalog(services.MailProvider(services.MailProviderOptions{
+		Protocol: &featureMailProtocol{
+			onDownload: func(_ services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
+				return services.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
+			},
+		},
+	}))
+	services.From(client.Context()).Catalog = catalog
+	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
+
+	a := client.Create(factories.Workspace)
+	b := client.Create(factories.Workspace)
+	mailActionConnection(t, client, a.ID)
+	tokenA := mailActionToken(t, client, a.ID, "mail.*")
+	tokenB := mailActionToken(t, client, b.ID, "mail.*")
+
+	resp := client.WithToken(tokenA).PostJSON("/v1/actions/mail.download_attachment", map[string]any{
+		"input": map[string]any{"uid": float64(2), "attachmentId": "2"},
+	})
+	resp.AssertStatus(200)
+
+	transit, err := model.Query[models.FileRecord]().
+		Scope(models.FileForWorkspace(a.ID)).
+		WhereEq("status", models.FileStatusTransit).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("transit file: %v", err)
+	}
+	prefix := "workspaces/" + strconv.FormatInt(a.ID, 10) + "/transit/"
+	if !strings.HasPrefix(transit.Path, prefix) {
+		t.Fatalf("transit path %q is outside workspace prefix %q", transit.Path, prefix)
+	}
+	if !store.has(transit.Path) {
+		t.Fatalf("transit content is not stored under %q", transit.Path)
+	}
+
+	path := "/v1/files/" + strconv.FormatInt(transit.ID, 10)
+	client.WithToken(tokenB).Get(path).AssertStatus(404)
+	client.WithToken(tokenA).Get(path).AssertStatus(200)
 }
 
 // BDD misc-services.feature scenario 13: marking a message read adds Seen.

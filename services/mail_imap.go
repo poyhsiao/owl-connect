@@ -23,11 +23,18 @@ import (
 // Mail limits mirror the upstream IMAP/SMTP integration (see
 // spec/mail-imap-decision.md).
 const (
-	MailDefaultFolder               = "INBOX"
-	MailDefaultSearchLimit          = 20
-	MailMaxSearchLimit              = 100
-	MailMessageFetchByteLimit       = 5 << 20
-	MailAttachmentDownloadByteLimit = 25 << 20
+	MailDefaultFolder         = "INBOX"
+	MailDefaultSearchLimit    = 20
+	MailMaxSearchLimit        = 100
+	MailMessageFetchByteLimit = 5 << 20
+	// MailAttachmentDownloadByteLimit is the decoded attachment ceiling. It
+	// matches the transit file store so a downloaded attachment can always be
+	// stored (see FileService.MaxFileBytes).
+	MailAttachmentDownloadByteLimit = MaxFileBytes
+	// MailAttachmentWireByteLimit bounds one raw IMAP literal while
+	// downloading an attachment: base64 expands content by 4/3, and the
+	// message-sized allowance covers the MIME header.
+	MailAttachmentWireByteLimit = 4*MailAttachmentDownloadByteLimit/3 + MailMessageFetchByteLimit
 )
 
 var (
@@ -44,6 +51,10 @@ type imapClient struct {
 	r    *bufio.Reader
 	w    *bufio.Writer
 	tag  int
+	// maxLiteral bounds any single server-declared literal. It is set per
+	// operation so a hostile or broken server cannot force a large
+	// allocation before the operation's budget applies.
+	maxLiteral int
 }
 
 type imapResponse struct {
@@ -64,7 +75,7 @@ func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential MailCredenti
 	if err != nil {
 		return nil, err
 	}
-	client := &imapClient{conn: conn, r: reader, w: bufio.NewWriter(conn)}
+	client := &imapClient{conn: conn, r: reader, w: bufio.NewWriter(conn), maxLiteral: MailMessageFetchByteLimit}
 	if err := client.greeting(); err != nil {
 		_ = conn.Close()
 		return nil, err
@@ -126,6 +137,9 @@ func (c *imapClient) readLine() (string, error) {
 		size, ok := imapLiteralSize(line)
 		if !ok {
 			return b.String(), nil
+		}
+		if c.maxLiteral > 0 && size > c.maxLiteral {
+			return "", fmt.Errorf("imap: literal of %d bytes exceeds the %d byte limit", size, c.maxLiteral)
 		}
 		payload := make([]byte, size)
 		if _, err := io.ReadFull(c.r, payload); err != nil {
@@ -642,6 +656,10 @@ func (p *imapSMTPProtocol) FetchMessage(ctx context.Context, credential MailCred
 }
 
 func (c *imapClient) fetchMessage(uid, maxBytes int) (MailFetchedMessage, error) {
+	if maxBytes <= 0 {
+		maxBytes = MailMessageFetchByteLimit
+	}
+	c.maxLiteral = maxBytes
 	response, err := c.command("UID FETCH %d (UID FLAGS RFC822.SIZE BODY.PEEK[])", uid)
 	if err != nil {
 		return MailFetchedMessage{}, err
@@ -693,14 +711,22 @@ func parseMailMessage(raw []byte, maxBytes int) (MailFetchedMessage, error) {
 	if maxBytes <= 0 {
 		maxBytes = MailMessageFetchByteLimit
 	}
+	topLevelID := ""
+	if mediaType, _ := parseMailContentType(header.Get("Content-Type")); !strings.HasPrefix(mediaType, "multipart/") {
+		// IMAP numbers the sole part of a non-multipart message 1.
+		topLevelID = "1"
+	}
 	walk := &mailWalk{remaining: maxBytes}
-	if err := walk.walk(textproto.MIMEHeader(header), msg.Body, ""); err != nil {
+	if err := walk.walk(textproto.MIMEHeader(header), msg.Body, topLevelID); err != nil {
 		return MailFetchedMessage{}, err
 	}
 	message.Text = walk.text.String()
 	message.Html = walk.html.String()
 	message.Truncated = walk.truncated
 	message.Attachments = walk.attachments
+	if message.Attachments == nil {
+		message.Attachments = []MailAttachmentMeta{}
+	}
 
 	return message, nil
 }
@@ -758,17 +784,10 @@ func (w *mailWalk) walk(header textproto.MIMEHeader, body io.Reader, id string) 
 	attachment := strings.EqualFold(disposition, "attachment") || filename != "" ||
 		(!strings.HasPrefix(mediaType, "text/") && contentID != "")
 	if attachment {
-		data, err := io.ReadAll(io.LimitReader(decoded, int64(MailAttachmentDownloadByteLimit)+1))
-		if err != nil {
-			return err
-		}
-		if len(data) > MailAttachmentDownloadByteLimit {
-			data = data[:MailAttachmentDownloadByteLimit]
-			w.truncated = true
-		}
-		size := len(data)
+		// Metadata only: the part body is discarded by NextPart, and its size
+		// is unavailable without BODYSTRUCTURE.
 		w.attachments = append(w.attachments, MailAttachmentMeta{
-			AttachmentID: id, Filename: filename, ContentType: mediaType, Size: &size, ContentID: contentID,
+			AttachmentID: id, Filename: filename, ContentType: mediaType, ContentID: contentID,
 		})
 
 		return nil
@@ -779,12 +798,7 @@ func (w *mailWalk) walk(header textproto.MIMEHeader, body io.Reader, id string) 
 	case strings.HasPrefix(mediaType, "text/html"):
 		return w.readInto(decoded, &w.html)
 	default:
-		data, err := io.ReadAll(io.LimitReader(decoded, int64(MailAttachmentDownloadByteLimit)+1))
-		if err != nil {
-			return err
-		}
-		size := len(data)
-		w.attachments = append(w.attachments, MailAttachmentMeta{AttachmentID: id, ContentType: mediaType, Size: &size, ContentID: contentID})
+		w.attachments = append(w.attachments, MailAttachmentMeta{AttachmentID: id, ContentType: mediaType, ContentID: contentID})
 
 		return nil
 	}
@@ -857,7 +871,8 @@ func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential Ma
 	if err := client.selectMailbox(ref.Folder, true); err != nil {
 		return MailAttachmentContent{}, err
 	}
-	response, err := client.command("UID FETCH %d (UID BODY.PEEK[%s.MIME])", ref.UID, attachmentID)
+	client.maxLiteral = MailAttachmentWireByteLimit
+	response, err := client.command("UID FETCH %d (UID BODY.PEEK[%s.MIME] BODY.PEEK[%s])", ref.UID, attachmentID, attachmentID)
 	if err != nil {
 		return MailAttachmentContent{}, err
 	}
@@ -865,12 +880,13 @@ func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential Ma
 		if imapFetchNumber(line, "UID") != ref.UID {
 			continue
 		}
-		raw := imapFetchLiteral(line, "BODY["+attachmentID+".MIME]")
-		if raw == nil {
+		header := imapFetchLiteral(line, "BODY["+attachmentID+".MIME]")
+		body := imapFetchLiteral(line, "BODY["+attachmentID+"]")
+		if header == nil || body == nil {
 			continue
 		}
 
-		return parseMailAttachment(attachmentID, raw)
+		return parseMailAttachmentParts(attachmentID, header, body)
 	}
 
 	return MailAttachmentContent{}, errMailAttachmentNotFound
@@ -890,26 +906,26 @@ func mailValidPartID(id string) bool {
 	return true
 }
 
-func parseMailAttachment(id string, raw []byte) (MailAttachmentContent, error) {
-	msg, err := mail.ReadMessage(bytes.NewReader(raw))
-	if err != nil {
-		return MailAttachmentContent{}, fmt.Errorf("mail: parse attachment: %w", err)
-	}
-	mediaType, params := parseMailContentType(msg.Header.Get("Content-Type"))
-	_, dispositionParams := parseMailDisposition(msg.Header.Get("Content-Disposition"))
+// parseMailAttachmentParts decodes one attachment from its MIME header and raw
+// part body.
+func parseMailAttachmentParts(id string, header, body []byte) (MailAttachmentContent, error) {
+	h := parseMailHeader(header)
+	mediaType, params := parseMailContentType(h.Get("Content-Type"))
+	_, dispositionParams := parseMailDisposition(h.Get("Content-Disposition"))
 	filename := dispositionParams["filename"]
 	if filename == "" {
 		filename = params["name"]
 	}
-	body, err := io.ReadAll(io.LimitReader(decodeMailTransfer(msg.Header.Get("Content-Transfer-Encoding"), msg.Body), int64(MailAttachmentDownloadByteLimit)+1))
+	decoded := decodeMailTransfer(h.Get("Content-Transfer-Encoding"), bytes.NewReader(body))
+	data, err := io.ReadAll(io.LimitReader(decoded, int64(MailAttachmentDownloadByteLimit)+1))
 	if err != nil {
 		return MailAttachmentContent{}, err
 	}
-	if len(body) > MailAttachmentDownloadByteLimit {
+	if len(data) > MailAttachmentDownloadByteLimit {
 		return MailAttachmentContent{}, runtimeErr(ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
 	}
 
-	return MailAttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: body}, nil
+	return MailAttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: data}, nil
 }
 
 func (c *imapClient) requireUID(uid int) error {
@@ -1036,7 +1052,9 @@ func (p *imapSMTPProtocol) FolderStatus(ctx context.Context, credential MailCred
 
 func parseIMAPStatus(folder, line string) MailFolderStatus {
 	status := MailFolderStatus{Folder: folder}
-	open := strings.Index(line, "(")
+	// The folder name may itself contain parentheses (quoted), and STATUS
+	// values are numeric, so the field list starts at the last "(".
+	open := strings.LastIndex(line, "(")
 	close := strings.LastIndex(line, ")")
 	if open < 0 || close <= open {
 		return status

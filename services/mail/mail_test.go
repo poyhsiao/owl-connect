@@ -239,6 +239,30 @@ func TestMailProviderDownloadAttachmentStoresTransitFile(t *testing.T) {
 	}
 }
 
+func TestMailProviderDownloadAttachmentRejectsEmptyContent(t *testing.T) {
+	provider := services.MailProvider(services.MailProviderOptions{
+		Protocol: &fakeMailProtocol{
+			onDownload: func(services.MailMessageRef, string) (services.MailAttachmentContent, error) {
+				return services.MailAttachmentContent{AttachmentID: "1", Filename: "empty.txt"}, nil
+			},
+		},
+		UploadTransit: func(context.Context, *models.RuntimeToken, string, []byte, string) (*models.FileRecord, error) {
+			t.Fatal("an empty attachment reached storage")
+
+			return nil, nil
+		},
+	})
+
+	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		ActionID: "mail.download_attachment", Credentials: mailCredentials(), Token: &models.RuntimeToken{WorkspaceID: 1},
+		Input: map[string]any{"uid": float64(1), "attachmentId": "1"},
+	})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "file_invalid" {
+		t.Fatalf("err = %v, want file_invalid", err)
+	}
+}
+
 func TestMailProviderDownloadAttachmentNeedsToken(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{
 		Protocol: &fakeMailProtocol{

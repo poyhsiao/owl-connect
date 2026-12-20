@@ -35,8 +35,16 @@ action：`search_emails`、`get_email`、`download_attachment`、`mark_email_rea
 
 - 由本專案負責解析 IMAP literal、`BODYSTRUCTURE` 與 MIME 訊息；以標準庫
   `net/mail`、`mime/multipart` 降低風險。
-- 訊息本文有抓取上限（`MailMessageFetchByteLimit`），附件下載另有上限
-  （`MailAttachmentDownloadByteLimit`），超出時回報 `truncated`。
+- 訊息本文有抓取上限（`MailMessageFetchByteLimit`），文字超出預算時回報
+  `truncated`。
+- 附件下載上限與 transit file 儲存上限一致
+  （`MailAttachmentDownloadByteLimit = FileService.MaxFileBytes`），下載後一定
+  存得進 Workspace 的 transit file。
+- IMAP 客戶端在配置記憶體前即以每次操作的預算拒絕過大的 server literal
+  （`imapClient.maxLiteral`）；超出抓取上限的訊息會以 `mail_protocol_error`
+  失敗，而不是先完整緩衝再解析。
+- 0 byte 的附件無法存成 transit file（`FileService` 要求非空內容），
+  `download_attachment` 明確回報 `file_invalid`。
 - `download_attachment` 沿用既有的 Workspace transit file 機制，執行時需要
   Runtime Token；憑證永不進入輸出或 log。
 - 未實作 `IDLE`、`CONDSTORE`/`QRESYNC`、`XOAUTH2` 與外寄附件（上游以
