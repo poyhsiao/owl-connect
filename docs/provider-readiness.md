@@ -9,10 +9,13 @@ anything else is absent — indistinguishable from nonexistent.
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
 | Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
 | AbuseIPDB | `abuseipdb` | api_key | ready | `abuseipdb.blacklist`, `abuseipdb.check_block`, `abuseipdb.check_ip`, `abuseipdb.get_reports` |
+| AccuWeather | `accuweather` | api_key | ready | `accuweather.get_current_conditions`, `accuweather.get_daily_forecast`, `accuweather.get_hourly_forecast`, `accuweather.get_location_by_geoposition`, `accuweather.search_locations` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
+| API2PDF | `api2pdf` | api_key | ready | `api2pdf.markdown_to_pdf` |
 | AppleDB | `appledb` | no_auth | ready | `appledb.get_device`, `appledb.get_os_build`, `appledb.search_devices`, `appledb.search_os_builds` |
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
+| ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
 | ClinicalTrials.gov | `clinicaltrials_gov` | no_auth | ready | `clinicaltrials_gov.get_api_version`, `clinicaltrials_gov.get_field_value_statistics`, `clinicaltrials_gov.get_list_field_size_statistics`, `clinicaltrials_gov.get_registry_size_statistics`, `clinicaltrials_gov.get_studies_by_nct_ids`, `clinicaltrials_gov.get_study`, `clinicaltrials_gov.get_study_documents`, `clinicaltrials_gov.get_study_eligibility`, `clinicaltrials_gov.get_study_locations`, `clinicaltrials_gov.get_study_metadata`, `clinicaltrials_gov.get_study_results`, `clinicaltrials_gov.list_enums`, `clinicaltrials_gov.list_search_areas`, `clinicaltrials_gov.search_studies` |
 | crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
 | Crossref | `crossref` | no_auth, api_key | ready | `crossref.get_work`, `crossref.get_work_agency`, `crossref.list_works`, `crossref.match_reference`, `crossref.list_changed_works`, `crossref.list_scoped_works`, `crossref.get_resource`, `crossref.list_resources`, `crossref.export_work_citation`, `crossref.list_citation_styles`, `crossref.list_citation_locales` |
@@ -39,6 +42,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Abstract | `abstract` | api_key | ready | `abstract.validate_email` |
 
 ## Imported catalog assets
 
