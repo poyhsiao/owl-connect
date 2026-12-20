@@ -1166,6 +1166,12 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		t.Fatalf("ask stories query = %s", firebasePaths[1])
 	}
 
+	for _, action := range []string{"hackernews.get_best_stories", "hackernews.get_job_stories", "hackernews.get_new_stories", "hackernews.get_show_stories"} {
+		if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: action}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+	}
+
 	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 1, "print": "pretty"}})
 	if err != nil || out.(map[string]any)["title"] != "Root" {
 		t.Fatalf("get item: %#v %v", out, err)
