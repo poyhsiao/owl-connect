@@ -8,6 +8,7 @@ var All = []laravel.Command{
 	&MCPServe{},
 	&CatalogImport{},
 	&ProviderReadiness{},
+	&ProviderActions{},
 	&CreateSuperAdmin{},
 	&RunsPrune{},
 }
