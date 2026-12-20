@@ -24,6 +24,9 @@ type providerCall struct {
 	URL     string
 	Body    any
 	Headers map[string]string
+	// ResponseHeader, when set, receives the upstream response headers so a
+	// provider executor can surface values such as Retry-After.
+	ResponseHeader *http.Header
 }
 
 // doProviderCall performs one request with a timeout and a response size cap.
@@ -63,6 +66,9 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 		return nil, 0, runtimeErr(ErrProviderRequest, "Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
+	if call.ResponseHeader != nil {
+		*call.ResponseHeader = response.Header.Clone()
+	}
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
