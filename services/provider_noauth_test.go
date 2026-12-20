@@ -796,3 +796,572 @@ func TestAppledbExecutorErrors(t *testing.T) {
 	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
 }
+
+func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
+	var paths []string
+	var queries []url.Values
+	body := `{"meta":{"disclaimer":"Informational","terms":"https://terms","license":"https://license","last_updated":"2024-01-02","results":{"skip":1,"limit":2,"total":10}},"results":[{"id":"a"},{"id":"b"}]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		queries = append(queries, r.URL.Query())
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newOpenfdaExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	out, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "openfda.search_drug_records",
+		Credentials: `{"apiKey":"secret"}`,
+		Input: map[string]any{
+			"dataset": "event",
+			"search":  "openfda.brand_name:Advil",
+			"sort":    "receivedate:desc",
+			"limit":   2,
+			"skip":    1,
+		},
+	})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	record := out.(map[string]any)
+	meta := record["meta"].(map[string]any)
+	if meta["lastUpdated"] != "2024-01-02" || meta["skip"] != 1 || meta["limit"] != 2 || meta["total"] != 10 {
+		t.Fatalf("meta = %#v", meta)
+	}
+	if meta["disclaimer"] != "Informational" || meta["terms"] != "https://terms" || meta["license"] != "https://license" {
+		t.Fatalf("meta = %#v", meta)
+	}
+	if raw, ok := meta["raw"].(map[string]any); !ok || raw["last_updated"] != "2024-01-02" {
+		t.Fatalf("meta raw = %#v", meta["raw"])
+	}
+	if records := record["records"].([]any); len(records) != 2 || records[0].(map[string]any)["id"] != "a" {
+		t.Fatalf("records = %#v", record["records"])
+	}
+	if paths[0] != "/drug/event.json" {
+		t.Fatalf("path = %s", paths[0])
+	}
+	query := queries[0]
+	if query.Get("search") != "openfda.brand_name:Advil" || query.Get("sort") != "receivedate:desc" ||
+		query.Get("limit") != "2" || query.Get("skip") != "1" || query.Get("api_key") != "secret" {
+		t.Fatalf("query = %v", query)
+	}
+
+	body = `{"meta":{},"results":[{"term":"headache","count":7}]}`
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "openfda.count_drug_values",
+		Input: map[string]any{
+			"dataset": "label",
+			"field":   "patient.reaction.reactionmeddrapt.exact",
+			"search":  "receivedate:[20240101 TO 20241231]",
+			"limit":   5,
+		},
+	})
+	if err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	counts := out.(map[string]any)["counts"].([]any)
+	if len(counts) != 1 || counts[0].(map[string]any)["term"] != "headache" || counts[0].(map[string]any)["count"] != 7 {
+		t.Fatalf("counts = %#v", counts)
+	}
+	meta = out.(map[string]any)["meta"].(map[string]any)
+	if meta["disclaimer"] != nil || meta["lastUpdated"] != nil || meta["skip"] != nil || meta["total"] != nil {
+		t.Fatalf("empty meta = %#v", meta)
+	}
+	query = queries[1]
+	if query.Get("count") != "patient.reaction.reactionmeddrapt.exact" || query.Get("limit") != "5" || query.Get("api_key") != "" {
+		t.Fatalf("query = %v", query)
+	}
+}
+
+func TestOpenfdaExecutorErrors(t *testing.T) {
+	status := http.StatusOK
+	body := `{"error":{"message":"No matches found!"}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newOpenfdaExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	search := func(input map[string]any) error {
+		t.Helper()
+		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "openfda.search_drug_records", Input: input})
+		return err
+	}
+
+	status, body = http.StatusTooManyRequests, `{"error":{"message":"Too many requests"}}`
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "rate_limited")
+
+	status, body = http.StatusUnauthorized, `{"error":{"message":"Invalid API key"}}`
+	err := search(map[string]any{"dataset": "event"})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
+		t.Fatalf("401 mapped to %#v", err)
+	}
+
+	status, body = http.StatusNotFound, `{"error":{"message":"No matches found!"}}`
+	err = search(map[string]any{"dataset": "event"})
+	assertRuntimeCode(t, err, "provider_error")
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
+		t.Fatalf("404 mapped to %#v", err)
+	}
+
+	status, body = http.StatusInternalServerError, `{"message":"upstream exploded"}`
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
+
+	status, body = http.StatusOK, `{"results":{}}`
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
+
+	status, body = http.StatusOK, `{"results":[{"term":"x","count":"many"}]}`
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "openfda.count_drug_values",
+		Input:    map[string]any{"dataset": "event", "field": "term"},
+	})
+	assertRuntimeCode(t, err, "provider_error")
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "openfda.unknown"})
+	assertRuntimeCode(t, err, "action_not_found")
+	assertRuntimeCode(t, search(map[string]any{"dataset": "unknown"}), "invalid_input")
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "limit": 100}), "invalid_input")
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": -1}), "invalid_input")
+	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": 25999, "limit": 99}), "invalid_input")
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "openfda.search_drug_records",
+		Credentials: `not-json`,
+		Input:       map[string]any{"dataset": "event"},
+	})
+	assertRuntimeCode(t, err, "connection_credential_invalid")
+}
+
+func TestBiorxivMedrxivExecutorActions(t *testing.T) {
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/details/biorxiv/10.1101/"):
+			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"collection":[{"doi":"10.1101/339747","title":"One","date":"2024-01-01","version":"1"}]}`)
+		case strings.HasPrefix(r.URL.Path, "/details/biorxiv/"):
+			_, _ = io.WriteString(w, `{"messages":[{"status":"ok","cursor":0,"count":2,"total":5}],"collection":[{},{}]}`)
+		case strings.HasPrefix(r.URL.Path, "/pub/"):
+			_, _ = io.WriteString(w, `{"messages":[{"status":"ok","cursor":3,"count":"1","total":"9"}],"collection":[{"biorxiv_doi":"10.1101/1"}]}`)
+		case strings.HasPrefix(r.URL.Path, "/publisher/"):
+			_, _ = io.WriteString(w, `{"messages":[{"status":"no articles found"}],"collection":[]}`)
+		case r.URL.Path == "/sum/m/json":
+			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"sum":[{"month":"2024-01","count":2}]}`)
+		case r.URL.Path == "/usage/y/medrxiv/json":
+			_, _ = io.WriteString(w, `{"messages":[{"status":"ok"}],"usage":[{"year":"2024","count":3}]}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	executor := newBiorxivMedrxivExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	out, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.list_preprints",
+		Input: map[string]any{
+			"server":    "biorxiv",
+			"startDate": "2024-01-01",
+			"endDate":   "2024-01-31",
+			"cursor":    2,
+			"category":  "genomics",
+		},
+	})
+	if err != nil {
+		t.Fatalf("list preprints: %v", err)
+	}
+	page := out.(map[string]any)
+	if page["cursor"] != 0 || page["count"] != 2 || page["total"] != 5 || len(page["preprints"].([]any)) != 2 {
+		t.Fatalf("page = %#v", page)
+	}
+	if paths[0] != "/details/biorxiv/2024-01-01/2024-01-31/2/json?category=genomics" {
+		t.Fatalf("path = %s", paths[0])
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.get_preprint",
+		Input:    map[string]any{"server": "biorxiv", "doi": "10.1101/339747"},
+	})
+	if err != nil {
+		t.Fatalf("get preprint: %v", err)
+	}
+	if out.(map[string]any)["found"] != true || len(out.(map[string]any)["preprints"].([]any)) != 1 {
+		t.Fatalf("out = %#v", out)
+	}
+	if paths[1] != "/details/biorxiv/10.1101/339747/na/json?" {
+		t.Fatalf("path = %s", paths[1])
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.list_published_articles",
+		Input:    map[string]any{"startDate": "2024-01-01", "endDate": "2024-01-31", "cursor": 4},
+	})
+	if err != nil {
+		t.Fatalf("published: %v", err)
+	}
+	page = out.(map[string]any)
+	if page["cursor"] != 3 || page["count"] != 1 || page["total"] != 9 || len(page["publications"].([]any)) != 1 {
+		t.Fatalf("page = %#v", page)
+	}
+	if paths[2] != "/pub/2024-01-01/2024-01-31/4/json?" {
+		t.Fatalf("path = %s", paths[2])
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.list_publisher_articles",
+		Input:    map[string]any{"startDate": "2024-01-01", "endDate": "2024-01-31", "publisherPrefix": "10.15252"},
+	})
+	if err != nil {
+		t.Fatalf("publisher: %v", err)
+	}
+	if len(out.(map[string]any)["publications"].([]any)) != 0 {
+		t.Fatalf("out = %#v", out)
+	}
+	if paths[3] != "/publisher/10.15252/2024-01-01/2024-01-31/0?" {
+		t.Fatalf("path = %s", paths[3])
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.get_content_statistics",
+		Input:    map[string]any{"interval": "monthly"},
+	})
+	if err != nil {
+		t.Fatalf("content statistics: %v", err)
+	}
+	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 || rows[0].(map[string]any)["month"] != "2024-01" {
+		t.Fatalf("rows = %#v", out)
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.get_usage_statistics",
+		Input:    map[string]any{"server": "medrxiv", "interval": "yearly"},
+	})
+	if err != nil {
+		t.Fatalf("usage statistics: %v", err)
+	}
+	if rows := out.(map[string]any)["statistics"].([]any); len(rows) != 1 || rows[0].(map[string]any)["year"] != "2024" {
+		t.Fatalf("rows = %#v", out)
+	}
+	if paths[5] != "/usage/y/medrxiv/json?" {
+		t.Fatalf("path = %s", paths[5])
+	}
+}
+
+func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
+	status := http.StatusOK
+	body := `{"messages":[{"status":"ok"}],"collection":[]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newBiorxivMedrxivExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	list := func(input map[string]any) error {
+		t.Helper()
+		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "biorxiv_medrxiv.list_preprints", Input: input})
+		return err
+	}
+	valid := map[string]any{"server": "biorxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}
+
+	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"})
+	assertRuntimeCode(t, err, "action_not_found")
+	assertRuntimeCode(t, list(map[string]any{"server": "arxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}), "invalid_input")
+	assertRuntimeCode(t, list(map[string]any{"server": "biorxiv", "startDate": "..", "endDate": "2024-01-31"}), "invalid_input")
+	assertRuntimeCode(t, list(map[string]any{"server": "biorxiv", "startDate": "2024-01-01", "endDate": "2024-01-31", "cursor": -1}), "invalid_input")
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.get_preprint",
+		Input:    map[string]any{"server": "biorxiv", "doi": "no-slash"},
+	})
+	assertRuntimeCode(t, err, "invalid_input")
+
+	status, body = http.StatusTooManyRequests, `{"messages":[{"status":"error"}]}`
+	assertRuntimeCode(t, list(valid), "rate_limited")
+
+	status, body = http.StatusInternalServerError, `{"messages":[{"status":"error"}]}`
+	assertRuntimeCode(t, list(valid), "provider_error")
+
+	status, body = http.StatusOK, `{"messages":[{"status":"invalid date"}]}`
+	err = list(valid)
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
+		t.Fatalf("message status mapped to %#v", err)
+	}
+
+	status, body = http.StatusOK, `{"messages":[{"status":"ok"}],"other":{}}`
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID: "biorxiv_medrxiv.get_content_statistics",
+		Input:    map[string]any{"interval": "monthly"},
+	})
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+func TestScanMalwareExecutorActionsAndErrorMapping(t *testing.T) {
+	type scanMalwareCall struct {
+		method string
+		path   string
+		query  url.Values
+		body   map[string]any
+	}
+	var calls []scanMalwareCall
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		call := scanMalwareCall{method: r.Method, path: r.URL.Path, query: r.URL.Query()}
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &call.body)
+		}
+		calls = append(calls, call)
+
+		switch r.URL.Path {
+		case "/api/v1/scan":
+			_, _ = io.WriteString(w, `{"scan_id":"scan-1","status":"queued","message":"accepted","scan_type":"public","submitted_at":"2026-01-01T00:00:00Z"}`)
+		case "/api/v1/scan/scan-1/summary":
+			_, _ = io.WriteString(w, `{"scan_id":"scan-1","status":"completed","risk_score":12}`)
+		case "/api/v1/search/smql":
+			_, _ = io.WriteString(w, `{"query":"domain:example.com","results":[{"scan_id":"scan-2"}],"pagination":{"page":2,"limit":10}}`)
+		case "/api/v1/domains/example.com/scans":
+			_, _ = io.WriteString(w, `[{"scan_id":"scan-3","url":"https://example.com","matched_on":["url"],"title":"Example"}]`)
+		case "/api/v1/ct/dns/example.com":
+			_, _ = io.WriteString(w, `{"domain":"example.com","subdomains":["www.example.com"],"subdomain_count":1}`)
+		case "/api/v1/scan/unauthorized/summary":
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"error":{"message":"no access"}}`)
+		case "/api/v1/scan/timeout/summary":
+			w.WriteHeader(http.StatusRequestTimeout)
+		case "/api/v1/scan/limited/summary":
+			w.Header().Set("Retry-After", "7")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"error":"slow down"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	executor := newScanMalwareExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID: "scanmalware.submit_scan",
+		Input:    map[string]any{"url": "https://example.com", "visibility": "public"},
+	})
+	if err != nil {
+		t.Fatalf("submit_scan: %v", err)
+	}
+	if record := out.(map[string]any); record["scan_id"] != "scan-1" {
+		t.Fatalf("submit_scan out = %#v", out)
+	}
+	last := calls[len(calls)-1]
+	if last.method != http.MethodPost || last.path != "/api/v1/scan" || last.body["url"] != "https://example.com" || last.body["scan_type"] != "public" {
+		t.Fatalf("submit_scan call = %#v", last)
+	}
+
+	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.get_scan_summary", Input: map[string]any{"scanId": "scan-1"}}); err != nil {
+		t.Fatalf("get_scan_summary: %v", err)
+	}
+	if last = calls[len(calls)-1]; last.path != "/api/v1/scan/scan-1/summary" {
+		t.Fatalf("get_scan_summary path = %s", last.path)
+	}
+
+	if _, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID: "scanmalware.search_scans",
+		Input:    map[string]any{"query": "domain:example.com", "page": float64(2), "limit": float64(10), "sort": "newest"},
+	}); err != nil {
+		t.Fatalf("search_scans: %v", err)
+	}
+	last = calls[len(calls)-1]
+	if last.query.Get("q") != "domain:example.com" || last.query.Get("page") != "2" || last.query.Get("limit") != "10" || last.query.Get("sort") != "newest" {
+		t.Fatalf("search_scans query = %v", last.query)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "scanmalware.get_domain_scans",
+		Input:    map[string]any{"domain": "example.com", "limit": float64(5), "status": "completed"},
+	})
+	if err != nil {
+		t.Fatalf("get_domain_scans: %v", err)
+	}
+	scans := out.(map[string]any)["scans"].([]any)
+	if len(scans) != 1 || scans[0].(map[string]any)["matched_on"].([]any)[0] != "url" {
+		t.Fatalf("get_domain_scans out = %#v", out)
+	}
+	last = calls[len(calls)-1]
+	if last.query.Get("limit") != "5" || last.query.Get("status") != "completed" {
+		t.Fatalf("get_domain_scans query = %v", last.query)
+	}
+
+	if _, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID: "scanmalware.get_domain_dns",
+		Input:    map[string]any{"domain": "example.com", "includeSubdomains": true, "subdomainLimit": float64(100)},
+	}); err != nil {
+		t.Fatalf("get_domain_dns: %v", err)
+	}
+	last = calls[len(calls)-1]
+	if last.query.Get("include_subdomains") != "true" || last.query.Get("subdomain_limit") != "100" {
+		t.Fatalf("get_domain_dns query = %v", last.query)
+	}
+
+	for _, domain := range []string{"../admin", "not a domain"} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.get_domain_scans", Input: map[string]any{"domain": domain}})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.submit_scan", Input: map[string]any{"url": "https://example.com"}})
+	assertRuntimeCode(t, err, "invalid_input")
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.missing", Input: map[string]any{}})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.get_scan_summary", Input: map[string]any{"scanId": "unauthorized"}})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || !strings.Contains(runtimeError.Message, "no access") {
+		t.Fatalf("401 error = %#v", err)
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.get_scan_summary", Input: map[string]any{"scanId": "timeout"}})
+	assertRuntimeCode(t, err, "provider_error")
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusGatewayTimeout {
+		t.Fatalf("408 error = %#v", err)
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "scanmalware.get_scan_summary", Input: map[string]any{"scanId": "limited"}})
+	assertRuntimeCode(t, err, "rate_limited")
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusTooManyRequests || !strings.Contains(runtimeError.Message, "7") {
+		t.Fatalf("429 error = %#v", err)
+	}
+}
+
+func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
+	type dataCiteCall struct {
+		path          string
+		escapedPath   string
+		query         url.Values
+		accept        string
+		authorization string
+	}
+	var calls []dataCiteCall
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, dataCiteCall{
+			path:          r.URL.Path,
+			escapedPath:   r.URL.EscapedPath(),
+			query:         r.URL.Query(),
+			accept:        r.Header.Get("accept"),
+			authorization: r.Header.Get("authorization"),
+		})
+
+		switch r.URL.Path {
+		case "/dois/10.14454/qdd3-ps68":
+			_, _ = io.WriteString(w, `{"data":{"id":"10.14454/qdd3-ps68","type":"dois","attributes":{"titles":[]}}}`)
+		case "/dois":
+			_, _ = io.WriteString(w, `{"data":[{"id":"10.14454/qdd3-ps68","type":"dois","attributes":{}}],"meta":{"total":1},"links":{"next":"cursor"}}`)
+		case "/dois/unauthorized":
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"errors":[{"title":"Unauthorized","detail":"bad API key"}]}`)
+		case "/dois/limited":
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"errors":[{"title":"Too Many Requests"}]}`)
+		case "/dois/malformed":
+			_, _ = io.WriteString(w, `not json`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	executor := newDataCiteExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{
+		ActionID: "datacite.get_doi",
+		Input:    map[string]any{"doi": "https://doi.org/10.14454/qdd3-ps68", "affiliation": true},
+	})
+	if err != nil {
+		t.Fatalf("get_doi: %v", err)
+	}
+	if out.(map[string]any)["data"].(map[string]any)["id"] != "10.14454/qdd3-ps68" {
+		t.Fatalf("get_doi out = %#v", out)
+	}
+	last := calls[len(calls)-1]
+	if last.escapedPath != "/dois/10.14454%2Fqdd3-ps68" || last.query.Get("affiliation") != "true" || last.query.Has("publisher") {
+		t.Fatalf("get_doi call = %#v", last)
+	}
+	if last.accept != "application/vnd.api+json" || last.authorization != "" {
+		t.Fatalf("get_doi headers = %#v", last)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "datacite.list_dois",
+		Input: map[string]any{
+			"query":           "titles.title:climate",
+			"states":          []any{"draft", "findable"},
+			"resourceTypeIds": []any{"dataset"},
+			"hasCitations":    float64(3),
+			"detail":          true,
+			"pageSize":        float64(50),
+			"pageCursor":      "cursor-1",
+		},
+	})
+	if err != nil {
+		t.Fatalf("list_dois: %v", err)
+	}
+	if out.(map[string]any)["meta"].(map[string]any)["total"] != float64(1) {
+		t.Fatalf("list_dois out = %#v", out)
+	}
+	last = calls[len(calls)-1]
+	wantQuery := map[string]string{
+		"query":            "titles.title:climate",
+		"state":            "draft,findable",
+		"resource-type-id": "dataset",
+		"has-citations":    "3",
+		"detail":           "true",
+		"page[size]":       "50",
+		"page[cursor]":     "cursor-1",
+	}
+	for name, want := range wantQuery {
+		if got := last.query.Get(name); got != want {
+			t.Fatalf("list_dois query[%s] = %q, want %q", name, got, want)
+		}
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "datacite.get_doi",
+		Input:       map[string]any{"doi": "10.14454/qdd3-ps68"},
+		Credentials: `{"apiKey":"DC.secret"}`,
+	})
+	if err != nil {
+		t.Fatalf("get_doi with api key: %v", err)
+	}
+	if got := calls[len(calls)-1].authorization; got != "Basic REMuc2VjcmV0Og==" {
+		t.Fatalf("authorization = %q", got)
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "  "}})
+	assertRuntimeCode(t, err, "invalid_input")
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.missing", Input: map[string]any{}})
+	assertRuntimeCode(t, err, "action_not_found")
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"})
+	assertRuntimeCode(t, err, "connection_credential_invalid")
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || !strings.Contains(runtimeError.Message, "bad API key") {
+		t.Fatalf("401 error = %#v", err)
+	}
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}})
+	assertRuntimeCode(t, err, "rate_limited")
+
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}})
+	assertRuntimeCode(t, err, "provider_error")
+}
