@@ -38,18 +38,6 @@ func (f *requestCompleteForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.State, rule.Required, rule.Max(64)))
 }
 
-type connectionUpdateForm struct {
-	Revision    int64  `json:"revision"`
-	Credentials string `json:"credentials"`
-}
-
-func (f *connectionUpdateForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Revision, rule.Required),
-		rule.Field(&f.Credentials, rule.Required),
-	)
-}
-
 // Index lists the Connections, Connection Requests and Retirements of the
 // current Workspace. Requires connections.read.
 func Index(r *web.Request) *web.Response {
