@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -17,6 +18,10 @@ import (
 
 // MaxFileBytes is the ceiling for a single stored file (ADR-0008).
 const MaxFileBytes = 10 << 20
+
+// DefaultTransitRetention keeps execution input/output files for a day unless
+// OWL_TRANSIT_FILE_RETENTION_HOURS overrides it.
+const DefaultTransitRetention = 24 * time.Hour
 
 var (
 	ErrFileNotFound = &RuntimeError{Code: "file_not_found", Status: 404}
@@ -61,13 +66,16 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 // workspace prefix. Cross-workspace IDs are reported as missing.
 type FileService struct {
 	store FileStore
+	// TransitRetention is how long transit files live before the cleanup job
+	// removes them.
+	TransitRetention time.Duration
 }
 
 func NewFileService(store FileStore) *FileService {
 	if store == nil {
 		store = NewS3Store()
 	}
-	return &FileService{store: store}
+	return &FileService{store: store, TransitRetention: DefaultTransitRetention}
 }
 
 func DefaultFileService() *FileService {
@@ -75,6 +83,22 @@ func DefaultFileService() *FileService {
 }
 
 func (s *FileService) Upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+	return s.upload(ctx, token, filename, body, mimeType, models.FileStatusActive, nil)
+}
+
+// UploadTransit stores a file that execution can use as input or output. It
+// lives under the workspace transit prefix and expires after TransitRetention.
+func (s *FileService) UploadTransit(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+	retention := s.TransitRetention
+	if retention <= 0 {
+		retention = DefaultTransitRetention
+	}
+	expires := time.Now().Add(retention)
+
+	return s.upload(ctx, token, filename, body, mimeType, models.FileStatusTransit, &expires)
+}
+
+func (s *FileService) upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType, status string, expiresAt *time.Time) (*models.FileRecord, error) {
 	if token == nil {
 		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required to upload a file.")
 	}
@@ -92,11 +116,12 @@ func (s *FileService) Upload(ctx context.Context, token *models.RuntimeToken, fi
 	record := &models.FileRecord{
 		WorkspaceID: token.WorkspaceID,
 		Disk:        "s3",
-		Path:        newFilePath(token.WorkspaceID, name),
+		Path:        newFilePath(token.WorkspaceID, name, status),
 		Filename:    name,
 		Mime:        &mimeType,
 		Size:        int64(len(body)),
-		Status:      "active",
+		Status:      status,
+		ExpiresAt:   expiresAt,
 	}
 	if err := s.store.Put(ctx, record.Path, body, mimeType); err != nil {
 		return nil, err
@@ -137,6 +162,41 @@ func (s *FileService) Delete(ctx context.Context, token *models.RuntimeToken, fi
 	return err
 }
 
+// CleanupExpiredTransit removes transit files whose retention has passed,
+// deleting both the stored object and its row. It works in bounded batches so
+// a large backlog never loads at once.
+func (s *FileService) CleanupExpiredTransit(ctx context.Context, now time.Time) (int64, error) {
+	const batch = 200
+	var deleted int64
+	for {
+		records, err := model.Query[models.FileRecord]().
+			WhereEq("status", models.FileStatusTransit).
+			WhereLt("expires_at", now).
+			OrderBy("id").
+			Limit(batch).
+			Get(ctx)
+		if err != nil {
+			return deleted, err
+		}
+		for _, record := range records {
+			if err := s.store.Delete(ctx, record.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return deleted, err
+			}
+			n, err := model.Query[models.FileRecord]().
+				WhereEq("id", record.ID).
+				WhereEq("status", models.FileStatusTransit).
+				Delete(ctx)
+			if err != nil {
+				return deleted, err
+			}
+			deleted += n
+		}
+		if len(records) < batch {
+			return deleted, nil
+		}
+	}
+}
+
 func (s *FileService) find(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, error) {
 	if token == nil {
 		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required.")
@@ -162,12 +222,16 @@ func safeFilename(name string) string {
 	return name
 }
 
-func newFilePath(workspaceID int64, filename string) string {
+func newFilePath(workspaceID int64, filename, status string) string {
 	ext := strings.ToLower(path.Ext(filename))
 	if len(ext) > 10 || ext != "" && !isExt(ext) {
 		ext = ""
 	}
-	return (&models.FileRecord{WorkspaceID: workspaceID}).StoragePrefix() + str.Random(24) + ext
+	prefix := (&models.FileRecord{WorkspaceID: workspaceID}).StoragePrefix()
+	if status == models.FileStatusTransit {
+		prefix += "transit/"
+	}
+	return prefix + str.Random(24) + ext
 }
 
 func isExt(ext string) bool {

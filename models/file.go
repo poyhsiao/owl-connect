@@ -6,20 +6,28 @@ import (
 	"go.laravel.com/model"
 )
 
+// File statuses. Transit files are execution input/output and expire; active
+// files belong to the workspace until deleted.
+const (
+	FileStatusActive  = "active"
+	FileStatusTransit = "transit"
+)
+
 // FileRecord tracks content in S3-compatible storage under a workspace prefix (ADR-0008).
 type FileRecord struct {
 	model.Model
 
-	ID          int64     `json:"id"`
-	WorkspaceID int64     `json:"workspace_id"`
-	Disk        string    `json:"disk" db:"disk,default"`
-	Path        string    `json:"path"`
-	Filename    string    `json:"filename"`
-	Mime        *string   `json:"mime,omitempty"`
-	Size        int64     `json:"size" db:"size,default"`
-	Status      string    `json:"status" db:"status,default"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          int64      `json:"id"`
+	WorkspaceID int64      `json:"workspace_id"`
+	Disk        string     `json:"disk" db:"disk,default"`
+	Path        string     `json:"path"`
+	Filename    string     `json:"filename"`
+	Mime        *string    `json:"mime,omitempty"`
+	Size        int64      `json:"size" db:"size,default"`
+	Status      string     `json:"status" db:"status,default"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
 func (FileRecord) TableName() string { return "files" }

@@ -9,8 +9,8 @@ import (
 	"app/models"
 )
 
-// BDD runtime-access.feature scenario 4 (proxy): bound here because the proxy
-// execution path arrives with proxy-files (#21).
+// BDD runtime-access.feature scenario 4 (proxy): the scope unit test. The
+// HTTP execution path is bound in tests/feature/proxy_files_test.go.
 
 func policyDenied(err error) bool {
 	var re *RuntimeError

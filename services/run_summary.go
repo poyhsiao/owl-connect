@@ -92,6 +92,8 @@ var safeRunLogMessages = map[string]string{
 	"oauth_token_expired":           "The OAuth credential has expired.",
 	"oauth_token_refresh_failed":    "The OAuth credential could not be refreshed.",
 	"provider_error":                "The provider request failed.",
+	"proxy_not_supported":           "The provider does not support proxy execution.",
+	"proxy_response_too_large":      "The provider response exceeded the size limit.",
 	"rate_limited":                  "The provider rate limit was reached.",
 	"execution_cancelled":           "Action execution was cancelled; remote side effects may have completed.",
 	"scope_missing":                 "The SaaS account is missing required scopes.",
