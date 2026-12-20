@@ -38,6 +38,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Abstract | `abstract` | api_key | ready | `abstract.validate_email` |
 
 ## Imported catalog assets
 
