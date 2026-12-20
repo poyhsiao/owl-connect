@@ -180,6 +180,7 @@ func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, in
 	run := models.Run{
 		WorkspaceID:    trigger.WorkspaceID,
 		Provider:       trigger.Provider,
+		Service:        trigger.Provider,
 		Action:         trigger.TriggerID,
 		Kind:           models.RunKindTrigger,
 		Caller:         caller,
@@ -190,19 +191,7 @@ func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, in
 		cid := conn.ID
 		run.ConnectionID = &cid
 	}
-	if runErr != nil {
-		run.Status = models.RunFailed
-		msg := runErr.Error()
-		run.ErrorMessage = &msg
-	} else {
-		run.Status = models.RunSuccess
-		if x := summarize(input); x != "" {
-			run.InputSummary = &x
-		}
-		if x := summarize(out); x != "" {
-			run.OutputSummary = &x
-		}
-	}
+	applyRunAudit(&run, input, out, runErr)
 	if err := model.Create(ctx, &run); err != nil {
 		return err
 	}

@@ -212,20 +212,7 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, call
 		run.ConnectionID = &cid
 		connection = out.Connection
 	}
-	if runErr != nil {
-		run.Status = models.RunFailed
-		code, msg := safeRunLogError(runErr)
-		msg = runErrorText(code, msg)
-		run.ErrorMessage = &msg
-	} else {
-		run.Status = models.RunSuccess
-		if s := summarizeForRunLog(out.Input); s != "" {
-			run.InputSummary = &s
-		}
-		if s := summarizeForRunLog(out.Output); s != "" {
-			run.OutputSummary = &s
-		}
-	}
+	applyRunAudit(&run, out.Input, out.Output, runErr)
 
 	if err := model.Create(ctx, &run); err != nil {
 		return err
@@ -236,22 +223,6 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, call
 	}
 
 	return nil
-}
-
-func summarize(v any) string {
-	if v == nil {
-		return ""
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return ""
-	}
-	s := string(b)
-	if len(s) > 500 {
-		s = s[:500]
-	}
-
-	return s
 }
 
 func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) {

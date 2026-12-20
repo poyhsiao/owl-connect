@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"app/models"
 )
 
 // Bounds for the summaries stored on a Run: a run is an audit record, so
@@ -58,6 +60,27 @@ func summarizeForRunLog(v any) string {
 	}
 
 	return string(encoded)
+}
+
+// applyRunAudit fills a Run's audit fields from one execution outcome: the
+// status, redacted summaries, and a fixed error code and message for failures.
+// Both the runtime and trigger paths use it so the stored shape stays the same.
+func applyRunAudit(run *models.Run, input, out any, runErr error) {
+	if runErr != nil {
+		run.Status = models.RunFailed
+		code, message := safeRunLogError(runErr)
+		text := runErrorText(code, message)
+		run.ErrorMessage = &text
+
+		return
+	}
+	run.Status = models.RunSuccess
+	if summary := summarizeForRunLog(input); summary != "" {
+		run.InputSummary = &summary
+	}
+	if summary := summarizeForRunLog(out); summary != "" {
+		run.OutputSummary = &summary
+	}
 }
 
 // safeRunLogError maps an execution error to its fixed audit code and

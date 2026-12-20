@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -306,6 +307,49 @@ func TestTriggerCheckpointIsolatedToWorkspace(t *testing.T) {
 	}
 	if runsB := triggerRuns(t, client, wsB.ID); len(runsB) != 0 {
 		t.Fatalf("workspace B runs = %+v, want none", runsB)
+	}
+}
+
+// leakingTriggerExecutor returns the kind of provider error that must never
+// reach the audit trail verbatim.
+type leakingTriggerExecutor struct{}
+
+func (leakingTriggerExecutor) Execute(context.Context, services.TriggerExecuteRequest) (any, error) {
+	return nil, errors.New("provider rejected token=trigger-secret-value")
+}
+
+func TestTriggerRunDoesNotPersistCredentialShapedData(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	token, _ := triggerToken(t, client, ws, []string{"*"})
+	trigger := subscribeExample(t, client, token, models.TriggerReceive, nil)
+
+	provider := services.ExampleProvider()
+	provider.TriggerExecutor = leakingTriggerExecutor{}
+	svc := services.NewTriggerService(services.NewCatalog(provider))
+	if _, err := svc.Execute(client.Context(), trigger, models.TriggerReceive, map[string]any{
+		"password": "trigger-secret-value",
+	}, token.ID); err == nil {
+		t.Fatal("expected the leaking executor to fail")
+	}
+
+	raw := []byte(`{"password":"trigger-secret-value","apiKey":"sk-live-abc"}`)
+	client.WithHeader("X-Owl-Signature", signWebhook("topsecret", raw)).
+		PostBody(fmt.Sprintf("/v1/triggers/%d/webhook", trigger.ID), "application/json", raw).AssertStatus(200)
+
+	runs := triggerRuns(t, client, ws.ID)
+	if len(runs) != 2 {
+		t.Fatalf("runs = %d, want one failed and one successful trigger run", len(runs))
+	}
+	for _, run := range runs {
+		if run.Service != "example" {
+			t.Fatalf("run = %+v, want the service column set", run)
+		}
+		for _, field := range []*string{run.InputSummary, run.OutputSummary, run.ErrorMessage} {
+			if field != nil && strings.Contains(*field, "trigger-secret-value") {
+				t.Fatalf("run %d persisted the secret in %q", run.ID, *field)
+			}
+		}
 	}
 }
 
