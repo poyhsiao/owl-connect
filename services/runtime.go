@@ -26,6 +26,10 @@ var (
 	ErrInvalidInput       = &RuntimeError{Code: "invalid_input", Status: 422}
 	ErrCredentialInvalid  = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
 	ErrMailProtocol       = &RuntimeError{Code: "mail_protocol_error", Status: 502}
+
+	ErrMailFolderNotFound     = &RuntimeError{Code: "mail_folder_not_found", Status: 404}
+	ErrMailUIDNotFound        = &RuntimeError{Code: "mail_uid_not_found", Status: 404}
+	ErrMailAttachmentNotFound = &RuntimeError{Code: "mail_attachment_not_found", Status: 404}
 )
 
 // RuntimeError carries a wire errorCode and HTTP status.
@@ -169,6 +173,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		Input:          in.Input,
 		Credentials:    conn.CredentialJSON(),
 		ConnectionName: conn.Name,
+		Token:          token,
 	})
 	if err != nil {
 		return actionOutcome{Provider: provider.Service, Action: def.ID, Connection: conn}, err

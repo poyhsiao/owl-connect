@@ -36,6 +36,16 @@ func TestParseIMAPListLineSkipsMalformedFlags(t *testing.T) {
 	}
 }
 
+func TestIMAPQuotedStripsCommandInjection(t *testing.T) {
+	quoted := imapQuoted("INBOX\r\na9 DELETE \"INBOX\"")
+	if strings.ContainsAny(quoted, "\r\n") {
+		t.Fatalf("quoted = %q, contains a line break", quoted)
+	}
+	if !strings.Contains(quoted, `\"INBOX\"`) {
+		t.Fatalf("quoted = %q, want the quote escaped", quoted)
+	}
+}
+
 func TestParseMailSendInputReadsOptionalAddresses(t *testing.T) {
 	in, err := parseMailSendInput(map[string]any{
 		"to":      []any{"to@example.com"},

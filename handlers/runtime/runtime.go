@@ -34,7 +34,7 @@ func ExecuteAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	result, err := services.DefaultRuntime().ExecuteAction(r, token, services.ExecuteActionInput{
+	result, err := services.From(r).Runtime.ExecuteAction(r, token, services.ExecuteActionInput{
 		ActionID:       r.PathValue("actionId"),
 		ConnectionName: body.Connection,
 		Input:          body.Input,

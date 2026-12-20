@@ -29,6 +29,8 @@ const (
 // for reads, SMTP (implicit TLS or STARTTLS) for sending.
 type imapSMTPProtocol struct {
 	Timeout time.Duration
+	// imapPort overrides IMAP's fixed 993 for local test servers.
+	imapPort int
 }
 
 // NewIMAPSMTPProtocol returns the production mailbox transport.
@@ -58,120 +60,6 @@ func (p *imapSMTPProtocol) dialTLS(ctx context.Context, host string, port int) (
 	}
 
 	return secure, bufio.NewReader(secure), nil
-}
-
-// imapClient is a minimal IMAP4rev1 client: enough for LOGIN, LIST, SELECT and
-// FETCH of envelope and body metadata.
-type imapClient struct {
-	conn *tls.Conn
-	text *textproto.Reader
-	w    *textproto.Writer
-}
-
-func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential MailCredential) (*imapClient, error) {
-	host := credential.IMAPHost
-	if host == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The mail Connection needs imapHost.")
-	}
-	conn, reader, err := p.dialTLS(ctx, host, MailIMAPPort)
-	if err != nil {
-		return nil, err
-	}
-	client := &imapClient{conn: conn, text: textproto.NewReader(reader), w: textproto.NewWriter(bufio.NewWriter(conn))}
-	if err := client.expect("* OK"); err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-	if err := client.command("LOGIN " + imapQuoted(credential.Email) + " " + imapQuoted(credential.AuthorizationCode)); err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-
-	return client, nil
-}
-
-func (c *imapClient) expect(prefix string) error {
-	for {
-		line, err := c.text.ReadLine()
-		if err != nil {
-			return err
-		}
-		if strings.HasPrefix(line, prefix) {
-			return nil
-		}
-		if strings.HasPrefix(line, "* BYE") {
-			return fmt.Errorf("imap: server closed: %s", line)
-		}
-	}
-}
-
-func (c *imapClient) command(command string) error {
-	if err := c.w.PrintfLine("a1 %s", command); err != nil {
-		return err
-	}
-	for {
-		line, err := c.text.ReadLine()
-		if err != nil {
-			return err
-		}
-		if strings.HasPrefix(line, "a1 OK") {
-			return nil
-		}
-		if strings.HasPrefix(line, "a1 NO") || strings.HasPrefix(line, "a1 BAD") {
-			return fmt.Errorf("imap: %s", line)
-		}
-	}
-}
-
-func (c *imapClient) Close() error {
-	_ = c.w.PrintfLine("a2 LOGOUT")
-	return c.conn.Close()
-}
-
-func (p *imapSMTPProtocol) ValidateIMAP(ctx context.Context, credential MailCredential) error {
-	client, err := p.dialIMAP(ctx, credential)
-	if err != nil {
-		return err
-	}
-
-	return client.Close()
-}
-
-func (p *imapSMTPProtocol) ValidateSMTP(ctx context.Context, credential MailCredential) error {
-	client, err := p.dialSMTP(ctx, credential)
-	if err != nil {
-		return err
-	}
-
-	return client.Close()
-}
-
-func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential MailCredential) ([]MailFolder, error) {
-	client, err := p.dialIMAP(ctx, credential)
-	if err != nil {
-		return nil, err
-	}
-	defer client.Close()
-
-	if err := client.w.PrintfLine("a3 LIST " + `""` + ` "*"`); err != nil {
-		return nil, err
-	}
-	folders := make([]MailFolder, 0)
-	for {
-		line, err := client.text.ReadLine()
-		if err != nil {
-			return nil, err
-		}
-		if strings.HasPrefix(line, "a3 OK") {
-			return folders, nil
-		}
-		if strings.HasPrefix(line, "a3 NO") || strings.HasPrefix(line, "a3 BAD") {
-			return nil, fmt.Errorf("imap: %s", line)
-		}
-		if folder, ok := parseIMAPListLine(line); ok {
-			folders = append(folders, folder)
-		}
-	}
 }
 
 // parseIMAPListLine reads `* LIST (\HasNoChildren) "/" "INBOX"`.
@@ -219,7 +107,11 @@ func imapQuotedValues(s string) []string {
 	}
 }
 
+// imapQuoted encodes one IMAP quoted string. CR, LF and NUL are removed so a
+// value can never terminate the command line and inject another command.
 func imapQuoted(value string) string {
+	value = strings.NewReplacer("\r", "", "\n", "", "\x00", "").Replace(value)
+
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
 }
 
@@ -292,6 +184,12 @@ func mailMessage(from string, in MailSendInput, messageID string) ([]byte, error
 	header("Subject", mime.QEncoding.Encode("utf-8", in.Subject))
 	header("Date", time.Now().Format(time.RFC1123Z))
 	header("Message-ID", messageID)
+	if in.InReplyTo != "" {
+		header("In-Reply-To", in.InReplyTo)
+	}
+	if in.References != "" {
+		header("References", in.References)
+	}
 	header("MIME-Version", "1.0")
 	if in.Html != "" && in.Text != "" {
 		var writer *multipart.Writer
