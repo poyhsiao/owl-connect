@@ -70,6 +70,9 @@ type ExecuteRequest struct {
 	Credentials string
 	// ConnectionName is the resolved connection name ("default" when unnamed).
 	ConnectionName string
+	// Token is the runtime token that authorized the action. File-producing
+	// actions use it to scope transit files to the workspace.
+	Token *models.RuntimeToken
 }
 
 // ProxyExecutor forwards a request to the provider's API.
