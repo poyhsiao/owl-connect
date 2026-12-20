@@ -8,6 +8,7 @@ anything else is absent — indistinguishable from nonexistent.
 |---|---|---|---|---|
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
 | Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
+| AbuseIPDB | `abuseipdb` | api_key | ready | `abuseipdb.blacklist`, `abuseipdb.check_block`, `abuseipdb.check_ip`, `abuseipdb.get_reports` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
 | AppleDB | `appledb` | no_auth | ready | `appledb.get_device`, `appledb.get_os_build`, `appledb.search_devices`, `appledb.search_os_builds` |
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
