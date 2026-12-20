@@ -2356,6 +2356,1114 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
+const pubmedTestXML = `<?xml version="1.0" encoding="UTF-8"?>
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation>
+      <PMID>111</PMID>
+      <Article>
+        <Journal>
+          <ISSN>1234-5678</ISSN>
+          <JournalIssue>
+            <Volume>10</Volume>
+            <Issue>2</Issue>
+            <PubDate><Year>2024</Year><Month>Mar</Month><Day>5</Day></PubDate>
+          </JournalIssue>
+          <Title>Journal of Tests</Title>
+          <ISOAbbreviation>J Test</ISOAbbreviation>
+        </Journal>
+        <ArticleTitle>Alpha <i>beta</i> study</ArticleTitle>
+        <Abstract>
+          <AbstractText Label="BACKGROUND">First <b>section</b>.</AbstractText>
+          <AbstractText NlmCategory="RESULTS">Second section.</AbstractText>
+          <AbstractText Label="EMPTY">   </AbstractText>
+        </Abstract>
+        <AuthorList>
+          <Author>
+            <LastName>Doe</LastName>
+            <ForeName>Jane</ForeName>
+            <Identifier Source="ORCID">0000-0001</Identifier>
+            <AffiliationInfo><Affiliation>Lab A</Affiliation></AffiliationInfo>
+          </Author>
+          <Author><CollectiveName>Group X</CollectiveName></Author>
+          <Author><LastName>NoGiven</LastName></Author>
+        </AuthorList>
+        <Language>eng</Language>
+        <PublicationTypeList><PublicationType>Journal Article</PublicationType></PublicationTypeList>
+        <ELocationID EIdType="doi">10.1/fallback</ELocationID>
+      </Article>
+      <MeshHeadingList>
+        <MeshHeading><DescriptorName>Humans</DescriptorName></MeshHeading>
+      </MeshHeadingList>
+      <KeywordList><Keyword>alpha</Keyword></KeywordList>
+    </MedlineCitation>
+    <PubmedData>
+      <ArticleIdList>
+        <ArticleId IdType="pubmed">111</ArticleId>
+        <ArticleId IdType="doi">10.1/real</ArticleId>
+        <ArticleId IdType="pmc">PMC99</ArticleId>
+      </ArticleIdList>
+    </PubmedData>
+  </PubmedArticle>
+  <PubmedBookArticle>
+    <BookDocument>
+      <PMID>222</PMID>
+      <ArticleTitle>Book chapter</ArticleTitle>
+      <Book>
+        <Publisher>Pub</Publisher>
+        <BookTitle>Big Book</BookTitle>
+        <PubDate><MedlineDate>2020 Jan-Feb</MedlineDate></PubDate>
+        <Volume>3</Volume>
+      </Book>
+      <Language>eng</Language>
+      <PublicationType>Book</PublicationType>
+    </BookDocument>
+  </PubmedBookArticle>
+</PubmedArticleSet>`
+
+func TestPubmedExecutorSearchAndFetch(t *testing.T) {
+	var searchQuery, fetchQuery url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/esearch.fcgi":
+			searchQuery = r.URL.Query()
+			_, _ = io.WriteString(w, `{"esearchresult":{"count":"42","idlist":["111","222"],"querytranslation":"alpha[Title]"}}`)
+		case "/efetch.fcgi":
+			fetchQuery = r.URL.Query()
+			_, _ = io.WriteString(w, pubmedTestXML)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	executor := newPubmedExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	out, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "pubmed.search_articles",
+		Credentials: `{"apiKey":"secret"}`,
+		Input: map[string]any{
+			"query":                "alpha",
+			"offset":               float64(5),
+			"limit":                float64(2),
+			"sort":                 "publication_date",
+			"publicationDateRange": map[string]any{"from": "2020-01-01", "to": "2021-02-03"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	for name, want := range map[string]string{
+		"db": "pubmed", "tool": "openconnector", "term": "alpha", "retstart": "5", "retmax": "2",
+		"sort": "pub date", "datetype": "pdat", "mindate": "2020/01/01", "maxdate": "2021/02/03",
+		"retmode": "json", "api_key": "secret",
+	} {
+		if searchQuery.Get(name) != want {
+			t.Fatalf("esearch %s = %q, want %q (%s)", name, searchQuery.Get(name), want, searchQuery)
+		}
+	}
+	if fetchQuery.Get("id") != "111,222" || fetchQuery.Get("retmode") != "xml" || fetchQuery.Get("api_key") != "secret" {
+		t.Fatalf("efetch query = %s", fetchQuery)
+	}
+
+	result := out.(map[string]any)
+	if result["total"] != 42 || result["offset"] != 5 || result["limit"] != 2 || result["queryTranslation"] != "alpha[Title]" {
+		t.Fatalf("search result = %#v", result)
+	}
+	articles := result["articles"].([]any)
+	if len(articles) != 2 {
+		t.Fatalf("articles = %d", len(articles))
+	}
+	article := articles[0].(map[string]any)
+	if article["pmid"] != "111" || article["title"] != "Alpha beta study" || article["publicationDate"] != "2024-03-05" {
+		t.Fatalf("article = %#v", article)
+	}
+	if article["doi"] != "10.1/real" || article["pmcid"] != "PMC99" || article["pubmedUrl"] != "https://pubmed.ncbi.nlm.nih.gov/111/" ||
+		article["pmcUrl"] != "https://pmc.ncbi.nlm.nih.gov/articles/PMC99/" {
+		t.Fatalf("identifiers = %#v", article)
+	}
+	journal := article["journal"].(map[string]any)
+	if journal["title"] != "Journal of Tests" || journal["abbreviation"] != "J Test" || journal["issn"] != "1234-5678" ||
+		journal["volume"] != "10" || journal["issue"] != "2" {
+		t.Fatalf("journal = %#v", journal)
+	}
+	abstract := article["abstract"].([]any)
+	if len(abstract) != 2 || abstract[0].(map[string]any)["label"] != "BACKGROUND" ||
+		abstract[0].(map[string]any)["text"] != "First section." || abstract[1].(map[string]any)["label"] != "RESULTS" {
+		t.Fatalf("abstract = %#v", abstract)
+	}
+	authors := article["authors"].([]any)
+	if len(authors) != 3 || authors[0].(map[string]any)["name"] != "Jane Doe" || authors[0].(map[string]any)["orcid"] != "0000-0001" ||
+		authors[0].(map[string]any)["affiliations"].([]string)[0] != "Lab A" || authors[1].(map[string]any)["name"] != "Group X" ||
+		authors[1].(map[string]any)["orcid"] != nil || authors[2].(map[string]any)["name"] != "NoGiven" {
+		t.Fatalf("authors = %#v", authors)
+	}
+	if article["meshTerms"].([]string)[0] != "Humans" || article["keywords"].([]string)[0] != "alpha" ||
+		article["languages"].([]string)[0] != "eng" || article["publicationTypes"].([]string)[0] != "Journal Article" {
+		t.Fatalf("article fields = %#v", article)
+	}
+
+	book := articles[1].(map[string]any)
+	if book["pmid"] != "222" || book["title"] != "Book chapter" || book["publicationDate"] != "2020 Jan-Feb" ||
+		book["pmcUrl"] != nil || book["journal"].(map[string]any)["title"] != "Big Book" ||
+		book["journal"].(map[string]any)["volume"] != "3" {
+		t.Fatalf("book = %#v", book)
+	}
+}
+
+func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
+	var linkNames []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/elink.fcgi":
+			linkNames = append(linkNames, r.URL.Query().Get("linkname"))
+			switch r.URL.Query().Get("linkname") {
+			case "pubmed_pubmed":
+				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed","links":["111","222","333"]}]}]}`)
+			case "pubmed_pubmed_citedin":
+				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_citedin","links":["111","222"]}]}]}`)
+			default:
+				_, _ = io.WriteString(w, `{"linksets":[{"linksetdbs":[{"linkname":"pubmed_pubmed_refs","links":["222"]}]}]}`)
+			}
+		case "/efetch.fcgi":
+			_, _ = io.WriteString(w, pubmedTestXML)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	executor := newPubmedExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	ctx := context.Background()
+
+	for name, request := range map[string]ExecuteRequest{
+		"related":  {ActionID: "pubmed.find_related_articles", Input: map[string]any{"pmid": "111", "limit": float64(1)}},
+		"citing":   {ActionID: "pubmed.get_citing_articles", Input: map[string]any{"pmid": "111"}},
+		"refs":     {ActionID: "pubmed.get_article_references", Input: map[string]any{"pmid": "111"}},
+		"one":      {ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}},
+		"multiple": {ActionID: "pubmed.get_articles", Input: map[string]any{"pmids": []any{"111", "999"}}},
+	} {
+		out, err := executor.Execute(ctx, request)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		result := out.(map[string]any)
+		switch name {
+		case "related":
+			if result["sourcePmid"] != "111" || len(result["articles"].([]any)) != 2 {
+				t.Fatalf("related = %#v", result)
+			}
+		case "citing", "refs":
+			if result["sourcePmid"] != "111" || len(result["articles"].([]any)) == 0 {
+				t.Fatalf("%s = %#v", name, result)
+			}
+		case "one":
+			if result["found"] != true || result["article"].(map[string]any)["pmid"] != "111" {
+				t.Fatalf("one = %#v", result)
+			}
+		case "multiple":
+			notFound := result["notFoundPmids"].([]string)
+			if len(notFound) != 1 || notFound[0] != "999" || len(result["articles"].([]any)) != 2 {
+				t.Fatalf("multiple = %#v", result)
+			}
+		}
+	}
+	seenLinks := map[string]bool{}
+	for _, name := range linkNames {
+		seenLinks[name] = true
+	}
+	for _, name := range []string{"pubmed_pubmed", "pubmed_pubmed_citedin", "pubmed_pubmed_refs"} {
+		if !seenLinks[name] {
+			t.Fatalf("link names = %v, missing %s", linkNames, name)
+		}
+	}
+}
+
+func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
+	var matcherQuery, converterQuery url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/citmatch":
+			matcherQuery = r.URL.Query()
+			_, _ = io.WriteString(w, `{"success":true,"result":{"uids":[{"pubmed":"111"}]}}`)
+		case "/idconv":
+			converterQuery = r.URL.Query()
+			_, _ = io.WriteString(w, `{"records":[{"requested-id":"10.1/x","pmid":111,"pmcid":"PMC1","doi":"10.1/x","errmsg":"partial"},{"requested-id":"unknown"}]}`)
+		case "/efetch.fcgi":
+			_, _ = io.WriteString(w, pubmedTestXML)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	executor := newPubmedExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.citationMatcherURL, executor.idConverterURL = server.URL+"/citmatch", server.URL+"/idconv"
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.match_citation", Input: map[string]any{"citation": "Doe J. Alpha study. 2024"}})
+	if err != nil {
+		t.Fatalf("match: %v", err)
+	}
+	if matcherQuery.Get("method") != "heuristic" || matcherQuery.Get("raw-text") != "Doe J. Alpha study. 2024" {
+		t.Fatalf("matcher query = %s", matcherQuery)
+	}
+	if result := out.(map[string]any); result["matched"] != true || len(result["articles"].([]any)) != 2 {
+		t.Fatalf("match = %#v", result)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.convert_article_ids", Input: map[string]any{
+		"ids": []any{"10.1/x", "unknown"}, "idType": "doi",
+	}})
+	if err != nil {
+		t.Fatalf("convert: %v", err)
+	}
+	if converterQuery.Get("ids") != "10.1/x,unknown" || converterQuery.Get("idtype") != "doi" ||
+		converterQuery.Get("format") != "json" || converterQuery.Get("tool") != "openconnector" {
+		t.Fatalf("converter query = %s", converterQuery)
+	}
+	records := out.(map[string]any)["records"].([]any)
+	first := records[0].(map[string]any)
+	if first["requestedId"] != "10.1/x" || first["pmid"] != "111" || first["pmcid"] != "PMC1" ||
+		first["doi"] != "10.1/x" || first["mid"] != nil || first["error"] != "partial" {
+		t.Fatalf("first record = %#v", first)
+	}
+	second := records[1].(map[string]any)
+	if second["requestedId"] != "unknown" || second["pmid"] != nil || second["pmcid"] != nil || second["error"] != nil {
+		t.Fatalf("second record = %#v", second)
+	}
+}
+
+func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
+	type reply struct {
+		status     int
+		retryAfter string
+		body       string
+	}
+	replies := []reply{
+		{status: http.StatusTooManyRequests, retryAfter: "2", body: `{"error":"slow down"}`},
+		{status: http.StatusInternalServerError, body: `boom`},
+		{status: http.StatusOK, body: pubmedTestXML},
+	}
+	var attempts int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reply := replies[min(attempts, len(replies)-1)]
+		attempts++
+		if reply.retryAfter != "" {
+			w.Header().Set("Retry-After", reply.retryAfter)
+		}
+		w.WriteHeader(reply.status)
+		_, _ = io.WriteString(w, reply.body)
+	}))
+	defer server.Close()
+
+	executor := newPubmedExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+	var delays []time.Duration
+	executor.sleep = func(_ context.Context, delay time.Duration) error {
+		delays = append(delays, delay)
+		return nil
+	}
+	ctx := context.Background()
+	execute := func() error {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}})
+		return err
+	}
+
+	if err := execute(); err != nil {
+		t.Fatalf("retried request: %v", err)
+	}
+	if attempts != 3 || len(delays) != 2 || delays[0] != 2*time.Second || delays[1] != 500*time.Millisecond {
+		t.Fatalf("attempts = %d, delays = %v", attempts, delays)
+	}
+
+	replies = []reply{{status: http.StatusTooManyRequests, retryAfter: "60", body: `{"error":"slow"}`}}
+	attempts = 0
+	delays = nil
+	err := execute()
+	assertRuntimeCode(t, err, "rate_limited")
+	if len(delays) != 2 || delays[0] != 30*time.Second || delays[1] != 30*time.Second {
+		t.Fatalf("capped delays = %v", delays)
+	}
+
+	replies = []reply{{status: http.StatusUnauthorized, body: `{"error":"nope"}`}}
+	attempts = 0
+	err = execute()
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway || runtimeError.Message != "nope" {
+		t.Fatalf("401 error = %v", err)
+	}
+
+	replies = []reply{{status: http.StatusOK, body: `<PubmedArticleSet><PubmedArticle>`}}
+	attempts = 0
+	err = execute()
+	assertRuntimeCode(t, err, "provider_error")
+
+	replies = []reply{{status: http.StatusOK, body: `<NotAnArticleSet/>`}}
+	err = execute()
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+func TestPubmedExecutorValidatesInput(t *testing.T) {
+	executor := newPubmedExecutor()
+	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "pubmed.missing"})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	for name, request := range map[string]ExecuteRequest{
+		"missing query":   {ActionID: "pubmed.search_articles", Input: map[string]any{}},
+		"bad sort":        {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "sort": "bogus"}},
+		"negative offset": {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "offset": float64(-1)}},
+		"large limit":     {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "limit": float64(51)}},
+		"offset+limit":    {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "offset": float64(9999), "limit": float64(2)}},
+		"range order":     {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "publicationDateRange": map[string]any{"from": "2024-01-02", "to": "2024-01-01"}}},
+		"missing pmid":    {ActionID: "pubmed.get_article", Input: map[string]any{}},
+		"bad pmid":        {ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "12a"}},
+		"empty pmids":     {ActionID: "pubmed.get_articles", Input: map[string]any{"pmids": []any{}}},
+		"too many pmids":  {ActionID: "pubmed.get_articles", Input: map[string]any{"pmids": make([]any, 51)}},
+		"bad limit":       {ActionID: "pubmed.find_related_articles", Input: map[string]any{"pmid": "1", "limit": float64(0)}},
+		"missing citation": {
+			ActionID: "pubmed.match_citation", Input: map[string]any{},
+		},
+		"empty ids":  {ActionID: "pubmed.convert_article_ids", Input: map[string]any{"ids": []any{}, "idType": "pmid"}},
+		"bad idtype": {ActionID: "pubmed.convert_article_ids", Input: map[string]any{"ids": []any{"1"}, "idType": "isbn"}},
+	} {
+		if _, err := executor.Execute(context.Background(), request); err == nil {
+			t.Fatalf("%s: expected an error", name)
+		} else {
+			assertRuntimeCode(t, err, "invalid_input")
+		}
+	}
+}
+func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
+	var lastQuery url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/query" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		lastQuery = r.URL.Query()
+		_, _ = io.WriteString(w, arxivAtomFeed)
+	}))
+	defer server.Close()
+
+	executor := newArxivExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	execute := func(action string, input map[string]any) map[string]any {
+		t.Helper()
+		out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		result, ok := out.(map[string]any)
+		if !ok {
+			t.Fatalf("%s output = %#v", action, out)
+		}
+		return result
+	}
+
+	result := execute("arxiv.search_papers", map[string]any{"query": "all:graphene"})
+	if lastQuery.Get("search_query") != "all:graphene" || lastQuery.Get("start") != "0" || lastQuery.Get("max_results") != "10" {
+		t.Fatalf("search query = %v", lastQuery)
+	}
+	if result["totalResults"] != 2 || result["startIndex"] != 0 || result["itemsPerPage"] != 2 {
+		t.Fatalf("query metadata = %#v", result)
+	}
+	papers, _ := result["papers"].([]any)
+	if len(papers) != 2 {
+		t.Fatalf("papers = %#v", result["papers"])
+	}
+	first, _ := papers[0].(map[string]any)
+	if first["id"] != "2301.00001v2" || first["baseId"] != "2301.00001" || first["version"] != 2 {
+		t.Fatalf("paper id = %#v", first)
+	}
+	if first["title"] != "A Title with space" || first["summary"] != "An abstract" {
+		t.Fatalf("paper text = %#v", first)
+	}
+	if authors, _ := first["authors"].([]string); strings.Join(authors, ",") != "Ada Lovelace,Alan Turing" {
+		t.Fatalf("authors = %#v", first["authors"])
+	}
+	if categories, _ := first["categories"].([]string); strings.Join(categories, ",") != "cs.AI,cs.LG" {
+		t.Fatalf("categories = %#v", first["categories"])
+	}
+	if first["primaryCategory"] != "cs.AI" || first["abstractUrl"] != "http://arxiv.org/abs/2301.00001v2" ||
+		first["pdfUrl"] != "http://arxiv.org/pdf/2301.00001v2" || first["doi"] != "10.1000/xyz" ||
+		first["journalRef"] != "J. Test 1" || first["comment"] != "3 pages" {
+		t.Fatalf("paper links = %#v", first)
+	}
+	second, _ := papers[1].(map[string]any)
+	if second["version"] != nil || second["baseId"] != "2302.00002" || second["pdfUrl"] != nil || second["doi"] != nil {
+		t.Fatalf("second paper = %#v", second)
+	}
+
+	execute("arxiv.search_by_author", map[string]any{"author": "Ada Lovelace"})
+	if lastQuery.Get("search_query") != `au:"Ada Lovelace"` {
+		t.Fatalf("author query = %v", lastQuery)
+	}
+	execute("arxiv.search_by_title", map[string]any{"title": "graphene"})
+	if lastQuery.Get("search_query") != "ti:graphene" {
+		t.Fatalf("title query = %v", lastQuery)
+	}
+	execute("arxiv.search_by_abstract", map[string]any{"abstractQuery": "graph theory"})
+	if lastQuery.Get("search_query") != `abs:"graph theory"` {
+		t.Fatalf("abstract query = %v", lastQuery)
+	}
+	execute("arxiv.search_by_all_fields", map[string]any{"query": "foo", "category": "cs.AI", "sortBy": "relevance"})
+	if lastQuery.Get("search_query") != "all:foo AND cat:cs.AI" || lastQuery.Get("sortBy") != "relevance" {
+		t.Fatalf("all fields query = %v", lastQuery)
+	}
+
+	single := execute("arxiv.get_paper", map[string]any{"id": "2301.00001"})
+	if lastQuery.Get("id_list") != "2301.00001" || lastQuery.Get("max_results") != "1" || single["found"] != true {
+		t.Fatalf("get paper = %v %#v", lastQuery, single)
+	}
+	if paper, _ := single["paper"].(map[string]any); paper["id"] != "2301.00001v2" {
+		t.Fatalf("get paper = %#v", single)
+	}
+
+	execute("arxiv.get_papers", map[string]any{"ids": []any{"2301.00001", "2302.00002"}})
+	if lastQuery.Get("id_list") != "2301.00001,2302.00002" || lastQuery.Get("max_results") != "2" {
+		t.Fatalf("get papers = %v", lastQuery)
+	}
+
+	execute("arxiv.list_recent_papers", map[string]any{"category": "cs.AI", "start": float64(5), "maxResults": float64(3)})
+	if lastQuery.Get("search_query") != "cat:cs.AI" || lastQuery.Get("sortBy") != "submittedDate" ||
+		lastQuery.Get("sortOrder") != "descending" || lastQuery.Get("start") != "5" || lastQuery.Get("max_results") != "3" {
+		t.Fatalf("recent query = %v", lastQuery)
+	}
+
+	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "arxiv.unknown"}); err != nil {
+		assertRuntimeCode(t, err, "action_not_found")
+	}
+}
+
+func TestArxivExecutorMapsErrors(t *testing.T) {
+	status, body := http.StatusOK, arxivAtomFeed
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newArxivExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	call := func(action string, input map[string]any) error {
+		t.Helper()
+		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		return err
+	}
+
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{}), "invalid_input")
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x", "start": float64(-1)}), "invalid_input")
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x", "maxResults": float64(101)}), "invalid_input")
+	assertRuntimeCode(t, call("arxiv.get_papers", map[string]any{"ids": []any{}}), "invalid_input")
+	assertRuntimeCode(t, call("arxiv.search_by_all_fields", map[string]any{}), "invalid_input")
+
+	status, body = http.StatusTooManyRequests, "slow down"
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "rate_limited")
+
+	status, body = http.StatusInternalServerError, "boom"
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "provider_error")
+
+	status, body = http.StatusUnauthorized, "no"
+	err := call("arxiv.search_papers", map[string]any{"query": "x"})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
+		t.Fatalf("status = %v, want 502", err)
+	}
+
+	status, body = http.StatusOK, "not an atom feed"
+	assertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "provider_error")
+}
+
+const linuxDoTopicRSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:discourse="http://www.discourse.org/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Latest topics</title>
+    <link>https://linux.do/latest</link>
+    <description>Latest topics on Linux DO</description>
+    <item>
+      <title>Hello Topic</title>
+      <link>https://linux.do/t/hello-topic/123</link>
+      <guid isPermaLink="false">https://linux.do/t/topic-123</guid>
+      <dc:creator>alice</dc:creator>
+      <category>Develop</category>
+      <description><![CDATA[<p>First post &amp; more</p>]]></description>
+      <content:encoded><![CDATA[<p>First post content</p>]]></content:encoded>
+      <pubDate>Mon, 02 Jan 2024 03:04:05 +0000</pubDate>
+      <discourse:topicPinned>Yes</discourse:topicPinned>
+      <discourse:topicClosed>No</discourse:topicClosed>
+    </item>
+    <item>
+      <title>Second Topic</title>
+      <link>https://linux.do/t/second-topic/124</link>
+      <guid>https://linux.do/t/topic-124</guid>
+      <dc:creator>bob</dc:creator>
+      <description><![CDATA[<p>Second</p>]]></description>
+      <pubDate>not a date</pubDate>
+      <discourse:topicArchived>true</discourse:topicArchived>
+    </item>
+    <item>
+      <title>Third Topic</title>
+      <link>https://linux.do/t/third-topic/125</link>
+    </item>
+  </channel>
+</rss>`
+
+const linuxDoPostRSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Latest posts</title>
+    <link>https://linux.do/posts</link>
+    <item>
+      <title>Re: Hello Topic</title>
+      <link>https://linux.do/t/hello-topic/123/2</link>
+      <guid>https://linux.do/t/hello-topic/123/post-456-2</guid>
+      <dc:creator>bob</dc:creator>
+      <description><![CDATA[<p>reply</p>]]></description>
+      <pubDate>Mon, 02 Jan 2024 03:04:05 +0000</pubDate>
+    </item>
+    <item>
+      <title>Another post</title>
+      <link>https://linux.do/t/other-topic/9#post_3</link>
+      <guid>https://linux.do/t/other-topic/9/post-777</guid>
+    </item>
+  </channel>
+</rss>`
+
+const linuxDoBadgeRSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:discourse="http://www.discourse.org/">
+  <channel>
+    <title>Badge grants</title>
+    <item>
+      <title>Bob Smith</title>
+      <guid>https://linux.do/badges/7/grant?username=bob%20smith</guid>
+      <discourse:grantedAt>2024-02-03</discourse:grantedAt>
+      <discourse:grantedBy>admin</discourse:grantedBy>
+    </item>
+  </channel>
+</rss>`
+
+func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
+	var lastPath string
+	var lastQuery url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lastPath, lastQuery = r.URL.EscapedPath(), r.URL.Query()
+		path := lastPath
+		switch {
+		case path == "/posts.rss", strings.HasSuffix(path, "/posts.rss"), strings.HasSuffix(path, "/mentions.rss"),
+			path == "/u/alice/activity.rss", strings.HasPrefix(path, "/t/topic/"):
+			_, _ = io.WriteString(w, linuxDoPostRSS)
+		case strings.Contains(path, "/badges/"):
+			_, _ = io.WriteString(w, linuxDoBadgeRSS)
+		default:
+			_, _ = io.WriteString(w, linuxDoTopicRSS)
+		}
+	}))
+	defer server.Close()
+
+	executor := newLinuxDoExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	execute := func(action string, input map[string]any) map[string]any {
+		t.Helper()
+		out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		result, ok := out.(map[string]any)
+		if !ok {
+			t.Fatalf("%s output = %#v", action, out)
+		}
+		return result
+	}
+
+	topics := execute("linux_do.list_latest_topics", map[string]any{"limit": float64(2)})
+	if lastPath != "/latest.rss" || topics["count"] != 2 {
+		t.Fatalf("latest = %s %#v", lastPath, topics)
+	}
+	feed, _ := topics["feed"].(map[string]any)
+	if feed["title"] != "Latest topics" || feed["link"] != "https://linux.do/latest" || feed["description"] != "Latest topics on Linux DO" {
+		t.Fatalf("feed = %#v", feed)
+	}
+	list, _ := topics["topics"].([]any)
+	first, _ := list[0].(map[string]any)
+	if first["id"] != 123 || first["title"] != "Hello Topic" || first["url"] != "https://linux.do/t/hello-topic/123" ||
+		first["author"] != "alice" || first["category"] != "Develop" || first["excerpt"] != "First post content" ||
+		first["descriptionHtml"] != "<p>First post content</p>" || first["pubDate"] != "2024-01-02T03:04:05Z" ||
+		first["pinned"] != true || first["closed"] != false || first["archived"] != nil {
+		t.Fatalf("first topic = %#v", first)
+	}
+	if raw, _ := first["raw"].(map[string]any); raw["creator"] != "alice" || raw["topicPinned"] != "Yes" {
+		t.Fatalf("raw = %#v", first["raw"])
+	}
+	second, _ := list[1].(map[string]any)
+	if second["id"] != 124 || second["archived"] != true || second["pubDate"] != nil || second["excerpt"] != "Second" {
+		t.Fatalf("second topic = %#v", second)
+	}
+
+	execute("linux_do.list_top_topics", map[string]any{"period": "weekly"})
+	if lastPath != "/top.rss" || lastQuery.Get("period") != "weekly" {
+		t.Fatalf("top = %s %v", lastPath, lastQuery)
+	}
+	execute("linux_do.list_hot_topics", nil)
+	if lastPath != "/hot.rss" {
+		t.Fatalf("hot = %s", lastPath)
+	}
+	execute("linux_do.list_category_topics", map[string]any{"slug": "develop", "id": float64(5)})
+	if lastPath != "/c/develop/5.rss" {
+		t.Fatalf("category = %s", lastPath)
+	}
+	execute("linux_do.list_tag_topics", map[string]any{"tag": "chatgpt"})
+	if lastPath != "/tag/chatgpt.rss" {
+		t.Fatalf("tag = %s", lastPath)
+	}
+	execute("linux_do.list_user_topics", map[string]any{"username": "some user"})
+	if lastPath != "/u/some%20user/activity/topics.rss" {
+		t.Fatalf("user topics = %s", lastPath)
+	}
+	execute("linux_do.list_category_tag_topics", map[string]any{"categorySlug": "develop", "categoryId": float64(5), "tag": "chatgpt"})
+	if lastPath != "/tags/c/develop/5/chatgpt.rss" {
+		t.Fatalf("category tag = %s", lastPath)
+	}
+
+	posts := execute("linux_do.list_latest_posts", map[string]any{"limit": float64(1)})
+	if lastPath != "/posts.rss" || posts["count"] != 1 {
+		t.Fatalf("posts = %s %#v", lastPath, posts)
+	}
+	postList, _ := posts["posts"].([]any)
+	post, _ := postList[0].(map[string]any)
+	if post["id"] != nil || post["topicId"] != 123 || post["postNumber"] != 2 || post["author"] != "bob" ||
+		post["excerpt"] != "reply" || post["contentHtml"] != "<p>reply</p>" || post["pubDate"] != "2024-01-02T03:04:05Z" {
+		t.Fatalf("post = %#v", post)
+	}
+
+	allPosts := execute("linux_do.list_latest_posts", nil)
+	postList, _ = allPosts["posts"].([]any)
+	secondPost, _ := postList[1].(map[string]any)
+	if secondPost["id"] != 777 || secondPost["topicId"] != 9 || secondPost["postNumber"] != 3 {
+		t.Fatalf("second post = %#v", secondPost)
+	}
+
+	execute("linux_do.list_topic_posts", map[string]any{"topicId": float64(123)})
+	if lastPath != "/t/topic/123.rss" {
+		t.Fatalf("topic posts = %s", lastPath)
+	}
+	execute("linux_do.list_topic_posts", map[string]any{"topicId": float64(123), "slug": "hello-topic"})
+	if lastPath != "/t/hello-topic/123.rss" {
+		t.Fatalf("topic posts slug = %s", lastPath)
+	}
+	execute("linux_do.list_user_posts", map[string]any{"username": "alice"})
+	if lastPath != "/u/alice/activity.rss" {
+		t.Fatalf("user posts = %s", lastPath)
+	}
+	execute("linux_do.list_group_posts", map[string]any{"name": "mods"})
+	if lastPath != "/g/mods/posts.rss" {
+		t.Fatalf("group posts = %s", lastPath)
+	}
+	execute("linux_do.list_group_mentions", map[string]any{"name": "mods"})
+	if lastPath != "/g/mods/mentions.rss" {
+		t.Fatalf("group mentions = %s", lastPath)
+	}
+
+	badges := execute("linux_do.list_badge_grants", map[string]any{"id": float64(7)})
+	if lastPath != "/badges/7.rss" || badges["count"] != 1 {
+		t.Fatalf("badges = %s %#v", lastPath, badges)
+	}
+	grants, _ := badges["grants"].([]any)
+	grant, _ := grants[0].(map[string]any)
+	if grant["grantee"] != "Bob Smith" || grant["username"] != "bob smith" || grant["grantedAt"] != "2024-02-03" ||
+		grant["grantedBy"] != "admin" || grant["url"] != "https://linux.do/badges/7/grant?username=bob%20smith" {
+		t.Fatalf("grant = %#v", grant)
+	}
+
+	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "linux_do.unknown"}); err != nil {
+		assertRuntimeCode(t, err, "action_not_found")
+	}
+}
+
+func TestLinuxDoExecutorMapsErrors(t *testing.T) {
+	status, body := http.StatusOK, linuxDoTopicRSS
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	executor := newLinuxDoExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	call := func(action string, input map[string]any) error {
+		t.Helper()
+		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: action, Input: input})
+		return err
+	}
+
+	assertRuntimeCode(t, call("linux_do.list_category_topics", map[string]any{"id": float64(5)}), "invalid_input")
+	assertRuntimeCode(t, call("linux_do.list_category_topics", map[string]any{"slug": "develop", "id": float64(0)}), "invalid_input")
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", map[string]any{"limit": float64(0)}), "invalid_input")
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", map[string]any{"limit": float64(101)}), "invalid_input")
+
+	status, body = http.StatusNotFound, "missing"
+	err := call("linux_do.list_tag_topics", map[string]any{"tag": "chatgpt"})
+	assertRuntimeCode(t, err, "provider_error")
+	var runtimeError *RuntimeError
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound {
+		t.Fatalf("status = %v, want 404", err)
+	}
+
+	status, body = http.StatusTooManyRequests, "later"
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "rate_limited")
+
+	status, body = http.StatusInternalServerError, "boom"
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+
+	status, body = http.StatusForbidden, "blocked"
+	err = call("linux_do.list_latest_topics", nil)
+	assertRuntimeCode(t, err, "provider_error")
+	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
+		t.Fatalf("status = %v, want 502", err)
+	}
+
+	status, body = http.StatusOK, "Just a moment..."
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+
+	status, body = http.StatusOK, "<html>not rss</html>"
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+
+	status, body = http.StatusOK, "<?xml version=\"1.0\"?><rss><channel><item></channel></rss>"
+	assertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+}
+
+const arxivAtomFeed = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title>ArXiv Query</title>
+  <opensearch:totalResults>2</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <opensearch:itemsPerPage>2</opensearch:itemsPerPage>
+  <entry>
+    <id>http://arxiv.org/abs/2301.00001v2</id>
+    <title>  A  Title
+      with space </title>
+    <summary>An
+      abstract</summary>
+    <published>2023-01-01T00:00:00Z</published>
+    <updated>2023-01-02T00:00:00Z</updated>
+    <author><name>Ada Lovelace</name></author>
+    <author><name>Alan Turing</name></author>
+    <link href="http://arxiv.org/abs/2301.00001v2" rel="alternate" type="text/html"/>
+    <link href="http://arxiv.org/pdf/2301.00001v2" rel="related" type="application/pdf" title="pdf"/>
+    <arxiv:primary_category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <arxiv:doi>10.1000/xyz</arxiv:doi>
+    <arxiv:journal_ref>J. Test 1</arxiv:journal_ref>
+    <arxiv:comment>3 pages</arxiv:comment>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2302.00002</id>
+    <title>Second</title>
+    <summary>Second abstract</summary>
+    <published>2023-02-01T00:00:00Z</published>
+    <updated>2023-02-02T00:00:00Z</updated>
+    <link href="http://arxiv.org/abs/2302.00002" rel="alternate"/>
+  </entry>
+</feed>`
+
+type npmStubResponse struct {
+	status int
+	body   string
+}
+
+func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
+	overrides := map[string]npmStubResponse{}
+	var searchQuery url.Values
+	var authorization string
+	var packageAccept string
+	var rawPaths []string
+	var auditMethod string
+	var auditBody map[string][]string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawPaths = append(rawPaths, r.URL.EscapedPath())
+		if override, ok := overrides[r.URL.Path]; ok {
+			w.WriteHeader(override.status)
+			_, _ = io.WriteString(w, override.body)
+			return
+		}
+		switch {
+		case r.URL.Path == "/-/whoami":
+			authorization = r.Header.Get("authorization")
+			_, _ = io.WriteString(w, `{"username":"octocat"}`)
+		case r.URL.Path == "/-/v1/search":
+			searchQuery = r.URL.Query()
+			_, _ = io.WriteString(w, `{"objects":[{"package":{"name":"lodash"}}],"total":1,"time":"now"}`)
+		case r.URL.Path == "/-/npm/v1/security/advisories/bulk":
+			auditMethod = r.Method
+			raw, _ := io.ReadAll(r.Body)
+			if err := json.Unmarshal(raw, &auditBody); err != nil {
+				t.Errorf("audit body: %v", err)
+			}
+			_, _ = io.WriteString(w, `{"lodash":[{"id":7,"url":"https://npmjs.com/advisories/7","title":"Prototype pollution","severity":"high","vulnerable_versions":"<4.17.21","cwe":["CWE-1321"],"cvss":{"score":7.4,"vectorString":"CVSS:3.1/AV:N/AC:L"}}]}`)
+		case r.URL.Path == "/lodash":
+			packageAccept = r.Header.Get("accept")
+			_, _ = io.WriteString(w, `{"name":"lodash","dist-tags":{"latest":"4.17.21","beta":7},"versions":{"4.17.21":{},"4.17.20":{}},"modified":"2026-01-01T00:00:00Z"}`)
+		case r.URL.Path == "/lodash/4.17.21":
+			_, _ = io.WriteString(w, `{"name":"lodash","version":"4.17.21"}`)
+		case r.URL.Path == "/lodash/latest":
+			_, _ = io.WriteString(w, `{"name":"lodash","version":"4.17.21"}`)
+		case r.URL.Path == "/downloads/point/last-week/a":
+			_, _ = io.WriteString(w, `{"package":"a","downloads":10,"start":"2026-01-01","end":"2026-01-07"}`)
+		case r.URL.Path == "/downloads/point/last-week/a,b":
+			_, _ = io.WriteString(w, `{"a":{"package":"a","downloads":10,"start":"2026-01-01","end":"2026-01-07"},"b":{"package":"b","downloads":20,"start":"2026-01-01","end":"2026-01-07"}}`)
+		case r.URL.Path == "/downloads/point/last-week/@scope/pkg":
+			_, _ = io.WriteString(w, `{"package":"@scope/pkg","downloads":30,"start":"2026-01-01","end":"2026-01-07"}`)
+		case r.URL.Path == "/downloads/point/2026-01-01:2026-01-31/a,b":
+			_, _ = io.WriteString(w, `{"a":{"package":"a","downloads":10,"start":"2026-01-01","end":"2026-01-31"},"b":{"package":"b","downloads":20,"start":"2026-01-01","end":"2026-01-31"}}`)
+		case r.URL.Path == "/downloads/range/last-month/a":
+			_, _ = io.WriteString(w, `{"package":"a","start":"2026-01-01","end":"2026-01-02","downloads":[{"day":"2026-01-01","downloads":3},{"day":"2026-01-02","downloads":4}]}`)
+		case r.URL.Path == "/versions/a/last-week":
+			_, _ = io.WriteString(w, `{"package":"a","downloads":{"1.0.0":5,"2.0.0":9}}`)
+		default:
+			t.Errorf("unexpected npm path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":"not found"}`)
+		}
+	}))
+	defer server.Close()
+
+	executor := newNpmExecutor()
+	executor.client, executor.baseURL, executor.downloadsURL = server.Client(), server.URL, server.URL
+	ctx := context.Background()
+
+	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"npm_secret"}`})
+	if err != nil {
+		t.Fatalf("get_current_user: %v", err)
+	}
+	if out.(map[string]any)["username"] != "octocat" || authorization != "Bearer npm_secret" {
+		t.Fatalf("get_current_user = %#v, authorization = %q", out, authorization)
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_current_user"})
+	assertRuntimeCode(t, err, "invalid_input")
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.search_packages", Input: map[string]any{"text": "lodash", "size": 5, "from": 10}})
+	if err != nil {
+		t.Fatalf("search_packages: %v", err)
+	}
+	if out.(map[string]any)["total"] != float64(1) ||
+		searchQuery.Get("text") != "lodash" || searchQuery.Get("size") != "5" || searchQuery.Get("from") != "10" {
+		t.Fatalf("search = %#v, query = %v", out, searchQuery)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}})
+	if err != nil {
+		t.Fatalf("get_package: %v", err)
+	}
+	pkg := out.(map[string]any)
+	if pkg["latestVersion"] != "4.17.21" || pkg["versionCount"] != 2 ||
+		packageAccept != "application/vnd.npm.install-v1+json" {
+		t.Fatalf("package = %#v, accept = %q", pkg, packageAccept)
+	}
+	if tags := pkg["distTags"].(map[string]string); tags["latest"] != "4.17.21" || len(tags) != 1 {
+		t.Fatalf("distTags = %#v", tags)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_version", Input: map[string]any{"packageName": "lodash", "version": "4.17.21"}})
+	if err != nil || out.(map[string]any)["version"] != "4.17.21" {
+		t.Fatalf("get_package_version = %#v, %v", out, err)
+	}
+	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_version", Input: map[string]any{"packageName": "lodash"}}); err != nil {
+		t.Fatalf("get_package_version latest: %v", err)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "npm.get_package_download_counts",
+		Input:    map[string]any{"packageNames": []any{"a", "@scope/pkg", "a"}, "period": "last-week"},
+	})
+	if err != nil {
+		t.Fatalf("get_package_download_counts: %v", err)
+	}
+	counts := out.(map[string]any)
+	packages := counts["packages"].([]any)
+	if counts["start"] != "2026-01-01" || len(packages) != 2 ||
+		packages[0].(map[string]any)["packageName"] != "a" ||
+		packages[1].(map[string]any)["downloads"] != 30 {
+		t.Fatalf("download counts = %#v", counts)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "npm.get_package_download_counts",
+		Input:    map[string]any{"packageNames": []any{"a", "b"}, "period": map[string]any{"startDate": "2026-01-01", "endDate": "2026-01-31"}},
+	})
+	if err != nil || len(out.(map[string]any)["packages"].([]any)) != 2 {
+		t.Fatalf("custom period counts = %#v, %v", out, err)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_download_trend", Input: map[string]any{"packageName": "a", "period": "last-month"}})
+	if err != nil {
+		t.Fatalf("get_package_download_trend: %v", err)
+	}
+	trend := out.(map[string]any)
+	if trend["totalDownloads"] != 7 || len(trend["dailyDownloads"].([]any)) != 2 {
+		t.Fatalf("trend = %#v", trend)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_version_download_counts", Input: map[string]any{"packageName": "a"}})
+	if err != nil {
+		t.Fatalf("get_version_download_counts: %v", err)
+	}
+	versions := out.(map[string]any)["versions"].([]any)
+	if out.(map[string]any)["totalDownloads"] != 14 ||
+		versions[0].(map[string]any)["version"] != "2.0.0" || versions[1].(map[string]any)["version"] != "1.0.0" {
+		t.Fatalf("version downloads = %#v", out)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID: "npm.audit_package_versions",
+		Input:    map[string]any{"packages": map[string]any{"lodash": []any{"4.17.21", "4.17.21"}, "other": []any{"v2.0.0-beta.1"}}},
+	})
+	if err != nil {
+		t.Fatalf("audit_package_versions: %v", err)
+	}
+	audit := out.(map[string]any)
+	summary := audit["summary"].(map[string]any)
+	if auditMethod != http.MethodPost || summary["packageCount"] != 2 || summary["affectedPackageCount"] != 1 || summary["advisoryCount"] != 1 {
+		t.Fatalf("audit = %#v, method = %q", audit, auditMethod)
+	}
+	if len(auditBody["lodash"]) != 1 || auditBody["lodash"][0] != "4.17.21" || auditBody["other"][0] != "v2.0.0-beta.1" {
+		t.Fatalf("audit body = %#v", auditBody)
+	}
+	results := audit["packages"].([]any)
+	advisory := results[0].(map[string]any)["advisories"].([]any)[0].(map[string]any)
+	if advisory["severity"] != "high" || advisory["vulnerableVersions"] != "<4.17.21" ||
+		advisory["cvss"].(map[string]any)["score"] != 7.4 ||
+		len(advisory["cwe"].([]any)) != 1 {
+		t.Fatalf("advisory = %#v", advisory)
+	}
+	if len(results[1].(map[string]any)["advisories"].([]any)) != 0 {
+		t.Fatalf("other advisories = %#v", results[1])
+	}
+
+	if !strings.Contains(strings.Join(rawPaths, " "), "/downloads/point/last-week/%40scope%2Fpkg") {
+		t.Fatalf("scoped package path was not encoded: %v", rawPaths)
+	}
+}
+
+func TestNpmExecutorValidationAndErrors(t *testing.T) {
+	overrides := map[string]npmStubResponse{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if override, ok := overrides[r.URL.Path]; ok {
+			w.WriteHeader(override.status)
+			_, _ = io.WriteString(w, override.body)
+			return
+		}
+		switch {
+		case r.URL.Path == "/lodash":
+			_, _ = io.WriteString(w, `{"name":"lodash","dist-tags":{"latest":"1.0.0"},"versions":{},"modified":"now"}`)
+		case r.URL.Path == "/downloads/point/last-week/a,b":
+			_, _ = io.WriteString(w, `{"a":{"package":"a","downloads":1,"start":"1","end":"2"},"b":{"package":"b","downloads":2,"start":"1","end":"2"}}`)
+		case r.URL.Path == "/downloads/range/last-week/a":
+			_, _ = io.WriteString(w, `{"package":"a","start":"1","end":"2","downloads":[]}`)
+		default:
+			_, _ = io.WriteString(w, `{}`)
+		}
+	}))
+	defer server.Close()
+
+	executor := newNpmExecutor()
+	executor.client, executor.baseURL, executor.downloadsURL = server.Client(), server.URL, server.URL
+	ctx := context.Background()
+
+	_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.missing"})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	for _, input := range []map[string]any{
+		{"text": "x"},
+		{"text": "lodash", "size": 0},
+		{"text": "lodash", "from": -1},
+		{"text": ""},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.search_packages", Input: input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+
+	for _, input := range []map[string]any{
+		{"packageNames": []any{}},
+		{"packageNames": []any{"a"}, "period": "last-decade"},
+		{"packageNames": []any{"a"}, "period": map[string]any{"startDate": "2026-02-01", "endDate": "2026-01-01"}},
+		{"packageNames": []any{"a", "b"}, "period": map[string]any{"startDate": "2024-01-01", "endDate": "2026-01-01"}},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: input})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+
+	for _, versions := range []any{
+		[]any{},
+		[]any{"latest"},
+		[]any{"^4.0.0"},
+		[]any{"1.2"},
+		[]any{"1.0.0", "  "},
+	} {
+		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.audit_package_versions", Input: map[string]any{"packages": map[string]any{"lodash": versions}}})
+		assertRuntimeCode(t, err, "invalid_input")
+	}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.audit_package_versions", Input: map[string]any{"packages": map[string]any{}}})
+	assertRuntimeCode(t, err, "invalid_input")
+	if !npmIsExactVersion("v1.2.3-beta.1+build.5") || npmIsExactVersion("1.2.3-01") || npmIsExactVersion("1.2.3.4") {
+		t.Fatal("exact npm version validation diverged from upstream")
+	}
+
+	overrides["/-/v1/search"] = npmStubResponse{http.StatusTooManyRequests, `{"message":"slow down"}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.search_packages", Input: map[string]any{"text": "lodash"}})
+	assertRuntimeCode(t, err, "rate_limited")
+
+	overrides["/-/whoami"] = npmStubResponse{http.StatusUnauthorized, `{"message":"bad token"}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"bad"}`})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/lodash"] = npmStubResponse{http.StatusInternalServerError, `{"message":"boom"}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/lodash"] = npmStubResponse{http.StatusNotFound, `{"error":"missing"}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/lodash"] = npmStubResponse{http.StatusOK, "not json"}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/lodash"] = npmStubResponse{http.StatusOK, `{"name":"lodash","dist-tags":{},"versions":{},"modified":"now"}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	delete(overrides, "/lodash")
+	overrides["/lodash/latest"] = npmStubResponse{http.StatusOK, `[]`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_version", Input: map[string]any{"packageName": "lodash"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/downloads/point/last-week/a,b"] = npmStubResponse{http.StatusOK, `{"a":null,"b":{"package":"b","downloads":2,"start":"1","end":"2"}}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/downloads/point/last-week/a,b"] = npmStubResponse{http.StatusOK, `{"a":{"package":"a","downloads":1,"start":"1","end":"2"},"b":{"package":"b","downloads":2,"start":"1","end":"3"}}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	delete(overrides, "/downloads/point/last-week/a,b")
+	overrides["/downloads/range/last-week/a"] = npmStubResponse{http.StatusOK, `{"package":"b","start":"1","end":"2","downloads":[]}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_download_trend", Input: map[string]any{"packageName": "a", "period": "last-week"}})
+	assertRuntimeCode(t, err, "provider_error")
+
+	overrides["/versions/a/last-week"] = npmStubResponse{http.StatusOK, `{"package":"a","downloads":{"1.0.0":-1}}`}
+	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_version_download_counts", Input: map[string]any{"packageName": "a"}})
+	assertRuntimeCode(t, err, "provider_error")
+}
+
 type crossrefRequest struct {
 	path   string
 	query  url.Values
