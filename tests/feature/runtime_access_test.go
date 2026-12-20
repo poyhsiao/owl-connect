@@ -15,8 +15,8 @@ import (
 )
 
 // BDD runtime-access.feature scenarios 1, 2, 3 and 5. Scenario 4 (proxy) is
-// bound in services/runtime_policy_test.go because the proxy execution path
-// does not exist before proxy-files (#21).
+// covered by services/runtime_policy_test.go (scope) and
+// tests/feature/proxy_files_test.go (HTTP execution path).
 
 func accessConnection(t *testing.T, client *laraveltest.Client, ws models.Workspace, name string) {
 	t.Helper()

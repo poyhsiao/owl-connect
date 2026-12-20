@@ -20,6 +20,7 @@ func Runtime(route *routing.Router, _ *config.Config) {
 		route.Get("/providers/{service}", runtime.GetProvider)
 		route.Get("/actions", runtime.ListActions)
 		route.Post("/actions/{actionId}", runtime.ExecuteAction)
+		route.Post("/proxy/{service}", runtime.Proxy)
 		route.Post("/triggers/{triggerId}/subscribe", triggers.Subscribe)
 		route.Post("/triggers/{triggerId}/execute", triggers.Execute)
 		route.Post("/files", files.Upload).Limits(web.Limits{Body: 16 << 20})

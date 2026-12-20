@@ -30,4 +30,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000024_add_provider_account_id_to_connections", Run: addProviderAccountIDToConnections},
 	{Name: "0001_01_01_000025_add_subscription_ownership_to_triggers", Run: addSubscriptionOwnershipToTriggers},
 	{Name: "2026_12_18_085006_add_run_audit_columns_to_runs", Run: addRunAuditColumnsToRuns},
+	{Name: "2026_12_20_000000_add_transit_expiry_to_files", Run: addTransitExpiryToFiles},
 }
