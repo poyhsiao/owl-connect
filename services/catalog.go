@@ -218,6 +218,7 @@ func DefaultCatalog() *Catalog {
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
+		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
