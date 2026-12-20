@@ -32,19 +32,30 @@ func triggerToken(t *testing.T, client *laraveltest.Client, ws models.Workspace,
 	return token, plain
 }
 
-func subscribeExample(t *testing.T, client *laraveltest.Client, token *models.RuntimeToken, op models.TriggerOperation, config map[string]any) *models.Trigger {
+func subscribeTrigger(t *testing.T, client *laraveltest.Client, token *models.RuntimeToken, op models.TriggerOperation, secret string, config map[string]any) *models.Trigger {
 	t.Helper()
 	trigger, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{
 		TriggerID:  "example.event",
 		Operation:  op,
 		Connection: "default",
-		Secret:     "topsecret",
+		Secret:     secret,
 		Config:     config,
 	})
 	if err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
 	return trigger
+}
+
+func subscribeExample(t *testing.T, client *laraveltest.Client, token *models.RuntimeToken, op models.TriggerOperation, config map[string]any) *models.Trigger {
+	t.Helper()
+	return subscribeTrigger(t, client, token, op, "topsecret", config)
+}
+
+func signWebhook(secret string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
 func triggerRuns(t *testing.T, client *laraveltest.Client, wsID int64) []models.Run {
@@ -121,7 +132,7 @@ func TestTriggerPollAdvancesCheckpoint(t *testing.T) {
 func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
-	token, _ := triggerToken(t, client, ws, []string{"other.*"})
+	token, _ := triggerToken(t, client, ws, []string{})
 	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
 	var re *services.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
@@ -133,6 +144,168 @@ func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	}
 	if len(all) != 0 {
 		t.Fatalf("triggers = %+v, want none", all)
+	}
+}
+
+func TestTriggerSubscriptionRequiresAllowedTriggers(t *testing.T) {
+	client := tests.New(t)
+	wsA := client.Create(factories.Workspace)
+	wsB := client.Create(factories.Workspace)
+	tokenA, _ := triggerToken(t, client, wsA, []string{"example.*"})
+
+	trigger := subscribeExample(t, client, tokenA, models.TriggerReceive, nil)
+	if trigger.TokenID == nil || *trigger.TokenID != tokenA.ID {
+		t.Fatalf("token_id = %v, want %d", trigger.TokenID, tokenA.ID)
+	}
+
+	owned, err := model.Query[models.Trigger]().
+		Scope(models.TriggerForWorkspace(wsA.ID)).
+		WhereEq("id", trigger.ID).First(client.Context())
+	if err != nil || owned.ID != trigger.ID {
+		t.Fatalf("workspace A subscription = %+v, err = %v", owned, err)
+	}
+	foreign, err := model.Query[models.Trigger]().
+		Scope(models.TriggerForWorkspace(wsB.ID)).
+		WhereEq("id", trigger.ID).First(client.Context())
+	if err == nil || foreign.ID != 0 {
+		t.Fatalf("workspace B saw workspace A subscription: %+v", foreign)
+	}
+}
+
+func TestTriggerWorkspacePolicyBlockedSubscription(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	token, _ := triggerToken(t, client, ws, []string{"*"})
+	policy := models.RuntimePolicy{
+		WorkspaceID:     ws.ID,
+		BlockedTriggers: db.NewJSON([]string{"example.event"}),
+	}
+	if err := model.Create(client.Context(), &policy); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+
+	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
+	var re *services.RuntimeError
+	if !errors.As(err, &re) || re.Code != "policy_denied" {
+		t.Fatalf("err = %v, want policy_denied", err)
+	}
+	all, err := model.Query[models.Trigger]().WhereEq("workspace_id", ws.ID).Get(client.Context())
+	if err != nil {
+		t.Fatalf("triggers: %v", err)
+	}
+	if len(all) != 0 {
+		t.Fatalf("triggers = %+v, want none", all)
+	}
+}
+
+func TestTriggerSubscriptionBelongsToSubscribingToken(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	tokenA, _ := triggerToken(t, client, ws, []string{"*"})
+	_, plainB := triggerToken(t, client, ws, []string{"*"})
+	trigger := subscribeExample(t, client, tokenA, models.TriggerReceive, nil)
+
+	resp := client.WithToken(plainB).PostJSON(fmt.Sprintf("/v1/triggers/%d/execute", trigger.ID), map[string]any{})
+	resp.AssertStatus(404)
+	if !strings.Contains(resp.Body, "trigger_not_found") {
+		t.Fatalf("body = %s, want trigger_not_found", resp.Body)
+	}
+	if got := len(triggerRuns(t, client, ws.ID)); got != 0 {
+		t.Fatalf("runs = %d, want no execution by another token", got)
+	}
+}
+
+func TestTriggerWebhookDeliveredOnlyToMatchingSubscription(t *testing.T) {
+	client := tests.New(t)
+	wsA := client.Create(factories.Workspace)
+	wsB := client.Create(factories.Workspace)
+	connA := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = wsA.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = wsB.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+	tokenA, _ := triggerToken(t, client, wsA, []string{"*"})
+	tokenB, _ := triggerToken(t, client, wsB, []string{"*"})
+	triggerA := subscribeTrigger(t, client, tokenA, models.TriggerReceive, "secret-a", nil)
+	triggerB := subscribeTrigger(t, client, tokenB, models.TriggerReceive, "secret-b", nil)
+
+	raw := []byte(`{"id":"evt-a"}`)
+	pathA := fmt.Sprintf("/v1/triggers/%d/webhook", triggerA.ID)
+	client.WithHeader("X-Owl-Signature", signWebhook("secret-a", raw)).
+		PostBody(pathA, "application/json", raw).AssertStatus(200)
+
+	runsA := triggerRuns(t, client, wsA.ID)
+	if len(runsA) != 1 || runsA[0].ConnectionID == nil || *runsA[0].ConnectionID != connA.ID {
+		t.Fatalf("workspace A runs = %+v, want one run on connection %d", runsA, connA.ID)
+	}
+	if runsB := triggerRuns(t, client, wsB.ID); len(runsB) != 0 {
+		t.Fatalf("workspace B runs = %+v, want none", runsB)
+	}
+
+	pathB := fmt.Sprintf("/v1/triggers/%d/webhook", triggerB.ID)
+	bad := client.WithHeader("X-Owl-Signature", signWebhook("secret-a", raw)).
+		PostBody(pathB, "application/json", raw)
+	bad.AssertStatus(401)
+	if runsB := triggerRuns(t, client, wsB.ID); len(runsB) != 0 {
+		t.Fatalf("workspace B runs after foreign signature = %+v, want none", runsB)
+	}
+	if runsA := triggerRuns(t, client, wsA.ID); len(runsA) != 1 {
+		t.Fatalf("workspace A runs = %+v, want still one", runsA)
+	}
+
+}
+
+func TestTriggerCheckpointIsolatedToWorkspace(t *testing.T) {
+	client := tests.New(t)
+	wsA := client.Create(factories.Workspace)
+	wsB := client.Create(factories.Workspace)
+	tokenA, _ := triggerToken(t, client, wsA, []string{"*"})
+	tokenB, _ := triggerToken(t, client, wsB, []string{"*"})
+	triggerA := subscribeTrigger(t, client, tokenA, models.TriggerRead, "secret-a", map[string]any{"count": float64(2)})
+	triggerB := subscribeTrigger(t, client, tokenB, models.TriggerRead, "secret-b", map[string]any{"count": float64(5)})
+	start := "cursor-0"
+	for _, trigger := range []*models.Trigger{triggerA, triggerB} {
+		if err := model.Update(client.Context(), trigger, db.Values{"checkpoint": &start}); err != nil {
+			t.Fatalf("checkpoint: %v", err)
+		}
+	}
+
+	client.Attempt(jobs.PollTriggers{TriggerID: triggerA.ID}).AssertSucceeded()
+
+	updatedA, err := model.Find[models.Trigger](client.Context(), triggerA.ID)
+	if err != nil {
+		t.Fatalf("reload A: %v", err)
+	}
+	if updatedA.Checkpoint == nil || *updatedA.Checkpoint != "cursor-2" {
+		t.Fatalf("workspace A checkpoint = %v, want cursor-2", updatedA.Checkpoint)
+	}
+	updatedB, err := model.Find[models.Trigger](client.Context(), triggerB.ID)
+	if err != nil {
+		t.Fatalf("reload B: %v", err)
+	}
+	if updatedB.Checkpoint == nil || *updatedB.Checkpoint != "cursor-0" {
+		t.Fatalf("workspace B checkpoint = %v, want cursor-0", updatedB.Checkpoint)
+	}
+	foreign, err := model.Query[models.Trigger]().
+		Scope(models.TriggerForWorkspace(wsB.ID)).
+		WhereEq("id", triggerA.ID).First(client.Context())
+	if err == nil || foreign.ID != 0 {
+		t.Fatalf("workspace B saw workspace A checkpoint: %+v", foreign)
+	}
+	if runsA := triggerRuns(t, client, wsA.ID); len(runsA) != 1 {
+		t.Fatalf("workspace A runs = %+v, want one", runsA)
+	}
+	if runsB := triggerRuns(t, client, wsB.ID); len(runsB) != 0 {
+		t.Fatalf("workspace B runs = %+v, want none", runsB)
 	}
 }
 
