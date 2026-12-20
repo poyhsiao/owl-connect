@@ -8,4 +8,4 @@ legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）	b
 provider-batch-migration.feature	批次順序 no_auth → api_key → custom_credential → oauth2	backlog (ADR-0001): migration order is tracked by provider-readiness, not runtime behavior
 runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check (ADR-0006): additive /v1 changes are an interface contract
 runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
-triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	partial: stdio and SSE transports untested; HTTP streamable is covered by TestMCPExecuteActionUsesRuntimeToken
+triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	deferred: stdio/SSE are SDK transports behind the same serverFor and tokenFromRequest; tool surface and token auth are covered over streamable HTTP by TestMCPExecuteActionUsesRuntimeToken

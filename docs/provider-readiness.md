@@ -7,6 +7,16 @@ anything else is absent — indistinguishable from nonexistent.
 | Provider | Service | Auth | Status | Actions |
 |---|---|---|---|---|
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
+| Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
+| AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
+| crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
+| GreyNoise | `greynoise` | no_auth | ready | `greynoise.lookup_ip` |
+| Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
+| iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
+| OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
+| QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
+| WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
+| wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
 
 ## Imported catalog assets
 
@@ -17,7 +27,6 @@ callable and do not appear in the public catalog.
 | Provider | Service | Auth | Status | Actions |
 |---|---|---|---|---|
 | Alt Text Generator AI | `alt_text_generator_ai` | api_key | metadata only | `alt_text_generator_ai.generate_alt_text` |
-| QuickChart | `quickchart` | api_key | metadata only (2 actions migrated, pending tests) | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
 
 ## Rules
 

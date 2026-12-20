@@ -192,7 +192,31 @@ func (c *Catalog) Triggers() []TriggerDefinition {
 	return out
 }
 
-// DefaultCatalog is the Phase 0 catalog: only migrated providers appear here.
+// DefaultCatalog lists only migrated providers: metadata comes from the
+// embedded generated catalog and each ready provider attaches a Go executor.
 func DefaultCatalog() *Catalog {
-	return NewCatalog(ExampleProvider(), MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}))
+	return NewCatalog(
+		ExampleProvider(),
+		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
+		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
+		mustImportedProvider("crtsh", newCrtshExecutor()),
+		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
+		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
+		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
+		mustImportedProvider("osv", newOSVExecutor()),
+		mustImportedProvider("quickchart", QuickChartExecutor{}),
+		mustImportedProvider("who_gho", newWhoGhoExecutor()),
+		mustImportedProvider("wttr_in", newWttrInExecutor()),
+	)
+}
+
+// mustImportedProvider fails fast when embedded catalog metadata is invalid;
+// the assets are build-time constants, so this is a programming error.
+func mustImportedProvider(service string, executor Executor) *Provider {
+	provider, err := ImportedProvider(service, executor)
+	if err != nil {
+		panic(err)
+	}
+
+	return provider
 }

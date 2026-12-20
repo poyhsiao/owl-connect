@@ -1,0 +1,123 @@
+{
+  "service": "crtsh",
+  "displayName": "crt.sh",
+  "description": "Search Certificate Transparency logs through crt.sh to enumerate certificates and discover subdomains for a domain. Free, needs no API key, and supports % wildcards for subdomain enumeration.",
+  "categories": [
+    "Security",
+    "Data"
+  ],
+  "authTypes": [
+    "no_auth"
+  ],
+  "auth": [
+    {
+      "type": "no_auth"
+    }
+  ],
+  "homepageUrl": "https://crt.sh",
+  "actions": [
+    {
+      "id": "crtsh.search_certificates",
+      "service": "crtsh",
+      "name": "search_certificates",
+      "description": "Search Certificate Transparency logs via crt.sh for certificates matching a domain. Use % as a wildcard for subdomain enumeration, for example %.example.com. Free and needs no API key; results are capped by the limit parameter because popular domains can match a very large number of certificates.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The domain to search, such as example.com. Use % as a wildcard, e.g. %.example.com enumerates subdomains."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Maximum number of certificate records to return."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "domain"
+        ],
+        "description": "Certificate search input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "crt.sh certificate ID."
+                },
+                "issuer_ca_id": {
+                  "type": "integer",
+                  "description": "ID of the issuing certificate authority."
+                },
+                "issuer_name": {
+                  "type": "string",
+                  "description": "Distinguished name of the issuing certificate authority."
+                },
+                "common_name": {
+                  "type": "string",
+                  "description": "Common name of the certificate."
+                },
+                "name_value": {
+                  "type": "string",
+                  "description": "Subject Alternative Names covered by the certificate, one per line."
+                },
+                "not_before": {
+                  "type": "string",
+                  "description": "Certificate validity start timestamp."
+                },
+                "not_after": {
+                  "type": "string",
+                  "description": "Certificate validity end timestamp."
+                },
+                "serial_number": {
+                  "type": "string",
+                  "description": "Certificate serial number."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "issuer_ca_id",
+                "issuer_name",
+                "common_name",
+                "name_value",
+                "not_before",
+                "not_after",
+                "serial_number"
+              ],
+              "description": "crt.sh certificate record."
+            },
+            "description": "Matching certificate records, up to the requested limit."
+          },
+          "returned": {
+            "type": "integer",
+            "description": "Number of certificate records returned."
+          },
+          "total_matches": {
+            "type": "integer",
+            "description": "Total number of matching certificate records returned by crt.sh, before the limit is applied."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "certificates",
+          "returned",
+          "total_matches"
+        ],
+        "description": "crt.sh certificate search result."
+      }
+    }
+  ]
+}

@@ -21,7 +21,8 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 		t.Fatal("expected embedded generated provider assets")
 	}
 
-	public := services.DefaultCatalog().Providers()
+	catalog := services.DefaultCatalog()
+	public := catalog.Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -34,7 +35,10 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 			t.Fatalf("imported provider %s has no actions", provider.Service)
 		}
 		if publicServices[provider.Service] {
-			t.Fatalf("unmigrated provider %s is public", provider.Service)
+			ready, _ := catalog.Provider(provider.Service)
+			if ready.Executor == nil {
+				t.Fatalf("imported provider %s is public without an executor", provider.Service)
+			}
 		}
 	}
 	// Only providers with a migrated executor are public; every other
