@@ -21,6 +21,7 @@ export default defineConfig({
             '.mcp.json',
             'compose.yaml',
             'services/catalog/*.json',
+            'docs/api-key-inventory.json',
         ],
     },
     plugins: lazyPlugins(() => [
