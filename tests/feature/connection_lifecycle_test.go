@@ -297,4 +297,26 @@ func TestConnectionResourcesAreIsolatedAcrossWorkspaces(t *testing.T) {
 	if len(retirements) != 0 {
 		t.Fatalf("other workspace retirements = %d, want empty", len(retirements))
 	}
+
+	run := models.Run{WorkspaceID: fixture.workspace.ID, Provider: "example", Action: "example.echo", Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess}
+	if err := model.Create(ctx, &run); err != nil {
+		t.Fatalf("create run: %v", err)
+	}
+	if err := service.ReferenceRunRevision(ctx, run.ID, fixture.connection.ID, 1); err != nil {
+		t.Fatalf("reference revision: %v", err)
+	}
+	refs, err := model.Query[models.RunConnectionReference]().Scope(models.RunConnectionReferenceForWorkspace(other.ID)).Get(ctx)
+	if err != nil {
+		t.Fatalf("other references: %v", err)
+	}
+	if len(refs) != 0 {
+		t.Fatalf("other workspace references = %d, want empty", len(refs))
+	}
+	own, err := model.Query[models.RunConnectionReference]().Scope(models.RunConnectionReferenceForWorkspace(fixture.workspace.ID)).Get(ctx)
+	if err != nil {
+		t.Fatalf("own references: %v", err)
+	}
+	if len(own) != 1 {
+		t.Fatalf("own references = %d, want 1", len(own))
+	}
 }
