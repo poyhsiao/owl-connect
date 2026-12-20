@@ -9,10 +9,12 @@ cd "$(git rev-parse --show-toplevel)"
 files=$(git ls-files -co --exclude-standard -- '*.go' | grep -v '^\(\.agents\|\.claude\|\.codex\|\.cursor\)/' | while read -r file; do
 	[ -e "$file" ] && printf '%s\n' "$file"
 done)
-unformatted=$(gofmt -l $files)
-if [ -n "$unformatted" ]; then
-	printf 'gofmt 需要修正：\n%s\n' "$unformatted" >&2
-	exit 1
+if [ -n "$files" ]; then
+	unformatted=$(printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 gofmt -l)
+	if [ -n "$unformatted" ]; then
+		printf 'gofmt 需要修正：\n%s\n' "$unformatted" >&2
+		exit 1
+	fi
 fi
 
 go vet ./...
