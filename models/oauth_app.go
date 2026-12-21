@@ -38,3 +38,10 @@ func (o *OAuthApp) SetSecret(plain string) {
 	v := crypt.NewEncrypted(plain)
 	o.ClientSecret = &v
 }
+
+// OAuthAppForWorkspace scopes OAuth apps to a workspace.
+func OAuthAppForWorkspace(workspaceID int64) func(q *model.Builder[OAuthApp]) *model.Builder[OAuthApp] {
+	return func(q *model.Builder[OAuthApp]) *model.Builder[OAuthApp] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
+}
