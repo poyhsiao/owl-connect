@@ -119,7 +119,7 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	validator := &stubCredentialValidator{err: errors.New("bad key")}
+	validator := &stubCredentialValidator{err: services.ErrCredentialInvalid}
 	service := newValidatingConnectionService(validator)
 
 	request := startLocalRequest(t, service, fixture, "rejected", "secret")

@@ -66,6 +66,14 @@ func TestConsoleSettingsScopesSaasConfigurationToWorkspace(t *testing.T) {
 	page.AssertProp("data.isSuperAdmin", false)
 	page.AssertPropMissing("data.instanceIdentity")
 
+	// Workspace 乙 must not see 甲's managed project or OAuth source.
+	otherUser := client.Create(factories.User)
+	memberWithRole(t, client, other.ID, otherUser.ID, allPermissions(t, client))
+	page = client.ActingAs(&otherUser).Get("/console/settings").AssertOK()
+	page.AssertPropCount("data.managedProjects", 0)
+	page.AssertPropCount("data.oauthSources", 1)
+	page.AssertProp("data.oauthSources.0.service", "other")
+
 	user.IsSuperAdmin = true
 	if err := model.Save(ctx, &user); err != nil {
 		t.Fatalf("save super admin: %v", err)

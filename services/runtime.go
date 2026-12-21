@@ -39,6 +39,9 @@ type RuntimeError struct {
 	Message string
 }
 
+// StatusCode lets the web layer map the error to its HTTP status.
+func (e *RuntimeError) StatusCode() int { return e.Status }
+
 func (e *RuntimeError) Error() string {
 	if e.Message != "" {
 		return e.Message

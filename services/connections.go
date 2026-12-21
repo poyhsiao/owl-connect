@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,15 +49,16 @@ func (s *ConnectionService) validateCredential(ctx context.Context, provider, cr
 	return validator.Validate(ctx, provider, credential)
 }
 
-// credentialError maps a validation failure to the runtime's existing
-// credential error code.
+// credentialError keeps a provider's own error classification: a rejected
+// credential stays ErrCredentialInvalid, and a transient failure stays a
+// provider error instead of being reported as a bad credential.
 func credentialError(err error) error {
 	var runtimeError *RuntimeError
 	if errors.As(err, &runtimeError) {
 		return runtimeError
 	}
 
-	return runtimeErr(ErrCredentialInvalid, "%s", err.Error())
+	return &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
 }
 
 // providerAccountID turns a validated identity into the stored column value:
