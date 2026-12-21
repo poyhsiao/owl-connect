@@ -30,6 +30,7 @@
 - 重複的跨 Workspace 檢查用 `Scenario Outline` + `Examples`，不為同一規則複製多條 Scenario。
 - 跨 Workspace 隔離是核心不變量：任何新資料表/儲存前綴納入時，須同步新增 `workspace-isolation.feature` 的 Examples 列（ADR-0006 後果節）。
 - 未就緒 Provider/Action 的「未就緒」判定不在 BDD 內另行定義，以 `docs/provider-readiness.md`（ADR-0001）為唯一權威；`runtime-api.feature` 的 catalog 情景即引用該文件。
+- Provider 批次遷移（新增 provider/action）由 `provider-batch-migration.feature` 的通用 Scenario 涵蓋，不為每個 provider 另開 Feature；只有新的 auth 類型、批次順序或可驗證規則改變時才擴充 BDD。
 - 本目錄是規格文件，不是已執行的測試套件；實作完成度應以對應測試的執行結果為準，不在此宣稱「已驗證」。
 
 ## 綁定棘輪（bindings.tsv）
