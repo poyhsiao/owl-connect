@@ -13,10 +13,12 @@ import (
 
 	"app/database/factories"
 	"app/handlers/mcp"
+	"app/models"
 	"app/services"
 	"app/tests"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 )
 
 // sseRecorder is a non-blocking http.ResponseWriter for the SSE handshake:
@@ -181,6 +183,39 @@ func initializeOverStreamableHTTP(t *testing.T, client *laraveltest.Client, toke
 	return initializeResult(t, recorder.Body.String())
 }
 
+// waitForRPC waits for the JSON-RPC response with this id on the stream and
+// returns its result and error members.
+func waitForRPC(t *testing.T, recorder *sseRecorder, id int) (json.RawMessage, json.RawMessage) {
+	t.Helper()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		_, body, _ := recorder.snapshot()
+		for _, block := range strings.Split(body, "\n\n") {
+			lines := strings.Split(block, "\n")
+			if len(lines) < 2 || lines[0] != "event: message" || !strings.HasPrefix(lines[1], "data: ") {
+				continue
+			}
+			var response struct {
+				ID     int             `json:"id"`
+				Result json.RawMessage `json:"result"`
+				Error  json.RawMessage `json:"error"`
+			}
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(lines[1], "data: ")), &response); err != nil || response.ID != id {
+				continue
+			}
+
+			return response.Result, response.Error
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	_, body, _ := recorder.snapshot()
+	t.Fatalf("no response with id %d in stream %q", id, body)
+
+	return nil, nil
+}
+
 func sseEventEndpoint(t *testing.T, recorder *sseRecorder) string {
 	t.Helper()
 
@@ -258,6 +293,67 @@ func TestMCPSSEInitializesWithRuntimeToken(t *testing.T) {
 	}
 	if initialized.ProtocolVersion == "" || initialized.ServerInfo.Name != "owl-connect" {
 		t.Fatalf("initialize result = %s, want a protocol version and owl-connect server info", result)
+	}
+}
+
+// A tools/call on an initialized SSE session runs with the session's Runtime
+// Token.
+func TestMCPSSEToolsCallUsesRuntimeToken(t *testing.T) {
+	client := tests.New(t)
+	workspace := client.Create(factories.Workspace)
+	_, plain, err := services.IssueRuntimeToken(client.Context(), workspace.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	handler := mcp.SSE()
+	recorder, cancel := connectSSE(t, client, handler, plain)
+	defer cancel()
+	endpoint := sseEventEndpoint(t, recorder)
+	if status := postSSE(t, handler, endpoint, initializeRequest, plain); status != http.StatusAccepted {
+		t.Fatalf("initialize POST status = %d, want 202", status)
+	}
+	waitForSSEEvent(t, recorder, "message")
+
+	call := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_actions","arguments":{}}}`
+	if status := postSSE(t, handler, endpoint, call, plain); status != http.StatusAccepted {
+		t.Fatalf("tools/call POST status = %d, want 202", status)
+	}
+	result, rpcError := waitForRPC(t, recorder, 2)
+	if len(rpcError) > 0 && string(rpcError) != "null" {
+		t.Fatalf("tools/call error = %s", rpcError)
+	}
+	if !strings.Contains(string(result), "example.echo") {
+		t.Fatalf("tools/call result = %s, want the catalog actions", result)
+	}
+}
+
+// An invalid Runtime Token rejects the tool call before the runtime executes
+// anything.
+func TestMCPSSEToolsCallRejectsInvalidToken(t *testing.T) {
+	client := tests.New(t)
+	handler := mcp.SSE()
+	recorder, cancel := connectSSE(t, client, handler, "owl_invalid")
+	defer cancel()
+	endpoint := sseEventEndpoint(t, recorder)
+	if status := postSSE(t, handler, endpoint, initializeRequest, "owl_invalid"); status != http.StatusAccepted {
+		t.Fatalf("initialize POST status = %d, want 202", status)
+	}
+	waitForSSEEvent(t, recorder, "message")
+
+	call := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute_action","arguments":{"actionId":"example.echo","input":{"hello":"world"}}}}`
+	if status := postSSE(t, handler, endpoint, call, "owl_invalid"); status != http.StatusAccepted {
+		t.Fatalf("tools/call POST status = %d, want 202", status)
+	}
+	result, _ := waitForRPC(t, recorder, 2)
+	if !strings.Contains(string(result), "Runtime Token") {
+		t.Fatalf("tools/call result = %s, want a Runtime Token error", result)
+	}
+	runs, err := model.Query[models.Run]().Get(client.Context())
+	if err != nil {
+		t.Fatalf("runs: %v", err)
+	}
+	if len(runs) != 0 {
+		t.Fatalf("runs = %d, want none for a rejected token", len(runs))
 	}
 }
 
