@@ -1,0 +1,171 @@
+{
+  "service": "numverify",
+  "displayName": "Numverify",
+  "description": "International phone number validation and dialing information",
+  "homepageUrl": "https://numverify.com",
+  "categories": [
+    "Data & Analytics",
+    "Communication"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Access Key",
+      "placeholder": "NUMVERIFY_ACCESS_KEY",
+      "description": "Get your Numverify API access key from https://numverify.com/dashboard. Requests use HTTPS; your plan must allow HTTPS access."
+    }
+  ],
+  "actions": [
+    {
+      "id": "numverify.list_countries",
+      "service": "numverify",
+      "name": "list_countries",
+      "description": "List supported countries and their international dialing codes.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Supported country lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "country_name": {
+                  "type": "string",
+                  "description": "Full country name."
+                },
+                "dialling_code": {
+                  "type": "string",
+                  "description": "International dialing code."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Country name and dialing code."
+            },
+            "description": "Supported countries keyed by country code."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "countries"
+        ],
+        "description": "Supported country lookup result."
+      }
+    },
+    {
+      "id": "numverify.validate_phone_number",
+      "service": "numverify",
+      "name": "validate_phone_number",
+      "description": "Validate a phone number and look up its country, carrier and line type.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Phone number in international or national format."
+          },
+          "country_code": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "Two-letter country code required for national numbers; omit for international numbers."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Phone number validation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "Whether the phone number is valid."
+          },
+          "number": {
+            "type": "string",
+            "description": "Phone number returned by Numverify."
+          },
+          "local_format": {
+            "type": "string",
+            "description": "National representation of the phone number."
+          },
+          "international_format": {
+            "type": "string",
+            "description": "International representation of the phone number."
+          },
+          "country_prefix": {
+            "type": "string",
+            "description": "International country dialing prefix."
+          },
+          "country_code": {
+            "type": "string",
+            "description": "Two-letter country code."
+          },
+          "country_name": {
+            "type": "string",
+            "description": "Full country name."
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "City, state or county, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "City, state or county, when available."
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Carrier name, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Carrier name, when available."
+          },
+          "line_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Phone line type, such as mobile or landline."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phone line type, such as mobile or landline."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "valid"
+        ],
+        "description": "Phone number validation result; enrichment may be absent for invalid numbers."
+      }
+    }
+  ]
+}
