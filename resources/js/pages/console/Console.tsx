@@ -855,6 +855,18 @@ export default function Console({
                                             <th className={thClass}>Project</th>
                                             <th className={thClass}>Base URL</th>
                                             <th className={thClass}>Cleanup paused until</th>
+                                            <th scope="col" className={thClass}>
+                                                ID
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Project
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Base URL
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Cleanup paused until
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -863,7 +875,11 @@ export default function Console({
                                                 <td className={tdClass}>{project.managed_project_id}</td>
                                                 <td className={tdClass}>{project.project_id}</td>
                                                 <td className={tdClass}>{project.base_url}</td>
-                                                <td className={tdClass}>{project.cleanup_paused || '—'}</td>
+                                                <td className={tdClass}>
+                                                    {project.cleanup_paused
+                                                        ? new Date(project.cleanup_paused * 1000).toLocaleString(locale)
+                                                        : '—'}
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -882,6 +898,15 @@ export default function Console({
                                             <th className={thClass}>Service</th>
                                             <th className={thClass}>Managed project</th>
                                             <th className={thClass}>Provider config</th>
+                                            <th scope="col" className={thClass}>
+                                                Service
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Managed project
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Provider config
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>

@@ -88,6 +88,14 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 		t.Fatalf("connection = revision %d account %v, want revision 2 account account-2", connection.Revision, connection.ProviderAccountID)
 	}
 
+	flagged, err := storedConnection(t, fixture, "example", "validated")
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	flagged.Status = models.ConnectionReauthRequired
+	if err := model.Save(ctx, &flagged); err != nil {
+		t.Fatalf("flag connection: %v", err)
+	}
 	validator.identity = services.CredentialIdentity{AccountID: "account-3"}
 	connection, err = service.UpdateConnection(ctx, fixture.workspace.ID, connection.ID, 2, "third")
 	if err != nil {
@@ -100,6 +108,9 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	if connection.ProviderAccountID == nil || *connection.ProviderAccountID != "account-3" ||
 		stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-3" {
 		t.Fatalf("provider account = %v / stored %v, want account-3", connection.ProviderAccountID, stored.ProviderAccountID)
+	}
+	if connection.Status != models.ConnectionActive || stored.Status != models.ConnectionActive {
+		t.Fatalf("status = %s / stored %s, want active after a validated rotation", connection.Status, stored.Status)
 	}
 }
 

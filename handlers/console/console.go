@@ -778,36 +778,39 @@ func formatTime(value time.Time, timezone string) string {
 
 func messages(locale string) map[string]string {
 	all := map[string]string{
-		"nav.overview":        "Overview",
-		"nav.providers":       "Providers",
-		"nav.oauthApps":       "OAuth apps",
-		"nav.actions":         "Actions",
-		"nav.runs":            "Runs",
-		"nav.access":          "Access",
-		"nav.resources":       "Resources",
-		"nav.settings":        "Settings",
-		"common.save":         "Save",
-		"common.empty":        "Nothing here yet.",
-		"common.create":       "Create",
-		"overview.title":      "Overview",
-		"providers.title":     "Providers",
-		"oauthApps.title":     "OAuth apps",
-		"actions.title":       "Actions",
-		"runs.title":          "Runs",
-		"access.title":        "Access",
-		"resources.title":     "Resources",
-		"settings.title":      "Workspace settings",
-		"settings.timezone":   "Timezone",
-		"settings.locale":     "Language",
-		"settings.suggestion": "Browser suggestions",
-		"settings.adopt":      "Use suggestion",
-		"members.title":       "Members",
-		"roles.title":         "Roles",
-		"member.email":        "Email",
-		"member.role":         "Role",
-		"role.name":           "Role name",
-		"role.permissions":    "Permissions",
-		"workspace.none":      "You do not belong to a workspace yet.",
+		"nav.overview":              "Overview",
+		"nav.providers":             "Providers",
+		"nav.oauthApps":             "OAuth apps",
+		"nav.actions":               "Actions",
+		"nav.runs":                  "Runs",
+		"nav.access":                "Access",
+		"nav.resources":             "Resources",
+		"nav.settings":              "Settings",
+		"common.save":               "Save",
+		"common.empty":              "Nothing here yet.",
+		"common.create":             "Create",
+		"overview.title":            "Overview",
+		"providers.title":           "Providers",
+		"oauthApps.title":           "OAuth apps",
+		"actions.title":             "Actions",
+		"runs.title":                "Runs",
+		"access.title":              "Access",
+		"resources.title":           "Resources",
+		"settings.title":            "Workspace settings",
+		"settings.timezone":         "Timezone",
+		"settings.locale":           "Language",
+		"settings.suggestion":       "Browser suggestions",
+		"settings.adopt":            "Use suggestion",
+		"settings.managedProjects":  "Managed projects",
+		"settings.oauthSources":     "OAuth sources",
+		"settings.instanceIdentity": "Deployment identity",
+		"members.title":             "Members",
+		"roles.title":               "Roles",
+		"member.email":              "Email",
+		"member.role":               "Role",
+		"role.name":                 "Role name",
+		"role.permissions":          "Permissions",
+		"workspace.none":            "You do not belong to a workspace yet.",
 	}
 	if locale != "zh-TW" {
 		return all
@@ -835,6 +838,9 @@ func messages(locale string) map[string]string {
 	all["settings.locale"] = "語言"
 	all["settings.suggestion"] = "瀏覽器建議值"
 	all["settings.adopt"] = "採用建議值"
+	all["settings.managedProjects"] = "託管專案"
+	all["settings.oauthSources"] = "OAuth 來源"
+	all["settings.instanceIdentity"] = "部署身分"
 	all["members.title"] = "成員"
 	all["roles.title"] = "角色"
 	all["member.email"] = "電子郵件"

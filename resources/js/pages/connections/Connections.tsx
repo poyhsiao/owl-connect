@@ -48,6 +48,7 @@ export default function Connections() {
         <main style={{ maxWidth: 860, margin: '40px auto', fontFamily: 'sans-serif' }}>
             <h1>Connections — {workspace.name}</h1>
             {errors?.connection ? <p style={{ color: '#b00' }}>{errors.connection}</p> : null}
+            {errors?.credentials ? <p style={{ color: '#b00' }}>{errors.credentials}</p> : null}
 
             <h2>Connections</h2>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>

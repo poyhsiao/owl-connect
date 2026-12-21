@@ -170,10 +170,6 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, credentialError(err)
 	}
 	accountID := providerAccountID(identity)
-	var accountColumn any
-	if accountID != nil {
-		accountColumn = *accountID
-	}
 
 	var connection *models.Connection
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -188,10 +184,15 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				return ErrConnectionRetired
 			}
 			revision := existing.Revision + 1
+			values := db.Values{"revision": revision, "credentials": credential, "provider_account_id": accountID}
+			restored := existing.Status == models.ConnectionReauthRequired
+			if restored {
+				values["status"] = models.ConnectionActive
+			}
 			rows, err := model.Query[models.Connection]().
 				WhereEq("id", existing.ID).
 				WhereEq("revision", existing.Revision).
-				Update(ctx, db.Values{"revision": revision, "credentials": credential, "provider_account_id": accountColumn})
+				Update(ctx, values)
 			if err != nil {
 				return err
 			}
@@ -200,6 +201,9 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 			}
 			existing.Revision = revision
 			existing.ProviderAccountID = accountID
+			if restored {
+				existing.Status = models.ConnectionActive
+			}
 			connection = &existing
 		case db.IsNotFound(err):
 			created := &models.Connection{
@@ -313,12 +317,12 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 			return nil, credentialError(err)
 		}
 		accountID := providerAccountID(identity)
-		var accountColumn any
-		if accountID != nil {
-			accountColumn = *accountID
-		}
-		values["provider_account_id"] = accountColumn
+		values["provider_account_id"] = accountID
 		connection.ProviderAccountID = accountID
+	}
+	restored := connection.Status == models.ConnectionReauthRequired
+	if restored {
+		values["status"] = models.ConnectionActive
 	}
 	rows, err := model.Query[models.Connection]().
 		WhereEq("id", connection.ID).
@@ -331,6 +335,9 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 		return nil, ErrConnectionStaleRevision
 	}
 	connection.Revision++
+	if restored {
+		connection.Status = models.ConnectionActive
+	}
 
 	return &connection, nil
 }
@@ -355,7 +362,6 @@ type RevalidationResult struct {
 func (s *ConnectionService) RevalidateConnections(ctx context.Context) (RevalidationResult, error) {
 	var result RevalidationResult
 	connections, err := model.Query[models.Connection]().
-		WhereEq("source", models.ConnectionSourceSelfHosted).
 		WhereIn("status", []string{string(models.ConnectionActive), string(models.ConnectionReauthRequired)}).
 		OrderBy("id").
 		Get(ctx)
@@ -364,6 +370,9 @@ func (s *ConnectionService) RevalidateConnections(ctx context.Context) (Revalida
 	}
 	for i := range connections {
 		connection := &connections[i]
+		if connection.UsesHostedCredentials() {
+			continue
+		}
 		identity, err := s.validateCredential(ctx, connection.Provider, connection.CredentialJSON())
 		switch {
 		case err == nil && !identity.Queried:
@@ -373,21 +382,33 @@ func (s *ConnectionService) RevalidateConnections(ctx context.Context) (Revalida
 			if connection.Status != models.ConnectionReauthRequired {
 				continue
 			}
-			if _, err := model.Query[models.Connection]().WhereEq("id", connection.ID).
-				Update(ctx, db.Values{"status": models.ConnectionActive}); err != nil {
+			rows, err := model.Query[models.Connection]().
+				WhereEq("id", connection.ID).
+				WhereEq("status", connection.Status).
+				WhereEq("revision", connection.Revision).
+				Update(ctx, db.Values{"status": models.ConnectionActive})
+			if err != nil {
 				return result, err
 			}
-			result.Restored++
+			if rows == 1 {
+				result.Restored++
+			}
 		case credentialRejected(err):
 			result.Checked++
 			if connection.Status == models.ConnectionReauthRequired {
 				continue
 			}
-			if _, err := model.Query[models.Connection]().WhereEq("id", connection.ID).
-				Update(ctx, db.Values{"status": models.ConnectionReauthRequired}); err != nil {
+			rows, err := model.Query[models.Connection]().
+				WhereEq("id", connection.ID).
+				WhereEq("status", connection.Status).
+				WhereEq("revision", connection.Revision).
+				Update(ctx, db.Values{"status": models.ConnectionReauthRequired})
+			if err != nil {
 				return result, err
 			}
-			result.Rejected++
+			if rows == 1 {
+				result.Rejected++
+			}
 		default:
 			result.Checked++
 			result.Transient++

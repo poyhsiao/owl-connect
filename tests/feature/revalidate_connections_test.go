@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"app/jobs"
 	"app/models"
 	"app/services"
 
@@ -25,6 +26,18 @@ func revalidatableConnection(t *testing.T, fixture *connectionLifecycle, status 
 	}
 
 	return connection
+}
+
+// The scheduled job forwards to the service and succeeds with nothing to do.
+func TestRevalidateConnectionsJobRuns(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+
+	fixture.client.Attempt(jobs.RevalidateConnections{}).AssertSucceeded()
+
+	if status := readStatus(t, fixture, connection.ID); status != models.ConnectionActive {
+		t.Fatalf("status = %s, want active", status)
+	}
 }
 
 func readStatus(t *testing.T, fixture *connectionLifecycle, id int64) models.ConnectionStatus {

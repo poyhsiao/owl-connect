@@ -260,7 +260,7 @@ func Destroy(r *web.Request) *web.Response {
 
 func connectionError(err error) error {
 	var runtimeError *services.RuntimeError
-	if errors.As(err, &runtimeError) {
+	if errors.As(err, &runtimeError) && runtimeError.Code == services.ErrCredentialInvalid.Code {
 		var invalid validation.Errors
 		invalid.Add("credentials", runtimeError.Error())
 
