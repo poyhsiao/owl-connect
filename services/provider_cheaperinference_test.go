@@ -6,7 +6,56 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 )
+
+type cheaperInferenceDeadlineTransport struct {
+	base      http.RoundTripper
+	deadlines chan<- time.Duration
+}
+
+func (t cheaperInferenceDeadlineTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	deadline, _ := request.Context().Deadline()
+	t.deadlines <- time.Until(deadline)
+
+	return t.base.RoundTrip(request)
+}
+
+func TestCheaperInferenceInferenceTimeout(t *testing.T) {
+	t.Parallel()
+
+	deadlines := make(chan time.Duration, 2)
+	server := newProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"ok","data":[]}`)
+	})
+	executor := newCheaperInferenceExecutor()
+	executor.client = &http.Client{Transport: cheaperInferenceDeadlineTransport{
+		base:      server.Client().Transport,
+		deadlines: deadlines,
+	}}
+	executor.baseURL = server.URL + "/v1"
+
+	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.list_models",
+		Credentials: `{"apiKey":"secret"}`,
+	}); err != nil {
+		t.Fatalf("list_models: %v", err)
+	}
+	if remaining := <-deadlines; remaining <= 0 || remaining > 30*time.Second {
+		t.Fatalf("list_models deadline = %v, want the shared 30s default", remaining)
+	}
+
+	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.create_chat_completion",
+		Credentials: `{"apiKey":"secret"}`,
+		Input:       map[string]any{"model": "m1"},
+	}); err != nil {
+		t.Fatalf("create_chat_completion: %v", err)
+	}
+	if remaining := <-deadlines; remaining < 4*time.Minute || remaining > 5*time.Minute {
+		t.Fatalf("inference deadline = %v, want 5m", remaining)
+	}
+}
 
 func TestCheaperInferenceExecutor(t *testing.T) {
 	t.Parallel()
