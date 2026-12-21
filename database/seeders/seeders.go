@@ -70,7 +70,7 @@ func ensureTestWorkspace(ctx context.Context, user *models.User) error {
 		return err
 	}
 
-	ownerRole, err := model.Query[models.Role]().WhereEq("workspace_id", ws.ID).WhereEq("name", "Owner").First(ctx)
+	ownerRole, err := model.Query[models.Role]().Scope(models.ForWorkspace(ws.ID)).WhereEq("name", "Owner").First(ctx)
 	if err != nil {
 		return err
 	}

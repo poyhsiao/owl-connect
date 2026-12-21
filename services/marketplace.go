@@ -32,7 +32,7 @@ func EnabledProviders(ctx context.Context, workspaceID int64) map[string]bool {
 		}
 	}
 
-	preferences, err := models.ScopeWorkspace(model.Query[models.ProviderPreference](), workspaceID).Get(ctx)
+	preferences, err := model.Query[models.ProviderPreference]().Scope(models.ProviderPreferenceForWorkspace(workspaceID)).Get(ctx)
 	if err != nil {
 		return enabled
 	}
@@ -47,7 +47,7 @@ func EnabledProviders(ctx context.Context, workspaceID int64) map[string]bool {
 
 // SetProviderPreference stores whether a Workspace enables one provider.
 func SetProviderPreference(ctx context.Context, workspaceID int64, service string, enabled bool) error {
-	query := models.ScopeWorkspace(model.Query[models.ProviderPreference](), workspaceID).WhereEq("service", service)
+	query := model.Query[models.ProviderPreference]().Scope(models.ProviderPreferenceForWorkspace(workspaceID)).WhereEq("service", service)
 	preference, err := query.First(ctx)
 	if err != nil {
 		var notFound *db.NotFoundError
