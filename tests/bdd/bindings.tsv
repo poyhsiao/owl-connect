@@ -8,5 +8,4 @@ legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 不在驗收範�
 provider-batch-migration.feature	批次順序 no_auth → api_key → custom_credential → oauth2	no_auth phase complete (Phase 1, #45); migration order is still tracked by provider-readiness, not runtime behavior
 runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check (ADR-0006): additive /v1 changes are an interface contract
 runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
-triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	deferred: stdio is covered by TestMCPStdioTransportListsAndExecutesActions and streamable HTTP by TestMCPExecuteActionUsesRuntimeToken; SSE token authorization is not yet tested (handshake covered by TestMCPSSEConnectsAndAnnouncesEndpoint)
 connection-lifecycle.feature	Console 顯示 reauth_required	design check: the status column renders the stored status; no frontend test harness

@@ -296,6 +296,8 @@ func TestMCPSSEInitializesWithRuntimeToken(t *testing.T) {
 	}
 }
 
+// BDD triggers-files-mcp.feature scenarios 6
+//
 // A tools/call on an initialized SSE session runs with the session's Runtime
 // Token.
 func TestMCPSSEToolsCallUsesRuntimeToken(t *testing.T) {
