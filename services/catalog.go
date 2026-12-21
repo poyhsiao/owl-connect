@@ -239,6 +239,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
+		mustImportedProvider("ip2whois", newIp2whoisExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
