@@ -11,10 +11,13 @@ import (
 // flow, so a provider only describes where to call, how to authenticate, how
 // to read an upstream error, and which fields name the account.
 type identitySpec struct {
-	Label           string
-	Path            string
-	Injection       apiKeyInjection
-	ErrorMessage    func(raw []byte) string
+	Label        string
+	Path         string
+	Injection    apiKeyInjection
+	ErrorMessage func(raw []byte) string
+	// PayloadError classifies a 2xx payload the provider reports as an error;
+	// nil means the payload is read as the identity record.
+	PayloadError    func(payload any) error
 	IdentityFields  []string
 	InvalidResponse string
 	MissingIdentity string
@@ -77,6 +80,11 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 	}
 	if parseErr != nil {
 		return "", parseErr
+	}
+	if r.spec.PayloadError != nil {
+		if err := r.spec.PayloadError(payload); err != nil {
+			return "", err
+		}
 	}
 
 	record, ok := payload.(map[string]any)

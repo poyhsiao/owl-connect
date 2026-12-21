@@ -17,6 +17,18 @@ type identitySuite struct {
 	acceptedBody string
 	wantIdentity string
 	checkRequest func(t *testing.T, r *http.Request)
+	// extraCases covers provider-specific responses beyond the shared contract.
+	extraCases []identityCase
+}
+
+// identityCase is one response case run against a provider's identity spec.
+type identityCase struct {
+	name         string
+	status       int
+	body         string
+	wantCode     string
+	wantStatus   int
+	wantIdentity string
 }
 
 func TestIdentityRunner(t *testing.T) {
@@ -29,6 +41,22 @@ func TestIdentityRunner(t *testing.T) {
 			credential:   callerapiTestCredentials,
 			acceptedBody: `{"status":"success","id":42,"email":"person@example.com"}`,
 			wantIdentity: "42",
+			extraCases: []identityCase{
+				{
+					name:       "payload unauthorized",
+					status:     http.StatusOK,
+					body:       `{"status":"unauthorized","message":"nope"}`,
+					wantCode:   ErrCredentialInvalid.Code,
+					wantStatus: http.StatusUnprocessableEntity,
+				},
+				{
+					name:       "payload error",
+					status:     http.StatusOK,
+					body:       `{"status":"error"}`,
+					wantCode:   "provider_error",
+					wantStatus: http.StatusBadGateway,
+				},
+			},
 			checkRequest: func(t *testing.T, r *http.Request) {
 				t.Helper()
 
@@ -97,21 +125,16 @@ func TestIdentityRunner(t *testing.T) {
 func runIdentitySuite(t *testing.T, suite identitySuite) {
 	t.Helper()
 
-	for _, test := range []struct {
-		name         string
-		status       int
-		body         string
-		wantCode     string
-		wantStatus   int
-		wantIdentity string
-	}{
+	cases := []identityCase{
 		{"accepted", http.StatusOK, suite.acceptedBody, "", 0, suite.wantIdentity},
 		{"unauthorized", http.StatusUnauthorized, `{"message":"bad key"}`, "connection_credential_invalid", http.StatusUnprocessableEntity, ""},
 		{"forbidden", http.StatusForbidden, `{"message":"blocked"}`, "connection_credential_invalid", http.StatusUnprocessableEntity, ""},
 		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "provider_error", http.StatusBadGateway, ""},
 		{"non JSON", http.StatusOK, `not json`, "provider_error", http.StatusBadGateway, ""},
 		{"missing identity", http.StatusOK, `{"unrelated":"value"}`, "provider_error", http.StatusBadGateway, ""},
-	} {
+	}
+	cases = append(cases, suite.extraCases...)
+	for _, test := range cases {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

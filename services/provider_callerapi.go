@@ -78,6 +78,7 @@ var callerapiIdentitySpec = identitySpec{
 	Path:            "/api/me",
 	Injection:       apiKeyHeader("x-auth", ""),
 	ErrorMessage:    callerapiErrorMessage,
+	PayloadError:    callerapiIdentityPayloadError,
 	IdentityFields:  []string{"id", "key", "email", "username"},
 	InvalidResponse: "CallerAPI user response must be an object.",
 	MissingIdentity: "CallerAPI returned a user without an id or email.",
@@ -91,6 +92,21 @@ func (e *callerapiExecutor) QueryIdentity(ctx context.Context, credential string
 
 func callerapiErrorMessage(raw []byte) string {
 	return callerapiMessage(callerapiPayload(raw))
+}
+
+// callerapiIdentityPayloadError applies CallerAPI's in-body error status to an
+// identity query: an unauthorized payload is a rejected credential, any other
+// provider error keeps its action-path mapping. The runner redacts the message.
+func callerapiIdentityPayloadError(payload any) error {
+	providerError, ok := callerapiProviderError(payload)
+	if !ok {
+		return nil
+	}
+	if strings.ToLower(providerError.status) == "unauthorized" {
+		return identityStatusError("CallerAPI", http.StatusUnauthorized, providerError.message)
+	}
+
+	return callerapiPayloadError(providerError, "")
 }
 
 func callerapiPayload(raw []byte) any {
