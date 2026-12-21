@@ -122,8 +122,19 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
-	dur := int(time.Since(started).Milliseconds())
-	_ = s.record(ctx, trigger, input, out, conn, caller, tokenID, err, dur)
+	recordAudit(ctx, auditRecorder(ctx), RunOutcome{
+		WorkspaceID:    trigger.WorkspaceID,
+		RuntimeTokenID: tokenID,
+		Caller:         caller,
+		Provider:       trigger.Provider,
+		Kind:           models.RunKindTrigger,
+		Action:         trigger.TriggerID,
+		Connection:     conn,
+		Input:          input,
+		Output:         out,
+		Err:            err,
+		DurationMs:     int(time.Since(started).Milliseconds()),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -177,32 +188,6 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 		ConnectionName: name,
 	})
 	return out, conn, err
-}
-
-func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, input, out any, conn *models.Connection, caller models.RunCaller, tokenID *int64, runErr error, dur int) error {
-	run := models.Run{
-		WorkspaceID:    trigger.WorkspaceID,
-		Provider:       trigger.Provider,
-		Service:        trigger.Provider,
-		Action:         trigger.TriggerID,
-		Kind:           models.RunKindTrigger,
-		Caller:         caller,
-		DurationMs:     &dur,
-		RuntimeTokenID: tokenID,
-	}
-	if conn != nil {
-		cid := conn.ID
-		run.ConnectionID = &cid
-	}
-	applyRunAudit(&run, input, out, runErr)
-	if err := model.Create(ctx, &run); err != nil {
-		return err
-	}
-	if conn != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, conn.ID, conn.Revision)
-	}
-
-	return nil
 }
 
 // Poll runs the trigger read/reconcile operation and advances its checkpoint.

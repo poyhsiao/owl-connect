@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +133,65 @@ func TestRunAuditPrunesExpiredRuns(t *testing.T) {
 
 	if runs := runAuditRuns(t, client, wsID); len(runs) != 1 {
 		t.Fatalf("runs = %d, want the unexpired run only", len(runs))
+	}
+}
+
+// fakeRunPruner stands in for Run retention so the recorder's use of it is
+// observable without depending on the real pruning schedule.
+type fakeRunPruner struct {
+	calls int
+	err   error
+}
+
+func (f *fakeRunPruner) PruneIfDue(context.Context) (bool, error) {
+	f.calls++
+
+	return true, f.err
+}
+
+// RunRecorder asks its injected retention collaborator to prune after it
+// persists the Run.
+func TestRunRecorderPrunesThroughInjectedCollaborator(t *testing.T) {
+	client := tests.New(t)
+	wsID, _ := runAuditWorkspace(t, client)
+	pruner := &fakeRunPruner{}
+
+	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+		WorkspaceID: wsID,
+		Provider:    "example",
+		Action:      "example.echo",
+	})
+	if err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	if pruner.calls != 1 {
+		t.Fatalf("prune calls = %d, want 1", pruner.calls)
+	}
+	if runs := runAuditRuns(t, client, wsID); len(runs) != 1 {
+		t.Fatalf("runs = %d, want the recorded run", len(runs))
+	}
+}
+
+// A retention failure is maintenance noise: the Run stays recorded and the
+// execution is not reported as failed because of it.
+func TestRunRecorderKeepsRunWhenRetentionFails(t *testing.T) {
+	client := tests.New(t)
+	wsID, _ := runAuditWorkspace(t, client)
+	pruner := &fakeRunPruner{err: errors.New("retention store down")}
+
+	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+		WorkspaceID: wsID,
+		Provider:    "example",
+		Action:      "example.echo",
+	})
+	if err != nil {
+		t.Fatalf("Record() = %v, want nil when only retention fails", err)
+	}
+	if pruner.calls != 1 {
+		t.Fatalf("prune calls = %d, want 1", pruner.calls)
+	}
+	if runs := runAuditRuns(t, client, wsID); len(runs) != 1 {
+		t.Fatalf("runs = %d, want the recorded run", len(runs))
 	}
 }
 
