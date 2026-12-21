@@ -39,6 +39,7 @@ anything else is absent — indistinguishable from nonexistent.
 | GreyNoise | `greynoise` | no_auth | ready | `greynoise.lookup_ip` |
 | Hacker News | `hackernews` | no_auth | ready | `hackernews.get_ask_stories`, `hackernews.get_best_stories`, `hackernews.get_item`, `hackernews.get_item_with_id`, `hackernews.get_job_stories`, `hackernews.get_latest_posts`, `hackernews.get_max_item_id`, `hackernews.get_new_stories`, `hackernews.get_show_stories`, `hackernews.get_top_stories`, `hackernews.get_updates`, `hackernews.get_user`, `hackernews.get_user_by_username`, `hackernews.search_posts` |
 | Handelsregister AI | `handelsregister_ai` | api_key | ready | `handelsregister_ai.search_organizations`, `handelsregister_ai.fetch_organization` |
+| HasData | `hasdata` | api_key | ready | `hasdata.scrape_web`, `hasdata.search_google_serp` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
 | Keenable | `keenable` | no_auth, api_key | ready | `keenable.fetch`, `keenable.search` |
