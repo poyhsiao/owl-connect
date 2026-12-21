@@ -254,6 +254,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
+		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)
