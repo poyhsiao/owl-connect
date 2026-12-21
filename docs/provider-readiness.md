@@ -12,6 +12,7 @@ anything else is absent — indistinguishable from nonexistent.
 | AbuseIPDB | `abuseipdb` | api_key | ready | `abuseipdb.blacklist`, `abuseipdb.check_block`, `abuseipdb.check_ip`, `abuseipdb.get_reports` |
 | AccuWeather | `accuweather` | api_key | ready | `accuweather.get_current_conditions`, `accuweather.get_daily_forecast`, `accuweather.get_hourly_forecast`, `accuweather.get_location_by_geoposition`, `accuweather.search_locations` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
+| Alt Text Generator AI | `alt_text_generator_ai` | api_key | ready | `alt_text_generator_ai.generate_alt_text` |
 | API2PDF | `api2pdf` | api_key | ready | `api2pdf.markdown_to_pdf` |
 | AppleDB | `appledb` | no_auth | ready | `appledb.get_device`, `appledb.get_os_build`, `appledb.search_devices`, `appledb.search_os_builds` |
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
@@ -52,7 +53,6 @@ callable and do not appear in the public catalog.
 
 | Provider | Service | Auth | Status | Actions |
 |---|---|---|---|---|
-| Alt Text Generator AI | `alt_text_generator_ai` | api_key | metadata only | `alt_text_generator_ai.generate_alt_text` |
 
 ## Blocked providers
 
