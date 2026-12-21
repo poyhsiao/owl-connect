@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net/url"
 	"strings"
 )
 
@@ -19,13 +20,17 @@ type apiKeyCredential struct {
 }
 
 // apiKeyInjection describes where an api_key goes on an upstream request.
-// Build one with apiKeyHeader, apiKeyQuery or apiKeyBasic.
+// Build one with apiKeyHeader, apiKeyQuery, apiKeyBasic, apiKeyJSONBody,
+// apiKeyFormBody or apiKeyPath.
 type apiKeyInjection struct {
 	header string
 	prefix string
 	query  string
 	basic  bool
 	suffix string
+	body   string
+	form   bool
+	path   bool
 }
 
 // apiKeyHeader injects "<prefix><apiKey>" into an HTTP header. Use
@@ -48,13 +53,35 @@ func apiKeyBasic(suffix string) apiKeyInjection {
 	return apiKeyInjection{basic: true, suffix: suffix}
 }
 
-// apiKeyAuth is one resolved injection: exactly one of the header or query
-// pairs is set.
+// apiKeyJSONBody injects the key as a field of a JSON request body.
+func apiKeyJSONBody(name string) apiKeyInjection {
+	return apiKeyInjection{body: name}
+}
+
+// apiKeyFormBody injects the key as a field of an
+// application/x-www-form-urlencoded request body.
+func apiKeyFormBody(name string) apiKeyInjection {
+	return apiKeyInjection{body: name, form: true}
+}
+
+// apiKeyPath embeds the key as a URL path segment. Build the URL with a
+// {apiKey} placeholder and apply the resolved auth with apiKeyPathURL.
+func apiKeyPath() apiKeyInjection {
+	return apiKeyInjection{path: true}
+}
+
+// apiKeyAuth is one resolved injection: exactly one of the header, query,
+// body or path fields is set. FormBody distinguishes a form-encoded body from
+// a JSON body.
 type apiKeyAuth struct {
 	HeaderName  string
 	HeaderValue string
 	QueryName   string
 	QueryValue  string
+	BodyName    string
+	BodyValue   string
+	FormBody    bool
+	PathValue   string
 }
 
 // resolveAPIKey parses an api_key credential and resolves it through
@@ -77,9 +104,19 @@ func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKey
 		}, nil
 	case injection.query != "":
 		return apiKeyAuth{QueryName: injection.query, QueryValue: apiKey}, nil
+	case injection.body != "":
+		return apiKeyAuth{BodyName: injection.body, BodyValue: apiKey, FormBody: injection.form}, nil
+	case injection.path:
+		return apiKeyAuth{PathValue: apiKey}, nil
 	default:
 		return apiKeyAuth{HeaderName: injection.header, HeaderValue: injection.prefix + apiKey}, nil
 	}
+}
+
+// apiKeyPathURL replaces the {apiKey} placeholder in template with the
+// URL path-escaped credential.
+func apiKeyPathURL(template string, auth apiKeyAuth) string {
+	return strings.ReplaceAll(template, "{apiKey}", url.PathEscape(auth.PathValue))
 }
 
 func parseAPIKeyCredential(credentials, label string) (string, error) {
