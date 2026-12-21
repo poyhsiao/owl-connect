@@ -361,6 +361,9 @@ type RevalidationResult struct {
 	Checked int
 	// Restored counts Connections cleared from reauth_required to active.
 	Restored int
+	// Converged counts Connections whose stored provider_account_id was
+	// replaced by the account the provider now resolves.
+	Converged int
 	// Rejected counts Connections marked reauth_required.
 	Rejected int
 	// Transient counts failures left for the next pass.
@@ -370,7 +373,8 @@ type RevalidationResult struct {
 // RevalidateConnections re-checks the stored credential of every local
 // Connection. A rejected credential marks the Connection reauth_required
 // without deleting its audit data; a transient failure leaves the status for
-// the next pass; a successful check clears reauth_required back to active.
+// the next pass; a successful check clears reauth_required back to active and
+// converges a stale provider_account_id to the resolved account.
 // Providers without an identity query are skipped: there is nothing to check.
 func (s *ConnectionService) RevalidateConnections(ctx context.Context) (RevalidationResult, error) {
 	var result RevalidationResult
@@ -392,19 +396,33 @@ func (s *ConnectionService) RevalidateConnections(ctx context.Context) (Revalida
 			continue
 		case err == nil:
 			result.Checked++
-			if connection.Status != models.ConnectionReauthRequired {
+			values := db.Values{}
+			converged := identity.AccountID != "" && (connection.ProviderAccountID == nil || *connection.ProviderAccountID != identity.AccountID)
+			if converged {
+				values["provider_account_id"] = identity.AccountID
+			}
+			restored := connection.Status == models.ConnectionReauthRequired
+			if restored {
+				values["status"] = models.ConnectionActive
+			}
+			if len(values) == 0 {
 				continue
 			}
 			rows, err := model.Query[models.Connection]().
 				WhereEq("id", connection.ID).
 				WhereEq("status", connection.Status).
 				WhereEq("revision", connection.Revision).
-				Update(ctx, db.Values{"status": models.ConnectionActive})
+				Update(ctx, values)
 			if err != nil {
 				return result, err
 			}
 			if rows == 1 {
-				result.Restored++
+				if converged {
+					result.Converged++
+				}
+				if restored {
+					result.Restored++
+				}
 			}
 		case credentialRejected(err):
 			result.Checked++

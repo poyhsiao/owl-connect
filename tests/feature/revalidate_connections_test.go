@@ -1,4 +1,4 @@
-// BDD connection-lifecycle.feature scenarios 11-13.
+// BDD connection-lifecycle.feature scenarios 11-14.
 package feature_test
 
 import (
@@ -75,6 +75,10 @@ func TestRevalidateConnectionsRestoresWorkingCredential(t *testing.T) {
 func TestRevalidateConnectionsFlagsRejectedCredential(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+	connection.ProviderAccountID = new("account-1")
+	if err := model.Save(fixture.client.Context(), &connection); err != nil {
+		t.Fatalf("save connection: %v", err)
+	}
 	service := newValidatingConnectionService(&stubCredentialValidator{err: services.ErrCredentialInvalid})
 
 	result, err := service.RevalidateConnections(fixture.client.Context())
@@ -94,12 +98,19 @@ func TestRevalidateConnectionsFlagsRejectedCredential(t *testing.T) {
 	if stored.CredentialJSON() != "secret" {
 		t.Fatalf("credential = %q, want the audit data kept", stored.CredentialJSON())
 	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-1" {
+		t.Fatalf("provider account = %v, want account-1 untouched", stored.ProviderAccountID)
+	}
 }
 
 // A transient provider failure leaves the status for the next pass.
 func TestRevalidateConnectionsKeepsStatusOnTransientError(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+	connection.ProviderAccountID = new("account-1")
+	if err := model.Save(fixture.client.Context(), &connection); err != nil {
+		t.Fatalf("save connection: %v", err)
+	}
 	service := newValidatingConnectionService(&stubCredentialValidator{err: errors.New("dial timeout")})
 
 	result, err := service.RevalidateConnections(fixture.client.Context())
@@ -111,6 +122,59 @@ func TestRevalidateConnectionsKeepsStatusOnTransientError(t *testing.T) {
 	}
 	if status := readStatus(t, fixture, connection.ID); status != models.ConnectionActive {
 		t.Fatalf("status = %s, want active", status)
+	}
+	stored, err := storedConnection(t, fixture, connection.Provider, connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-1" {
+		t.Fatalf("provider account = %v, want account-1 untouched", stored.ProviderAccountID)
+	}
+}
+
+// A rotation that could not resolve an identity keeps the known account; the
+// next revalidation that resolves one converges the stored value.
+func TestRevalidateConnectionsConvergesProviderAccountID(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-old", Queried: true}}
+	service := newValidatingConnectionService(validator)
+
+	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+	rotated, err := service.UpdateConnection(ctx, fixture.workspace.ID, connection.ID, connection.Revision, "first")
+	if err != nil {
+		t.Fatalf("update credential: %v", err)
+	}
+
+	validator.identity = services.CredentialIdentity{Queried: true}
+	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, rotated.ID, rotated.Revision, "second"); err != nil {
+		t.Fatalf("rotate with empty identity: %v", err)
+	}
+	stored, err := storedConnection(t, fixture, connection.Provider, connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-old" {
+		t.Fatalf("provider account after empty-identity rotation = %v, want account-old kept", stored.ProviderAccountID)
+	}
+
+	validator.identity = services.CredentialIdentity{AccountID: "account-new", Queried: true}
+	result, err := service.RevalidateConnections(ctx)
+	if err != nil {
+		t.Fatalf("revalidate: %v", err)
+	}
+	if result.Checked != 1 || result.Converged != 1 || result.Restored != 0 || result.Rejected != 0 || result.Transient != 0 {
+		t.Fatalf("result = %+v, want one checked and converged", result)
+	}
+	stored, err = storedConnection(t, fixture, connection.Provider, connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-new" {
+		t.Fatalf("provider account = %v, want converged account-new", stored.ProviderAccountID)
+	}
+	if stored.Status != models.ConnectionActive {
+		t.Fatalf("status = %s, want active", stored.Status)
 	}
 }
 

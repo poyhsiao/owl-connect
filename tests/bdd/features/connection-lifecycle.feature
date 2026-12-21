@@ -91,6 +91,11 @@ Feature: Connection 生命週期（建立請求、版本、退役）
     When 背景重新驗證遇到暫時性錯誤
     Then Connection 狀態維持 active 並留待下一輪
 
+  Scenario: 背景重新驗證收斂 provider_account_id
+    Given 一筆保留舊 provider_account_id 的 Connection
+    When 背景重新驗證且 provider 解析出新帳號
+    Then Connection 的 provider_account_id 更新為新帳號
+
   Scenario: Console 顯示 reauth_required
     Given 一筆 Connection 標記為 reauth_required
     When 使用者在 Console 開啟 Connections 頁
