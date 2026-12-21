@@ -83,6 +83,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
+| Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
 | TalentHR | `talenthr` | api_key | ready | `talenthr.change_employee_role` |
 | ThreatFox | `threatfox` | api_key | ready | `threatfox.lookup_ioc` |
 | TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |

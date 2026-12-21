@@ -290,6 +290,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("reversecontact", newReversecontactExecutor()),
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
+		mustImportedProvider("snipcart", newSnipcartExecutor()),
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("talenthr", newTalentHRExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
