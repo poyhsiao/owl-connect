@@ -12,6 +12,8 @@ type Services struct {
 	Runtime *Runtime
 	Catalog *Catalog
 	Files   *FileService
+	// Connections owns Connection identity, requests and retirement.
+	Connections *ConnectionService
 	// Runs decides how long Run audit rows are kept.
 	Runs RunRetention
 }
@@ -26,10 +28,11 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 
 	return Services{
-		Runtime: NewRuntime(catalog),
-		Catalog: catalog,
-		Files:   files,
-		Runs:    RunRetentionFromEnv(env),
+		Runtime:     NewRuntime(catalog),
+		Catalog:     catalog,
+		Files:       files,
+		Connections: &ConnectionService{Validator: NewCatalogCredentialValidator(catalog)},
+		Runs:        RunRetentionFromEnv(env),
 	}
 }
 
