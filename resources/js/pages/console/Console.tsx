@@ -14,6 +14,7 @@ type ConsoleProps = {
     } | null;
     workspaces: { id: number; name: string; slug: string }[];
     permissions: string[];
+    isSuperAdmin?: boolean;
     data: Record<string, any>;
 };
 
@@ -148,6 +149,7 @@ export default function Console({
     workspace,
     workspaces,
     permissions,
+    isSuperAdmin = false,
     data,
 }: ConsoleProps) {
     const page = usePage();
@@ -177,6 +179,7 @@ export default function Console({
         { key: 'access', label: t('nav.access', 'Access') },
         { key: 'resources', label: t('nav.resources', 'Resources') },
         { key: 'settings', label: t('nav.settings', 'Settings') },
+        ...(isSuperAdmin ? [{ key: 'deployment', label: t('nav.deployment', 'Deployment') }] : []),
     ];
     const current = sections.find((item) => item.key === section);
 
@@ -793,8 +796,6 @@ export default function Console({
             case 'settings': {
                 const managedProjects = (data.managedProjects ?? []) as ManagedProject[];
                 const oauthSources = (data.oauthSources ?? []) as OAuthSource[];
-                const instanceIdentity = data.instanceIdentity as InstanceIdentity | undefined;
-                const isSuperAdmin = Boolean(data.isSuperAdmin);
                 return (
                     <section>
                         <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
@@ -914,20 +915,34 @@ export default function Console({
                                 </table>
                             </div>
                         ) : null}
-
-                        {isSuperAdmin && instanceIdentity ? (
-                            <div className="mt-6 rounded-md border border-black/10 px-4 py-3">
+                    </section>
+                );
+            }
+            case 'deployment': {
+                const instanceIdentity = data.instanceIdentity as InstanceIdentity | undefined;
+                return (
+                    <section>
+                        <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('deployment.title', 'Deployment')}
+                        </h2>
+                        <p className="mb-4 text-xs text-[#706f6c]">
+                            {t(
+                                'deployment.description',
+                                'Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.',
+                            )}
+                        </p>
+                        {instanceIdentity ? (
+                            <div className="rounded-md border border-black/10 px-4 py-3">
                                 <h3 className="mb-1 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                    {t('settings.instanceIdentity', 'Deployment identity')}
+                                    {t('deployment.instanceIdentity', 'Deployment identity')}
                                 </h3>
-                                <p className="text-xs text-[#706f6c]">
-                                    Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.
-                                </p>
                                 <p className="mt-1 text-sm">
                                     Instance ID: <code>{instanceIdentity.instance_id}</code>
                                 </p>
                             </div>
-                        ) : null}
+                        ) : (
+                            emptyState
+                        )}
                     </section>
                 );
             }

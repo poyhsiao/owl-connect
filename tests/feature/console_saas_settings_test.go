@@ -12,8 +12,8 @@ import (
 	"go.laravel.com/model"
 )
 
-// The Settings page shows only the SaaS configuration this Workspace uses,
-// and the instance identity only to a platform SuperAdmin.
+// The Settings page shows only the SaaS configuration this Workspace uses;
+// deployment identity lives on the Deployment page.
 func TestConsoleSettingsScopesSaasConfigurationToWorkspace(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -63,7 +63,7 @@ func TestConsoleSettingsScopesSaasConfigurationToWorkspace(t *testing.T) {
 	page.AssertProp("data.managedProjects.0.managed_project_id", "mp-mine")
 	page.AssertPropCount("data.oauthSources", 1)
 	page.AssertProp("data.oauthSources.0.service", "example")
-	page.AssertProp("data.isSuperAdmin", false)
+	page.AssertProp("isSuperAdmin", false)
 	page.AssertPropMissing("data.instanceIdentity")
 
 	// Workspace 乙 must not see 甲's managed project or OAuth source.
@@ -79,6 +79,6 @@ func TestConsoleSettingsScopesSaasConfigurationToWorkspace(t *testing.T) {
 		t.Fatalf("save super admin: %v", err)
 	}
 	page = client.ActingAs(&user).Get("/console/settings").AssertOK()
-	page.AssertProp("data.isSuperAdmin", true)
-	page.AssertProp("data.instanceIdentity.instance_id", "instance-1")
+	page.AssertProp("isSuperAdmin", true)
+	page.AssertPropMissing("data.instanceIdentity")
 }
