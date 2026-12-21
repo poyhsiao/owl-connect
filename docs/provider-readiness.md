@@ -52,6 +52,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
+| TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
