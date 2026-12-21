@@ -21,6 +21,7 @@ anything else is absent — indistinguishable from nonexistent.
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
 | Bitquery | `bitquery` | api_key | ready | `bitquery.run_query` |
 | Bitrise | `bitrise` | api_key | ready | `bitrise.list_apps`, `bitrise.list_builds`, `bitrise.get_build`, `bitrise.trigger_build` |
+| Blocknative | `blocknative` | api_key | ready | `blocknative.list_supported_chains`, `blocknative.list_gas_oracles`, `blocknative.get_gas_prices`, `blocknative.get_gas_price_distribution` |
 | Bookingmood | `bookingmood` | api_key | ready | `bookingmood.list_bookings`, `bookingmood.list_products`, `bookingmood.query_availability` |
 | Brandfetch | `brandfetch` | api_key | ready | `brandfetch.get_brand`, `brandfetch.get_transaction_info` |
 | ByteForms | `byteforms` | api_key | ready | `byteforms.list_forms`, `byteforms.get_form`, `byteforms.list_form_responses` |
