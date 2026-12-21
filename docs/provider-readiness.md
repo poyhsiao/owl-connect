@@ -89,6 +89,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Streak | `streak` | api_key | ready | `streak.get_current_user`, `streak.list_pipelines`, `streak.get_pipeline`, `streak.get_box` |
 | TalentHR | `talenthr` | api_key | ready | `talenthr.change_employee_role` |
 | Terminus App | `terminus_app` | api_key | ready | `terminus_app.list_projects`, `terminus_app.list_conventions`, `terminus_app.get_convention`, `terminus_app.list_links`, `terminus_app.create_link` |
+| The Companies API | `the_companies_api` | api_key | ready | `the_companies_api.get_company`, `the_companies_api.get_company_by_email`, `the_companies_api.get_company_by_social`, `the_companies_api.search_companies`, `the_companies_api.count_companies` |
 | ThreatFox | `threatfox` | api_key | ready | `threatfox.lookup_ioc` |
 | TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
 | TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |

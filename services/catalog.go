@@ -297,6 +297,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("talenthr", newTalentHRExecutor()),
 		mustImportedProvider("terminus_app", newTerminusAppExecutor()),
+		mustImportedProvider("the_companies_api", newTheCompaniesAPIExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
 		mustImportedProvider("triggercmd", newTriggercmdExecutor()),
 		mustImportedProvider("typesafe_ai", newTypesafeAIExecutor()),
