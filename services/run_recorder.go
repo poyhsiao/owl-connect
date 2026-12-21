@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"go.laravel.com/model"
 
@@ -84,28 +85,76 @@ func (o RunOutcome) run() models.Run {
 	return run
 }
 
-// RunRecorder persists execution outcomes as Runs: it shapes the audit row,
-// applies Run retention, and pins the Connection revision that was used.
-type RunRecorder struct {
+// RunPruner applies Run retention. It is a collaborator of RunRecorder so
+// tests can observe and fail pruning without touching a database.
+type RunPruner interface {
+	PruneIfDue(ctx context.Context) (bool, error)
+}
+
+// RetentionPruner adapts the configured RunRetention to RunPruner.
+type RetentionPruner struct {
 	Retention RunRetention
 }
 
-// NewRunRecorder builds a recorder that prunes Runs with the given retention.
-func NewRunRecorder(retention RunRetention) *RunRecorder {
+// PruneIfDue runs the retention policy at most once per prune interval.
+func (p RetentionPruner) PruneIfDue(ctx context.Context) (bool, error) {
+	return PruneRunsIfDue(ctx, p.Retention)
+}
+
+// RunWriter records execution outcomes. *RunRecorder is the production
+// implementation; tests inject fakes to exercise write failures.
+type RunWriter interface {
+	Record(ctx context.Context, outcome RunOutcome) error
+}
+
+// RunRecorder persists execution outcomes as Runs: it shapes the audit row,
+// applies Run retention, and pins the Connection revision that was used.
+type RunRecorder struct {
+	Retention RunPruner
+}
+
+// NewRunRecorder builds a recorder that prunes Runs with the given pruner.
+func NewRunRecorder(retention RunPruner) *RunRecorder {
 	return &RunRecorder{Retention: retention}
 }
 
-// Record writes one outcome as a Run. A failure to prune or pin the
-// Connection revision is reported after the Run itself is persisted.
+// Record writes one outcome as a Run, then prunes expired Runs and pins the
+// Connection revision that was used.
+//
+// Persisting the Run and pinning its Connection revision are part of the
+// audit: their failures are returned. Retention is opportunistic maintenance,
+// so its failure is logged instead of being attributed to this execution.
 func (r *RunRecorder) Record(ctx context.Context, outcome RunOutcome) error {
 	run := outcome.run()
 	if err := model.Create(ctx, &run); err != nil {
 		return err
 	}
-	_, _ = PruneRunsIfDue(ctx, r.Retention)
+	if r.Retention != nil {
+		if _, err := r.Retention.PruneIfDue(ctx); err != nil {
+			slog.ErrorContext(ctx, "run retention failed", "error", err)
+		}
+	}
 	if connection := outcome.Connection; connection != nil {
 		return From(ctx).Connections.ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
 	}
 
 	return nil
+}
+
+// auditRecorder is the recorder shared by every execution path (action,
+// proxy, trigger). Retention comes from the request's Services.
+func auditRecorder(ctx context.Context) RunWriter {
+	return NewRunRecorder(RetentionPruner{Retention: From(ctx).Runs})
+}
+
+// recordAudit writes one outcome and reports a failure.
+//
+// Decision: auditing is best-effort. The execution already happened and its
+// result is real, so an audit failure is logged and never replaces that
+// result with an error (a client retry could repeat a non-idempotent provider
+// call). It is never discarded silently either.
+func recordAudit(ctx context.Context, rec RunWriter, outcome RunOutcome) {
+	if err := rec.Record(ctx, outcome); err != nil {
+		slog.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
+	}
 }

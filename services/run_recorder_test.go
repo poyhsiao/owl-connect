@@ -1,6 +1,9 @@
 package services
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -93,3 +96,56 @@ func TestRunOutcomeHTTPStatus(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+type fakeRunWriter struct {
+	err      error
+	outcomes []RunOutcome
+}
+
+func (f *fakeRunWriter) Record(_ context.Context, outcome RunOutcome) error {
+	f.outcomes = append(f.outcomes, outcome)
+
+	return f.err
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	return &buf
+}
+
+func TestRecordAuditReportsWriteFailure(t *testing.T) {
+	logs := captureLogs(t)
+	writer := &fakeRunWriter{err: errString("audit store down")}
+
+	recordAudit(context.Background(), writer, RunOutcome{WorkspaceID: 5, Kind: models.RunKindProxy, Action: "proxy"})
+
+	if len(writer.outcomes) != 1 || writer.outcomes[0].Action != "proxy" {
+		t.Fatalf("outcomes = %+v, want the proxy outcome recorded once", writer.outcomes)
+	}
+	log := logs.String()
+	for _, want := range []string{"run audit failed", "audit store down", "proxy", "workspace_id=5"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("log = %q, want it to contain %q", log, want)
+		}
+	}
+}
+
+func TestRecordAuditStaysQuietOnSuccess(t *testing.T) {
+	logs := captureLogs(t)
+	writer := &fakeRunWriter{}
+
+	recordAudit(context.Background(), writer, RunOutcome{Kind: models.RunKindTrigger, Action: "example.poll"})
+
+	if len(writer.outcomes) != 1 {
+		t.Fatalf("outcomes = %+v, want one", writer.outcomes)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("log = %q, want no audit noise for a successful write", logs.String())
+	}
+}

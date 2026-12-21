@@ -38,8 +38,12 @@ type ProxyResult struct {
 func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, error) {
 	started := time.Now()
 	result, outcome, runErr := rt.dispatchProxy(ctx, token, in)
-	dur := int(time.Since(started).Milliseconds())
-	_ = recordRun(ctx, token.WorkspaceID, token, in.Caller, outcome, runErr, dur)
+	outcome.WorkspaceID = token.WorkspaceID
+	outcome.RuntimeTokenID = &token.ID
+	outcome.Caller = in.Caller
+	outcome.Err = runErr
+	outcome.DurationMs = int(time.Since(started).Milliseconds())
+	recordAudit(ctx, auditRecorder(ctx), outcome)
 	if runErr != nil {
 		return ProxyResult{}, runErr
 	}
@@ -47,8 +51,8 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	return result, nil
 }
 
-func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, actionOutcome, error) {
-	out := actionOutcome{
+func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, RunOutcome, error) {
+	out := RunOutcome{
 		Provider: in.Service,
 		Kind:     models.RunKindProxy,
 		Action:   "proxy",
