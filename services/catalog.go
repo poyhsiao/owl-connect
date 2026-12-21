@@ -241,6 +241,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("keenable", newKeenableExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
+		mustImportedProvider("nationalize", newNationalizeExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
