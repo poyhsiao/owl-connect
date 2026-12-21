@@ -6,11 +6,10 @@ import (
 	"net/url"
 	"strings"
 
+	"app/middleware"
 	"app/models"
-	"app/policies"
 	"app/services"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -45,27 +44,25 @@ func (f *requestCompleteForm) Rules() validation.Rules {
 // Index lists the Connections, Connection Requests and Retirements of the
 // current Workspace. Requires connections.read.
 func Index(r *web.Request) *web.Response {
-	workspace, err := workspaceFrom(r)
-	if err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsRead, true)
+	if failure != nil {
+		return failure
 	}
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionConnectionsRead)); err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 
 	connections, err := model.Query[models.Connection]().
-		Scope(models.ConnectionForWorkspace(workspace.ID)).
+		Scope(models.ConnectionForWorkspace(workspaceID)).
 		OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	requests, err := model.Query[models.ConnectionRequest]().
-		Scope(models.ConnectionRequestForWorkspace(workspace.ID)).
+		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
 		OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	retirements, err := services.From(r).Connections.ListRetirements(r, workspace.ID)
+	retirements, err := services.From(r).Connections.ListRetirements(r, workspaceID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -73,7 +70,7 @@ func Index(r *web.Request) *web.Response {
 	requestState, _ := r.Session().Value[string]("request_state")
 
 	return inertia.Render("connections/Connections", inertia.Props{
-		"workspace":    workspace,
+		"workspace":    scope.Access.Workspace,
 		"connections":  connections,
 		"requests":     requests,
 		"retirements":  retirements,
@@ -87,13 +84,11 @@ func Index(r *web.Request) *web.Response {
 // otherwise it is a local request carrying the credential. Requires
 // connections.write.
 func StoreRequest(r *web.Request) *web.Response {
-	workspace, err := workspaceFrom(r)
-	if err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsWrite, true)
+	if failure != nil {
+		return failure
 	}
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionConnectionsWrite)); err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	form, err := r.Validate[requestForm]()
 	if err != nil {
 		return web.Fail(err)
@@ -104,7 +99,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 	}
 
-	input := services.SaasRequestInput{WorkspaceID: workspace.ID, Provider: form.Provider, Name: form.Name}
+	input := services.SaasRequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
 	if form.ReturnURI != "" {
 		input.ReturnURI = &form.ReturnURI
 	}
@@ -120,7 +115,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		return web.Invalid("value", "The value field is required.")
 	}
 	request, err := services.From(r).Connections.StartRequest(r, services.RequestInput{
-		WorkspaceID: workspace.ID,
+		WorkspaceID: workspaceID,
 		Provider:    form.Provider,
 		Name:        form.Name,
 		Kind:        models.ConnectionRequestLocal,
@@ -179,18 +174,15 @@ func localReturnPath(raw string) (string, bool) {
 // Update completes a pending local Connection Request, creating or rotating
 // the Connection. Requires connections.write.
 func Update(r *web.Request) *web.Response {
-	workspace, err := workspaceFrom(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionConnectionsWrite)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsWrite, true)
+	if failure != nil {
+		return failure
 	}
 	form, err := r.Validate[requestCompleteForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, _, err := services.From(r).Connections.CompleteRequest(r, workspace.ID, form.State); err != nil {
+	if _, _, err := services.From(r).Connections.CompleteRequest(r, scope.WorkspaceID(), form.State); err != nil {
 		return web.Fail(connectionError(err))
 	}
 	r.Session().Forget("request_state")
@@ -214,12 +206,9 @@ func (f *credentialForm) Rules() validation.Rules {
 // revision must still be current, so a stale form cannot overwrite a newer
 // credential. Requires connections.write.
 func UpdateCredential(r *web.Request) *web.Response {
-	workspace, err := workspaceFrom(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionConnectionsWrite)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsWrite, true)
+	if failure != nil {
+		return failure
 	}
 	form, err := r.Validate[credentialForm]()
 	if err != nil {
@@ -229,7 +218,7 @@ func UpdateCredential(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := services.From(r).Connections.UpdateConnection(r, workspace.ID, connectionID, form.Revision, form.Credentials); err != nil {
+	if _, err := services.From(r).Connections.UpdateConnection(r, scope.WorkspaceID(), connectionID, form.Revision, form.Credentials); err != nil {
 		return web.Fail(connectionError(err))
 	}
 
@@ -239,19 +228,16 @@ func UpdateCredential(r *web.Request) *web.Response {
 // Destroy retires one Connection and keeps its audit record. Requires
 // connections.delete.
 func Destroy(r *web.Request) *web.Response {
-	workspace, err := workspaceFrom(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionConnectionsDelete)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsDelete, true)
+	if failure != nil {
+		return failure
 	}
 	connectionID, err := r.PathInt("connection")
 	if err != nil {
 		return web.Fail(err)
 	}
 	user := models.CurrentUser(r.Context())
-	if _, err := services.From(r).Connections.RetireConnection(r, workspace.ID, connectionID, user.ID, "retired from console"); err != nil {
+	if _, err := services.From(r).Connections.RetireConnection(r, scope.WorkspaceID(), connectionID, user.ID, "retired from console"); err != nil {
 		return web.Fail(connectionError(err))
 	}
 
@@ -280,19 +266,4 @@ func connectionError(err error) error {
 	}
 
 	return err
-}
-
-func workspaceFrom(r *web.Request) (*models.Workspace, error) {
-	user := models.CurrentUser(r.Context())
-	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
-	workspaceID, err := services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
-	if err != nil {
-		return nil, err
-	}
-	workspace, err := model.Query[models.Workspace]().WhereEq("id", workspaceID).First(r)
-	if err != nil {
-		return nil, err
-	}
-
-	return &workspace, nil
 }

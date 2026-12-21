@@ -347,6 +347,31 @@ func TestReaderMemberCannotUpdateOrRetire(t *testing.T) {
 	}
 }
 
+// BDD workspace-isolation.feature scenario 3: a non-member cannot reach a
+// Workspace's Connections, and SuperAdmin status grants nothing.
+func TestConnectionMutationsRequireWorkspaceMembership(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	path := "/console/connections/" + itoa(fixture.connection.ID)
+
+	stranger := fixture.client.Create(factories.User)
+	admin := fixture.client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+
+	for _, user := range []*models.User{&stranger, &admin} {
+		browser := fixture.client.ActingAs(user)
+		browser.Get("/console/connections").AssertNotFound()
+		browser.PostJSON(path+"/credential", map[string]any{"revision": 1, "credentials": "x"}).AssertNotFound()
+		browser.Post(path+"/retire", nil).AssertNotFound()
+	}
+
+	connection, err := model.Query[models.Connection]().WhereEq("id", fixture.connection.ID).First(fixture.client.Context())
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if connection.Revision != 1 || connection.Status != models.ConnectionActive {
+		t.Fatalf("connection = %+v, want unchanged revision 1 active", connection)
+	}
+}
+
 // Scenario Outline: 跨 Workspace 不可見
 //
 // BDD connection-lifecycle.feature scenario 7.

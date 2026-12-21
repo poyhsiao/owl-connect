@@ -1,13 +1,12 @@
 package workspacetokens
 
 import (
-	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/middleware"
 	"app/models"
-	"app/policies"
 	"app/services"
 )
 
@@ -19,12 +18,13 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionTokensRead)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardWorkspace(r, workspace.ID, models.PermissionTokensRead)
+	if failure != nil {
+		return failure
 	}
 
 	tokens, err := model.Query[models.RuntimeToken]().
-		Scope(models.TokenForWorkspace(workspace.ID)).
+		Scope(models.TokenForWorkspace(scope.WorkspaceID())).
 		OrderBy("id").
 		Get(r)
 	if err != nil {
@@ -53,8 +53,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionTokensManage)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardWorkspace(r, workspace.ID, models.PermissionTokensManage)
+	if failure != nil {
+		return failure
 	}
 
 	input, err := r.Validate[issueInput]()
@@ -62,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	token, plaintext, err := services.IssueRuntimeToken(r, workspace.ID, services.IssueRuntimeTokenInput{
+	token, plaintext, err := services.IssueRuntimeToken(r, scope.WorkspaceID(), services.IssueRuntimeTokenInput{
 		Name:               input.Name,
 		AllowedActions:     input.AllowedActions,
 		AllowedProxies:     input.AllowedProxies,
@@ -74,7 +75,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	tokens, err := model.Query[models.RuntimeToken]().
-		Scope(models.TokenForWorkspace(workspace.ID)).
+		Scope(models.TokenForWorkspace(scope.WorkspaceID())).
 		OrderBy("id").
 		Get(r)
 	if err != nil {
@@ -95,20 +96,17 @@ func Revoke(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Authorize(r, policies.HasPermissionInWorkspace(workspace.ID, models.PermissionTokensManage)); err != nil {
-		return web.Fail(err)
+	scope, failure := middleware.GuardWorkspace(r, workspace.ID, models.PermissionTokensManage)
+	if failure != nil {
+		return failure
 	}
 
-	token, err := model.FromRoute[models.RuntimeToken](r, "token")
+	tokenID, err := r.PathInt("token")
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if token.WorkspaceID != workspace.ID {
-		return web.Abort(404)
-	}
-
-	if err := services.RevokeRuntimeToken(r, workspace.ID, token.ID); err != nil {
+	if err := services.RevokeRuntimeToken(r, scope.WorkspaceID(), tokenID); err != nil {
 		return web.Fail(err)
 	}
 
