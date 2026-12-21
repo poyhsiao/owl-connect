@@ -80,6 +80,7 @@ These providers cannot be verified yet and are absent from the catalog.
 | Provider | Service | Auth | Status | Actions |
 |---|---|---|---|---|
 | DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
+| Latchshot | `latchshot` | api_key | blocked | capture_page returns a transit file artifact: executors have no transit file storage and no file-path testing strategy exists |
 
 ## Rules
 
