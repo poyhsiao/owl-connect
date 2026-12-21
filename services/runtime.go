@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -110,27 +109,24 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	result, runErr := rt.dispatchAction(ctx, token, in)
 	dur := int(time.Since(started).Milliseconds())
 
-	status := result.Status
-	if runErr != nil {
-		status = 502
-		var re *RuntimeError
-		if errors.As(runErr, &re) {
-			status = re.Status
-		}
+	outcome := RunOutcome{
+		WorkspaceID:    wsID,
+		RuntimeTokenID: &token.ID,
+		Caller:         in.Caller,
+		Provider:       result.Provider,
+		Kind:           result.Kind,
+		Action:         result.Action,
+		Connection:     result.Connection,
+		Input:          result.Input,
+		Output:         result.Output,
+		Status:         result.Status,
+		Err:            runErr,
+		DurationMs:     dur,
 	}
-	if status == 0 {
-		status = 200
-	}
+	_ = NewRunRecorder(From(ctx).Runs).Record(ctx, outcome)
 
-	if result.Action == "" {
-		result.Action = in.ActionID
-	}
-	if result.Kind == "" {
-		result.Kind = models.RunKindAction
-	}
-	_ = recordRun(ctx, wsID, token, in.Caller, result, runErr, dur)
-
-	body, err := json.Marshal(result.Output)
+	status := outcome.HTTPStatus()
+	body, err := json.Marshal(outcome.Output)
 	if err != nil {
 		return ExecuteActionResult{}, err
 	}
@@ -149,29 +145,30 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 }
 
 func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (actionOutcome, error) {
+	out := actionOutcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
-		return actionOutcome{}, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
+		return out, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
 	}
 
 	scope, err := loadRuntimeScope(ctx, token)
 	if err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 	if err := scope.checkAction(def.ID); err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 
 	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName)
 	if err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 
 	if provider.Executor == nil {
-		return actionOutcome{}, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
+		return out, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
 
-	out, err := provider.Executor.Execute(ctx, ExecuteRequest{
+	output, err := provider.Executor.Execute(ctx, ExecuteRequest{
 		ActionID:       def.ID,
 		Input:          in.Input,
 		Credentials:    conn.CredentialJSON(),
@@ -179,10 +176,19 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		Token:          token,
 	})
 	if err != nil {
-		return actionOutcome{Provider: provider.Service, Action: def.ID, Connection: conn}, err
+		out.Provider = provider.Service
+		out.Connection = conn
+		return out, err
 	}
 
-	return actionOutcome{Provider: provider.Service, Kind: models.RunKindAction, Action: def.ID, Connection: conn, Input: in.Input, Output: out, Status: 200}, nil
+	out.Provider = provider.Service
+	out.Action = def.ID
+	out.Connection = conn
+	out.Input = in.Input
+	out.Output = output
+	out.Status = 200
+
+	return out, nil
 }
 
 type actionOutcome struct {
@@ -195,42 +201,25 @@ type actionOutcome struct {
 	Status     int
 }
 
+// recordRun audits one runtime execution until the proxy path moves to
+// RunRecorder directly.
 func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, caller models.RunCaller, out actionOutcome, runErr error, dur int) error {
-	if caller == "" {
-		caller = models.CallerHTTP
-	}
-	kind := out.Kind
-	if kind == "" {
-		kind = models.RunKindAction
-	}
-	run := models.Run{
-		WorkspaceID: wsID,
-		Provider:    out.Provider,
-		Service:     out.Provider,
-		Action:      out.Action,
-		Kind:        kind,
-		Caller:      caller,
-		DurationMs:  &dur,
-	}
-	tid := token.ID
-	run.RuntimeTokenID = &tid
-	var connection *models.Connection
-	if out.Connection != nil {
-		cid := out.Connection.ID
-		run.ConnectionID = &cid
-		connection = out.Connection
-	}
-	applyRunAudit(&run, out.Input, out.Output, runErr)
+	tokenID := token.ID
 
-	if err := model.Create(ctx, &run); err != nil {
-		return err
-	}
-	_, _ = PruneRunsIfDue(ctx, From(ctx).Runs)
-	if connection != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
-	}
-
-	return nil
+	return NewRunRecorder(From(ctx).Runs).Record(ctx, RunOutcome{
+		WorkspaceID:    wsID,
+		RuntimeTokenID: &tokenID,
+		Caller:         caller,
+		Provider:       out.Provider,
+		Kind:           out.Kind,
+		Action:         out.Action,
+		Connection:     out.Connection,
+		Input:          out.Input,
+		Output:         out.Output,
+		Status:         out.Status,
+		Err:            runErr,
+		DurationMs:     dur,
+	})
 }
 
 func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) {
