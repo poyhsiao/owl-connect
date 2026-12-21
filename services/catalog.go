@@ -242,6 +242,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("doubao_seedream", newDoubaoSeedreamExecutor()),
 		mustImportedProvider("edenai", newEdenAIExecutor()),
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
+		mustImportedProvider("fairing", newFairingExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
