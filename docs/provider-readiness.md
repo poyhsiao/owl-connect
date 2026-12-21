@@ -51,6 +51,7 @@ anything else is absent — indistinguishable from nonexistent.
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | ThreatFox | `threatfox` | api_key | ready | `threatfox.lookup_ioc` |
+| URLhaus | `urlhaus` | api_key | ready | `urlhaus.lookup_url` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
 

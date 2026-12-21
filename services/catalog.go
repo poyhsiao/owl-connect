@@ -258,6 +258,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
+		mustImportedProvider("urlhaus", newUrlhausExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)
