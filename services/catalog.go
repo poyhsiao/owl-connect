@@ -247,6 +247,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
 		mustImportedProvider("handelsregister_ai", newHandelsregisterAIExecutor()),
 		mustImportedProvider("hasdata", newHasdataExecutor()),
+		mustImportedProvider("html_to_image", newHtmlToImageExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
