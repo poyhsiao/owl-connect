@@ -260,6 +260,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
+		mustImportedProvider("triggercmd", newTriggercmdExecutor()),
 		mustImportedProvider("veriphone", newVeriphoneExecutor()),
 		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
