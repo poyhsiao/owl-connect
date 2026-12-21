@@ -269,6 +269,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("orimon", newOrimonExecutor()),
 		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
+		mustImportedProvider("profileapi", newProfileAPIExecutor()),
 		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("pushinator", newPushinatorExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
