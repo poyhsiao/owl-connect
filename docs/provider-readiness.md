@@ -22,6 +22,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Bitquery | `bitquery` | api_key | ready | `bitquery.run_query` |
 | Bookingmood | `bookingmood` | api_key | ready | `bookingmood.list_bookings`, `bookingmood.list_products`, `bookingmood.query_availability` |
 | Brandfetch | `brandfetch` | api_key | ready | `brandfetch.get_brand`, `brandfetch.get_transaction_info` |
+| ByteForms | `byteforms` | api_key | ready | `byteforms.list_forms`, `byteforms.get_form`, `byteforms.list_form_responses` |
 | Censys | `censys` | api_key | ready | `censys.get_certificate`, `censys.get_host`, `censys.get_web_property` |
 | ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
 | Cheaper Inference | `cheaperinference` | api_key | ready | `cheaperinference.create_chat_completion`, `cheaperinference.create_message`, `cheaperinference.list_models` |

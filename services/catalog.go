@@ -229,6 +229,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("bitquery", newBitqueryExecutor()),
 		mustImportedProvider("bookingmood", newBookingmoodExecutor()),
 		mustImportedProvider("brandfetch", newBrandfetchExecutor()),
+		mustImportedProvider("byteforms", newByteformsExecutor()),
 		mustImportedProvider("censys", newCensysExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("cheaperinference", newCheaperInferenceExecutor()),
