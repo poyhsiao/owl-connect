@@ -227,6 +227,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("bigpicture_io", newBigPictureIOExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("bitquery", newBitqueryExecutor()),
+		mustImportedProvider("bitrise", newBitriseExecutor()),
 		mustImportedProvider("bookingmood", newBookingmoodExecutor()),
 		mustImportedProvider("brandfetch", newBrandfetchExecutor()),
 		mustImportedProvider("byteforms", newByteformsExecutor()),
