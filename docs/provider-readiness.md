@@ -43,6 +43,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
 | Jina AI | `jina_ai` | api_key | ready | `jina_ai.create_embeddings`, `jina_ai.rerank_documents` |
+| Kagi Universal Summarizer | `kagi` | api_key | ready | `kagi.summarize` |
 | Keenable | `keenable` | no_auth, api_key | ready | `keenable.fetch`, `keenable.search` |
 | KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
 | Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |

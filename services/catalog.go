@@ -250,6 +250,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("jina_ai", newJinaAIExecutor()),
+		mustImportedProvider("kagi", newKagiExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
 		mustImportedProvider("kie_ai", newKieAIExecutor()),
 		mustImportedProvider("kling", newKlingExecutor()),
