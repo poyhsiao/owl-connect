@@ -92,7 +92,7 @@ func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) 
 		return identity, nil
 	}
 
-	return "", nil
+	return "", runtimeErr(ErrProviderRequest, "Riveter returned an account without an id.")
 }
 
 func riveterErrorMessage(raw []byte, status int) string {

@@ -123,11 +123,7 @@ func (e *StreakExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 // QueryIdentity resolves the Streak user of an API key. A key Streak rejects
 // is ErrCredentialInvalid; anything else stays a transient provider failure.
 func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	key, err := providerAPIKey(credential, "Streak", true)
-	if err != nil {
-		return "", err
-	}
-	auth, err := resolveAPIKey(credential, "Streak", apiKeyBasic(":"))
+	auth, key, err := resolveAPIKeySecret(credential, "Streak", apiKeyBasic(":"))
 	if err != nil {
 		return "", err
 	}
@@ -153,10 +149,8 @@ func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (
 	if !ok {
 		return "", runtimeErr(ErrProviderRequest, "Streak returned an invalid user response.")
 	}
-	for _, field := range []string{"userKey", "email"} {
-		if value, ok := user[field].(string); ok && strings.TrimSpace(value) != "" {
-			return value, nil
-		}
+	if identity, ok := providerIdentity(user, "userKey", "email"); ok {
+		return identity, nil
 	}
 
 	return "", runtimeErr(ErrProviderRequest, "Streak returned a user without a userKey or email.")

@@ -186,7 +186,10 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				return ErrConnectionRetired
 			}
 			revision := existing.Revision + 1
-			values := db.Values{"revision": revision, "credentials": credential, "provider_account_id": accountID}
+			values := db.Values{"revision": revision, "credentials": credential}
+			if accountID != nil {
+				values["provider_account_id"] = accountID
+			}
 			restored := existing.Status == models.ConnectionReauthRequired
 			if restored {
 				values["status"] = models.ConnectionActive
@@ -202,7 +205,9 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				return ErrConnectionStaleRevision
 			}
 			existing.Revision = revision
-			existing.ProviderAccountID = accountID
+			if accountID != nil {
+				existing.ProviderAccountID = accountID
+			}
 			if restored {
 				existing.Status = models.ConnectionActive
 			}
@@ -321,7 +326,9 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 			return nil, credentialError(err)
 		}
 		validatedAccountID = providerAccountID(identity)
-		values["provider_account_id"] = validatedAccountID
+		if validatedAccountID != nil {
+			values["provider_account_id"] = validatedAccountID
+		}
 	}
 	restored := connection.Status == models.ConnectionReauthRequired
 	if restored {
@@ -338,7 +345,7 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 		return nil, ErrConnectionStaleRevision
 	}
 	connection.Revision++
-	if validated {
+	if validated && validatedAccountID != nil {
 		connection.ProviderAccountID = validatedAccountID
 	}
 	if restored {

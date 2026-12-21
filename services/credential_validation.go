@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -76,9 +75,9 @@ func providerIdentity(record map[string]any, fields ...string) (string, bool) {
 				return trimmed, true
 			}
 		case float64:
-			return strconv.FormatFloat(value, 'f', -1, 64), true
-		case json.Number:
-			return value.String(), true
+			if value != 0 {
+				return strconv.FormatFloat(value, 'f', -1, 64), true
+			}
 		}
 	}
 

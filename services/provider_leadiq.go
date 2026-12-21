@@ -333,6 +333,10 @@ func (e *LeadiqExecutor) graphqlRequest(ctx context.Context, auth apiKeyAuth, qu
 	}
 	payload, err := providerJSONObject(raw, "LeadIQ")
 	if err != nil {
+		if status == http.StatusUnauthorized || status == http.StatusForbidden {
+			return map[string]any{}, status, nil
+		}
+
 		return nil, 0, err
 	}
 

@@ -155,28 +155,9 @@ func Show(r *web.Request, section, permission string) *web.Response {
 		return web.Fail(err)
 	}
 
-	workspaces, err := services.ListWorkspaces(r, user)
+	base, err := consoleBase(r, section)
 	if err != nil {
 		return web.Fail(err)
-	}
-
-	var query localeQuery
-	if err := r.QueryInto(&query); err != nil {
-		return web.Fail(err)
-	}
-	locale := query.Locale
-	if locale != "zh-TW" {
-		locale = "en"
-	}
-
-	base := inertia.Props{
-		"section":      section,
-		"locale":       locale,
-		"translations": messages(locale),
-		"workspaces":   workspaces,
-		"permissions":  []string{},
-		"isSuperAdmin": user.IsSuperAdmin,
-		"data":         inertia.Props{},
 	}
 
 	if workspaceID == 0 {
@@ -198,6 +179,7 @@ func Show(r *web.Request, section, permission string) *web.Response {
 	base["workspace"] = access.Workspace
 	base["permissions"] = access.PermissionKeys()
 
+	locale, _ := base["locale"].(string)
 	data, err := sectionData(r, section, access.Workspace, locale)
 	if err != nil {
 		return web.Fail(err)
@@ -205,6 +187,33 @@ func Show(r *web.Request, section, permission string) *web.Response {
 	base["data"] = data
 
 	return inertia.Render("console/Console", base)
+}
+
+// consoleBase builds the props every Console section shares.
+func consoleBase(r *web.Request, section string) (inertia.Props, error) {
+	user := models.CurrentUser(r.Context())
+	workspaces, err := services.ListWorkspaces(r, user)
+	if err != nil {
+		return nil, err
+	}
+	var query localeQuery
+	if err := r.QueryInto(&query); err != nil {
+		return nil, err
+	}
+	locale := query.Locale
+	if locale != "zh-TW" {
+		locale = "en"
+	}
+
+	return inertia.Props{
+		"section":      section,
+		"locale":       locale,
+		"translations": messages(locale),
+		"workspaces":   workspaces,
+		"permissions":  []string{},
+		"isSuperAdmin": user.IsSuperAdmin,
+		"data":         inertia.Props{},
+	}, nil
 }
 
 func Overview(r *web.Request) *web.Response {
@@ -246,29 +255,11 @@ func Deployment(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.ViewDeployment()); err != nil {
 		return web.Fail(err)
 	}
-	user := models.CurrentUser(r.Context())
-	workspaces, err := services.ListWorkspaces(r, user)
+	base, err := consoleBase(r, "deployment")
 	if err != nil {
 		return web.Fail(err)
 	}
-	var query localeQuery
-	if err := r.QueryInto(&query); err != nil {
-		return web.Fail(err)
-	}
-	locale := query.Locale
-	if locale != "zh-TW" {
-		locale = "en"
-	}
-	base := inertia.Props{
-		"section":      "deployment",
-		"locale":       locale,
-		"translations": messages(locale),
-		"workspaces":   workspaces,
-		"workspace":    nil,
-		"permissions":  []string{},
-		"isSuperAdmin": user.IsSuperAdmin,
-		"data":         inertia.Props{},
-	}
+	base["workspace"] = nil
 	identity, err := model.Query[models.InstanceIdentity]().WhereEq("id", 1).First(r)
 	switch {
 	case err == nil:

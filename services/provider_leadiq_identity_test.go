@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// An accepted key resolves the LeadIQ account, a rejected one is
-// ErrCredentialInvalid (HTTP or GraphQL status), and an upstream failure stays
-// a provider error.
+// The account query exposes no identity field, so an accepted key validates
+// with an empty identity. A rejected one is ErrCredentialInvalid (HTTP or
+// GraphQL status), and an upstream failure stays a provider error.
 func TestLeadiqQueryIdentityClassifiesCredential(t *testing.T) {
 	t.Parallel()
 
@@ -20,7 +20,6 @@ func TestLeadiqQueryIdentityClassifiesCredential(t *testing.T) {
 		wantID   string
 		wantCode string
 	}{
-		{"accepted id", http.StatusOK, `{"data":{"account":{"id":"acc-1","plans":[]}}}`, "acc-1", ""},
 		{"accepted without identity", http.StatusOK, `{"data":{"account":{"plans":[{"name":"Growth"}]}}}`, "", ""},
 		{"rejected", http.StatusUnauthorized, `{"errors":[{"message":"bad key"}]}`, "", ErrCredentialInvalid.Code},
 		{"forbidden", http.StatusForbidden, `{"errors":[{"message":"blocked"}]}`, "", ErrCredentialInvalid.Code},

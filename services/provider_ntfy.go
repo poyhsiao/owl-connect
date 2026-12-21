@@ -74,15 +74,15 @@ func (e *ntfyExecutor) QueryIdentity(ctx context.Context, credential string) (st
 	if err != nil {
 		return "", err
 	}
-	payload, err := providerJSONValue(raw)
-	if err != nil {
-		return "", runtimeErr(ErrProviderRequest, "ntfy returned invalid JSON.")
-	}
+	payload, parseErr := providerJSONValue(raw)
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
 		return "", runtimeErr(ErrCredentialInvalid, "ntfy rejected the access token: %s", ntfyErrorMessage(payload, raw, status))
 	}
 	if status < 200 || status >= 300 {
 		return "", providerStatusError(status, ntfyErrorMessage(payload, raw, status))
+	}
+	if parseErr != nil {
+		return "", runtimeErr(ErrProviderRequest, "ntfy returned invalid JSON.")
 	}
 	account, ok := payload.(map[string]any)
 	if !ok {

@@ -64,7 +64,8 @@ func (t hostRewriteTransport) RoundTrip(request *http.Request) (*http.Response, 
 }
 
 // routeDefaultClient points the shared HTTP client at the fake server for the
-// duration of the test.
+// duration of the test. tests/feature runs sequentially (no t.Parallel), and
+// the original transport is restored by t.Cleanup.
 func routeDefaultClient(t *testing.T, server *httptest.Server) {
 	t.Helper()
 
