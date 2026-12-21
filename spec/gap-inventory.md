@@ -91,8 +91,11 @@
 
 **後續票／backlog**
 
-- legacy-and-clients：Phase 0 客戶端範圍（Go CLI/SDK）→ backlog。
-- triggers-files-mcp：MCP stdio／SSE transport → 部分覆蓋；HTTP streamable 由 `TestMCPExecuteActionUsesRuntimeToken` 覆蓋，stdio 是 SDK transport 的薄封裝（`tests/bdd/bindings.tsv`）。
+- connection-lifecycle：`provider_account_id` 的 local connection 同步驗證 → #83；背景重新驗證與 `reauth_required` → #84。
+- legacy-and-clients：Phase 0 客戶端範圍（Go CLI/SDK）→ #87。
+- triggers-files-mcp：MCP stdio／SSE transport → #86；HTTP streamable 由 `TestMCPExecuteActionUsesRuntimeToken` 覆蓋，stdio 是 SDK transport 的薄封裝（`tests/bdd/bindings.tsv`）。
+- console-scope：SaaS 設定頁面（ADR-0010 延後）→ #88。
+- provider 覆蓋率：api_key `authorization_bearer` 第一群（Auth-Type Batch）→ #85。
 
 下列項目原列為部分覆蓋，已於 PR #43 綁定，不再位於未綁定基線：mvp-acceptance（`TestPhaseZeroAcceptanceEndToEnd` 走完 7 步）、registration-approval、rbac、workspace-isolation、console-i18n、marketplace。
 

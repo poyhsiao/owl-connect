@@ -34,6 +34,8 @@
 - **Marketplace Preference（市集偏好）**：Workspace 對 Provider 在市集中是否啟用的偏好（`provider_preferences`），與平台層的 `marketplace_config` 分開。
 - **Action（動作）**：Provider 對外暴露的一次執行操作（`<service>.<action>`），具備 input/output schema 與 required scopes。
 - **Provider Executor（執行器）**：對應一個 Action 的實際執行邏輯，須以 Go 語言原生實作（遵循 Go 慣例），不得以子程序/JS 引擎執行原 TypeScript 邏輯。
+- **Provider Readiness（Provider 就緒）**：Provider 是否可被呼叫的狀態。只有就緒的 Provider 會出現在公開 catalog 並接受執行；未就緒者與不存在無異。
+- **Auth-Type Batch（認證類型批次）**：依 Provider 的 auth 類型分批移植的單位（例如 api_key、oauth2、custom_credential）。`Phase N` 僅是歷史里程碑簡稱，不是正式術語。
 - **Runtime Policy（執行期政策）**：Workspace 層級的 allow/block 清單，評估順序為 deployment → workspace policy → runtime token grant，任一層 blocked 即拒絕。此政策與 RBAC Permission 是兩套不同機制，名稱不可混用。
 - **Deployment Policy（部署政策）**：部署層級的 allow/block 清單，由部署設定注入、不屬於任何 Workspace；是 Runtime Policy 評估的第一層，與 Workspace Policy、Runtime Token Scope 疊加。
 - **Run（執行紀錄）**：一次 Action/Proxy/Trigger 執行的稽核紀錄，歸屬 Workspace，含 caller（http/mcp/web）、成功與否、時間與（去識別化後）結果摘要。
