@@ -3,11 +3,14 @@ package services
 import (
 	"context"
 	"net/http"
+	"time"
 )
 
 const (
 	cheaperInferenceAPIBaseURL = "https://api.cheaperinference.com/v1"
 	cheaperInferenceAPIVersion = "2023-06-01"
+	// Long completions routinely exceed the shared 30 second provider timeout.
+	cheaperInferenceInferenceTimeout = 5 * time.Minute
 )
 
 // cheaperInferenceExecutor implements the Cheaper Inference model listing and completions.
@@ -36,6 +39,7 @@ func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteReque
 		call.Method = http.MethodPost
 		call.URL = e.baseURL + "/chat/completions"
 		call.Body = req.Input
+		call.Timeout = cheaperInferenceInferenceTimeout
 	case "cheaperinference.create_message":
 		if stream, _ := req.Input["stream"].(bool); stream {
 			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
@@ -43,6 +47,7 @@ func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteReque
 		call.Method = http.MethodPost
 		call.URL = e.baseURL + "/messages"
 		call.Body = req.Input
+		call.Timeout = cheaperInferenceInferenceTimeout
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}

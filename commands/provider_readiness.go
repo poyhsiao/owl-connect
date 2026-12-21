@@ -62,8 +62,8 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 
 // checkReadinessOrder keeps each readiness table sorted by service id. Rows are
 // appended by hand, and an out-of-place row is invisible to readyInDoc. The
-// built-in example and mail providers head the table before the imported
-// providers' alphabetical order, so they are exempt.
+// built-in example and mail providers are exempt because they do not come from
+// imported catalog metadata, though they sit in alphabetical order too.
 func checkReadinessOrder(doc string) error {
 	builtins := map[string]bool{"example": true, "mail": true}
 	var previous string

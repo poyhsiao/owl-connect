@@ -29,6 +29,9 @@ type providerCall struct {
 	// takes precedence over Body.
 	Form    url.Values
 	Headers map[string]string
+	// Timeout overrides providerRequestTimeout for this call; zero keeps the
+	// shared default.
+	Timeout time.Duration
 	// ResponseHeader, when set, receives the upstream response headers so a
 	// provider executor can surface values such as Retry-After.
 	ResponseHeader *http.Header
@@ -41,7 +44,11 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	if client == nil {
 		client = http.DefaultClient
 	}
-	ctx, cancel := context.WithTimeout(ctx, providerRequestTimeout)
+	timeout := providerRequestTimeout
+	if call.Timeout > 0 {
+		timeout = call.Timeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	var body io.Reader

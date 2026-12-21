@@ -82,6 +82,7 @@ anything else is absent — indistinguishable from nonexistent.
 | KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
 | Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
+| Latchshot | `latchshot` | api_key | ready | `latchshot.capture_page`, `latchshot.get_usage` |
 | LeadIQ | `leadiq` | api_key | ready | `leadiq.get_account`, `leadiq.search_people`, `leadiq.search_company`, `leadiq.flat_advanced_search`, `leadiq.grouped_advanced_search` |
 | Linguapop | `linguapop` | api_key | ready | `linguapop.list_available_languages`, `linguapop.send_invitation` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
@@ -144,6 +145,7 @@ anything else is absent — indistinguishable from nonexistent.
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 | Zyte API | `zyte_api` | api_key | ready | `zyte_api.fetch_browser_html`, `zyte_api.extract_product`, `zyte_api.extract_article`, `zyte_api.extract_page_content` |
 
 ## Imported catalog assets
@@ -163,8 +165,6 @@ These providers cannot be verified yet and are absent from the catalog.
 |---|---|---|---|---|
 | DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
 | ImageTranslate.AI | `imagetranslate_ai` | api_key | blocked | binary PNG output / transit storage: the executor needs file-transit service injection, which the provider executor contract does not provide |
-| Latchshot | `latchshot` | api_key | blocked | capture_page returns a transit file artifact: executors have no transit file storage and no file-path testing strategy exists |
-| Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 
 ## Rules
 

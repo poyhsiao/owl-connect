@@ -118,7 +118,7 @@ func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req ExecuteRequest
 		URL:    requestURL,
 	})
 	if err != nil {
-		return nil, err
+		return nil, providerRedactError(err, auth.PathValue)
 	}
 
 	payload := ipqualityscorePayload(raw)

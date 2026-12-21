@@ -276,6 +276,25 @@ func TestHelloleadsExecutorInvalidFormDefinition(t *testing.T) {
 	}
 }
 
+func TestHelloleadsExecutorRedactsAPIKeyFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey = "super-secret-key"
+	executor := newHelloleadsExecutor()
+	executor.baseURL = "http://127.0.0.1:1"
+
+	_, err := helloleadsExecute(executor, "helloleads.get_web_form_definition", map[string]any{}, `{"apiKey":"`+apiKey+`"}`)
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("transport error leaked the API key: %v", err)
+	}
+	if !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("transport error was not redacted: %v", err)
+	}
+}
+
 func TestHelloleadsExecutorCredentialValidation(t *testing.T) {
 	t.Parallel()
 	executor := helloleadsTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
