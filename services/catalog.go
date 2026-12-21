@@ -245,6 +245,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("gptzero", newGptzeroExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
+		mustImportedProvider("handelsregister_ai", newHandelsregisterAIExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
