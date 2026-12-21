@@ -19,8 +19,12 @@ anything else is absent — indistinguishable from nonexistent.
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
 | Bitquery | `bitquery` | api_key | ready | `bitquery.run_query` |
+| Bookingmood | `bookingmood` | api_key | ready | `bookingmood.list_bookings`, `bookingmood.list_products`, `bookingmood.query_availability` |
 | Brandfetch | `brandfetch` | api_key | ready | `brandfetch.get_brand`, `brandfetch.get_transaction_info` |
+| Censys | `censys` | api_key | ready | `censys.get_certificate`, `censys.get_host`, `censys.get_web_property` |
 | ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
+| Cheaper Inference | `cheaperinference` | api_key | ready | `cheaperinference.create_chat_completion`, `cheaperinference.create_message`, `cheaperinference.list_models` |
+| Claid AI | `claid_ai` | api_key | ready | `claid_ai.edit_image`, `claid_ai.get_edit_task`, `claid_ai.submit_edit_image` |
 | ClinicalTrials.gov | `clinicaltrials_gov` | no_auth | ready | `clinicaltrials_gov.get_api_version`, `clinicaltrials_gov.get_field_value_statistics`, `clinicaltrials_gov.get_list_field_size_statistics`, `clinicaltrials_gov.get_registry_size_statistics`, `clinicaltrials_gov.get_studies_by_nct_ids`, `clinicaltrials_gov.get_study`, `clinicaltrials_gov.get_study_documents`, `clinicaltrials_gov.get_study_eligibility`, `clinicaltrials_gov.get_study_locations`, `clinicaltrials_gov.get_study_metadata`, `clinicaltrials_gov.get_study_results`, `clinicaltrials_gov.list_enums`, `clinicaltrials_gov.list_search_areas`, `clinicaltrials_gov.search_studies` |
 | Context7 | `context7` | api_key | ready | `context7.search_libraries`, `context7.get_documentation_context` |
 | Crossref | `crossref` | no_auth, api_key | ready | `crossref.get_work`, `crossref.get_work_agency`, `crossref.list_works`, `crossref.match_reference`, `crossref.list_changed_works`, `crossref.list_scoped_works`, `crossref.get_resource`, `crossref.list_resources`, `crossref.export_work_citation`, `crossref.list_citation_styles`, `crossref.list_citation_locales` |
@@ -37,21 +41,36 @@ anything else is absent — indistinguishable from nonexistent.
 | Hacker News | `hackernews` | no_auth | ready | `hackernews.get_ask_stories`, `hackernews.get_best_stories`, `hackernews.get_item`, `hackernews.get_item_with_id`, `hackernews.get_job_stories`, `hackernews.get_latest_posts`, `hackernews.get_max_item_id`, `hackernews.get_new_stories`, `hackernews.get_show_stories`, `hackernews.get_top_stories`, `hackernews.get_updates`, `hackernews.get_user`, `hackernews.get_user_by_username`, `hackernews.search_posts` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
+| Jina AI | `jina_ai` | api_key | ready | `jina_ai.create_embeddings`, `jina_ai.rerank_documents` |
 | Keenable | `keenable` | no_auth, api_key | ready | `keenable.fetch`, `keenable.search` |
+| KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
+| Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | LiveSession | `livesession` | api_key | ready | `livesession.list_sessions` |
+| McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
 | Microsoft Clarity | `microsoft_clarity` | api_key | ready | `microsoft_clarity.export_live_insights` |
 | Nightfall AI | `nightfall_ai` | api_key | ready | `nightfall_ai.scan_text` |
 | npm | `npm` | no_auth, api_key | ready | `npm.get_current_user`, `npm.search_packages`, `npm.get_package`, `npm.get_package_version`, `npm.get_package_download_counts`, `npm.get_package_download_trend`, `npm.get_version_download_counts`, `npm.audit_package_versions` |
+| ntfy | `ntfy` | api_key | ready | `ntfy.get_account`, `ntfy.publish_message` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | ready | `openfootball_worldcup.list_groups`, `openfootball_worldcup.list_matches`, `openfootball_worldcup.list_qualification_playoffs`, `openfootball_worldcup.list_squads`, `openfootball_worldcup.list_stadiums`, `openfootball_worldcup.list_teams` |
 | OSS Insight | `ossinsight` | no_auth | ready | `ossinsight.list_collections`, `ossinsight.list_hot_collections`, `ossinsight.list_collection_repos`, `ossinsight.rank_collection_repos_by_stars`, `ossinsight.rank_collection_repos_by_pull_requests`, `ossinsight.rank_collection_repos_by_issues`, `ossinsight.list_trending_repos`, `ossinsight.list_issue_creators`, `ossinsight.list_issue_creator_countries`, `ossinsight.list_issue_creator_organizations`, `ossinsight.get_issue_creators_history`, `ossinsight.list_pull_request_creators`, `ossinsight.list_pull_request_creator_countries`, `ossinsight.list_pull_request_creator_organizations`, `ossinsight.get_pull_request_creators_history`, `ossinsight.list_stargazer_countries`, `ossinsight.list_stargazer_organizations`, `ossinsight.get_stargazers_history` |
 | OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
 | PubMed | `pubmed` | no_auth, api_key | ready | `pubmed.convert_article_ids`, `pubmed.find_related_articles`, `pubmed.get_article`, `pubmed.get_article_references`, `pubmed.get_articles`, `pubmed.get_citing_articles`, `pubmed.match_citation`, `pubmed.search_articles` |
+| Pushinator | `pushinator` | api_key | ready | `pushinator.create_channel`, `pushinator.send_notification` |
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
+| Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
+| Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
+| TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
+| TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |
+| TypeSafe AI | `typesafe_ai` | api_key | ready | `typesafe_ai.evaluate`, `typesafe_ai.list_models` |
+| Veriphone | `veriphone` | api_key | ready | `veriphone.get_credits`, `veriphone.verify_phone_number` |
+| Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
+| Webvizio | `webvizio` | api_key | ready | `webvizio.create_rest_hook_subscription`, `webvizio.delete_rest_hook_subscription` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
+| Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
 
 ## Imported catalog assets
@@ -71,6 +90,7 @@ These providers cannot be verified yet and are absent from the catalog.
 |---|---|---|---|---|
 | DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
 | ImageTranslate.AI | `imagetranslate_ai` | api_key | blocked | binary PNG output / transit storage: the executor needs file-transit service injection, which the provider executor contract does not provide |
+| Latchshot | `latchshot` | api_key | blocked | capture_page returns a transit file artifact: executors have no transit file storage and no file-path testing strategy exists |
 
 ## Rules
 
