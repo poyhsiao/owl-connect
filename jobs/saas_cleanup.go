@@ -12,5 +12,5 @@ import (
 type SaasCleanup struct{}
 
 func (SaasCleanup) Handle(ctx context.Context) error {
-	return services.NewSaasService().RunCleanup(ctx)
+	return services.From(ctx).Saas.RunCleanup(ctx)
 }

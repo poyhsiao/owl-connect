@@ -11,5 +11,5 @@ import (
 type PollSaasRequests struct{}
 
 func (PollSaasRequests) Handle(ctx context.Context) error {
-	return services.NewSaasService().PollDue(ctx)
+	return services.From(ctx).Saas.PollDue(ctx)
 }

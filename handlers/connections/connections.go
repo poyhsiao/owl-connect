@@ -103,7 +103,7 @@ func StoreRequest(r *web.Request) *web.Response {
 	if form.ReturnURI != "" {
 		input.ReturnURI = &form.ReturnURI
 	}
-	hosted, err := services.NewSaasService().StartRequest(r, input)
+	hosted, err := services.From(r).Saas.StartRequest(r, input)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -138,7 +138,7 @@ func SaasComplete(r *web.Request) *web.Response {
 	if state == "" || len(state) > 64 {
 		return web.Abort(http.StatusBadRequest)
 	}
-	request, err := services.NewSaasService().CompleteByState(r, state)
+	request, err := services.From(r).Saas.CompleteByState(r, state)
 	if err != nil {
 		if errors.Is(err, services.ErrConnectionRecordNotFound) {
 			return web.Abort(http.StatusNotFound)

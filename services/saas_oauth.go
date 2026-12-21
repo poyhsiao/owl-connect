@@ -159,16 +159,12 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 // safe to call repeatedly: a settled request is returned unchanged and a lease
 // held by another poller makes the poll a no-op.
 func (s *SaasService) CompleteByState(ctx context.Context, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		WhereEq("state", state).
-		WhereEq("kind", models.ConnectionRequestSaas).
-		First(ctx)
+	request, err := requestTransitions.find(ctx, state)
 	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-
 		return nil, err
+	}
+	if request.Kind != models.ConnectionRequestSaas {
+		return nil, ErrConnectionRecordNotFound
 	}
 	if request.Status == models.ConnectionRequestInitiated {
 		now := time.Now()
@@ -182,7 +178,7 @@ func (s *SaasService) CompleteByState(ctx context.Context, state string) (*model
 		return s.request(ctx, request.WorkspaceID, state)
 	}
 
-	return &request, nil
+	return request, nil
 }
 
 // PollDue advances every hosted request whose poll schedule is due. Each
@@ -321,19 +317,7 @@ func (s *SaasService) pollFailed(ctx context.Context, request *models.Connection
 }
 
 func (s *SaasService) request(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-		WhereEq("state", state).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-
-		return nil, err
-	}
-
-	return &request, nil
+	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
 }
 
 func (s *SaasService) release(ctx context.Context, request *models.ConnectionRequest, leaseID string, next time.Time, failed bool) (*models.ConnectionRequest, error) {
@@ -365,74 +349,11 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			return nil
 		}
 
-		existing, err := model.Query[models.Connection]().
-			Scope(models.ConnectionForWorkspace(request.WorkspaceID)).
-			WhereEq("provider", request.Provider).
-			WhereEq("name", request.Name).
-			First(ctx)
-		var replacedAccountID string
-		switch {
-		case err == nil:
-			if existing.Status == models.ConnectionRetired {
-				return ErrConnectionRetired
-			}
-			if existing.RemoteAccountID != nil &&
-				(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
-				replacedAccountID = *existing.RemoteAccountID
-			}
-			providerID := providerAccountID
-			if providerID == nil {
-				providerID = existing.ProviderAccountID
-			}
-			revision := existing.Revision + 1
-			rows, err := model.Query[models.Connection]().
-				WhereEq("id", existing.ID).
-				WhereEq("revision", existing.Revision).
-				Update(ctx, db.Values{
-					"revision":            revision,
-					"credentials":         nil,
-					"source":              models.ConnectionSourceSaas,
-					"managed_project_id":  request.ManagedProjectID,
-					"provider_config_id":  request.ProviderConfigID,
-					"external_user_id":    request.ExternalUserID,
-					"remote_account_id":   request.RemoteAccountID,
-					"local_request_id":    request.State,
-					"provider_account_id": providerID,
-				})
-			if err != nil {
-				return err
-			}
-			if rows != 1 {
-				return ErrConnectionStaleRevision
-			}
-			refreshed, err := model.Query[models.Connection]().WhereEq("id", existing.ID).First(ctx)
-			if err != nil {
-				return err
-			}
-			connection = &refreshed
-		case db.IsNotFound(err):
-			created := &models.Connection{
-				WorkspaceID:       request.WorkspaceID,
-				Provider:          request.Provider,
-				Name:              request.Name,
-				AuthType:          models.AuthOAuth2,
-				Status:            models.ConnectionActive,
-				Revision:          1,
-				Source:            models.ConnectionSourceSaas,
-				ManagedProjectID:  request.ManagedProjectID,
-				ProviderConfigID:  request.ProviderConfigID,
-				ExternalUserID:    request.ExternalUserID,
-				RemoteAccountID:   request.RemoteAccountID,
-				LocalRequestID:    &request.State,
-				ProviderAccountID: providerAccountID,
-			}
-			if err := model.Create(ctx, created); err != nil {
-				return err
-			}
-			connection = created
-		default:
+		written, replacedAccountID, err := connectionStates.hosted(ctx, request, providerAccountID)
+		if err != nil {
 			return err
 		}
+		connection = written
 
 		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replacedAccountID)
 		if err != nil {

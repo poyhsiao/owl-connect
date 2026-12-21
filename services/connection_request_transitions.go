@@ -22,6 +22,39 @@ func (connectionRequestTransitions) create(ctx context.Context, request *models.
 	return model.Create(ctx, request)
 }
 
+// find reads one Connection Request by its state. State is an opaque random
+// handle, so it identifies the request on its own; callers acting inside a
+// Workspace check ownership with findForWorkspace instead.
+func (connectionRequestTransitions) find(ctx context.Context, state string) (*models.ConnectionRequest, error) {
+	request, err := model.Query[models.ConnectionRequest]().
+		WhereEq("state", state).
+		First(ctx)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil, ErrConnectionRecordNotFound
+		}
+
+		return nil, err
+	}
+
+	return &request, nil
+}
+
+// findForWorkspace reads one Connection Request by state inside a Workspace.
+// A request of another Workspace is reported as not found, never as
+// forbidden.
+func (t connectionRequestTransitions) findForWorkspace(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
+	request, err := t.find(ctx, state)
+	if err != nil {
+		return nil, err
+	}
+	if request.WorkspaceID != workspaceID {
+		return nil, ErrConnectionRecordNotFound
+	}
+
+	return request, nil
+}
+
 // settle writes one terminal request outcome. Poll, expire, retire and
 // completion all settle through here: it clears the lease, and unless the
 // request produced a live Connection it queues the request's remote resources
@@ -298,9 +331,7 @@ func (t connectionRequestTransitions) failPendingForConnection(ctx context.Conte
 // still points at it: its remote account is queued for cleanup and its pending
 // Connection Requests are failed, which queues their own remote resources.
 func (t connectionRequestTransitions) retireConnection(ctx context.Context, connection *models.Connection, code, message string) error {
-	if _, err := model.Query[models.Connection]().
-		WhereEq("id", connection.ID).
-		Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
+	if err := connectionStates.retire(ctx, connection); err != nil {
 		return err
 	}
 	if connection.Source == models.ConnectionSourceSaas {

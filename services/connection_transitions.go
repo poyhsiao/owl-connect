@@ -139,6 +139,95 @@ func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t 
 	return out, err
 }
 
+// retire marks a Connection retired. The row is kept as the audit record.
+func (connectionTransitions) retire(ctx context.Context, connection *models.Connection) error {
+	if _, err := model.Query[models.Connection]().
+		WhereEq("id", connection.ID).
+		Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
+		return err
+	}
+	connection.Status = models.ConnectionRetired
+
+	return nil
+}
+
+// hosted applies the remote references of a completed hosted request to the
+// Connection it names: it replaces the existing row or creates one, storing no
+// local credential, and reports the remote account it replaced so the caller
+// can queue it for cleanup.
+func (connectionTransitions) hosted(ctx context.Context, request *models.ConnectionRequest, providerAccountID *string) (*models.Connection, string, error) {
+	existing, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(request.WorkspaceID)).
+		WhereEq("provider", request.Provider).
+		WhereEq("name", request.Name).
+		First(ctx)
+	switch {
+	case err == nil:
+		if existing.Status == models.ConnectionRetired {
+			return nil, "", ErrConnectionRetired
+		}
+		var replacedAccountID string
+		if existing.RemoteAccountID != nil &&
+			(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
+			replacedAccountID = *existing.RemoteAccountID
+		}
+		providerID := providerAccountID
+		if providerID == nil {
+			providerID = existing.ProviderAccountID
+		}
+		revision := existing.Revision + 1
+		rows, err := model.Query[models.Connection]().
+			WhereEq("id", existing.ID).
+			WhereEq("revision", existing.Revision).
+			Update(ctx, db.Values{
+				"revision":            revision,
+				"credentials":         nil,
+				"source":              models.ConnectionSourceSaas,
+				"managed_project_id":  request.ManagedProjectID,
+				"provider_config_id":  request.ProviderConfigID,
+				"external_user_id":    request.ExternalUserID,
+				"remote_account_id":   request.RemoteAccountID,
+				"local_request_id":    request.State,
+				"provider_account_id": providerID,
+			})
+		if err != nil {
+			return nil, "", err
+		}
+		if rows != 1 {
+			return nil, "", ErrConnectionStaleRevision
+		}
+		refreshed, err := model.Query[models.Connection]().WhereEq("id", existing.ID).First(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+
+		return &refreshed, replacedAccountID, nil
+	case db.IsNotFound(err):
+		created := &models.Connection{
+			WorkspaceID:       request.WorkspaceID,
+			Provider:          request.Provider,
+			Name:              request.Name,
+			AuthType:          models.AuthOAuth2,
+			Status:            models.ConnectionActive,
+			Revision:          1,
+			Source:            models.ConnectionSourceSaas,
+			ManagedProjectID:  request.ManagedProjectID,
+			ProviderConfigID:  request.ProviderConfigID,
+			ExternalUserID:    request.ExternalUserID,
+			RemoteAccountID:   request.RemoteAccountID,
+			LocalRequestID:    &request.State,
+			ProviderAccountID: providerAccountID,
+		}
+		if err := model.Create(ctx, created); err != nil {
+			return nil, "", err
+		}
+
+		return created, "", nil
+	default:
+		return nil, "", err
+	}
+}
+
 // create inserts the Connection a completed request asked for.
 func (connectionTransitions) create(ctx context.Context, t connectionTransition, identity CredentialIdentity) (*models.Connection, connectionChange, error) {
 	created := &models.Connection{

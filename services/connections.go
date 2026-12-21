@@ -97,18 +97,7 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 // GetRequest reads a request by state inside the Workspace. A request of
 // another Workspace is reported as not found, never as forbidden.
 func (s *ConnectionService) GetRequest(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-		WhereEq("state", state).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-		return nil, err
-	}
-
-	return &request, nil
+	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
 }
 
 // CompleteRequest turns a pending local request into a Connection. It is
