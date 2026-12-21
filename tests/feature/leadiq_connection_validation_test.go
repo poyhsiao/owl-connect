@@ -79,4 +79,6 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	if stored.Revision != 2 || stored.ProviderAccountID == nil || *stored.ProviderAccountID != known {
 		t.Fatalf("stored = revision %d account %v, want the previous revision 2 account %s", stored.Revision, stored.ProviderAccountID, known)
 	}
+
+	assertRejectedCreate(t, fixture, service, "leadiq")
 }

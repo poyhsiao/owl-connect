@@ -51,4 +51,6 @@ func TestRiveterConnectionValidatesEndToEnd(t *testing.T) {
 	if stored.Revision != 2 || stored.ProviderAccountID == nil || *stored.ProviderAccountID != "acct-2" {
 		t.Fatalf("stored = revision %d account %v, want the previous revision 2 account acct-2", stored.Revision, stored.ProviderAccountID)
 	}
+
+	assertRejectedCreate(t, fixture, service, "riveter")
 }

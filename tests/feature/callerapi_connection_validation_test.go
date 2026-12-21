@@ -121,4 +121,6 @@ func TestCallerapiConnectionValidatesEndToEnd(t *testing.T) {
 	if stored.Revision != 2 || stored.ProviderAccountID == nil || *stored.ProviderAccountID != "43" {
 		t.Fatalf("stored = revision %d account %v, want the previous revision 2 account 43", stored.Revision, stored.ProviderAccountID)
 	}
+
+	assertRejectedCreate(t, fixture, service, "callerapi")
 }

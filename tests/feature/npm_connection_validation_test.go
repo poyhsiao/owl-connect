@@ -51,4 +51,6 @@ func TestNpmConnectionValidatesEndToEnd(t *testing.T) {
 	if stored.Revision != 2 || stored.ProviderAccountID == nil || *stored.ProviderAccountID != "hubot" {
 		t.Fatalf("stored = revision %d account %v, want the previous revision 2 account hubot", stored.Revision, stored.ProviderAccountID)
 	}
+
+	assertRejectedCreate(t, fixture, service, "npm")
 }

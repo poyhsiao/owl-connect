@@ -51,4 +51,6 @@ func TestChartMogulConnectionValidatesEndToEnd(t *testing.T) {
 	if stored.Revision != 2 || stored.ProviderAccountID == nil || *stored.ProviderAccountID != "acc-2" {
 		t.Fatalf("stored = revision %d account %v, want the previous revision 2 account acc-2", stored.Revision, stored.ProviderAccountID)
 	}
+
+	assertRejectedCreate(t, fixture, service, "chartmogul")
 }
