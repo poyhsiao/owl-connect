@@ -253,6 +253,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
+		mustImportedProvider("hamsa", newHamsaExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("jina_ai", newJinaAIExecutor()),
