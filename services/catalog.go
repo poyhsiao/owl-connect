@@ -241,6 +241,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("jina_ai", newJinaAIExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
 		mustImportedProvider("kie_ai", newKieAIExecutor()),
+		mustImportedProvider("kling", newKlingExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
