@@ -242,7 +242,7 @@ func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential strin
 	if err != nil {
 		return "", err
 	}
-	if identity, ok := providerIdentity(account, "chartmogul_account_uuid", "email", "name"); ok {
+	if identity, ok := providerIdentity(account, "chartmogul_account_uuid", "email"); ok {
 		return identity, nil
 	}
 

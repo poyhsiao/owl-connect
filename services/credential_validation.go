@@ -67,6 +67,8 @@ func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, cre
 
 // providerIdentity picks the first non-empty identity field, in preference
 // order, stringifying numeric ids so the stored account id is stable.
+// shortcut: numbers arrive as float64, so ids above 2^53 lose precision;
+// switch the decoder to json.Number if a provider needs exact numeric ids.
 func providerIdentity(record map[string]any, fields ...string) (string, bool) {
 	for _, field := range fields {
 		switch value := record[field].(type) {
