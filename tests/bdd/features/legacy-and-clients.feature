@@ -19,8 +19,14 @@ Feature: 綠地相容邊界與 Phase 0 客戶端範圍
     Then 系統拒絕舊 token
     And 系統不提供 wire 相容層
 
-  Scenario: Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）
+  Scenario: Phase 0 客戶端範圍（Go CLI/SDK 不在驗收範圍）
     Given Phase 0 交付範圍審查
     Then 產品只交付 core API 與 MCP（agent 面）
-    And Go 版 owl CLI 與新 SDK 重新實作列 backlog
+    And Go 版 owl CLI 與新 SDK 為後續交付（#87）
     And 兩者不在 Phase 0 驗收範圍（ADR-0007）
+
+  Scenario: Go CLI/SDK 透過 /v1 列出 provider/action 並執行 action
+    Given Agent 持有甲的 Runtime Token
+    When 以 Go CLI/SDK 呼叫 /v1 providers、actions 與 execute
+    Then 回應包含已就緒的 provider 與 action
+    And execute 以甲的 Workspace 執行並回傳 action 結果

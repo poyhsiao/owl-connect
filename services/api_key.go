@@ -90,9 +90,17 @@ type apiKeyAuth struct {
 // error the runtime already maps to the /v1 wire. label names the provider in
 // error messages.
 func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKeyAuth, error) {
+	auth, _, err := resolveAPIKeySecret(credentials, label, injection)
+
+	return auth, err
+}
+
+// resolveAPIKeySecret is resolveAPIKey plus the raw secret, for callers that
+// also redact the secret from provider messages.
+func resolveAPIKeySecret(credentials, label string, injection apiKeyInjection) (apiKeyAuth, string, error) {
 	apiKey, err := parseAPIKeyCredential(credentials, label)
 	if err != nil {
-		return apiKeyAuth{}, err
+		return apiKeyAuth{}, "", err
 	}
 
 	switch {
@@ -101,15 +109,15 @@ func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKey
 		return apiKeyAuth{
 			HeaderName:  "Authorization",
 			HeaderValue: "Basic " + base64.StdEncoding.EncodeToString([]byte(raw)),
-		}, nil
+		}, apiKey, nil
 	case injection.query != "":
-		return apiKeyAuth{QueryName: injection.query, QueryValue: apiKey}, nil
+		return apiKeyAuth{QueryName: injection.query, QueryValue: apiKey}, apiKey, nil
 	case injection.body != "":
-		return apiKeyAuth{BodyName: injection.body, BodyValue: apiKey, FormBody: injection.form}, nil
+		return apiKeyAuth{BodyName: injection.body, BodyValue: apiKey, FormBody: injection.form}, apiKey, nil
 	case injection.path:
-		return apiKeyAuth{PathValue: apiKey}, nil
+		return apiKeyAuth{PathValue: apiKey}, apiKey, nil
 	default:
-		return apiKeyAuth{HeaderName: injection.header, HeaderValue: injection.prefix + apiKey}, nil
+		return apiKeyAuth{HeaderName: injection.header, HeaderValue: injection.prefix + apiKey}, apiKey, nil
 	}
 }
 

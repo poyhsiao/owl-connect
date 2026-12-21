@@ -35,3 +35,10 @@ Feature: Console 頁面、語系與時區
     When 使用者切換至預留語系（若有）
     Then 介面以該語系顯示已翻譯字串
     And 未翻譯字串回退英文且不報錯
+
+  Scenario: SaaS 設定只顯示 Workspace 使用的項目，Instance Identity 限 deployment 層級
+    Given Workspace 甲有託管 Connection 指向 managed_project 與 oauth_source
+    And Workspace 乙的設定指向其他項目
+    When 甲 Member 開啟 Workspace 設定
+    Then 只顯示甲使用的 managed_project 與 oauth_source
+    And Instance Identity 僅對 Platform SuperAdmin 以 deployment 層級顯示

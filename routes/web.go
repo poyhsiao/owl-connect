@@ -66,6 +66,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/console/access", console.Access)
 		route.Get("/console/resources", console.Resources)
 		route.Get("/console/settings", console.Settings)
+		route.Get("/console/deployment", console.Deployment)
 		route.Post("/console/members", console.StoreMember)
 		route.Post("/console/members/{member}/role", console.UpdateMemberRole)
 		route.Post("/console/roles", console.StoreRole)

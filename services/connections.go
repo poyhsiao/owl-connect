@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,11 +26,50 @@ var (
 // and Connection Retirement. Every method works inside one Workspace
 // (ADR-0006): the workspace id comes from the caller's access check, never
 // from request input.
-type ConnectionService struct{}
+type ConnectionService struct {
+	// Validator verifies a credential before it is stored or rotated. A nil
+	// validator validates against the default catalog.
+	Validator CredentialValidator
+}
 
 // NewConnectionService returns a ConnectionService.
 func NewConnectionService() *ConnectionService {
-	return &ConnectionService{}
+	return &ConnectionService{Validator: NewCatalogCredentialValidator(DefaultCatalog())}
+}
+
+// validateCredential runs the configured validator. The error is returned
+// unchanged so callers can tell a rejected credential from a transient
+// provider failure.
+func (s *ConnectionService) validateCredential(ctx context.Context, provider, credential string) (CredentialIdentity, error) {
+	validator := s.Validator
+	if validator == nil {
+		validator = NewCatalogCredentialValidator(DefaultCatalog())
+	}
+
+	return validator.Validate(ctx, provider, credential)
+}
+
+// credentialError keeps a provider's own error classification: a rejected
+// credential stays ErrCredentialInvalid, and a transient failure stays a
+// provider error instead of being reported as a bad credential.
+func credentialError(err error) error {
+	var runtimeError *RuntimeError
+	if errors.As(err, &runtimeError) {
+		return runtimeError
+	}
+
+	return &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
+}
+
+// providerAccountID turns a validated identity into the stored column value:
+// providers without an identity query keep it NULL.
+func providerAccountID(identity CredentialIdentity) *string {
+	if identity.AccountID == "" {
+		return nil
+	}
+	accountID := identity.AccountID
+
+	return &accountID
 }
 
 // RequestInput starts a Connection Request for a provider/name pair.
@@ -127,6 +167,11 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, ErrConnectionRequestSettled
 	}
 	credential := request.Value.Value
+	identity, err := s.validateCredential(ctx, request.Provider, credential)
+	if err != nil {
+		return nil, request, credentialError(err)
+	}
+	accountID := providerAccountID(identity)
 
 	var connection *models.Connection
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -141,10 +186,18 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				return ErrConnectionRetired
 			}
 			revision := existing.Revision + 1
+			values := db.Values{"revision": revision, "credentials": credential}
+			if accountID != nil {
+				values["provider_account_id"] = accountID
+			}
+			restored := existing.Status == models.ConnectionReauthRequired
+			if restored {
+				values["status"] = models.ConnectionActive
+			}
 			rows, err := model.Query[models.Connection]().
 				WhereEq("id", existing.ID).
 				WhereEq("revision", existing.Revision).
-				Update(ctx, db.Values{"revision": revision, "credentials": credential})
+				Update(ctx, values)
 			if err != nil {
 				return err
 			}
@@ -152,15 +205,22 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 				return ErrConnectionStaleRevision
 			}
 			existing.Revision = revision
+			if accountID != nil {
+				existing.ProviderAccountID = accountID
+			}
+			if restored {
+				existing.Status = models.ConnectionActive
+			}
 			connection = &existing
 		case db.IsNotFound(err):
 			created := &models.Connection{
-				WorkspaceID: workspaceID,
-				Provider:    request.Provider,
-				Name:        request.Name,
-				AuthType:    models.AuthAPIKey,
-				Status:      models.ConnectionActive,
-				Revision:    1,
+				WorkspaceID:       workspaceID,
+				Provider:          request.Provider,
+				Name:              request.Name,
+				AuthType:          models.AuthAPIKey,
+				Status:            models.ConnectionActive,
+				Revision:          1,
+				ProviderAccountID: accountID,
 			}
 			created.SetCredentials(credential)
 			if err := model.Create(ctx, created); err != nil {
@@ -257,20 +317,136 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 	if connection.Status == models.ConnectionRetired {
 		return nil, ErrConnectionRetired
 	}
-	revision := connection.Revision + 1
+	values := db.Values{"revision": connection.Revision + 1, "credentials": credentials}
+	var validatedAccountID *string
+	validated := !connection.UsesHostedCredentials()
+	if validated {
+		identity, err := s.validateCredential(ctx, connection.Provider, credentials)
+		if err != nil {
+			return nil, credentialError(err)
+		}
+		validatedAccountID = providerAccountID(identity)
+		if validatedAccountID != nil {
+			values["provider_account_id"] = validatedAccountID
+		}
+	}
+	restored := connection.Status == models.ConnectionReauthRequired
+	if restored {
+		values["status"] = models.ConnectionActive
+	}
 	rows, err := model.Query[models.Connection]().
 		WhereEq("id", connection.ID).
 		WhereEq("revision", expectedRevision).
-		Update(ctx, db.Values{"revision": revision, "credentials": credentials})
+		Update(ctx, values)
 	if err != nil {
 		return nil, err
 	}
 	if rows != 1 {
 		return nil, ErrConnectionStaleRevision
 	}
-	connection.Revision = revision
+	connection.Revision++
+	if validated && validatedAccountID != nil {
+		connection.ProviderAccountID = validatedAccountID
+	}
+	if restored {
+		connection.Status = models.ConnectionActive
+	}
 
 	return &connection, nil
+}
+
+// RevalidationResult counts one background revalidation pass.
+type RevalidationResult struct {
+	// Checked counts Connections whose credential the provider verified.
+	Checked int
+	// Restored counts Connections cleared from reauth_required to active.
+	Restored int
+	// Converged counts Connections whose stored provider_account_id was
+	// replaced by the account the provider now resolves.
+	Converged int
+	// Rejected counts Connections marked reauth_required.
+	Rejected int
+	// Transient counts failures left for the next pass.
+	Transient int
+}
+
+// RevalidateConnections re-checks the stored credential of every local
+// Connection. A rejected credential marks the Connection reauth_required
+// without deleting its audit data; a transient failure leaves the status for
+// the next pass; a successful check clears reauth_required back to active and
+// converges a stale provider_account_id to the resolved account.
+// Providers without an identity query are skipped: there is nothing to check.
+func (s *ConnectionService) RevalidateConnections(ctx context.Context) (RevalidationResult, error) {
+	var result RevalidationResult
+	connections, err := model.Query[models.Connection]().
+		WhereIn("status", []string{string(models.ConnectionActive), string(models.ConnectionReauthRequired)}).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return result, err
+	}
+	for i := range connections {
+		connection := &connections[i]
+		if connection.UsesHostedCredentials() {
+			continue
+		}
+		identity, err := s.validateCredential(ctx, connection.Provider, connection.CredentialJSON())
+		switch {
+		case err == nil && !identity.Queried:
+			continue
+		case err == nil:
+			result.Checked++
+			values := db.Values{}
+			converged := identity.AccountID != "" && (connection.ProviderAccountID == nil || *connection.ProviderAccountID != identity.AccountID)
+			if converged {
+				values["provider_account_id"] = identity.AccountID
+			}
+			restored := connection.Status == models.ConnectionReauthRequired
+			if restored {
+				values["status"] = models.ConnectionActive
+			}
+			if len(values) == 0 {
+				continue
+			}
+			rows, err := model.Query[models.Connection]().
+				WhereEq("id", connection.ID).
+				WhereEq("status", connection.Status).
+				WhereEq("revision", connection.Revision).
+				Update(ctx, values)
+			if err != nil {
+				return result, err
+			}
+			if rows == 1 {
+				if converged {
+					result.Converged++
+				}
+				if restored {
+					result.Restored++
+				}
+			}
+		case credentialRejected(err):
+			result.Checked++
+			if connection.Status == models.ConnectionReauthRequired {
+				continue
+			}
+			rows, err := model.Query[models.Connection]().
+				WhereEq("id", connection.ID).
+				WhereEq("status", connection.Status).
+				WhereEq("revision", connection.Revision).
+				Update(ctx, db.Values{"status": models.ConnectionReauthRequired})
+			if err != nil {
+				return result, err
+			}
+			if rows == 1 {
+				result.Rejected++
+			}
+		default:
+			result.Checked++
+			result.Transient++
+		}
+	}
+
+	return result, nil
 }
 
 // RetireConnection marks a Connection retired and advances the retirement

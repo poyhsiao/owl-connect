@@ -216,6 +216,35 @@ func (e *chartMogulExecutor) get(
 	return providerJSONObject(raw, "ChartMogul")
 }
 
+// QueryIdentity resolves the ChartMogul account of an API key. A key
+// ChartMogul rejects is ErrCredentialInvalid; anything else stays transient.
+func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	auth, err := resolveAPIKey(credential, "ChartMogul", apiKeyBasic(":"))
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := doProviderCall(ctx, e.client, providerCall{
+		Method:  http.MethodGet,
+		URL:     e.baseURL + "/v1/account",
+		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := identityStatusError("ChartMogul", status, chartMogulErrorMessage(raw)); err != nil {
+		return "", err
+	}
+	account, err := providerJSONObjectExact(raw, "ChartMogul")
+	if err != nil {
+		return "", err
+	}
+	if identity, ok := providerIdentity(account, "chartmogul_account_uuid", "email"); ok {
+		return identity, nil
+	}
+
+	return "", runtimeErr(ErrProviderRequest, "ChartMogul returned an account without an id.")
+}
+
 func chartMogulInclude(input map[string]any) (string, error) {
 	value, ok := input["include"]
 	if !ok || value == nil {

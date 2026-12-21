@@ -6,6 +6,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/policies"
 	"app/services"
 )
 
@@ -153,27 +155,9 @@ func Show(r *web.Request, section, permission string) *web.Response {
 		return web.Fail(err)
 	}
 
-	workspaces, err := services.ListWorkspaces(r, user)
+	base, err := consoleBase(r, section)
 	if err != nil {
 		return web.Fail(err)
-	}
-
-	var query localeQuery
-	if err := r.QueryInto(&query); err != nil {
-		return web.Fail(err)
-	}
-	locale := query.Locale
-	if locale != "zh-TW" {
-		locale = "en"
-	}
-
-	base := inertia.Props{
-		"section":      section,
-		"locale":       locale,
-		"translations": messages(locale),
-		"workspaces":   workspaces,
-		"permissions":  []string{},
-		"data":         inertia.Props{},
 	}
 
 	if workspaceID == 0 {
@@ -195,6 +179,7 @@ func Show(r *web.Request, section, permission string) *web.Response {
 	base["workspace"] = access.Workspace
 	base["permissions"] = access.PermissionKeys()
 
+	locale, _ := base["locale"].(string)
 	data, err := sectionData(r, section, access.Workspace, locale)
 	if err != nil {
 		return web.Fail(err)
@@ -202,6 +187,33 @@ func Show(r *web.Request, section, permission string) *web.Response {
 	base["data"] = data
 
 	return inertia.Render("console/Console", base)
+}
+
+// consoleBase builds the props every Console section shares.
+func consoleBase(r *web.Request, section string) (inertia.Props, error) {
+	user := models.CurrentUser(r.Context())
+	workspaces, err := services.ListWorkspaces(r, user)
+	if err != nil {
+		return nil, err
+	}
+	var query localeQuery
+	if err := r.QueryInto(&query); err != nil {
+		return nil, err
+	}
+	locale := query.Locale
+	if locale != "zh-TW" {
+		locale = "en"
+	}
+
+	return inertia.Props{
+		"section":      section,
+		"locale":       locale,
+		"translations": messages(locale),
+		"workspaces":   workspaces,
+		"permissions":  []string{},
+		"isSuperAdmin": user.IsSuperAdmin,
+		"data":         inertia.Props{},
+	}, nil
 }
 
 func Overview(r *web.Request) *web.Response {
@@ -237,6 +249,28 @@ func Settings(r *web.Request) *web.Response {
 	return Show(r, "settings", models.PermissionWorkspaceUpdate)
 }
 
+// Deployment shows deployment-level identity. SuperAdmin only (policy); it
+// reads no Workspace data.
+func Deployment(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ViewDeployment()); err != nil {
+		return web.Fail(err)
+	}
+	base, err := consoleBase(r, "deployment")
+	if err != nil {
+		return web.Fail(err)
+	}
+	base["workspace"] = nil
+	identity, err := model.Query[models.InstanceIdentity]().WhereEq("id", 1).First(r)
+	switch {
+	case err == nil:
+		base["data"] = inertia.Props{"instanceIdentity": identity}
+	case !db.IsNotFound(err):
+		return web.Fail(err)
+	}
+
+	return inertia.Render("console/Console", base)
+}
+
 func sectionData(r *web.Request, section string, workspace *models.Workspace, locale string) (inertia.Props, error) {
 	switch section {
 	case "overview":
@@ -253,9 +287,64 @@ func sectionData(r *web.Request, section string, workspace *models.Workspace, lo
 		return accessData(r, workspace.ID)
 	case "resources":
 		return resourceData(r, workspace.ID)
+	case "settings":
+		return settingsData(r, workspace)
 	default:
 		return inertia.Props{"locale": locale}, nil
 	}
+}
+
+// settingsData returns the SaaS configuration this Workspace actually uses.
+// Managed projects and OAuth sources are deployment singletons, so they are
+// filtered through the Workspace's own hosted Connections instead of being
+// dumped whole. Deployment-level identity lives on the Deployment page.
+func settingsData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
+	hosted, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspace.ID)).
+		WhereEq("source", models.ConnectionSourceSaas).
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+	var managedProjectIDs, providerServices []string
+	seenProject, seenService := map[string]bool{}, map[string]bool{}
+	for _, connection := range hosted {
+		if connection.ManagedProjectID != nil && !seenProject[*connection.ManagedProjectID] {
+			seenProject[*connection.ManagedProjectID] = true
+			managedProjectIDs = append(managedProjectIDs, *connection.ManagedProjectID)
+		}
+		if !seenService[connection.Provider] {
+			seenService[connection.Provider] = true
+			providerServices = append(providerServices, connection.Provider)
+		}
+	}
+
+	managedProjects := []models.ManagedProject{}
+	if len(managedProjectIDs) > 0 {
+		managedProjects, err = model.Query[models.ManagedProject]().
+			WhereIn("managed_project_id", managedProjectIDs).
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+	oauthSources := []models.OAuthSource{}
+	if len(providerServices) > 0 {
+		oauthSources, err = model.Query[models.OAuthSource]().
+			WhereIn("service", providerServices).
+			OrderBy("service").
+			Get(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return inertia.Props{
+		"managedProjects": managedProjects,
+		"oauthSources":    oauthSources,
+	}, nil
 }
 
 func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
@@ -709,36 +798,42 @@ func formatTime(value time.Time, timezone string) string {
 
 func messages(locale string) map[string]string {
 	all := map[string]string{
-		"nav.overview":        "Overview",
-		"nav.providers":       "Providers",
-		"nav.oauthApps":       "OAuth apps",
-		"nav.actions":         "Actions",
-		"nav.runs":            "Runs",
-		"nav.access":          "Access",
-		"nav.resources":       "Resources",
-		"nav.settings":        "Settings",
-		"common.save":         "Save",
-		"common.empty":        "Nothing here yet.",
-		"common.create":       "Create",
-		"overview.title":      "Overview",
-		"providers.title":     "Providers",
-		"oauthApps.title":     "OAuth apps",
-		"actions.title":       "Actions",
-		"runs.title":          "Runs",
-		"access.title":        "Access",
-		"resources.title":     "Resources",
-		"settings.title":      "Workspace settings",
-		"settings.timezone":   "Timezone",
-		"settings.locale":     "Language",
-		"settings.suggestion": "Browser suggestions",
-		"settings.adopt":      "Use suggestion",
-		"members.title":       "Members",
-		"roles.title":         "Roles",
-		"member.email":        "Email",
-		"member.role":         "Role",
-		"role.name":           "Role name",
-		"role.permissions":    "Permissions",
-		"workspace.none":      "You do not belong to a workspace yet.",
+		"nav.overview":                "Overview",
+		"nav.providers":               "Providers",
+		"nav.oauthApps":               "OAuth apps",
+		"nav.actions":                 "Actions",
+		"nav.runs":                    "Runs",
+		"nav.access":                  "Access",
+		"nav.resources":               "Resources",
+		"nav.settings":                "Settings",
+		"nav.deployment":              "Deployment",
+		"common.save":                 "Save",
+		"common.empty":                "Nothing here yet.",
+		"common.create":               "Create",
+		"overview.title":              "Overview",
+		"providers.title":             "Providers",
+		"oauthApps.title":             "OAuth apps",
+		"actions.title":               "Actions",
+		"runs.title":                  "Runs",
+		"access.title":                "Access",
+		"resources.title":             "Resources",
+		"settings.title":              "Workspace settings",
+		"settings.timezone":           "Timezone",
+		"settings.locale":             "Language",
+		"settings.suggestion":         "Browser suggestions",
+		"settings.adopt":              "Use suggestion",
+		"settings.managedProjects":    "Managed projects",
+		"settings.oauthSources":       "OAuth sources",
+		"deployment.title":            "Deployment",
+		"deployment.instanceIdentity": "Deployment identity",
+		"deployment.description":      "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
+		"members.title":               "Members",
+		"roles.title":                 "Roles",
+		"member.email":                "Email",
+		"member.role":                 "Role",
+		"role.name":                   "Role name",
+		"role.permissions":            "Permissions",
+		"workspace.none":              "You do not belong to a workspace yet.",
 	}
 	if locale != "zh-TW" {
 		return all
@@ -751,6 +846,7 @@ func messages(locale string) map[string]string {
 	all["nav.access"] = "成員與權限"
 	all["nav.resources"] = "資源"
 	all["nav.settings"] = "設定"
+	all["nav.deployment"] = "部署"
 	all["common.save"] = "儲存"
 	all["common.empty"] = "尚無資料。"
 	all["common.create"] = "建立"
@@ -766,6 +862,11 @@ func messages(locale string) map[string]string {
 	all["settings.locale"] = "語言"
 	all["settings.suggestion"] = "瀏覽器建議值"
 	all["settings.adopt"] = "採用建議值"
+	all["settings.managedProjects"] = "託管專案"
+	all["settings.oauthSources"] = "OAuth 來源"
+	all["deployment.title"] = "部署"
+	all["deployment.instanceIdentity"] = "部署身分"
+	all["deployment.description"] = "所有工作區共用的部署層級資料，僅平台 SuperAdmin 可見。"
 	all["members.title"] = "成員"
 	all["roles.title"] = "角色"
 	all["member.email"] = "電子郵件"

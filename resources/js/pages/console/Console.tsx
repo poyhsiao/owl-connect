@@ -14,6 +14,7 @@ type ConsoleProps = {
     } | null;
     workspaces: { id: number; name: string; slug: string }[];
     permissions: string[];
+    isSuperAdmin?: boolean;
     data: Record<string, any>;
 };
 
@@ -40,6 +41,25 @@ type OAuthApp = {
     clientId: string;
     scopes: string[];
     redirectUris: string[];
+};
+
+type ManagedProject = {
+    id: number;
+    managed_project_id: string;
+    project_id: string;
+    base_url: string;
+    cleanup_paused: number;
+};
+
+type OAuthSource = {
+    service: string;
+    managed_project_id: string;
+    provider_config_id: string;
+};
+
+type InstanceIdentity = {
+    id: number;
+    instance_id: string;
 };
 
 type ActionItem = {
@@ -129,6 +149,7 @@ export default function Console({
     workspace,
     workspaces,
     permissions,
+    isSuperAdmin = false,
     data,
 }: ConsoleProps) {
     const page = usePage();
@@ -158,6 +179,7 @@ export default function Console({
         { key: 'access', label: t('nav.access', 'Access') },
         { key: 'resources', label: t('nav.resources', 'Resources') },
         { key: 'settings', label: t('nav.settings', 'Settings') },
+        ...(isSuperAdmin ? [{ key: 'deployment', label: t('nav.deployment', 'Deployment') }] : []),
     ];
     const current = sections.find((item) => item.key === section);
 
@@ -771,7 +793,9 @@ export default function Console({
                     </section>
                 );
             }
-            case 'settings':
+            case 'settings': {
+                const managedProjects = (data.managedProjects ?? []) as ManagedProject[];
+                const oauthSources = (data.oauthSources ?? []) as OAuthSource[];
                 return (
                     <section>
                         <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
@@ -819,8 +843,109 @@ export default function Console({
                                 </>
                             )}
                         </Form>
+
+                        {managedProjects.length > 0 ? (
+                            <div className="mt-6">
+                                <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('settings.managedProjects', 'Managed projects')}
+                                </h3>
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                ID
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Project
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Base URL
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Cleanup paused until
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {managedProjects.map((project) => (
+                                            <tr key={project.id}>
+                                                <td className={tdClass}>{project.managed_project_id}</td>
+                                                <td className={tdClass}>{project.project_id}</td>
+                                                <td className={tdClass}>{project.base_url}</td>
+                                                <td className={tdClass}>
+                                                    {project.cleanup_paused
+                                                        ? new Date(project.cleanup_paused * 1000).toLocaleString(locale)
+                                                        : '—'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : null}
+
+                        {oauthSources.length > 0 ? (
+                            <div className="mt-6">
+                                <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('settings.oauthSources', 'OAuth sources')}
+                                </h3>
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={thClass}>
+                                                Service
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Managed project
+                                            </th>
+                                            <th scope="col" className={thClass}>
+                                                Provider config
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {oauthSources.map((source) => (
+                                            <tr key={source.service}>
+                                                <td className={tdClass}>{source.service}</td>
+                                                <td className={tdClass}>{source.managed_project_id}</td>
+                                                <td className={tdClass}>{source.provider_config_id}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : null}
                     </section>
                 );
+            }
+            case 'deployment': {
+                const instanceIdentity = data.instanceIdentity as InstanceIdentity | undefined;
+                return (
+                    <section>
+                        <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                            {t('deployment.title', 'Deployment')}
+                        </h2>
+                        <p className="mb-4 text-xs text-[#706f6c]">
+                            {t(
+                                'deployment.description',
+                                'Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.',
+                            )}
+                        </p>
+                        {instanceIdentity ? (
+                            <div className="rounded-md border border-black/10 px-4 py-3">
+                                <h3 className="mb-1 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('deployment.instanceIdentity', 'Deployment identity')}
+                                </h3>
+                                <p className="mt-1 text-sm">
+                                    Instance ID: <code>{instanceIdentity.instance_id}</code>
+                                </p>
+                            </div>
+                        ) : (
+                            emptyState
+                        )}
+                    </section>
+                );
+            }
             default:
                 return emptyState;
         }

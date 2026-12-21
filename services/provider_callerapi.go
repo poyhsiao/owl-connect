@@ -71,6 +71,46 @@ func (e *callerapiExecutor) request(ctx context.Context, req ExecuteRequest, pat
 	return record, nil
 }
 
+// QueryIdentity resolves the CallerAPI account of an API key. A key CallerAPI
+// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+func (e *callerapiExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	auth, err := resolveAPIKey(credential, "CallerAPI", apiKeyHeader("x-auth", ""))
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := doProviderCall(ctx, e.client, providerCall{
+		Method:  http.MethodGet,
+		URL:     e.baseURL + "/api/me",
+		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
+	})
+	if err != nil {
+		return "", providerRedactError(err, auth.HeaderValue)
+	}
+	payload, parseErr := providerJSONValueExact(raw)
+	if err := identityStatusError("CallerAPI", status, providerRedactKey(callerapiMessage(payload), auth.HeaderValue)); err != nil {
+		return "", err
+	}
+	if parseErr != nil {
+		return "", parseErr
+	}
+	if providerError, ok := callerapiProviderError(payload); ok {
+		if strings.ToLower(providerError.status) == "unauthorized" {
+			return "", identityStatusError("CallerAPI", http.StatusUnauthorized, providerRedactKey(providerError.message, auth.HeaderValue))
+		}
+
+		return "", callerapiPayloadError(providerError, auth.HeaderValue)
+	}
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return "", runtimeErr(ErrProviderRequest, "CallerAPI user response must be an object.")
+	}
+	if identity, ok := providerIdentity(record, "id", "key", "email", "username"); ok {
+		return identity, nil
+	}
+
+	return "", runtimeErr(ErrProviderRequest, "CallerAPI returned a user without an id or email.")
+}
+
 func callerapiPayload(raw []byte) any {
 	if len(raw) == 0 {
 		return nil

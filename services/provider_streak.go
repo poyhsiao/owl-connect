@@ -120,6 +120,39 @@ func (e *StreakExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	return map[string]any{output: record, "raw": payload}, nil
 }
 
+// QueryIdentity resolves the Streak user of an API key. A key Streak rejects
+// is ErrCredentialInvalid; anything else stays a transient provider failure.
+func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	auth, key, err := resolveAPIKeySecret(credential, "Streak", apiKeyBasic(":"))
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := doProviderCall(ctx, e.client(), providerCall{
+		Method:  http.MethodGet,
+		URL:     e.baseURL() + "/users/me",
+		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
+	})
+	if err != nil {
+		return "", providerRedactError(err, key)
+	}
+	if err := identityStatusError("Streak", status, providerRedactKey(streakErrorMessage(raw), key)); err != nil {
+		return "", err
+	}
+	payload, err := providerJSONValueExact(raw)
+	if err != nil {
+		return "", err
+	}
+	user, ok := payload.(map[string]any)
+	if !ok {
+		return "", runtimeErr(ErrProviderRequest, "Streak returned an invalid user response.")
+	}
+	if identity, ok := providerIdentity(user, "userKey", "email"); ok {
+		return identity, nil
+	}
+
+	return "", runtimeErr(ErrProviderRequest, "Streak returned a user without a userKey or email.")
+}
+
 func streakErrorMessage(raw []byte) string {
 	payload, err := providerJSONValue(raw)
 	if err != nil {

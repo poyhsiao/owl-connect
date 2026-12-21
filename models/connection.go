@@ -20,9 +20,10 @@ const (
 type ConnectionStatus string
 
 const (
-	ConnectionActive   ConnectionStatus = "active"
-	ConnectionDisabled ConnectionStatus = "disabled"
-	ConnectionRetired  ConnectionStatus = "retired"
+	ConnectionActive         ConnectionStatus = "active"
+	ConnectionDisabled       ConnectionStatus = "disabled"
+	ConnectionRetired        ConnectionStatus = "retired"
+	ConnectionReauthRequired ConnectionStatus = "reauth_required"
 )
 
 // ConnectionSource says who holds the provider credential: the Workspace

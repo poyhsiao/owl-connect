@@ -59,6 +59,39 @@ func (e *riveterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	return riveterNormalizeScrape(payload)
 }
 
+// QueryIdentity resolves the Riveter account of an API key. A key Riveter
+// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	auth, err := resolveAPIKey(credential, "Riveter", apiKeyHeader("Authorization", "Bearer "))
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := doProviderCall(ctx, e.client, providerCall{
+		Method:  http.MethodGet,
+		URL:     e.baseURL + "/account",
+		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := identityStatusError("Riveter", status, riveterErrorMessage(raw, status)); err != nil {
+		return "", err
+	}
+	payload, err := providerJSONObjectExact(raw, "Riveter payload")
+	if err != nil {
+		return "", runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
+	}
+	account, ok := payload["account"].(map[string]any)
+	if !ok {
+		return "", runtimeErr(ErrProviderRequest, "Riveter response is missing account.")
+	}
+	if identity, ok := providerIdentity(account, "uuid", "id", "key", "email", "username"); ok {
+		return identity, nil
+	}
+
+	return "", runtimeErr(ErrProviderRequest, "Riveter returned an account without an id.")
+}
+
 func riveterErrorMessage(raw []byte, status int) string {
 	value, err := providerJSONValue(raw)
 	if err != nil {

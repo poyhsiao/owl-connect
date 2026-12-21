@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 )
@@ -251,7 +252,63 @@ func leadiqAnyArray(input map[string]any, fields ...string) bool {
 	return false
 }
 
+// QueryIdentity resolves the LeadIQ account of an API key. A key LeadIQ
+// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	auth, err := resolveAPIKey(credential, "LeadIQ", apiKeyHeader("Authorization", "Basic "))
+	if err != nil {
+		return "", err
+	}
+	payload, status, err := e.graphqlRequest(ctx, auth, leadiqAccountQuery, nil)
+	if err != nil {
+		return "", err
+	}
+	if err := identityStatusError("LeadIQ", status, leadiqErrorMessage(payload)); err != nil {
+		return "", err
+	}
+	if errorStatus, message, ok := leadiqGraphQLError(payload); ok {
+		if err := identityStatusError("LeadIQ", errorStatus, message); err != nil {
+			return "", err
+		}
+
+		return "", runtimeErr(ErrProviderRequest, "%s", message)
+	}
+	data, ok := payload["data"].(map[string]any)
+	if !ok {
+		return "", runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+	}
+	if _, ok := data["account"].(map[string]any); !ok {
+		return "", runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.account.")
+	}
+	// The Account type exposes only plans (public API reference), so there is
+	// no provider account id to store; the credential is still validated.
+
+	return "", nil
+}
+
 func (e *LeadiqExecutor) graphql(ctx context.Context, auth apiKeyAuth, query string, variables map[string]any) (map[string]any, error) {
+	payload, status, err := e.graphqlRequest(ctx, auth, query, variables)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, leadiqStatusError(status, leadiqErrorMessage(payload))
+	}
+	if errorStatus, message, ok := leadiqGraphQLError(payload); ok {
+		return nil, leadiqStatusError(errorStatus, message)
+	}
+
+	data, ok := payload["data"].(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+	}
+
+	return data, nil
+}
+
+// graphqlRequest performs one GraphQL call and leaves status classification to
+// the caller, which needs different rules for identity validation.
+func (e *LeadiqExecutor) graphqlRequest(ctx context.Context, auth apiKeyAuth, query string, variables map[string]any) (map[string]any, int, error) {
 	body := map[string]any{"query": query}
 	if variables != nil {
 		body["variables"] = variables
@@ -266,40 +323,42 @@ func (e *LeadiqExecutor) graphql(ctx context.Context, auth apiKeyAuth, query str
 		},
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	payload, err := providerJSONObjectExact(raw, "LeadIQ")
+	if err != nil {
+		if status == http.StatusUnauthorized || status == http.StatusForbidden {
+			return map[string]any{}, status, nil
+		}
+
+		return nil, 0, err
 	}
 
-	payload, err := providerJSONObject(raw, "LeadIQ")
-	if err != nil {
-		return nil, err
+	return payload, status, nil
+}
+
+// leadiqGraphQLError returns the status and message of a GraphQL error payload.
+func leadiqGraphQLError(payload map[string]any) (int, string, bool) {
+	errors, ok := payload["errors"].([]any)
+	if !ok || len(errors) == 0 {
+		return 0, "", false
 	}
-	if status < 200 || status >= 300 {
-		return nil, leadiqStatusError(status, leadiqErrorMessage(payload))
-	}
-	if errors, ok := payload["errors"].([]any); ok && len(errors) > 0 {
-		message := "LeadIQ GraphQL request failed."
-		errorStatus := http.StatusInternalServerError
-		if first, ok := errors[0].(map[string]any); ok {
-			if text, ok := first["message"].(string); ok && strings.TrimSpace(text) != "" {
-				message = text
-			}
-			if extensions, ok := first["extensions"].(map[string]any); ok {
-				if response, ok := extensions["response"].(map[string]any); ok {
-					if number, ok := response["status"].(float64); ok {
-						errorStatus = int(number)
-					}
+	message := "LeadIQ GraphQL request failed."
+	status := http.StatusInternalServerError
+	if first, ok := errors[0].(map[string]any); ok {
+		if text, ok := first["message"].(string); ok && strings.TrimSpace(text) != "" {
+			message = text
+		}
+		if extensions, ok := first["extensions"].(map[string]any); ok {
+			if response, ok := extensions["response"].(map[string]any); ok {
+				if number, ok := leadiqStatusNumber(response["status"]); ok {
+					status = number
 				}
 			}
 		}
-		return nil, leadiqStatusError(errorStatus, message)
 	}
 
-	data, ok := payload["data"].(map[string]any)
-	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
-	}
-
-	return data, nil
+	return status, message, true
 }
 
 func leadiqStatusError(status int, message string) error {
@@ -311,6 +370,22 @@ func leadiqStatusError(status int, message string) error {
 	}
 
 	return providerStatusError(status, message)
+}
+
+// leadiqStatusNumber reads a GraphQL error status, which the exact decoder
+// yields as json.Number and the regular decoder as float64.
+func leadiqStatusNumber(value any) (int, bool) {
+	switch number := value.(type) {
+	case float64:
+		return int(number), true
+	case json.Number:
+		parsed, err := number.Int64()
+		if err == nil {
+			return int(parsed), true
+		}
+	}
+
+	return 0, false
 }
 
 func leadiqErrorMessage(payload map[string]any) string {

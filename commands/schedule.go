@@ -16,4 +16,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Job(jobs.SaasCleanup{}).WithoutOverlapping().EveryMinute()
 	s.Job(jobs.PruneRuns{}).WithoutOverlapping().Hourly()
 	s.Job(jobs.PruneTransitFiles{}).WithoutOverlapping().Hourly()
+	s.Job(jobs.RevalidateConnections{}).WithoutOverlapping().Daily()
 }

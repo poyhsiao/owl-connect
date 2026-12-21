@@ -59,6 +59,48 @@ Feature: Connection 生命週期（建立請求、版本、退役）
       | Retirement 紀錄           |
       | Run Connection Reference  |
 
+  Scenario: 有身分查詢的 provider 驗證成功才寫入 provider_account_id
+    Given 該 provider 有身分查詢 action
+    When 甲 Owner 以有效憑證建立或更新 Connection
+    Then Connection 的 provider_account_id 為驗證所得的帳號
+
+  Scenario: 憑證驗證失敗不建立或更新 Connection
+    Given 該 provider 有身分查詢 action
+    When 甲 Owner 以無效憑證建立或更新 Connection
+    Then 系統回傳 connection_credential_invalid
+    And Connection 未被建立，既有 Connection 的 revision 不變
+
+  Scenario: 無身分查詢的 provider 仍可建立 Connection
+    Given 該 provider 沒有身分查詢 action
+    When 甲 Owner 以憑證建立 Connection
+    Then Connection 建立成功且 provider_account_id 為 NULL
+
+  Scenario: 背景重新驗證成功清除 reauth_required
+    Given 一筆 Connection 標記為 reauth_required
+    When 背景重新驗證且 provider 接受憑證
+    Then Connection 狀態回到 active
+
+  Scenario: 憑證被拒標記 reauth_required 並保留稽核
+    Given 一筆 active 的 Connection
+    When 背景重新驗證且 provider 拒絕憑證
+    Then Connection 狀態為 reauth_required
+    And Connection 與其憑證稽核資料仍保留
+
+  Scenario: 暫時性錯誤不改變狀態
+    Given 一筆 active 的 Connection
+    When 背景重新驗證遇到暫時性錯誤
+    Then Connection 狀態維持 active 並留待下一輪
+
+  Scenario: 背景重新驗證收斂 provider_account_id
+    Given 一筆保留舊 provider_account_id 的 Connection
+    When 背景重新驗證且 provider 解析出新帳號
+    Then Connection 的 provider_account_id 更新為新帳號
+
+  Scenario: Console 顯示 reauth_required
+    Given 一筆 Connection 標記為 reauth_required
+    When 使用者在 Console 開啟 Connections 頁
+    Then 該 Connection 的狀態顯示為 reauth_required
+
   測試綁定（tests/feature/connection_lifecycle_test.go）：
     - revision 遞增與舊 revision 引用 → TestConnectionRevisionIncrementsAndRunKeepsOldRevision
     - Request 歸屬與完成 → TestConnectionRequestBelongsToWorkspaceAndCompletes

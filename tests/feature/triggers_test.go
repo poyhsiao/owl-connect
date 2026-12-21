@@ -108,6 +108,39 @@ func TestTriggerWebhookSignatureAcceptedAndRejected(t *testing.T) {
 	}
 }
 
+// BDD triggers-files-mcp.feature scenario 5.
+// A Connection that is retired or awaiting re-authentication must not run a
+// trigger with its stale credential.
+func TestTriggerRejectsInactiveConnection(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	token, _ := triggerToken(t, client, ws, []string{"*"})
+	connection := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+	trigger := subscribeExample(t, client, token, models.TriggerReceive, nil)
+	if trigger.ConnectionID == nil {
+		t.Fatal("subscription did not bind the connection")
+	}
+
+	raw := []byte(`{"id":"evt-1"}`)
+	path := fmt.Sprintf("/v1/triggers/%d/webhook", trigger.ID)
+	for _, status := range []models.ConnectionStatus{models.ConnectionRetired, models.ConnectionReauthRequired} {
+		if err := model.Update(client.Context(), &connection, db.Values{"status": status}); err != nil {
+			t.Fatalf("update status: %v", err)
+		}
+		response := client.WithHeader("X-Owl-Signature", signWebhook("topsecret", raw)).PostBody(path, "application/json", raw)
+		response.AssertStatus(403)
+		if !strings.Contains(response.Body, "connection_inactive") {
+			t.Fatalf("status %s body = %s, want connection_inactive", status, response.Body)
+		}
+	}
+}
+
 // BDD triggers-files-mcp.feature scenario 3: the scheduled poll job advances
 // the persisted checkpoint.
 func TestTriggerPollAdvancesCheckpoint(t *testing.T) {
