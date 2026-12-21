@@ -68,12 +68,12 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	return service
 }
 
-func startStreakRequest(t *testing.T, fixture *connectionLifecycle, service *services.ConnectionService, name, value string) string {
+func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *services.ConnectionService, provider, name, value string) string {
 	t.Helper()
 
 	request, err := service.StartRequest(fixture.client.Context(), services.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
-		Provider:    "streak",
+		Provider:    provider,
 		Name:        name,
 		Value:       &value,
 	})
@@ -93,7 +93,7 @@ func TestStreakConnectionValidatesEndToEnd(t *testing.T) {
 	server := &streakProviderServer{identity: "user_1"}
 	service := newStreakValidationService(t, server)
 
-	state := startStreakRequest(t, fixture, service, "primary", `{"apiKey":"secret"}`)
+	state := startProviderRequest(t, fixture, service, "streak", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)
 	if err != nil {
 		t.Fatalf("complete: %v", err)
@@ -103,7 +103,7 @@ func TestStreakConnectionValidatesEndToEnd(t *testing.T) {
 	}
 
 	server.respond(0, "user_2")
-	state = startStreakRequest(t, fixture, service, "primary", `{"apiKey":"rotated"}`)
+	state = startProviderRequest(t, fixture, service, "streak", "primary", `{"apiKey":"rotated"}`)
 	connection, _, err = service.CompleteRequest(ctx, fixture.workspace.ID, state)
 	if err != nil {
 		t.Fatalf("complete rotation: %v", err)
@@ -113,7 +113,7 @@ func TestStreakConnectionValidatesEndToEnd(t *testing.T) {
 	}
 
 	server.respond(http.StatusUnauthorized, "")
-	state = startStreakRequest(t, fixture, service, "primary", `{"apiKey":"rejected"}`)
+	state = startProviderRequest(t, fixture, service, "streak", "primary", `{"apiKey":"rejected"}`)
 	if _, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state); !isCredentialInvalid(err) {
 		t.Fatalf("rejected complete err = %v, want connection_credential_invalid", err)
 	}
