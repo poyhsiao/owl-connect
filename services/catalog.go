@@ -221,6 +221,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
 		mustImportedProvider("alt_text_generator_ai", newAltTextGeneratorAIExecutor()),
 		mustImportedProvider("api2pdf", newAPI2PDFExecutor()),
+		mustImportedProvider("api_route", newAPIRouteExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
