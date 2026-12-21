@@ -66,12 +66,15 @@ export default function Connections() {
                         <tr key={c.id}>
                             <td style={cell}>{c.provider}</td>
                             <td style={cell}>{c.name}</td>
-                            <td style={cell}>{c.status}</td>
+                            <td style={cell}>
                                 <span
                                     style={
                                         c.status === 'reauth_required' ? { color: '#b00', fontWeight: 600 } : undefined
                                     }
                                 >
+                                    {c.status}
+                                </span>
+                            </td>
                             <td style={cell}>{c.revision}</td>
                             <td style={cell}>
                                 {c.status === 'retired' ? null : (

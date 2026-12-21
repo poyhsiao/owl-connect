@@ -842,7 +842,74 @@ export default function Console({
                                 </>
                             )}
                         </Form>
+
+                        {managedProjects.length > 0 ? (
+                            <div className="mt-6">
+                                <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('settings.managedProjects', 'Managed projects')}
+                                </h3>
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th className={thClass}>ID</th>
+                                            <th className={thClass}>Project</th>
+                                            <th className={thClass}>Base URL</th>
+                                            <th className={thClass}>Cleanup paused until</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {managedProjects.map((project) => (
+                                            <tr key={project.id}>
+                                                <td className={tdClass}>{project.managed_project_id}</td>
+                                                <td className={tdClass}>{project.project_id}</td>
+                                                <td className={tdClass}>{project.base_url}</td>
+                                                <td className={tdClass}>{project.cleanup_paused || '—'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : null}
+
+                        {oauthSources.length > 0 ? (
+                            <div className="mt-6">
+                                <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('settings.oauthSources', 'OAuth sources')}
+                                </h3>
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr>
+                                            <th className={thClass}>Service</th>
+                                            <th className={thClass}>Managed project</th>
+                                            <th className={thClass}>Provider config</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {oauthSources.map((source) => (
+                                            <tr key={source.service}>
+                                                <td className={tdClass}>{source.service}</td>
+                                                <td className={tdClass}>{source.managed_project_id}</td>
+                                                <td className={tdClass}>{source.provider_config_id}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : null}
+
+                        {isSuperAdmin && instanceIdentity ? (
+                            <div className="mt-6 rounded-md border border-black/10 px-4 py-3">
+                                <h3 className="mb-1 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                    {t('settings.instanceIdentity', 'Deployment identity')}
+                                </h3>
+                                <p className="text-xs text-[#706f6c]">
                                     Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.
+                                </p>
+                                <p className="mt-1 text-sm">
+                                    Instance ID: <code>{instanceIdentity.instance_id}</code>
+                                </p>
+                            </div>
+                        ) : null}
                     </section>
                 );
             }
