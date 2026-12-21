@@ -230,6 +230,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("crossref", newCrossrefExecutor()),
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
+		mustImportedProvider("diffbot", newDiffbotExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
