@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -140,6 +141,28 @@ func TestIPQualityScoreInputValidation(t *testing.T) {
 			})
 			requireRuntimeStatus(t, err, ErrInvalidInput.Code, ErrInvalidInput.Status)
 		})
+	}
+}
+
+func TestIPQualityScoreRedactsAPIKeyFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey = "super-secret-key"
+	executor := &IPQualityScoreExecutor{BaseURL: "http://127.0.0.1:1"}
+
+	_, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "ipqualityscore.check_ip_reputation",
+		Credentials: `{"apiKey":"` + apiKey + `"}`,
+		Input:       map[string]any{"ipAddress": "8.8.8.8"},
+	})
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("transport error leaked the API key: %v", err)
+	}
+	if !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("transport error was not redacted: %v", err)
 	}
 }
 

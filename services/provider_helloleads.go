@@ -138,7 +138,7 @@ func (e *helloleadsExecutor) loadWebForm(ctx context.Context, apiKey string) (*h
 	query.Set("key", apiKey)
 	payload, err := e.getJSON(ctx, e.baseURL+helloleadsFormDefinitionPath+"?"+query.Encode())
 	if err != nil {
-		return nil, err
+		return nil, providerRedactError(err, apiKey)
 	}
 
 	fields := helloleadsFields(payload["fields"])
@@ -163,7 +163,7 @@ func (e *helloleadsExecutor) loadWebForm(ctx context.Context, apiKey string) (*h
 		settingsQuery.Set("recaptchaSelection", "v2")
 		settings, err := e.getJSON(ctx, e.baseURL+helloleadsRecaptchaSettingsPath+"?"+settingsQuery.Encode())
 		if err != nil {
-			return nil, err
+			return nil, providerRedactError(err, apiKey)
 		}
 		recaptchaData, _ := settings["grecaptchaData"].([]any)
 		form.requiresRecaptcha = len(recaptchaData) > 0
