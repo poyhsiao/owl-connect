@@ -13,7 +13,7 @@ import (
 type ExpireConnectionRequests struct{}
 
 func (ExpireConnectionRequests) Handle(ctx context.Context) error {
-	_, err := services.NewConnectionService().ExpireRequests(ctx, date.Now(ctx))
+	_, err := services.From(ctx).Connections.ExpireRequests(ctx, date.Now(ctx))
 
 	return err
 }

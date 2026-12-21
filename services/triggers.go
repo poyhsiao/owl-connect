@@ -199,7 +199,7 @@ func (s *TriggerService) record(ctx context.Context, trigger *models.Trigger, in
 		return err
 	}
 	if conn != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, conn.ID, conn.Revision)
+		return From(ctx).Connections.ReferenceRunRevision(ctx, run.ID, conn.ID, conn.Revision)
 	}
 
 	return nil

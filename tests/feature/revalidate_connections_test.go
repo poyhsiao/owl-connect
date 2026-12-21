@@ -28,15 +28,26 @@ func revalidatableConnection(t *testing.T, fixture *connectionLifecycle, status 
 	return connection
 }
 
-// The scheduled job forwards to the service and succeeds with nothing to do.
+// The scheduled job runs the ConnectionService from the application container:
+// a validator injected there is the one the job uses.
 func TestRevalidateConnectionsJobRuns(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+	services.From(fixture.client.Context()).Connections.Validator = &stubCredentialValidator{
+		identity: services.CredentialIdentity{AccountID: "account-job", Queried: true},
+	}
 
 	fixture.client.Attempt(jobs.RevalidateConnections{}).AssertSucceeded()
 
-	if status := readStatus(t, fixture, connection.ID); status != models.ConnectionActive {
-		t.Fatalf("status = %s, want active", status)
+	stored, err := storedConnection(t, fixture, connection.Provider, connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-job" {
+		t.Fatalf("provider account = %v, want the container validator's account-job", stored.ProviderAccountID)
+	}
+	if stored.Status != models.ConnectionActive {
+		t.Fatalf("status = %s, want active", stored.Status)
 	}
 }
 
