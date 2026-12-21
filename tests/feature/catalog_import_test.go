@@ -57,19 +57,19 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 	}
 	for _, provider := range imported {
 		for _, action := range provider.Actions {
-			if !objectInputSchema(action.InputSchema) {
+			if !objectSchema(action.InputSchema) {
 				t.Errorf("%s inputSchema type = %v, want object", action.ID, action.InputSchema["type"])
 			}
-			if action.OutputSchema["type"] != "object" && !nullableObjectSchema(action.OutputSchema) {
-				t.Errorf("%s outputSchema type = %v, want object", action.ID, action.OutputSchema["type"])
+			if !objectSchema(action.OutputSchema) && !nullableObjectSchema(action.OutputSchema) && !arraySchema(action.OutputSchema) {
+				t.Errorf("%s outputSchema type = %v, want object or array", action.ID, action.OutputSchema["type"])
 			}
 		}
 	}
 }
 
-// objectInputSchema reports whether a schema describes an object, either
+// objectSchema reports whether a schema describes an object, either
 // directly or as a oneOf union whose branches are all objects.
-func objectInputSchema(schema map[string]any) bool {
+func objectSchema(schema map[string]any) bool {
 	if schema["type"] == "object" {
 		return true
 	}
@@ -85,6 +85,12 @@ func objectInputSchema(schema map[string]any) bool {
 	}
 
 	return true
+}
+
+// arraySchema reports whether a schema describes a top-level array, such as
+// the AiVOOV voice list.
+func arraySchema(schema map[string]any) bool {
+	return schema["type"] == "array"
 }
 
 // nullableObjectSchema reports whether a schema is the object-or-null union an

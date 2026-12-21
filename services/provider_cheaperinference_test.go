@@ -1,0 +1,92 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"testing"
+)
+
+func TestCheaperInferenceExecutor(t *testing.T) {
+	t.Parallel()
+
+	var authorization string
+	var anthropicVersion string
+	var chatBody map[string]any
+	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		anthropicVersion = r.Header.Get("anthropic-version")
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = io.WriteString(w, `{"data":[{"id":"m1"}]}`)
+		case "/v1/chat/completions":
+			_ = json.NewDecoder(r.Body).Decode(&chatBody)
+			_, _ = io.WriteString(w, `{"id":"chat-1","choices":[]}`)
+		case "/v1/messages":
+			_, _ = io.WriteString(w, `{"id":"msg-1","content":[]}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":{"message":"missing"}}`)
+		}
+	})
+
+	executor := newCheaperInferenceExecutor()
+	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
+
+	out, err := executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.list_models",
+		Credentials: `{"apiKey":"secret"}`,
+	})
+	if err != nil {
+		t.Fatalf("list_models: %v", err)
+	}
+	if authorization != "Bearer secret" || len(out.(map[string]any)["data"].([]any)) != 1 {
+		t.Fatalf("authorization = %q, out = %#v", authorization, out)
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.create_chat_completion",
+		Credentials: `{"apiKey":"secret"}`,
+		Input:       map[string]any{"model": "m1", "messages": []any{map[string]any{"role": "user", "content": "hi"}}},
+	})
+	if err != nil || out.(map[string]any)["id"] != "chat-1" {
+		t.Fatalf("create_chat_completion: %#v %v", out, err)
+	}
+	if chatBody["model"] != "m1" {
+		t.Fatalf("chat body = %#v", chatBody)
+	}
+
+	out, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.create_message",
+		Credentials: `{"apiKey":"secret"}`,
+		Input:       map[string]any{"model": "m1", "max_tokens": 10, "messages": []any{}},
+	})
+	if err != nil || out.(map[string]any)["id"] != "msg-1" {
+		t.Fatalf("create_message: %#v %v", out, err)
+	}
+	if anthropicVersion != "2023-06-01" {
+		t.Fatalf("anthropic-version = %q", anthropicVersion)
+	}
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{
+		ActionID:    "cheaperinference.create_chat_completion",
+		Credentials: `{"apiKey":"secret"}`,
+		Input:       map[string]any{"stream": true},
+	})
+	assertRuntimeCode(t, err, "invalid_input")
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.list_models"})
+	assertRuntimeCode(t, err, "connection_credential_invalid")
+
+	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.unknown", Credentials: `{"apiKey":"secret"}`})
+	assertRuntimeCode(t, err, "action_not_found")
+
+	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"message":"slow"}}`)
+	})
+	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
+	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.list_models", Credentials: `{"apiKey":"secret"}`})
+	assertRuntimeCode(t, err, "rate_limited")
+}
