@@ -74,13 +74,10 @@ func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) 
 	if err != nil {
 		return "", err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return "", runtimeErr(ErrCredentialInvalid, "Riveter rejected the API key: %s", riveterErrorMessage(raw, status))
+	if err := identityStatusError("Riveter", status, riveterErrorMessage(raw, status)); err != nil {
+		return "", err
 	}
-	if status < 200 || status >= 300 {
-		return "", providerStatusError(status, riveterErrorMessage(raw, status))
-	}
-	payload, err := providerJSONObject(raw, "Riveter payload")
+	payload, err := providerJSONObjectExact(raw, "Riveter payload")
 	if err != nil {
 		return "", runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
 	}

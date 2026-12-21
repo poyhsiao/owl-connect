@@ -235,6 +235,40 @@ func providerJSONValue(raw []byte) (any, error) {
 	return value, nil
 }
 
+// providerJSONValueExact is providerJSONValue preserving numeric precision:
+// identity queries use it so a large numeric account id is not rounded to a
+// float64.
+func providerJSONValueExact(raw []byte) (any, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, runtimeErr(ErrProviderRequest, "The provider returned invalid JSON.")
+	}
+
+	return value, nil
+}
+
+func providerJSONObjectExact(raw []byte, label string) (map[string]any, error) {
+	value, err := providerJSONValueExact(raw)
+	if err != nil {
+		return nil, err
+	}
+	if value == nil {
+		return map[string]any{}, nil
+	}
+	object, ok := value.(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "%s returned a non-object JSON response.", label)
+	}
+
+	return object, nil
+}
+
 func providerJSONObject(raw []byte, label string) (map[string]any, error) {
 	value, err := providerJSONValue(raw)
 	if err != nil {

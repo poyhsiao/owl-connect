@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 )
@@ -262,18 +263,15 @@ func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (
 	if err != nil {
 		return "", err
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return "", runtimeErr(ErrCredentialInvalid, "LeadIQ rejected the API key: %s", leadiqErrorMessage(payload))
-	}
-	if status < 200 || status >= 300 {
-		return "", leadiqStatusError(status, leadiqErrorMessage(payload))
+	if err := identityStatusError("LeadIQ", status, leadiqErrorMessage(payload)); err != nil {
+		return "", err
 	}
 	if errorStatus, message, ok := leadiqGraphQLError(payload); ok {
-		if errorStatus == http.StatusUnauthorized || errorStatus == http.StatusForbidden {
-			return "", runtimeErr(ErrCredentialInvalid, "LeadIQ rejected the API key: %s", message)
+		if err := identityStatusError("LeadIQ", errorStatus, message); err != nil {
+			return "", err
 		}
 
-		return "", leadiqStatusError(errorStatus, message)
+		return "", runtimeErr(ErrProviderRequest, "%s", message)
 	}
 	data, ok := payload["data"].(map[string]any)
 	if !ok {
@@ -331,7 +329,7 @@ func (e *LeadiqExecutor) graphqlRequest(ctx context.Context, auth apiKeyAuth, qu
 	if err != nil {
 		return nil, 0, err
 	}
-	payload, err := providerJSONObject(raw, "LeadIQ")
+	payload, err := providerJSONObjectExact(raw, "LeadIQ")
 	if err != nil {
 		if status == http.StatusUnauthorized || status == http.StatusForbidden {
 			return map[string]any{}, status, nil
@@ -357,8 +355,8 @@ func leadiqGraphQLError(payload map[string]any) (int, string, bool) {
 		}
 		if extensions, ok := first["extensions"].(map[string]any); ok {
 			if response, ok := extensions["response"].(map[string]any); ok {
-				if number, ok := response["status"].(float64); ok {
-					status = int(number)
+				if number, ok := leadiqStatusNumber(response["status"]); ok {
+					status = number
 				}
 			}
 		}
@@ -376,6 +374,22 @@ func leadiqStatusError(status int, message string) error {
 	}
 
 	return providerStatusError(status, message)
+}
+
+// leadiqStatusNumber reads a GraphQL error status, which the exact decoder
+// yields as json.Number and the regular decoder as float64.
+func leadiqStatusNumber(value any) (int, bool) {
+	switch number := value.(type) {
+	case float64:
+		return int(number), true
+	case json.Number:
+		parsed, err := number.Int64()
+		if err == nil {
+			return int(parsed), true
+		}
+	}
+
+	return 0, false
 }
 
 func leadiqErrorMessage(payload map[string]any) string {

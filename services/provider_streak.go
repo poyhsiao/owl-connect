@@ -135,13 +135,10 @@ func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (
 	if err != nil {
 		return "", providerRedactError(err, key)
 	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return "", runtimeErr(ErrCredentialInvalid, "Streak rejected the API key: %s", providerRedactKey(streakErrorMessage(raw), key))
+	if err := identityStatusError("Streak", status, providerRedactKey(streakErrorMessage(raw), key)); err != nil {
+		return "", err
 	}
-	if status < 200 || status >= 300 {
-		return "", providerRedactError(providerStatusError(status, streakErrorMessage(raw)), key)
-	}
-	payload, err := providerJSONValue(raw)
+	payload, err := providerJSONValueExact(raw)
 	if err != nil {
 		return "", err
 	}

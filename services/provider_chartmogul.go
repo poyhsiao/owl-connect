@@ -231,14 +231,10 @@ func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential strin
 	if err != nil {
 		return "", err
 	}
-	message := chartMogulErrorMessage(raw)
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return "", runtimeErr(ErrCredentialInvalid, "ChartMogul rejected the API key: %s", message)
+	if err := identityStatusError("ChartMogul", status, chartMogulErrorMessage(raw)); err != nil {
+		return "", err
 	}
-	if status < 200 || status >= 300 {
-		return "", providerStatusError(status, message)
-	}
-	account, err := providerJSONObject(raw, "ChartMogul")
+	account, err := providerJSONObjectExact(raw, "ChartMogul")
 	if err != nil {
 		return "", err
 	}

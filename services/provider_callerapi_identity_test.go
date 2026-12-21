@@ -22,6 +22,7 @@ func TestCallerapiQueryIdentityClassifiesCredential(t *testing.T) {
 	}{
 		{"accepted id", http.StatusOK, `{"status":"success","id":42,"email":"person@example.com"}`, "42", ""},
 		{"accepted email fallback", http.StatusOK, `{"status":"success","email":"person@example.com"}`, "person@example.com", ""},
+		{"accepted large id", http.StatusOK, `{"status":"success","id":9007199254740993}`, "9007199254740993", ""},
 		{"rejected", http.StatusUnauthorized, `{"error":"bad key"}`, "", ErrCredentialInvalid.Code},
 		{"forbidden", http.StatusForbidden, `{"error":"blocked"}`, "", ErrCredentialInvalid.Code},
 		{"transient", http.StatusInternalServerError, `{"error":"boom"}`, "", "provider_error"},

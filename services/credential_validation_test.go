@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -28,6 +29,7 @@ func TestProviderIdentityPrefersStableFields(t *testing.T) {
 	}{
 		{"string id", map[string]any{"id": "acc-1", "email": "a@example.com"}, []string{"id", "email"}, "acc-1", true},
 		{"numeric id", map[string]any{"id": float64(42)}, []string{"id"}, "42", true},
+		{"exact numeric id", map[string]any{"id": json.Number("9007199254740993")}, []string{"id"}, "9007199254740993", true},
 		{"zero id falls back", map[string]any{"id": float64(0), "email": "a@example.com"}, []string{"id", "email"}, "a@example.com", true},
 		{"inexact id falls back", map[string]any{"id": float64(1<<53 + 2), "email": "a@example.com"}, []string{"id", "email"}, "a@example.com", true},
 		{"no identity", map[string]any{"role": "user"}, []string{"id", "email"}, "", false},
