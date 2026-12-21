@@ -69,7 +69,7 @@ func TestRuntimeAPIRejectsUnauthenticatedAndUnknownAction(t *testing.T) {
 	// Catalog list excludes unmigrated providers.
 	list := client.WithToken(plain).GetJSON("/v1/providers")
 	list.AssertStatus(200)
-	if strings.Contains(list.Body, "notready") || strings.Contains(list.Body, "alt_text_generator_ai") {
+	if strings.Contains(list.Body, "notready") || strings.Contains(list.Body, "docsend_2_pdf") {
 		t.Fatalf("providers = %s, unmigrated provider leaked", list.Body)
 	}
 	// Migrated no_auth providers are published once their Go executor exists.

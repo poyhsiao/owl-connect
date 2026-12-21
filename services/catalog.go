@@ -219,6 +219,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("abuseipdb", newAbuseipdbExecutor()),
 		mustImportedProvider("accuweather", newAccuweatherExecutor()),
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
+		mustImportedProvider("alt_text_generator_ai", newAltTextGeneratorAIExecutor()),
 		mustImportedProvider("api2pdf", newAPI2PDFExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
