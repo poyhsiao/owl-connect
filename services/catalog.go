@@ -259,6 +259,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("urlhaus", newUrlhausExecutor()),
+		mustImportedProvider("valyu", newValyuExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)
