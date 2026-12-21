@@ -281,6 +281,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("veriphone", newVeriphoneExecutor()),
 		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
 		mustImportedProvider("webvizio", newWebvizioExecutor()),
+		mustImportedProvider("whatsable", newWhatsableExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("writer", newWriterExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
