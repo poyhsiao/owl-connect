@@ -240,6 +240,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("jina_ai", newJinaAIExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
+		mustImportedProvider("kie_ai", newKieAIExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
