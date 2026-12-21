@@ -59,43 +59,54 @@ func (e *riveterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	return riveterNormalizeScrape(payload)
 }
 
+// riveterIdentitySpec declares Riveter's identity query; identityRunner owns
+// the auth, call, classify, parse, extract and redact flow.
+var riveterIdentitySpec = identitySpec{
+	Label:           "Riveter",
+	Path:            "/account",
+	Injection:       apiKeyHeader("Authorization", "Bearer "),
+	ErrorMessage:    riveterIdentityErrorMessage,
+	Record:          riveterIdentityRecord,
+	IdentityFields:  []string{"uuid", "id", "key", "email", "username"},
+	InvalidResponse: "Riveter returned invalid JSON.",
+	MissingIdentity: "Riveter returned an account without an id.",
+}
+
 // QueryIdentity resolves the Riveter account of an API key. A key Riveter
 // rejects is ErrCredentialInvalid; anything else stays a transient failure.
 func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	auth, err := resolveAPIKey(credential, "Riveter", apiKeyHeader("Authorization", "Bearer "))
-	if err != nil {
-		return "", err
-	}
-	raw, status, err := doProviderCall(ctx, e.client, providerCall{
-		Method:  http.MethodGet,
-		URL:     e.baseURL + "/account",
-		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
-	})
-	if err != nil {
-		return "", err
-	}
-	if err := identityStatusError("Riveter", status, riveterErrorMessage(raw, status)); err != nil {
-		return "", err
-	}
-	payload, err := providerJSONObjectExact(raw, "Riveter payload")
-	if err != nil {
-		return "", runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
-	}
-	account, ok := payload["account"].(map[string]any)
+	return identityRunner{client: e.client, baseURL: e.baseURL, spec: riveterIdentitySpec}.QueryIdentity(ctx, credential)
+}
+
+func riveterIdentityRecord(payload any) (map[string]any, error) {
+	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Riveter response is missing account.")
+		return nil, runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
 	}
-	if identity, ok := providerIdentity(account, "uuid", "id", "key", "email", "username"); ok {
-		return identity, nil
+	account, ok := record["account"].(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "Riveter response is missing account.")
 	}
 
-	return "", runtimeErr(ErrProviderRequest, "Riveter returned an account without an id.")
+	return account, nil
 }
 
 func riveterErrorMessage(raw []byte, status int) string {
+	if message := riveterPayloadMessage(raw); message != "" {
+		return message
+	}
+
+	return "Riveter request failed with status " + http.StatusText(status)
+}
+
+func riveterIdentityErrorMessage(raw []byte) string {
+	return riveterPayloadMessage(raw)
+}
+
+func riveterPayloadMessage(raw []byte) string {
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return "Riveter request failed with status " + http.StatusText(status)
+		return ""
 	}
 	if text, ok := value.(string); ok && text != "" {
 		return text
@@ -108,7 +119,7 @@ func riveterErrorMessage(raw []byte, status int) string {
 		}
 	}
 
-	return "Riveter request failed with status " + http.StatusText(status)
+	return ""
 }
 
 func riveterNormalizeScrape(payload map[string]any) (map[string]any, error) {
