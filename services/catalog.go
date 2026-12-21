@@ -248,6 +248,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("kling", newKlingExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
+		mustImportedProvider("mcdonalds_cn_mcp", newMcdonaldsCnMcpExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("ntfy", newNtfyExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
