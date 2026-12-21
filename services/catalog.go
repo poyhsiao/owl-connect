@@ -258,6 +258,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("livesession", newLivesessionExecutor()),
 		mustImportedProvider("mcdonalds_cn_mcp", newMcdonaldsCnMcpExecutor()),
+		mustImportedProvider("meituan", newMeituanExecutor()),
 		mustImportedProvider("microsoft_clarity", newMicrosoftClarityExecutor()),
 		mustImportedProvider("nightfall_ai", newNightfallAIExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),

@@ -51,6 +51,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | LiveSession | `livesession` | api_key | ready | `livesession.list_sessions` |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
+| Meituan | `meituan` | api_key | ready | `meituan.query_travel` |
 | Microsoft Clarity | `microsoft_clarity` | api_key | ready | `microsoft_clarity.export_live_insights` |
 | Nightfall AI | `nightfall_ai` | api_key | ready | `nightfall_ai.scan_text` |
 | npm | `npm` | no_auth, api_key | ready | `npm.get_current_user`, `npm.search_packages`, `npm.get_package`, `npm.get_package_version`, `npm.get_package_download_counts`, `npm.get_package_download_trend`, `npm.get_version_download_counts`, `npm.audit_package_versions` |
