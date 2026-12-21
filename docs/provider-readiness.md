@@ -49,6 +49,7 @@ anything else is absent — indistinguishable from nonexistent.
 | PubMed | `pubmed` | no_auth, api_key | ready | `pubmed.convert_article_ids`, `pubmed.find_related_articles`, `pubmed.get_article`, `pubmed.get_article_references`, `pubmed.get_articles`, `pubmed.get_citing_articles`, `pubmed.match_citation`, `pubmed.search_articles` |
 | Pushinator | `pushinator` | api_key | ready | `pushinator.create_channel`, `pushinator.send_notification` |
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
+| Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |

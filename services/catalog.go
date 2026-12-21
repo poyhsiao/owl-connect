@@ -256,6 +256,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("pushinator", newPushinatorExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
+		mustImportedProvider("reversecontact", newReversecontactExecutor()),
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
