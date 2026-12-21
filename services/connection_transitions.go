@@ -1,0 +1,268 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+// connectionTransitionKind selects what a Connection transition may write.
+type connectionTransitionKind int
+
+const (
+	// connectionWrite creates or rotates a Connection and stores the credential.
+	connectionWrite connectionTransitionKind = iota
+	// connectionRecheck revalidates a stored credential. It never creates a
+	// Connection, stores a credential or bumps the revision.
+	connectionRecheck
+)
+
+// connectionTransition is one credential-driven change to a Connection.
+type connectionTransition struct {
+	// kind selects a writing transition or a background recheck.
+	kind connectionTransitionKind
+	// connection is the loaded row; nil creates a Connection.
+	connection *models.Connection
+	// workspaceID, provider and name identify a created Connection.
+	workspaceID int64
+	provider    string
+	name        string
+	// credential is validated and, for a write, stored.
+	credential string
+	// validate runs the provider identity query. A hosted credential has no
+	// local value to check.
+	validate bool
+	// expectedRevision makes a rotation compare-and-set.
+	expectedRevision int64
+}
+
+// connectionTransitionOutcome reports what one transition observed and wrote.
+type connectionTransitionOutcome struct {
+	// connection is the row after a write.
+	connection *models.Connection
+	// checked reports that the provider answered for the credential.
+	checked bool
+	// restored reports that reauth_required was cleared.
+	restored bool
+	// converged reports that provider_account_id was replaced.
+	converged bool
+	// rejected reports that the Connection was marked reauth_required.
+	rejected bool
+	// transient reports a provider failure left for the next pass.
+	transient bool
+}
+
+// connectionChange is the identity and status columns one check changes.
+type connectionChange struct {
+	converged bool
+	restored  bool
+	values    db.Values
+}
+
+func (c *connectionChange) set(column string, value any) {
+	if c.values == nil {
+		c.values = db.Values{}
+	}
+	c.values[column] = value
+}
+
+// connectionTransitions is the single writer for Connection rows. Request
+// completion, credential rotation and background revalidation all enter
+// through apply, so the retired/rejected/restored/converged decisions live in
+// one place instead of being repeated at every call site.
+type connectionTransitions struct{}
+
+var connectionStates connectionTransitions
+
+// apply runs the state machine for t. The validator on s is the only source
+// of provider identity.
+func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t connectionTransition) (connectionTransitionOutcome, error) {
+	var out connectionTransitionOutcome
+	connection := t.connection
+
+	if t.kind == connectionWrite && connection != nil && connection.Status == models.ConnectionRetired {
+		return out, ErrConnectionRetired
+	}
+
+	var identity CredentialIdentity
+	if t.validate {
+		provider := t.provider
+		if connection != nil {
+			provider = connection.Provider
+		}
+		resolved, err := s.validateCredential(ctx, provider, t.credential)
+		if err != nil {
+			if t.kind == connectionWrite {
+				return out, credentialError(err)
+			}
+			out.checked = true
+			if !credentialRejected(err) {
+				out.transient = true
+
+				return out, nil
+			}
+			applied, err := connectionStates.reject(ctx, connection)
+			out.rejected = applied
+
+			return out, err
+		}
+		identity = resolved
+	}
+
+	if t.kind == connectionRecheck {
+		out.checked = identity.Queried
+		if !identity.Queried {
+			return out, nil
+		}
+		restored, converged, err := connectionStates.recheck(ctx, connection, identity)
+		out.restored, out.converged = restored, converged
+
+		return out, err
+	}
+
+	if connection == nil {
+		created, change, err := connectionStates.create(ctx, t, identity)
+		out.connection = created
+		out.restored, out.converged = change.restored, change.converged
+
+		return out, err
+	}
+	rotated, change, err := connectionStates.rotate(ctx, t, identity)
+	out.connection = rotated
+	out.restored, out.converged = change.restored, change.converged
+
+	return out, err
+}
+
+// create inserts the Connection a completed request asked for.
+func (connectionTransitions) create(ctx context.Context, t connectionTransition, identity CredentialIdentity) (*models.Connection, connectionChange, error) {
+	created := &models.Connection{
+		WorkspaceID: t.workspaceID,
+		Provider:    t.provider,
+		Name:        t.name,
+		AuthType:    models.AuthAPIKey,
+		Status:      models.ConnectionActive,
+		Revision:    1,
+	}
+	change := resolveConnectionIdentity(created, identity)
+	created.SetCredentials(t.credential)
+	if err := model.Create(ctx, created); err != nil {
+		return nil, change, err
+	}
+
+	return created, change, nil
+}
+
+// rotate stores a new credential and bumps the revision.
+func (connectionTransitions) rotate(ctx context.Context, t connectionTransition, identity CredentialIdentity) (*models.Connection, connectionChange, error) {
+	connection := t.connection
+	expected := t.expectedRevision
+	change := resolveConnectionIdentity(connection, identity)
+	revision := connection.Revision + 1
+	values := db.Values{"revision": revision, "credentials": t.credential}
+	for column, value := range change.values {
+		values[column] = value
+	}
+	rows, err := model.Query[models.Connection]().
+		WhereEq("id", connection.ID).
+		WhereEq("revision", expected).
+		Update(ctx, values)
+	if err != nil {
+		return nil, change, err
+	}
+	if rows != 1 {
+		return nil, change, ErrConnectionStaleRevision
+	}
+	connection.Revision = revision
+
+	return connection, change, nil
+}
+
+// recheck writes the identity and status a provider check resolved without
+// bumping the revision: a check is not a credential write.
+func (connectionTransitions) recheck(ctx context.Context, connection *models.Connection, identity CredentialIdentity) (bool, bool, error) {
+	status, revision := connection.Status, connection.Revision
+	change := resolveConnectionIdentity(connection, identity)
+	if len(change.values) == 0 {
+		return false, false, nil
+	}
+	rows, err := model.Query[models.Connection]().
+		WhereEq("id", connection.ID).
+		WhereEq("status", status).
+		WhereEq("revision", revision).
+		Update(ctx, change.values)
+	if err != nil || rows != 1 {
+		return false, false, err
+	}
+
+	return change.restored, change.converged, nil
+}
+
+// reject marks a Connection reauth_required, keeping its credential and audit
+// data. An already rejected Connection is left untouched.
+func (connectionTransitions) reject(ctx context.Context, connection *models.Connection) (bool, error) {
+	if connection.Status == models.ConnectionReauthRequired {
+		return false, nil
+	}
+	status := connection.Status
+	rows, err := model.Query[models.Connection]().
+		WhereEq("id", connection.ID).
+		WhereEq("status", status).
+		WhereEq("revision", connection.Revision).
+		Update(ctx, db.Values{"status": models.ConnectionReauthRequired})
+	if err != nil {
+		return false, err
+	}
+	if rows != 1 {
+		return false, nil
+	}
+	connection.Status = models.ConnectionReauthRequired
+
+	return true, nil
+}
+
+// resolveConnectionIdentity folds a validated identity into connection: it
+// records the Provider Account and clears reauth_required.
+func resolveConnectionIdentity(connection *models.Connection, identity CredentialIdentity) connectionChange {
+	var change connectionChange
+	if accountID := providerAccountID(identity); accountID != nil {
+		change.converged = connection.ProviderAccountID == nil || *connection.ProviderAccountID != *accountID
+		connection.ProviderAccountID = accountID
+		change.set("provider_account_id", accountID)
+	}
+	if connection.Status == models.ConnectionReauthRequired {
+		connection.Status = models.ConnectionActive
+		change.restored = true
+		change.set("status", models.ConnectionActive)
+	}
+
+	return change
+}
+
+// credentialError keeps a provider's own error classification: a rejected
+// credential stays ErrCredentialInvalid, and a transient failure stays a
+// provider error instead of being reported as a bad credential.
+func credentialError(err error) error {
+	var runtimeError *RuntimeError
+	if errors.As(err, &runtimeError) {
+		return runtimeError
+	}
+
+	return &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
+}
+
+// providerAccountID turns a validated identity into the stored column value:
+// providers without an identity query keep it NULL.
+func providerAccountID(identity CredentialIdentity) *string {
+	if identity.AccountID == "" {
+		return nil
+	}
+	accountID := identity.AccountID
+
+	return &accountID
+}
