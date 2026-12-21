@@ -38,6 +38,7 @@
 `tests/bdd/bindings_test.go` 會檢查每條 Scenario 是否被 Go 測試引用：
 
 - 引用方式：測試名稱含 Scenario 名稱，或測試檔註解 `// BDD <feature 檔名> scenarios N-M`（支援 `1-3`、`1,4`）。
+- 取得編號：`scripts/bdd-scenarios.sh <feature 檔名>` 會輸出 `N: Scenario 名稱`，直接對應 `scenarios N`；不要人工數。
 - 沒有引用時，必須在 `tests/bdd/bindings.tsv` 留下一列 `feature<TAB>scenario<TAB>原因`（設計檢查、延後票、backlog）。
 - 新增 Scenario 卻兩者都沒有會讓測試失敗；已綁定的 Scenario 若還留在 `bindings.tsv` 也會失敗，促使清單只減不增。
 
