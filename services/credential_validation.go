@@ -2,7 +2,10 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 )
 
 // CredentialIdentity is the provider-side identity a credential resolves to.
@@ -61,6 +64,25 @@ func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, cre
 	}
 
 	return CredentialIdentity{AccountID: accountID, Queried: true}, nil
+}
+
+// providerIdentity picks the first non-empty identity field, in preference
+// order, stringifying numeric ids so the stored account id is stable.
+func providerIdentity(record map[string]any, fields ...string) (string, bool) {
+	for _, field := range fields {
+		switch value := record[field].(type) {
+		case string:
+			if trimmed := strings.TrimSpace(value); trimmed != "" {
+				return trimmed, true
+			}
+		case float64:
+			return strconv.FormatFloat(value, 'f', -1, 64), true
+		case json.Number:
+			return value.String(), true
+		}
+	}
+
+	return "", false
 }
 
 // credentialRejected reports whether the provider rejected the credential,
