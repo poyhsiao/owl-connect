@@ -73,6 +73,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
 | TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
+| TPSCheck | `tpscheck` | api_key | ready | `tpscheck.get_credits`, `tpscheck.check_phone`, `tpscheck.batch_check_phones` |
 | Trent | `trent` | api_key | ready | `trent.send_chat` |
 | TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |
 | TypeSafe AI | `typesafe_ai` | api_key | ready | `typesafe_ai.evaluate`, `typesafe_ai.list_models` |

@@ -280,6 +280,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("stormglass_io", newStormglassExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
+		mustImportedProvider("tpscheck", newTpscheckExecutor()),
 		mustImportedProvider("trent", newTrentExecutor()),
 		mustImportedProvider("triggercmd", newTriggercmdExecutor()),
 		mustImportedProvider("typesafe_ai", newTypesafeAIExecutor()),
