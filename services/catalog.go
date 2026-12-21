@@ -265,6 +265,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("ntfy", newNtfyExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
+		mustImportedProvider("orimon", newOrimonExecutor()),
 		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("pubmed", newPubmedExecutor()),
