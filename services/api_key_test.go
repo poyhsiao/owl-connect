@@ -17,6 +17,10 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 		headerValue string
 		queryName   string
 		queryValue  string
+		bodyName    string
+		bodyValue   string
+		formBody    bool
+		pathValue   string
 	}{
 		{
 			name:        "bearer authorization",
@@ -74,6 +78,27 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 			headerName:  "Authorization",
 			headerValue: "Bearer secret",
 		},
+		{
+			name:        "json body field",
+			credentials: `{"apiKey":"secret"}`,
+			injection:   apiKeyJSONBody("apiKey"),
+			bodyName:    "apiKey",
+			bodyValue:   "secret",
+		},
+		{
+			name:        "form body field",
+			credentials: `{"apiKey":"secret"}`,
+			injection:   apiKeyFormBody("api_key"),
+			bodyName:    "api_key",
+			bodyValue:   "secret",
+			formBody:    true,
+		},
+		{
+			name:        "url path segment",
+			credentials: `{"apiKey":"secret"}`,
+			injection:   apiKeyPath(),
+			pathValue:   "secret",
+		},
 	}
 
 	for _, test := range tests {
@@ -90,6 +115,12 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 			if auth.QueryName != test.queryName || auth.QueryValue != test.queryValue {
 				t.Fatalf("query = %q=%q, want %q=%q", auth.QueryName, auth.QueryValue, test.queryName, test.queryValue)
 			}
+			if auth.BodyName != test.bodyName || auth.BodyValue != test.bodyValue || auth.FormBody != test.formBody {
+				t.Fatalf("body = %q=%q form=%t, want %q=%q form=%t", auth.BodyName, auth.BodyValue, auth.FormBody, test.bodyName, test.bodyValue, test.formBody)
+			}
+			if auth.PathValue != test.pathValue {
+				t.Fatalf("path = %q, want %q", auth.PathValue, test.pathValue)
+			}
 		})
 	}
 }
@@ -97,32 +128,56 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 func TestResolveAPIKeyCredentialErrors(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name        string
-		credentials string
+	credentials := []struct {
+		name  string
+		value string
 	}{
-		{name: "missing credential", credentials: ""},
-		{name: "whitespace credential", credentials: "   "},
-		{name: "non JSON", credentials: "not json"},
-		{name: "missing apiKey", credentials: `{"baseUrl":"https://example.test"}`},
-		{name: "blank apiKey", credentials: `{"apiKey":"  "}`},
+		{name: "missing credential", value: ""},
+		{name: "whitespace credential", value: "   "},
+		{name: "non JSON", value: "not json"},
+		{name: "missing apiKey", value: `{"baseUrl":"https://example.test"}`},
+		{name: "blank apiKey", value: `{"apiKey":"  "}`},
+	}
+	injections := []struct {
+		name      string
+		injection apiKeyInjection
+	}{
+		{name: "header", injection: apiKeyHeader("Authorization", "Bearer ")},
+		{name: "query", injection: apiKeyQuery("api_key")},
+		{name: "json body", injection: apiKeyJSONBody("apiKey")},
+		{name: "form body", injection: apiKeyFormBody("api_key")},
+		{name: "path", injection: apiKeyPath()},
 	}
 
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
+	for _, credential := range credentials {
+		for _, injection := range injections {
+			t.Run(credential.name+"/"+injection.name, func(t *testing.T) {
+				t.Parallel()
 
-			_, err := resolveAPIKey(test.credentials, "Example", apiKeyHeader("Authorization", "Bearer "))
-			if err == nil {
-				t.Fatal("resolveAPIKey() error = nil, want a credential error")
-			}
-			var runtimeError *RuntimeError
-			if !errors.As(err, &runtimeError) {
-				t.Fatalf("error = %v, want a RuntimeError", err)
-			}
-			if runtimeError.Code != ErrCredentialInvalid.Code || runtimeError.Status != ErrCredentialInvalid.Status {
-				t.Fatalf("error = %s/%d, want %s/%d", runtimeError.Code, runtimeError.Status, ErrCredentialInvalid.Code, ErrCredentialInvalid.Status)
-			}
-		})
+				_, err := resolveAPIKey(credential.value, "Example", injection.injection)
+				if err == nil {
+					t.Fatal("resolveAPIKey() error = nil, want a credential error")
+				}
+				var runtimeError *RuntimeError
+				if !errors.As(err, &runtimeError) {
+					t.Fatalf("error = %v, want a RuntimeError", err)
+				}
+				if runtimeError.Code != ErrCredentialInvalid.Code || runtimeError.Status != ErrCredentialInvalid.Status {
+					t.Fatalf("error = %s/%d, want %s/%d", runtimeError.Code, runtimeError.Status, ErrCredentialInvalid.Code, ErrCredentialInvalid.Status)
+				}
+			})
+		}
+	}
+}
+
+func TestAPIKeyPathURL(t *testing.T) {
+	t.Parallel()
+
+	auth, err := resolveAPIKey(`{"apiKey":"a/b c"}`, "Example", apiKeyPath())
+	if err != nil {
+		t.Fatalf("resolveAPIKey() error = %v", err)
+	}
+	if got, want := apiKeyPathURL("https://example.test/api/json/ip/{apiKey}/8.8.8.8", auth), "https://example.test/api/json/ip/a%2Fb%20c/8.8.8.8"; got != want {
+		t.Fatalf("apiKeyPathURL() = %q, want %q", got, want)
 	}
 }

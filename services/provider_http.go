@@ -22,9 +22,12 @@ const (
 
 // providerCall is one bounded HTTP request made by a Go provider executor.
 type providerCall struct {
-	Method  string
-	URL     string
-	Body    any
+	Method string
+	URL    string
+	Body   any
+	// Form, when set, is sent as an application/x-www-form-urlencoded body and
+	// takes precedence over Body.
+	Form    url.Values
 	Headers map[string]string
 	// ResponseHeader, when set, receives the upstream response headers so a
 	// provider executor can surface values such as Retry-After.
@@ -42,12 +45,18 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	defer cancel()
 
 	var body io.Reader
-	if call.Body != nil {
+	contentType := ""
+	switch {
+	case call.Form != nil:
+		body = strings.NewReader(call.Form.Encode())
+		contentType = "application/x-www-form-urlencoded"
+	case call.Body != nil:
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
 			return nil, 0, runtimeErr(ErrInvalidInput, "The request body is not JSON serializable.")
 		}
 		body = bytes.NewReader(raw)
+		contentType = "application/json"
 	}
 
 	request, err := http.NewRequestWithContext(ctx, call.Method, call.URL, body)
@@ -56,8 +65,8 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	}
 	request.Header.Set("accept", "application/json")
 	request.Header.Set("user-agent", providerUserAgent)
-	if call.Body != nil {
-		request.Header.Set("content-type", "application/json")
+	if contentType != "" {
+		request.Header.Set("content-type", contentType)
 	}
 	for name, value := range call.Headers {
 		request.Header.Set(name, value)
