@@ -227,7 +227,7 @@ func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, call
 	}
 	_, _ = PruneRunsIfDue(ctx, From(ctx).Runs)
 	if connection != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
+		return From(ctx).Connections.ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
 	}
 
 	return nil
