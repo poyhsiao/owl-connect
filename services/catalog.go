@@ -291,6 +291,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("snipcart", newSnipcartExecutor()),
+		mustImportedProvider("streak", newStreakExecutor()),
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("talenthr", newTalentHRExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
