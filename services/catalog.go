@@ -223,6 +223,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("api2pdf", newAPI2PDFExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
+		mustImportedProvider("beebole", newBeeboleExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
