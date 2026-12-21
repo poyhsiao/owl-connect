@@ -241,6 +241,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("datacite", newDataCiteExecutor()),
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
+		mustImportedProvider("deepl", newDeepLExecutor()),
 		mustImportedProvider("doubao_seedream", newDoubaoSeedreamExecutor()),
 		mustImportedProvider("edenai", newEdenAIExecutor()),
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
