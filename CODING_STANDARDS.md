@@ -4,6 +4,37 @@ Rules the reviewer enforces that no automated check can fully substitute for.
 Mechanical rules belong in CI (`go vet`, `go test`, `npm run check`) or in
 `tests/bdd/bindings_test.go`; this file is for judgement calls.
 
+## Working discipline
+
+General judgement calls for anyone changing this repo (moved from `AGENTS.md`, issue #80).
+
+### Think before coding
+
+- State assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them; never pick one silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop, name what is confusing, and ask.
+
+### Simplicity first
+
+Minimum code that solves the problem. No features beyond what was asked, no abstractions for single-use code, no "flexibility" or "configurability" that was not requested, and no error handling for impossible scenarios (see the `ponytail` skill). If you write 200 lines and it could be 50, rewrite it.
+
+### Surgical changes
+
+Touch only what you must; clean up only your own mess.
+
+- Do not "improve" adjacent code, comments, or formatting; do not refactor what is not broken.
+- Match the existing style, even if you would do it differently.
+- If you notice unrelated dead code, mention it; do not delete it.
+- Remove imports, variables and functions that YOUR change made unused.
+- Every changed line traces directly to the request.
+
+### Goal-driven execution
+
+- Turn tasks into verifiable goals: "Add validation" → "Write tests for invalid inputs, then make them pass"; "Fix the bug" → "Write a test that reproduces it, then make it pass"; "Refactor X" → "Ensure tests pass before and after".
+- For multi-step tasks, state the plan as `step → verify` pairs.
+- Strong success criteria let you loop independently; weak criteria ("make it work") require constant clarification.
+
 ## Data and secrets
 
 - Every query for workspace-owned data goes through a model scope
