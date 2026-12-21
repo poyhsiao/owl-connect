@@ -63,8 +63,13 @@ Touch only what you must; clean up only your own mess.
   a claim of “verified” must point at a passing test.
 - Feature tests cover HTTP behaviour; jobs, listeners, and scheduled logic are
   tested directly in their own files.
-- Protocol fakes must be faithful to the wire format (an over-permissive fake
-  hides real bugs).
+- Protocol fakes must be faithful to the wire format **and the documented
+  capabilities of the real API** (an over-permissive fake hides real bugs and
+  can make an impossible acceptance criterion look verified).
+- Tests that mutate process-wide state (`http.DefaultClient`, a cached
+  singleton, env) must pin their package to serial execution and restore the
+  state in `t.Cleanup`. A test relying on "nobody adds `t.Parallel()` later" is
+  a race waiting to happen.
 - Counts quoted in tickets, specs and PR descriptions (action counts, route
   counts) come from a command (`go run . providers:actions`) or from reading
   `_reference` definitions directly (ADR-0009), never from memory.
