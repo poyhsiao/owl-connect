@@ -11,16 +11,27 @@ import (
 // flow, so a provider only describes where to call, how to authenticate, how
 // to read an upstream error, and which fields name the account.
 type identitySpec struct {
-	Label        string
+	Label string
+	// Method defaults to GET.
+	Method       string
 	Path         string
+	Body         any
 	Injection    apiKeyInjection
 	ErrorMessage func(raw []byte) string
 	// PayloadError classifies a 2xx payload the provider reports as an error;
 	// nil means the payload is read as the identity record.
-	PayloadError    func(payload any) error
-	IdentityFields  []string
-	InvalidResponse string
-	MissingIdentity string
+	PayloadError func(payload any) error
+	// Record selects the identity record from the payload. When nil the
+	// payload itself must be the record.
+	Record func(payload any) (map[string]any, error)
+	// IdentityFields are tried in order; the first non-empty one is the
+	// account identity.
+	IdentityFields []string
+	// AllowMissingIdentity stores a NULL provider account when no identity
+	// field is present, for providers whose account type exposes none.
+	AllowMissingIdentity bool
+	InvalidResponse      string
+	MissingIdentity      string
 }
 
 // identityRunner performs an identity query once: auth, call, classify,
@@ -61,9 +72,14 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 		requestURL = parsed.String()
 	}
 
+	method := r.spec.Method
+	if method == "" {
+		method = http.MethodGet
+	}
 	raw, status, err := doProviderCall(ctx, r.client, providerCall{
-		Method:  http.MethodGet,
+		Method:  method,
 		URL:     requestURL,
+		Body:    r.spec.Body,
 		Headers: headers,
 	})
 	if err != nil {
@@ -87,14 +103,30 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 		}
 	}
 
-	record, ok := payload.(map[string]any)
-	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "%s", r.spec.InvalidResponse)
+	record, err := r.identityRecord(payload)
+	if err != nil {
+		return "", err
 	}
-	identity, ok = providerIdentity(record, r.spec.IdentityFields...)
+	identity, ok := providerIdentity(record, r.spec.IdentityFields...)
 	if !ok {
+		if r.spec.AllowMissingIdentity {
+			return "", nil
+		}
+
 		return "", runtimeErr(ErrProviderRequest, "%s", r.spec.MissingIdentity)
 	}
 
 	return identity, nil
+}
+
+func (r identityRunner) identityRecord(payload any) (map[string]any, error) {
+	if r.spec.Record != nil {
+		return r.spec.Record(payload)
+	}
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "%s", r.spec.InvalidResponse)
+	}
+
+	return record, nil
 }

@@ -65,38 +65,23 @@ func (e *npmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 	}
 }
 
+// npmIdentitySpec declares npm's identity query; identityRunner owns the
+// auth, call, classify, parse, extract and redact flow.
+var npmIdentitySpec = identitySpec{
+	Label:           "npm",
+	Path:            "/-/whoami",
+	Injection:       apiKeyHeader("authorization", "Bearer "),
+	ErrorMessage:    npmErrorMessage,
+	IdentityFields:  []string{"username"},
+	InvalidResponse: "npm returned an invalid user response",
+	MissingIdentity: "npm returned an invalid username.",
+}
+
 // QueryIdentity resolves the npm username of an access token. A token the
 // registry rejects is ErrCredentialInvalid; anything else stays a transient
 // failure for the caller to retry.
 func (e *npmExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	apiKey, err := providerAPIKey(credential, "npm", true)
-	if err != nil {
-		return "", err
-	}
-	raw, status, err := doProviderCall(ctx, e.client, providerCall{
-		Method:  http.MethodGet,
-		URL:     e.baseURL + "/-/whoami",
-		Headers: map[string]string{"authorization": "Bearer " + apiKey},
-	})
-	if err != nil {
-		return "", providerRedactError(err, apiKey)
-	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return "", runtimeErr(ErrCredentialInvalid, "npm rejected the access token: %s", providerRedactKey(npmErrorMessage(raw), apiKey))
-	}
-	if status < 200 || status >= 300 {
-		return "", providerRedactError(npmStatusError(raw, status), apiKey)
-	}
-	payload, err := providerJSONValue(raw)
-	if err != nil {
-		return "", runtimeErr(ErrProviderRequest, "npm returned invalid JSON.")
-	}
-	body, err := npmObject(payload, "npm returned an invalid user response")
-	if err != nil {
-		return "", err
-	}
-
-	return npmString(body["username"], "username")
+	return identityRunner{client: e.client, baseURL: e.baseURL, spec: npmIdentitySpec}.QueryIdentity(ctx, credential)
 }
 
 type npmRequest struct {
