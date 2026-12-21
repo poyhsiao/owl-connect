@@ -253,6 +253,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("photoroom", newPhotoroomExecutor()),
+		mustImportedProvider("pod_ai", newPodAIExecutor()),
 		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
