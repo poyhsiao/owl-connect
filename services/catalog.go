@@ -224,6 +224,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
+		mustImportedProvider("bitquery", newBitqueryExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
