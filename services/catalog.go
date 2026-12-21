@@ -244,6 +244,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("dealnews", newDealNewsExecutor()),
 		mustImportedProvider("encharge", newEnchargeExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
+		mustImportedProvider("docraptor", newDocRaptorExecutor()),
 		mustImportedProvider("doubao_seedream", newDoubaoSeedreamExecutor()),
 		mustImportedProvider("drimify", newDrimifyExecutor()),
 		mustImportedProvider("dropcontact", newDropcontactExecutor()),
