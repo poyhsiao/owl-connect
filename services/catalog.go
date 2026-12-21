@@ -305,6 +305,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("wejam_ai", newWejamAIExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("writer", newWriterExecutor()),
+		mustImportedProvider("zyte_api", newZyteAPIExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)
 }
