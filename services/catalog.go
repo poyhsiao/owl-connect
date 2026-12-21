@@ -272,6 +272,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("leadiq", newLeadiqExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("livesession", newLivesessionExecutor()),
+		mustImportedProvider("lob", newLobExecutor()),
 		mustImportedProvider("mcdonalds_cn_mcp", newMcdonaldsCnMcpExecutor()),
 		mustImportedProvider("microsoft_clarity", newMicrosoftClarityExecutor()),
 		mustImportedProvider("mindbody", newMindbodyExecutor()),

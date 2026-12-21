@@ -65,6 +65,7 @@ anything else is absent — indistinguishable from nonexistent.
 | LeadIQ | `leadiq` | api_key | ready | `leadiq.get_account`, `leadiq.search_people`, `leadiq.search_company`, `leadiq.flat_advanced_search`, `leadiq.grouped_advanced_search` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | LiveSession | `livesession` | api_key | ready | `livesession.list_sessions` |
+| Lob | `lob` | api_key | ready | `lob.verify_us_address`, `lob.bulk_verify_us_addresses`, `lob.autocomplete_us_addresses`, `lob.verify_international_address`, `lob.bulk_verify_international_addresses` |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
 | Microsoft Clarity | `microsoft_clarity` | api_key | ready | `microsoft_clarity.export_live_insights` |
 | Mindbody | `mindbody` | api_key | ready | `mindbody.list_businesses` |
