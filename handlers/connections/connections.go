@@ -62,7 +62,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	retirements, err := services.NewConnectionService().ListRetirements(r, workspaceID)
+	retirements, err := services.From(r).Connections.ListRetirements(r, workspaceID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -114,7 +114,7 @@ func StoreRequest(r *web.Request) *web.Response {
 	if form.Value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
-	request, err := services.NewConnectionService().StartRequest(r, services.RequestInput{
+	request, err := services.From(r).Connections.StartRequest(r, services.RequestInput{
 		WorkspaceID: workspaceID,
 		Provider:    form.Provider,
 		Name:        form.Name,
@@ -182,7 +182,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, _, err := services.NewConnectionService().CompleteRequest(r, scope.WorkspaceID(), form.State); err != nil {
+	if _, _, err := services.From(r).Connections.CompleteRequest(r, scope.WorkspaceID(), form.State); err != nil {
 		return web.Fail(connectionError(err))
 	}
 	r.Session().Forget("request_state")
@@ -218,7 +218,7 @@ func UpdateCredential(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := services.NewConnectionService().UpdateConnection(r, scope.WorkspaceID(), connectionID, form.Revision, form.Credentials); err != nil {
+	if _, err := services.From(r).Connections.UpdateConnection(r, scope.WorkspaceID(), connectionID, form.Revision, form.Credentials); err != nil {
 		return web.Fail(connectionError(err))
 	}
 
@@ -237,7 +237,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	user := models.CurrentUser(r.Context())
-	if _, err := services.NewConnectionService().RetireConnection(r, scope.WorkspaceID(), connectionID, user.ID, "retired from console"); err != nil {
+	if _, err := services.From(r).Connections.RetireConnection(r, scope.WorkspaceID(), connectionID, user.ID, "retired from console"); err != nil {
 		return web.Fail(connectionError(err))
 	}
 

@@ -104,7 +104,7 @@ func (r *RunRecorder) Record(ctx context.Context, outcome RunOutcome) error {
 	}
 	_, _ = PruneRunsIfDue(ctx, r.Retention)
 	if connection := outcome.Connection; connection != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
+		return From(ctx).Connections.ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
 	}
 
 	return nil
