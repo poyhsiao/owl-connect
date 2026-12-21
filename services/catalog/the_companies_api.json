@@ -1,0 +1,1017 @@
+{
+  "service": "the_companies_api",
+  "displayName": "The Companies API",
+  "description": "Company enrichment and segmentation search",
+  "homepageUrl": "https://www.thecompaniesapi.com",
+  "categories": [
+    "Data & Analytics",
+    "Marketing"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "description": "Create an API token at https://www.thecompaniesapi.com/settings/api-tokens. Connecting reads your user profile to verify access; company lookups and searches consume your team's credits."
+    }
+  ],
+  "actions": [
+    {
+      "id": "the_companies_api.count_companies",
+      "service": "the_companies_api",
+      "name": "count_companies",
+      "description": "Count companies matching segmentation conditions or a text query.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "actionId": {
+            "type": "number",
+            "description": "Existing action ID used as the search source."
+          },
+          "query": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attribute": {
+                  "type": "string",
+                  "enum": [
+                    "about.businessType",
+                    "about.industries",
+                    "about.industry",
+                    "about.name",
+                    "about.totalEmployees",
+                    "about.yearFounded",
+                    "ai.search",
+                    "analytics.monthlyVisitors",
+                    "apps",
+                    "codes.naics",
+                    "codes.sic",
+                    "contacts",
+                    "domain.domain",
+                    "domain.tld",
+                    "finances.revenue",
+                    "finances.stockExchange",
+                    "locations.headquarters.city.code",
+                    "locations.headquarters.continent.code",
+                    "locations.headquarters.country.code",
+                    "locations.headquarters.county.code",
+                    "locations.headquarters.state.code",
+                    "meta.listIds",
+                    "meta.score",
+                    "meta.syncedAt",
+                    "socials",
+                    "socials.linkedin.id",
+                    "technologies.active",
+                    "technologies.categories",
+                    "urls"
+                  ],
+                  "description": "Company attribute to filter."
+                },
+                "blockedOperator": {
+                  "type": "boolean",
+                  "description": "Whether the condition operator is blocked."
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "and",
+                    "or"
+                  ],
+                  "description": "Logical operator joining this condition."
+                },
+                "sign": {
+                  "type": "string",
+                  "enum": [
+                    "equals",
+                    "exactEquals",
+                    "greater",
+                    "lower",
+                    "notEquals"
+                  ],
+                  "description": "Comparison to apply to the attribute."
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Text comparison value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "Numeric comparison value."
+                      }
+                    ],
+                    "description": "Text or numeric comparison value."
+                  },
+                  "description": "Values to compare against."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "attribute",
+                "operator",
+                "sign",
+                "values"
+              ],
+              "description": "Company segmentation condition."
+            },
+            "description": "Company segmentation conditions."
+          },
+          "search": {
+            "type": "string",
+            "description": "Text to search for in the selected fields."
+          },
+          "searchFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "about.name",
+                "domain.domain"
+              ],
+              "description": "Searchable company field."
+            },
+            "description": "Company fields searched by the text query."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Company count parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Number of matching companies."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "count"
+        ],
+        "description": "Company count result."
+      }
+    },
+    {
+      "id": "the_companies_api.get_company",
+      "service": "the_companies_api",
+      "name": "get_company",
+      "description": "Get company data by domain, optionally requesting a data refresh.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Company domain, such as example.com.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Request a real-time refresh of company data for 10 additional credits."
+          },
+          "simplified": {
+            "type": "boolean",
+            "description": "Return the simplified company representation."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "domain"
+        ],
+        "description": "Company domain lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Company ID."
+          },
+          "about": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company identity, industry and workforce information."
+          },
+          "domain": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company domain information."
+          },
+          "contacts": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company contact information."
+          },
+          "locations": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company office and headquarters locations."
+          },
+          "socials": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company social profiles."
+          },
+          "technologies": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company technology information."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Company profile. Available fields depend on the data and simplified option."
+      }
+    },
+    {
+      "id": "the_companies_api.get_company_by_email",
+      "service": "the_companies_api",
+      "name": "get_company_by_email",
+      "description": "Get company data and email analysis from an email address, optionally requesting a data refresh.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Email address to analyze."
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Request a real-time refresh of company data for 10 additional credits."
+          },
+          "simplified": {
+            "type": "boolean",
+            "description": "Return the simplified company representation."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "description": "Company email lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Company ID."
+              },
+              "about": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company identity, industry and workforce information."
+              },
+              "domain": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company domain information."
+              },
+              "contacts": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company contact information."
+              },
+              "locations": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company office and headquarters locations."
+              },
+              "socials": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company social profiles."
+              },
+              "technologies": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Company technology information."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Company profile. Available fields depend on the data and simplified option."
+          },
+          "email": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Email address analysis and classification."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "freeRequest": {
+                "type": "boolean",
+                "description": "Whether this request was free."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request billing metadata."
+          },
+          "refreshing": {
+            "type": "boolean",
+            "description": "Whether company data is being refreshed."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "email"
+        ],
+        "description": "Email analysis with company data when available."
+      }
+    },
+    {
+      "id": "the_companies_api.get_company_by_social",
+      "service": "the_companies_api",
+      "name": "get_company_by_social",
+      "description": "Get company data from social profile URLs, optionally requesting a data refresh.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "angellist": {
+            "type": "string",
+            "description": "angellist company profile URL.",
+            "format": "uri"
+          },
+          "dribbble": {
+            "type": "string",
+            "description": "dribbble company profile URL.",
+            "format": "uri"
+          },
+          "facebook": {
+            "type": "string",
+            "description": "facebook company profile URL.",
+            "format": "uri"
+          },
+          "github": {
+            "type": "string",
+            "description": "github company profile URL.",
+            "format": "uri"
+          },
+          "instagram": {
+            "type": "string",
+            "description": "instagram company profile URL.",
+            "format": "uri"
+          },
+          "linkedin": {
+            "type": "string",
+            "description": "linkedin company profile URL.",
+            "format": "uri"
+          },
+          "pinterest": {
+            "type": "string",
+            "description": "pinterest company profile URL.",
+            "format": "uri"
+          },
+          "snapchat": {
+            "type": "string",
+            "description": "snapchat company profile URL.",
+            "format": "uri"
+          },
+          "souncloud": {
+            "type": "string",
+            "description": "SoundCloud company profile URL; the upstream parameter is spelled souncloud.",
+            "format": "uri"
+          },
+          "tiktok": {
+            "type": "string",
+            "description": "tiktok company profile URL.",
+            "format": "uri"
+          },
+          "twitter": {
+            "type": "string",
+            "description": "twitter company profile URL.",
+            "format": "uri"
+          },
+          "wellfound": {
+            "type": "string",
+            "description": "wellfound company profile URL.",
+            "format": "uri"
+          },
+          "youtube": {
+            "type": "string",
+            "description": "youtube company profile URL.",
+            "format": "uri"
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Request a real-time refresh of company data for 10 additional credits."
+          },
+          "simplified": {
+            "type": "boolean",
+            "description": "Return the simplified company representation."
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "angellist"
+            ]
+          },
+          {
+            "required": [
+              "dribbble"
+            ]
+          },
+          {
+            "required": [
+              "facebook"
+            ]
+          },
+          {
+            "required": [
+              "github"
+            ]
+          },
+          {
+            "required": [
+              "instagram"
+            ]
+          },
+          {
+            "required": [
+              "linkedin"
+            ]
+          },
+          {
+            "required": [
+              "pinterest"
+            ]
+          },
+          {
+            "required": [
+              "snapchat"
+            ]
+          },
+          {
+            "required": [
+              "souncloud"
+            ]
+          },
+          {
+            "required": [
+              "tiktok"
+            ]
+          },
+          {
+            "required": [
+              "twitter"
+            ]
+          },
+          {
+            "required": [
+              "wellfound"
+            ]
+          },
+          {
+            "required": [
+              "youtube"
+            ]
+          }
+        ],
+        "description": "Company social profile lookup parameters. Provide at least one profile URL."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Company ID."
+          },
+          "about": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company identity, industry and workforce information."
+          },
+          "domain": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company domain information."
+          },
+          "contacts": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company contact information."
+          },
+          "locations": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company office and headquarters locations."
+          },
+          "socials": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company social profiles."
+          },
+          "technologies": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Company technology information."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Company profile. Available fields depend on the data and simplified option."
+      }
+    },
+    {
+      "id": "the_companies_api.search_companies",
+      "service": "the_companies_api",
+      "name": "search_companies",
+      "description": "Search companies using segmentation conditions or text, returning one page and its pagination metadata.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "actionId": {
+            "type": "number",
+            "description": "Existing action ID used as the search source."
+          },
+          "query": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attribute": {
+                  "type": "string",
+                  "enum": [
+                    "about.businessType",
+                    "about.industries",
+                    "about.industry",
+                    "about.name",
+                    "about.totalEmployees",
+                    "about.yearFounded",
+                    "ai.search",
+                    "analytics.monthlyVisitors",
+                    "apps",
+                    "codes.naics",
+                    "codes.sic",
+                    "contacts",
+                    "domain.domain",
+                    "domain.tld",
+                    "finances.revenue",
+                    "finances.stockExchange",
+                    "locations.headquarters.city.code",
+                    "locations.headquarters.continent.code",
+                    "locations.headquarters.country.code",
+                    "locations.headquarters.county.code",
+                    "locations.headquarters.state.code",
+                    "meta.listIds",
+                    "meta.score",
+                    "meta.syncedAt",
+                    "socials",
+                    "socials.linkedin.id",
+                    "technologies.active",
+                    "technologies.categories",
+                    "urls"
+                  ],
+                  "description": "Company attribute to filter."
+                },
+                "blockedOperator": {
+                  "type": "boolean",
+                  "description": "Whether the condition operator is blocked."
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "and",
+                    "or"
+                  ],
+                  "description": "Logical operator joining this condition."
+                },
+                "sign": {
+                  "type": "string",
+                  "enum": [
+                    "equals",
+                    "exactEquals",
+                    "greater",
+                    "lower",
+                    "notEquals"
+                  ],
+                  "description": "Comparison to apply to the attribute."
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Text comparison value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "Numeric comparison value."
+                      }
+                    ],
+                    "description": "Text or numeric comparison value."
+                  },
+                  "description": "Values to compare against."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "attribute",
+                "operator",
+                "sign",
+                "values"
+              ],
+              "description": "Company segmentation condition."
+            },
+            "description": "Company segmentation conditions."
+          },
+          "search": {
+            "type": "string",
+            "description": "Text to search for in the selected fields."
+          },
+          "searchFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "about.name",
+                "domain.domain"
+              ],
+              "description": "Searchable company field."
+            },
+            "description": "Company fields searched by the text query."
+          },
+          "domainsToExclude": {
+            "type": "string",
+            "description": "Comma-separated company domains to exclude."
+          },
+          "linkedinToExclude": {
+            "type": "string",
+            "description": "Comma-separated LinkedIn profile URLs to exclude."
+          },
+          "page": {
+            "type": "number",
+            "description": "Page number to retrieve. Defaults to 1."
+          },
+          "simplified": {
+            "type": "boolean",
+            "description": "Return the simplified company representation."
+          },
+          "size": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of companies per page, between 1 and 100. Defaults to 10."
+          },
+          "sortFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "about.businessType",
+                    "about.industries",
+                    "about.industry",
+                    "about.name",
+                    "about.totalEmployees",
+                    "about.yearFounded",
+                    "analytics.monthlyVisitors",
+                    "apps",
+                    "codes.naics",
+                    "codes.sic",
+                    "contacts",
+                    "domain.domain",
+                    "domain.tld",
+                    "finances.revenue",
+                    "locations.headquarters.city.code",
+                    "locations.headquarters.country.code",
+                    "locations.headquarters.county.code",
+                    "locations.headquarters.state.code",
+                    "meta.score",
+                    "meta.syncedAt",
+                    "socials",
+                    "technologies.active",
+                    "urls"
+                  ],
+                  "description": "Company field used for sorting."
+                },
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "_first",
+                    "_last"
+                  ],
+                  "description": "Where to place records without a sort value."
+                },
+                "order": {
+                  "type": "string",
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "description": "Sort direction."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "order"
+              ],
+              "description": "One sorting criterion."
+            },
+            "description": "Ordered sorting criteria."
+          },
+          "sortKey": {
+            "type": "string",
+            "enum": [
+              "about.businessType",
+              "about.industries",
+              "about.industry",
+              "about.name",
+              "about.totalEmployees",
+              "about.yearFounded",
+              "analytics.monthlyVisitors",
+              "apps",
+              "codes.naics",
+              "codes.sic",
+              "contacts",
+              "domain.domain",
+              "domain.tld",
+              "finances.revenue",
+              "locations.headquarters.city.code",
+              "locations.headquarters.country.code",
+              "locations.headquarters.county.code",
+              "locations.headquarters.state.code",
+              "meta.score",
+              "meta.syncedAt",
+              "socials",
+              "technologies.active",
+              "urls"
+            ],
+            "description": "Company field used for sorting."
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort direction."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Company search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "companies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Company ID."
+                },
+                "about": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company identity, industry and workforce information."
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company domain information."
+                },
+                "contacts": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company contact information."
+                },
+                "locations": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company office and headquarters locations."
+                },
+                "socials": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company social profiles."
+                },
+                "technologies": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Company technology information."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Company profile. Available fields depend on the data and simplified option."
+            },
+            "description": "Companies on the requested page."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "cost": {
+                "type": "number",
+                "description": "Credits charged for this request."
+              },
+              "credits": {
+                "type": "number",
+                "description": "Credit balance reported by the API."
+              },
+              "currentPage": {
+                "type": "number",
+                "description": "Current page number."
+              },
+              "firstPage": {
+                "type": "number",
+                "description": "First page number."
+              },
+              "freeRequest": {
+                "type": "boolean",
+                "description": "Whether this request was free."
+              },
+              "lastPage": {
+                "type": "number",
+                "description": "Last available page number."
+              },
+              "perPage": {
+                "type": "number",
+                "description": "Number of results per page."
+              },
+              "total": {
+                "type": "number",
+                "description": "Total matching companies."
+              },
+              "maxScrollResultsReached": {
+                "type": "boolean",
+                "description": "Whether the maximum scroll result limit has been reached."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "cost",
+              "credits",
+              "currentPage",
+              "firstPage",
+              "freeRequest",
+              "lastPage",
+              "perPage",
+              "total"
+            ],
+            "description": "Pagination and credit usage for this response."
+          },
+          "query": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attribute": {
+                  "type": "string",
+                  "enum": [
+                    "about.businessType",
+                    "about.industries",
+                    "about.industry",
+                    "about.name",
+                    "about.totalEmployees",
+                    "about.yearFounded",
+                    "ai.search",
+                    "analytics.monthlyVisitors",
+                    "apps",
+                    "codes.naics",
+                    "codes.sic",
+                    "contacts",
+                    "domain.domain",
+                    "domain.tld",
+                    "finances.revenue",
+                    "finances.stockExchange",
+                    "locations.headquarters.city.code",
+                    "locations.headquarters.continent.code",
+                    "locations.headquarters.country.code",
+                    "locations.headquarters.county.code",
+                    "locations.headquarters.state.code",
+                    "meta.listIds",
+                    "meta.score",
+                    "meta.syncedAt",
+                    "socials",
+                    "socials.linkedin.id",
+                    "technologies.active",
+                    "technologies.categories",
+                    "urls"
+                  ],
+                  "description": "Company attribute to filter."
+                },
+                "blockedOperator": {
+                  "type": "boolean",
+                  "description": "Whether the condition operator is blocked."
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "and",
+                    "or"
+                  ],
+                  "description": "Logical operator joining this condition."
+                },
+                "sign": {
+                  "type": "string",
+                  "enum": [
+                    "equals",
+                    "exactEquals",
+                    "greater",
+                    "lower",
+                    "notEquals"
+                  ],
+                  "description": "Comparison to apply to the attribute."
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Text comparison value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "Numeric comparison value."
+                      }
+                    ],
+                    "description": "Text or numeric comparison value."
+                  },
+                  "description": "Values to compare against."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "attribute",
+                "operator",
+                "sign",
+                "values"
+              ],
+              "description": "Company segmentation condition."
+            },
+            "description": "Segmentation conditions used by the API."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "companies",
+          "meta",
+          "query"
+        ],
+        "description": "Matching companies, pagination and applied conditions."
+      }
+    }
+  ]
+}
