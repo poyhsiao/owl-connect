@@ -21,7 +21,7 @@ func TestCensysExecutor(t *testing.T) {
 	})
 
 	executor := newCensysExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL + "/v3"
+	executor.client, executor.baseURL = server.Client(), server.URL+"/v3"
 
 	calls := []struct {
 		action string
@@ -72,7 +72,7 @@ func TestCensysExecutor(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = io.WriteString(w, `{"message":"no such asset"}`)
 	})
-	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL + "/v3"
+	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v3"
 	_, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,
@@ -84,7 +84,7 @@ func TestCensysExecutor(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
-	executor.client, executor.baseURL = rateServer.Client(), rateServer.URL + "/v3"
+	executor.client, executor.baseURL = rateServer.Client(), rateServer.URL+"/v3"
 	_, err = executor.Execute(context.Background(), ExecuteRequest{
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,

@@ -30,7 +30,7 @@ func TestPushinatorExecutor(t *testing.T) {
 	})
 
 	executor := newPushinatorExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL + "/api/v2"
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v2"
 
 	out, err := executor.Execute(context.Background(), ExecuteRequest{
 		ActionID:    "pushinator.create_channel",

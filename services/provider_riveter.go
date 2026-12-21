@@ -117,12 +117,12 @@ func riveterNormalizeScrape(payload map[string]any) (map[string]any, error) {
 	}
 
 	normalized := map[string]any{
-		"url":               scrapeURL,
-		"text":              text,
+		"url":                scrapeURL,
+		"text":               text,
 		"base_url_for_links": baseURL,
-		"credit_used":       creditUsed,
-		"riveter_app_link":  appLink,
-		"raw":               data,
+		"credit_used":        creditUsed,
+		"riveter_app_link":   appLink,
+		"raw":                data,
 	}
 	if statusCode, ok, err := providerOptionalNumber(data, "status_code"); err == nil && ok {
 		normalized["status_code"] = statusCode

@@ -28,7 +28,7 @@ func TestRiveterExecutor(t *testing.T) {
 	})
 
 	executor := newRiveterExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL + "/v1"
+	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
 
 	out, err := executor.Execute(context.Background(), ExecuteRequest{
 		ActionID:    "riveter.get_account",
