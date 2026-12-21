@@ -284,6 +284,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("reversecontact", newReversecontactExecutor()),
 		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
+		mustImportedProvider("signaturely", newSignaturelyExecutor()),
 		mustImportedProvider("stormglass_io", newStormglassExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
 		mustImportedProvider("tpscheck", newTpscheckExecutor()),
