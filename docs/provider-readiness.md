@@ -82,6 +82,7 @@ anything else is absent — indistinguishable from nonexistent.
 | KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
 | Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
+| Latchshot | `latchshot` | api_key | ready | `latchshot.capture_page`, `latchshot.get_usage` |
 | LeadIQ | `leadiq` | api_key | ready | `leadiq.get_account`, `leadiq.search_people`, `leadiq.search_company`, `leadiq.flat_advanced_search`, `leadiq.grouped_advanced_search` |
 | Linguapop | `linguapop` | api_key | ready | `linguapop.list_available_languages`, `linguapop.send_invitation` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |

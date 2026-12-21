@@ -290,6 +290,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("kie_ai", newKieAIExecutor()),
 		mustImportedProvider("kling", newKlingExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
+		mustImportedProvider("latchshot", newLatchshotExecutor()),
 		mustImportedProvider("leadiq", newLeadiqExecutor()),
 		mustImportedProvider("linguapop", newLinguapopExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
