@@ -40,6 +40,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | Mailboxlayer | `mailboxlayer` | api_key | ready | `mailboxlayer.check_email` |
+| Mediastack | `mediastack` | api_key | ready | `mediastack.search_live_news`, `mediastack.search_news_sources` |
 | Nationalize | `nationalize` | api_key | ready | `nationalize.predict_nationality`, `nationalize.predict_nationality_batch` |
 | npm | `npm` | no_auth, api_key | ready | `npm.get_current_user`, `npm.search_packages`, `npm.get_package`, `npm.get_package_version`, `npm.get_package_download_counts`, `npm.get_package_download_trend`, `npm.get_version_download_counts`, `npm.audit_package_versions` |
 | Numverify | `numverify` | api_key | ready | `numverify.list_countries`, `numverify.validate_phone_number` |

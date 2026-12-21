@@ -247,6 +247,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("mailboxlayer", newMailboxlayerExecutor()),
+		mustImportedProvider("mediastack", newMediastackExecutor()),
 		mustImportedProvider("nationalize", newNationalizeExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("numverify", newNumverifyExecutor()),
