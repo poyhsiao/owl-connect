@@ -15,7 +15,11 @@ import (
 )
 
 func main() {
-	if err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "owl:", err)
 		os.Exit(1)
 	}
@@ -42,6 +46,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 
 	switch rest[0] {
 	case "providers":
+		if len(rest) != 1 {
+			return errors.New("usage: owl providers")
+		}
 		providers, err := client.Providers(ctx)
 		if err != nil {
 			return err
@@ -50,6 +57,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			fmt.Fprintf(stdout, "%s\t%s\n", provider.Service, provider.DisplayName)
 		}
 	case "actions":
+		if len(rest) != 1 {
+			return errors.New("usage: owl actions")
+		}
 		actions, err := client.Actions(ctx)
 		if err != nil {
 			return err

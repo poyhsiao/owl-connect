@@ -26,7 +26,7 @@ func stdioTransports() (sdkmcp.Transport, sdkmcp.Transport) {
 	return server, client
 }
 
-func mcpSession(t *testing.T) (*sdkmcp.ClientSession, *models.Workspace) {
+func mcpSession(t *testing.T) *sdkmcp.ClientSession {
 	t.Helper()
 
 	app := tests.New(t)
@@ -61,13 +61,13 @@ func mcpSession(t *testing.T) (*sdkmcp.ClientSession, *models.Workspace) {
 	}
 	t.Cleanup(func() { _ = session.Close() })
 
-	return session, &workspace
+	return session
 }
 
 // The stdio transport answers JSON-RPC requests for list_actions and
 // execute_action.
 func TestMCPStdioTransportListsAndExecutesActions(t *testing.T) {
-	session, _ := mcpSession(t)
+	session := mcpSession(t)
 	ctx := context.Background()
 
 	list, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list_actions", Arguments: map[string]any{}})

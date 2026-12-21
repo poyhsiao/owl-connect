@@ -313,14 +313,15 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 		return nil, ErrConnectionRetired
 	}
 	values := db.Values{"revision": connection.Revision + 1, "credentials": credentials}
-	if !connection.UsesHostedCredentials() {
+	var validatedAccountID *string
+	validated := !connection.UsesHostedCredentials()
+	if validated {
 		identity, err := s.validateCredential(ctx, connection.Provider, credentials)
 		if err != nil {
 			return nil, credentialError(err)
 		}
-		accountID := providerAccountID(identity)
-		values["provider_account_id"] = accountID
-		connection.ProviderAccountID = accountID
+		validatedAccountID = providerAccountID(identity)
+		values["provider_account_id"] = validatedAccountID
 	}
 	restored := connection.Status == models.ConnectionReauthRequired
 	if restored {
@@ -337,6 +338,9 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 		return nil, ErrConnectionStaleRevision
 	}
 	connection.Revision++
+	if validated {
+		connection.ProviderAccountID = validatedAccountID
+	}
 	if restored {
 		connection.Status = models.ConnectionActive
 	}
