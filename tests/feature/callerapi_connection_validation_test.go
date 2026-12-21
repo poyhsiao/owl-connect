@@ -10,20 +10,21 @@ import (
 	"app/services"
 )
 
-// callerapiIdentityServer is a fake CallerAPI API: tests switch its response
-// between calls.
-type callerapiIdentityServer struct {
+// fakeProviderServer is a fake provider API on one path: tests switch its
+// response between calls.
+type fakeProviderServer struct {
+	path   string
 	mu     sync.Mutex
 	status int
 	body   string
 }
 
-func (s *callerapiIdentityServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *fakeProviderServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	status, body := s.status, s.body
 	s.mu.Unlock()
 
-	if r.Method != http.MethodGet || r.URL.Path != "/api/me" {
+	if r.Method != http.MethodGet || r.URL.Path != s.path {
 		http.NotFound(w, r)
 
 		return
@@ -35,7 +36,7 @@ func (s *callerapiIdentityServer) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	_, _ = w.Write([]byte(body))
 }
 
-func (s *callerapiIdentityServer) respond(status int, body string) {
+func (s *fakeProviderServer) respond(status int, body string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.status, s.body = status, body
@@ -77,7 +78,7 @@ func routeDefaultClient(t *testing.T, server *httptest.Server) {
 func TestCallerapiConnectionValidatesEndToEnd(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	server := &callerapiIdentityServer{body: `{"status":"success","id":42,"email":"person@example.com"}`}
+	server := &fakeProviderServer{path: "/api/me", body: `{"status":"success","id":42,"email":"person@example.com"}`}
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
