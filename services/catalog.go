@@ -243,6 +243,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("geokeo", newGeokeoExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
+		mustImportedProvider("helloleads", newHelloleadsExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("ip2proxy", newIp2proxyExecutor()),
 		mustImportedProvider("ip2whois", newIp2whoisExecutor()),
