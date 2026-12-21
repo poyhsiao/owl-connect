@@ -18,6 +18,29 @@ func (e identityExecutor) QueryIdentity(_ context.Context, credential string) (s
 	return "account:" + credential, nil
 }
 
+func TestProviderIdentityPrefersStableFields(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		record map[string]any
+		fields []string
+		want   string
+		ok     bool
+	}{
+		{"string id", map[string]any{"id": "acc-1", "email": "a@example.com"}, []string{"id", "email"}, "acc-1", true},
+		{"numeric id", map[string]any{"id": float64(42)}, []string{"id"}, "42", true},
+		{"zero id falls back", map[string]any{"id": float64(0), "email": "a@example.com"}, []string{"id", "email"}, "a@example.com", true},
+		{"inexact id falls back", map[string]any{"id": float64(1<<53 + 2), "email": "a@example.com"}, []string{"id", "email"}, "a@example.com", true},
+		{"no identity", map[string]any{"role": "user"}, []string{"id", "email"}, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			identity, ok := providerIdentity(tc.record, tc.fields...)
+			if identity != tc.want || ok != tc.ok {
+				t.Fatalf("identity = %q, ok = %v; want %q, %v", identity, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
 func TestCatalogCredentialValidatorQueriesProviderIdentity(t *testing.T) {
 	catalog := NewCatalog(&Provider{Service: "identity", Executor: identityExecutor{}})
 

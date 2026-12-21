@@ -283,8 +283,8 @@ func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (
 	if !ok {
 		return "", runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.account.")
 	}
-	// shortcut: the account query exposes plans only, so there is no account
-	// id to store; the credential is still validated.
+	// shortcut: LeadIQ's Account type exposes only plans (public API reference),
+	// so there is no account id to store; the credential is still validated.
 	if identity, ok := providerIdentity(account, "id", "key", "email", "username"); ok {
 		return identity, nil
 	}

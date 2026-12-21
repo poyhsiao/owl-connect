@@ -65,10 +65,14 @@ func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, cre
 	return CredentialIdentity{AccountID: accountID, Queried: true}, nil
 }
 
+// maxExactFloat64Integer is the largest integer a float64 represents exactly.
+const maxExactFloat64Integer = 1 << 53
+
 // providerIdentity picks the first non-empty identity field, in preference
 // order, stringifying numeric ids so the stored account id is stable.
-// shortcut: numbers arrive as float64, so ids above 2^53 lose precision;
-// switch the decoder to json.Number if a provider needs exact numeric ids.
+// shortcut: numbers arrive as float64, so ids above 2^53 are skipped rather
+// than stored with lost digits; switch the decoder to json.Number if a provider
+// needs exact large numeric ids.
 func providerIdentity(record map[string]any, fields ...string) (string, bool) {
 	for _, field := range fields {
 		switch value := record[field].(type) {
@@ -77,7 +81,7 @@ func providerIdentity(record map[string]any, fields ...string) (string, bool) {
 				return trimmed, true
 			}
 		case float64:
-			if value != 0 {
+			if value != 0 && value <= maxExactFloat64Integer && value >= -maxExactFloat64Integer {
 				return strconv.FormatFloat(value, 'f', -1, 64), true
 			}
 		}
