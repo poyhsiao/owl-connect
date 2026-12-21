@@ -218,6 +218,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("abstract", newAbstractExecutor()),
 		mustImportedProvider("abuseipdb", newAbuseipdbExecutor()),
 		mustImportedProvider("accuweather", newAccuweatherExecutor()),
+		mustImportedProvider("aivoov", newAivoovExecutor()),
 		mustImportedProvider("allratestoday", newAllRatesTodayExecutor()),
 		mustImportedProvider("alt_text_generator_ai", newAltTextGeneratorAIExecutor()),
 		mustImportedProvider("api2pdf", newAPI2PDFExecutor()),

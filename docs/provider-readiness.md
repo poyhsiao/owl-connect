@@ -11,6 +11,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Abstract | `abstract` | api_key | ready | `abstract.validate_email` |
 | AbuseIPDB | `abuseipdb` | api_key | ready | `abuseipdb.blacklist`, `abuseipdb.check_block`, `abuseipdb.check_ip`, `abuseipdb.get_reports` |
 | AccuWeather | `accuweather` | api_key | ready | `accuweather.get_current_conditions`, `accuweather.get_daily_forecast`, `accuweather.get_hourly_forecast`, `accuweather.get_location_by_geoposition`, `accuweather.search_locations` |
+| AiVOOV | `aivoov` | api_key | ready | `aivoov.list_voices`, `aivoov.create_audio` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
 | Alt Text Generator AI | `alt_text_generator_ai` | api_key | ready | `alt_text_generator_ai.generate_alt_text` |
 | API2PDF | `api2pdf` | api_key | ready | `api2pdf.markdown_to_pdf` |
