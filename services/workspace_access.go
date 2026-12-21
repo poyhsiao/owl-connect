@@ -51,7 +51,7 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 	}
 
 	exists, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		WhereEq("user_id", user.ID).
 		Exists(ctx)
 	if err != nil {
@@ -62,7 +62,7 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 	}
 
 	member, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		WhereEq("user_id", user.ID).
 		With("role", "role.permissions", "workspace").
 		First(ctx)
@@ -187,12 +187,18 @@ func AccessFor(ctx context.Context, user *models.User, workspaceID int64) (*Work
 	return LoadAccess(ctx, user, workspaceID)
 }
 
+// CurrentAccess resolves the Workspace access the session is acting in.
+// It returns nil when the user belongs to no Workspace.
+func CurrentAccess(ctx context.Context, sessionWorkspaceID int64, user *models.User) (*WorkspaceAccess, error) {
+	return resolverFrom(ctx).Current(sessionWorkspaceID, user)
+}
+
 // CurrentWorkspaceID resolves the workspace the session is acting in:
 // the session choice when the user is still a member, else the user's
 // earliest membership (personal workspace first by creation order).
 // Returns 0 when the user belongs to no workspace.
 func CurrentWorkspaceID(ctx context.Context, sessionWorkspaceID int64, user *models.User) (int64, error) {
-	access, err := resolverFrom(ctx).Current(sessionWorkspaceID, user)
+	access, err := CurrentAccess(ctx, sessionWorkspaceID, user)
 	if err != nil || access == nil || access.Workspace == nil {
 		return 0, err
 	}

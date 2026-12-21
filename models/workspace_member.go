@@ -20,3 +20,10 @@ type WorkspaceMember struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
+
+// WorkspaceMemberForWorkspace scopes members to a workspace.
+func WorkspaceMemberForWorkspace(workspaceID int64) func(q *model.Builder[WorkspaceMember]) *model.Builder[WorkspaceMember] {
+	return func(q *model.Builder[WorkspaceMember]) *model.Builder[WorkspaceMember] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
+}

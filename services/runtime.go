@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -107,30 +107,16 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 
 	started := time.Now()
-	result, runErr := rt.dispatchAction(ctx, token, in)
-	dur := int(time.Since(started).Milliseconds())
+	outcome, runErr := rt.dispatchAction(ctx, token, in)
+	outcome.WorkspaceID = wsID
+	outcome.RuntimeTokenID = &token.ID
+	outcome.Caller = in.Caller
+	outcome.Err = runErr
+	outcome.DurationMs = int(time.Since(started).Milliseconds())
+	recordAudit(ctx, slog.Default(), auditRecorder(ctx), outcome)
 
-	status := result.Status
-	if runErr != nil {
-		status = 502
-		var re *RuntimeError
-		if errors.As(runErr, &re) {
-			status = re.Status
-		}
-	}
-	if status == 0 {
-		status = 200
-	}
-
-	if result.Action == "" {
-		result.Action = in.ActionID
-	}
-	if result.Kind == "" {
-		result.Kind = models.RunKindAction
-	}
-	_ = recordRun(ctx, wsID, token, in.Caller, result, runErr, dur)
-
-	body, err := json.Marshal(result.Output)
+	status := outcome.HTTPStatus()
+	body, err := json.Marshal(outcome.Output)
 	if err != nil {
 		return ExecuteActionResult{}, err
 	}
@@ -148,30 +134,31 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	return ExecuteActionResult{Status: status, Body: string(body)}, nil
 }
 
-func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (actionOutcome, error) {
+func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (RunOutcome, error) {
+	out := RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
-		return actionOutcome{}, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
+		return out, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
 	}
 
 	scope, err := loadRuntimeScope(ctx, token)
 	if err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 	if err := scope.checkAction(def.ID); err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 
 	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName)
 	if err != nil {
-		return actionOutcome{}, err
+		return out, err
 	}
 
 	if provider.Executor == nil {
-		return actionOutcome{}, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
+		return out, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
 
-	out, err := provider.Executor.Execute(ctx, ExecuteRequest{
+	output, err := provider.Executor.Execute(ctx, ExecuteRequest{
 		ActionID:       def.ID,
 		Input:          in.Input,
 		Credentials:    conn.CredentialJSON(),
@@ -179,62 +166,23 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		Token:          token,
 	})
 	if err != nil {
-		return actionOutcome{Provider: provider.Service, Action: def.ID, Connection: conn}, err
+		out.Provider = provider.Service
+		out.Connection = conn
+		return out, err
 	}
 
-	return actionOutcome{Provider: provider.Service, Kind: models.RunKindAction, Action: def.ID, Connection: conn, Input: in.Input, Output: out, Status: 200}, nil
-}
+	out.Provider = provider.Service
+	out.Action = def.ID
+	out.Connection = conn
+	out.Input = in.Input
+	out.Output = output
+	out.Status = 200
 
-type actionOutcome struct {
-	Provider   string
-	Kind       models.RunKind
-	Action     string
-	Connection *models.Connection
-	Input      any
-	Output     any
-	Status     int
-}
-
-func recordRun(ctx context.Context, wsID int64, token *models.RuntimeToken, caller models.RunCaller, out actionOutcome, runErr error, dur int) error {
-	if caller == "" {
-		caller = models.CallerHTTP
-	}
-	kind := out.Kind
-	if kind == "" {
-		kind = models.RunKindAction
-	}
-	run := models.Run{
-		WorkspaceID: wsID,
-		Provider:    out.Provider,
-		Service:     out.Provider,
-		Action:      out.Action,
-		Kind:        kind,
-		Caller:      caller,
-		DurationMs:  &dur,
-	}
-	tid := token.ID
-	run.RuntimeTokenID = &tid
-	var connection *models.Connection
-	if out.Connection != nil {
-		cid := out.Connection.ID
-		run.ConnectionID = &cid
-		connection = out.Connection
-	}
-	applyRunAudit(&run, out.Input, out.Output, runErr)
-
-	if err := model.Create(ctx, &run); err != nil {
-		return err
-	}
-	_, _ = PruneRunsIfDue(ctx, From(ctx).Runs)
-	if connection != nil {
-		return NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
-	}
-
-	return nil
+	return out, nil
 }
 
 func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) {
-	p, err := model.Query[models.RuntimePolicy]().WhereEq("workspace_id", wsID).First(ctx)
+	p, err := model.Query[models.RuntimePolicy]().Scope(models.RuntimePolicyForWorkspace(wsID)).First(ctx)
 	if err != nil {
 		if isNotFound(err) {
 			return &models.RuntimePolicy{WorkspaceID: wsID}, nil
@@ -309,7 +257,7 @@ func requestHash(in ExecuteActionInput, tokenID int64) string {
 
 func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) (*models.IdempotencyRecord, bool, error) {
 	rec, err := model.Query[models.IdempotencyRecord]().
-		WhereEq("workspace_id", wsID).
+		Scope(models.IdempotencyRecordForWorkspace(wsID)).
 		WhereEq("scope", scope).
 		WhereEq("key", key).
 		First(ctx)
@@ -345,7 +293,7 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 	}
 	if err := model.Create(ctx, &newRec); err != nil {
 		// concurrent claim won; re-read
-		rec2, err2 := model.Query[models.IdempotencyRecord]().WhereEq("workspace_id", wsID).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+		rec2, err2 := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 		if err2 == nil {
 			return &rec2, true, nil
 		}
@@ -356,7 +304,7 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 }
 
 func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int) error {
-	rec, err := model.Query[models.IdempotencyRecord]().WhereEq("workspace_id", wsID).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+	rec, err := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 	if err != nil {
 		return err
 	}

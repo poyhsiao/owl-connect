@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/middleware"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -145,14 +146,21 @@ func scopeList(values []string) []string {
 	return values
 }
 
+// WorkspaceScope is the request-scoped Workspace boundary shared by Console,
+// Connection and runtime-token handlers.
+type WorkspaceScope = middleware.WorkspaceScope
+
+// guard resolves the request's Workspace once and enforces permission on it.
+func guard(r *web.Request, permission string, requireWorkspace bool) (*WorkspaceScope, *web.Response) {
+	return middleware.GuardCurrent(r, permission, requireWorkspace)
+}
+
 // Show renders one Console section. Every section resolves the workspace from
 // membership and checks the named permission; SuperAdmin alone never grants access.
 func Show(r *web.Request, section, permission string) *web.Response {
-	user := models.CurrentUser(r.Context())
-	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
-	workspaceID, err := services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
-	if err != nil {
-		return web.Fail(err)
+	scope, failure := guard(r, permission, false)
+	if failure != nil {
+		return failure
 	}
 
 	base, err := consoleBase(r, section)
@@ -160,27 +168,16 @@ func Show(r *web.Request, section, permission string) *web.Response {
 		return web.Fail(err)
 	}
 
-	if workspaceID == 0 {
+	if scope.Access == nil {
 		base["workspace"] = nil
 		return inertia.Render("console/Console", base)
 	}
 
-	access, ok, err := services.AccessFor(r, user, workspaceID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !ok {
-		return web.Abort(404)
-	}
-	if !access.HasPermission(permission) {
-		return web.Abort(403)
-	}
-
-	base["workspace"] = access.Workspace
-	base["permissions"] = access.PermissionKeys()
+	base["workspace"] = scope.Access.Workspace
+	base["permissions"] = scope.Access.PermissionKeys()
 
 	locale, _ := base["locale"].(string)
-	data, err := sectionData(r, section, access.Workspace, locale)
+	data, err := sectionData(r, section, scope, locale)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -271,7 +268,8 @@ func Deployment(r *web.Request) *web.Response {
 	return inertia.Render("console/Console", base)
 }
 
-func sectionData(r *web.Request, section string, workspace *models.Workspace, locale string) (inertia.Props, error) {
+func sectionData(r *web.Request, section string, scope *WorkspaceScope, locale string) (inertia.Props, error) {
+	workspace := scope.Access.Workspace
 	switch section {
 	case "overview":
 		return overviewData(r, workspace.ID)
@@ -348,15 +346,15 @@ func settingsData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 }
 
 func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	connections, err := model.Query[models.Connection]().WhereEq("workspace_id", workspaceID).Count(r)
+	connections, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
-	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspaceID).Count(r)
+	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
-	members, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).Count(r)
+	members, err := model.Query[models.WorkspaceMember]().Scope(models.WorkspaceMemberForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +400,7 @@ func actionData(r *web.Request) (inertia.Props, error) {
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	apps, err := model.Query[models.OAuthApp]().WhereEq("workspace_id", workspaceID).OrderBy("id").Get(r)
+	apps, err := model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(workspaceID)).OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +408,7 @@ func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
-	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspace.ID).OrderBy("id").Limit(100).Get(r)
+	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspace.ID)).OrderBy("id").Limit(100).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +431,7 @@ func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error)
 
 func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	members, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		With("user", "role", "role.permissions").
 		OrderBy("id").Get(r)
 	if err != nil {
@@ -454,7 +452,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		memberViews = append(memberViews, view)
 	}
 
-	roles, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).With("permissions").OrderBy("id").Get(r)
+	roles, err := model.Query[models.Role]().Scope(models.ForWorkspace(workspaceID)).With("permissions").OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +513,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func resourceData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	files, err := model.Query[models.FileRecord]().WhereEq("workspace_id", workspaceID).OrderBy("id").Limit(100).Get(r)
+	files, err := model.Query[models.FileRecord]().Scope(models.FileForWorkspace(workspaceID)).OrderBy("id").Limit(100).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +522,8 @@ func resourceData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 
 // StoreMember adds a user to the current workspace with one of its roles.
 func StoreMember(r *web.Request) *web.Response {
-	if _, failure := requireAccess(r, models.PermissionMembersManage); failure != nil {
+	scope, failure := guard(r, models.PermissionMembersManage, true)
+	if failure != nil {
 		return failure
 	}
 	form, err := r.Validate[memberForm]()
@@ -532,10 +531,7 @@ func StoreMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	if !validRole(r, workspaceID, form.RoleID) {
 		return web.Invalid("role_id", "Choose a role in this workspace.")
 	}
@@ -548,7 +544,7 @@ func StoreMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	exists, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).WhereEq("user_id", user.ID).Exists(r)
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).WhereEq("user_id", user.ID).Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -567,17 +563,15 @@ func StoreMember(r *web.Request) *web.Response {
 
 // UpdateMemberRole changes one member's role inside the current workspace.
 func UpdateMemberRole(r *web.Request) *web.Response {
-	if _, failure := requireAccess(r, models.PermissionMembersManage); failure != nil {
+	scope, failure := guard(r, models.PermissionMembersManage, true)
+	if failure != nil {
 		return failure
 	}
 	member, err := model.FromRoute[models.WorkspaceMember](r, "member")
 	if err != nil {
 		return web.Fail(err)
 	}
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	if member.WorkspaceID != workspaceID {
 		return web.Abort(404)
 	}
@@ -600,17 +594,15 @@ func UpdateMemberRole(r *web.Request) *web.Response {
 
 // StoreRole creates a workspace-local custom role with explicit permissions.
 func StoreRole(r *web.Request) *web.Response {
-	if _, failure := requireAccess(r, models.PermissionRolesManage); failure != nil {
+	scope, failure := guard(r, models.PermissionRolesManage, true)
+	if failure != nil {
 		return failure
 	}
 	form, err := r.Validate[roleForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	if !validPermissions(r, form.Permissions) {
 		return web.Invalid("permissions", "Choose known permissions.")
 	}
@@ -629,17 +621,15 @@ func StoreRole(r *web.Request) *web.Response {
 
 // UpdateRolePermissions replaces the permission set of a custom role.
 func UpdateRolePermissions(r *web.Request) *web.Response {
-	if _, failure := requireAccess(r, models.PermissionRolesManage); failure != nil {
+	scope, failure := guard(r, models.PermissionRolesManage, true)
+	if failure != nil {
 		return failure
 	}
 	role, err := model.FromRoute[models.Role](r, "role")
 	if err != nil {
 		return web.Fail(err)
 	}
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	if role.WorkspaceID != workspaceID {
 		return web.Abort(404)
 	}
@@ -662,7 +652,8 @@ func UpdateRolePermissions(r *web.Request) *web.Response {
 
 // UpdateSettings stores the workspace timezone and optional locale preference.
 func UpdateSettings(r *web.Request) *web.Response {
-	if _, failure := requireAccess(r, models.PermissionWorkspaceUpdate); failure != nil {
+	scope, failure := guard(r, models.PermissionWorkspaceUpdate, true)
+	if failure != nil {
 		return failure
 	}
 	form, err := r.Validate[settingsForm]()
@@ -676,10 +667,7 @@ func UpdateSettings(r *web.Request) *web.Response {
 		return web.Invalid("locale", "Choose a supported locale.")
 	}
 
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	workspaceID := scope.WorkspaceID()
 	workspace, err := model.Query[models.Workspace]().WhereEq("id", workspaceID).First(r)
 	if err != nil {
 		return web.Fail(err)
@@ -708,27 +696,9 @@ func UpdateSettings(r *web.Request) *web.Response {
 	return web.Redirect("/console/settings")
 }
 
-func requireAccess(r *web.Request, permission string) (*services.WorkspaceAccess, *web.Response) {
-	workspaceID, err := currentWorkspaceID(r)
-	if err != nil {
-		return nil, web.Fail(err)
-	}
-	access, ok, err := services.AccessFor(r, models.CurrentUser(r.Context()), workspaceID)
-	if err != nil {
-		return nil, web.Fail(err)
-	}
-	if !ok {
-		return nil, web.Abort(404)
-	}
-	if !access.HasPermission(permission) {
-		return nil, web.Abort(403)
-	}
-	return access, nil
-}
-
 // UpdateProviderPreference stores one Workspace's marketplace preference.
 func UpdateProviderPreference(r *web.Request) *web.Response {
-	access, failure := requireAccess(r, models.PermissionConnectionsWrite)
+	scope, failure := guard(r, models.PermissionConnectionsWrite, true)
 	if failure != nil {
 		return failure
 	}
@@ -739,7 +709,7 @@ func UpdateProviderPreference(r *web.Request) *web.Response {
 	if _, ok := services.From(r).Catalog.Provider(form.Service); !ok {
 		return web.Abort(404)
 	}
-	if err := services.SetProviderPreference(r, access.Workspace.ID, form.Service, form.Enabled); err != nil {
+	if err := services.SetProviderPreference(r, scope.WorkspaceID(), form.Service, form.Enabled); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Provider preference saved.")
@@ -747,18 +717,11 @@ func UpdateProviderPreference(r *web.Request) *web.Response {
 	return web.Redirect("/console/providers")
 }
 
-func currentWorkspaceID(r *web.Request) (int64, error) {
-	user := models.CurrentUser(r.Context())
-	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
-
-	return services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
-}
-
 func validRole(r *web.Request, workspaceID, roleID int64) bool {
 	if roleID == 0 {
 		return false
 	}
-	count, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).WhereEq("id", roleID).Count(r)
+	count, err := model.Query[models.Role]().Scope(models.ForWorkspace(workspaceID)).WhereEq("id", roleID).Count(r)
 
 	return err == nil && count == 1
 }

@@ -23,3 +23,10 @@ type RuntimePolicy struct {
 	CreatedAt          time.Time         `json:"created_at"`
 	UpdatedAt          time.Time         `json:"updated_at"`
 }
+
+// RuntimePolicyForWorkspace scopes policies to a workspace.
+func RuntimePolicyForWorkspace(workspaceID int64) func(q *model.Builder[RuntimePolicy]) *model.Builder[RuntimePolicy] {
+	return func(q *model.Builder[RuntimePolicy]) *model.Builder[RuntimePolicy] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
+}

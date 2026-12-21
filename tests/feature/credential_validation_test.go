@@ -20,10 +20,14 @@ type stubCredentialValidator struct {
 	identity services.CredentialIdentity
 	err      error
 	calls    int
+	// inTransaction records whether the last validation ran inside a
+	// database transaction.
+	inTransaction bool
 }
 
-func (v *stubCredentialValidator) Validate(context.Context, string, string) (services.CredentialIdentity, error) {
+func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (services.CredentialIdentity, error) {
 	v.calls++
+	v.inTransaction = db.InTransaction(ctx)
 
 	return v.identity, v.err
 }
@@ -59,6 +63,22 @@ func storedConnection(t *testing.T, fixture *connectionLifecycle, provider, name
 		WhereEq("provider", provider).
 		WhereEq("name", name).
 		First(fixture.client.Context())
+}
+
+// The provider call is not part of the completion transaction: it runs
+// before the transaction opens, so a slow provider never holds row locks.
+func TestCompleteRequestValidatesOutsideTheTransaction(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-1"}}
+	service := newValidatingConnectionService(validator)
+
+	request := startLocalRequest(t, service, fixture, "outside-transaction", "secret")
+	if _, _, err := service.CompleteRequest(fixture.client.Context(), fixture.workspace.ID, request.State); err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	if validator.inTransaction {
+		t.Fatal("credential validation ran inside the completion transaction")
+	}
 }
 
 // Successful identity validation writes provider_account_id on create and on
@@ -114,6 +134,38 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	}
 }
 
+// The console completion handler runs the ConnectionService from the
+// application container: a validator injected there drives the write.
+func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	services.From(ctx).Connections.Validator = &stubCredentialValidator{
+		identity: services.CredentialIdentity{AccountID: "handler-account", Queried: true},
+	}
+	value := "secret"
+	request, err := services.From(ctx).Connections.StartRequest(ctx, services.RequestInput{
+		WorkspaceID: fixture.workspace.ID,
+		Provider:    "example",
+		Name:        "handler",
+		Value:       &value,
+	})
+	if err != nil {
+		t.Fatalf("start request: %v", err)
+	}
+
+	fixture.client.ActingAs(&fixture.owner).From("/console/connections").
+		PostJSON("/console/connections/requests/complete", map[string]any{"state": request.State}).
+		AssertRedirectBack()
+
+	stored, err := storedConnection(t, fixture, "example", "handler")
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "handler-account" {
+		t.Fatalf("provider account = %v, want the container validator's handler-account", stored.ProviderAccountID)
+	}
+}
+
 // A rejected credential creates nothing and leaves an existing Connection at
 // its current revision.
 func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
@@ -142,15 +194,32 @@ func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
 		t.Fatalf("revision = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
 	}
 
-	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.connection.Revision, "secret"); !isCredentialInvalid(err) {
-		t.Fatalf("update credential err = %v, want connection_credential_invalid", err)
+	// A rejected rotation must leave every stored field alone, including a
+	// reauth_required status it could otherwise be tempted to clear.
+	existing.Status = models.ConnectionReauthRequired
+	if err := model.Save(ctx, &existing); err != nil {
+		t.Fatalf("flag connection: %v", err)
 	}
-	existing, err = storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	before, err := storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
 	if err != nil {
 		t.Fatalf("read connection: %v", err)
 	}
-	if existing.Revision != fixture.connection.Revision {
-		t.Fatalf("revision after rejected rotation = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
+
+	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, before.Revision, "secret"); !isCredentialInvalid(err) {
+		t.Fatalf("update credential err = %v, want connection_credential_invalid", err)
+	}
+	after, err := storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if after.Revision != before.Revision || after.Status != before.Status ||
+		after.CredentialJSON() != before.CredentialJSON() ||
+		(after.ProviderAccountID == nil) != (before.ProviderAccountID == nil) ||
+		(after.ProviderAccountID != nil && *after.ProviderAccountID != *before.ProviderAccountID) {
+		t.Fatalf("rejected rotation changed the Connection: before %+v after %+v", before, after)
+	}
+	if after.Status != models.ConnectionReauthRequired {
+		t.Fatalf("status after rejected rotation = %s, want unchanged %s", after.Status, models.ConnectionReauthRequired)
 	}
 }
 

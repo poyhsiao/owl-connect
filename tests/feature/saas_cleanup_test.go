@@ -204,9 +204,11 @@ func TestExpireRequestsClearsCandidateLeaseAndQueuesSettledRow(t *testing.T) {
 	if err := model.Create(ctx, request); err != nil {
 		t.Fatalf("create request: %v", err)
 	}
-	if _, err := db.From(ctx).Exec(ctx, `update connection_requests
-		set candidate_value = 'candidate-ciphertext', lease_id = 'lease-1', lease_until = ?
-		where id = ?`, time.Now().Add(time.Minute).UnixMilli(), request.ID); err != nil {
+	if _, err := model.Query[models.ConnectionRequest]().WhereEq("id", request.ID).Update(ctx, db.Values{
+		"candidate_value": "candidate-ciphertext",
+		"lease_id":        "lease-1",
+		"lease_until":     time.Now().Add(time.Minute).UnixMilli(),
+	}); err != nil {
 		t.Fatalf("seed candidate and lease: %v", err)
 	}
 

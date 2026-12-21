@@ -252,38 +252,69 @@ func leadiqAnyArray(input map[string]any, fields ...string) bool {
 	return false
 }
 
+// leadiqIdentitySpec declares LeadIQ's identity query; identityRunner owns the
+// auth, call, classify, parse, extract and redact flow.
+var leadiqIdentitySpec = identitySpec{
+	Label:                "LeadIQ",
+	Method:               http.MethodPost,
+	Path:                 leadiqGraphQLPath,
+	Body:                 map[string]any{"query": leadiqAccountQuery},
+	Injection:            apiKeyHeader("Authorization", "Basic "),
+	ErrorMessage:         leadiqIdentityErrorMessage,
+	PayloadError:         leadiqIdentityPayloadError,
+	Record:               leadiqIdentityRecord,
+	AllowMissingIdentity: true,
+	InvalidResponse:      "LeadIQ response is missing data.",
+	MissingIdentity:      "LeadIQ response is missing data.account.",
+}
+
 // QueryIdentity resolves the LeadIQ account of an API key. A key LeadIQ
 // rejects is ErrCredentialInvalid; anything else stays a transient failure.
 func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	auth, err := resolveAPIKey(credential, "LeadIQ", apiKeyHeader("Authorization", "Basic "))
-	if err != nil {
-		return "", err
-	}
-	payload, status, err := e.graphqlRequest(ctx, auth, leadiqAccountQuery, nil)
-	if err != nil {
-		return "", err
-	}
-	if err := identityStatusError("LeadIQ", status, leadiqErrorMessage(payload)); err != nil {
-		return "", err
-	}
-	if errorStatus, message, ok := leadiqGraphQLError(payload); ok {
-		if err := identityStatusError("LeadIQ", errorStatus, message); err != nil {
-			return "", err
-		}
+	return identityRunner{client: e.client(), baseURL: e.baseURL(), spec: leadiqIdentitySpec}.QueryIdentity(ctx, credential)
+}
 
-		return "", runtimeErr(ErrProviderRequest, "%s", message)
-	}
-	data, ok := payload["data"].(map[string]any)
+func leadiqIdentityErrorMessage(raw []byte) string {
+	payload, _ := providerJSONValue(raw)
+	record, _ := payload.(map[string]any)
+
+	return leadiqErrorMessage(record)
+}
+
+// leadiqIdentityPayloadError maps a GraphQL error payload onto the identity
+// error codes: a rejected credential stays ErrCredentialInvalid, anything else
+// is a provider error.
+func leadiqIdentityPayloadError(payload any) error {
+	record, _ := payload.(map[string]any)
+	errorStatus, message, ok := leadiqGraphQLError(record)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+		return nil
 	}
-	if _, ok := data["account"].(map[string]any); !ok {
-		return "", runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.account.")
+	if err := identityStatusError("LeadIQ", errorStatus, message); err != nil {
+		return err
 	}
-	// The Account type exposes only plans (public API reference), so there is
-	// no provider account id to store; the credential is still validated.
 
-	return "", nil
+	return runtimeErr(ErrProviderRequest, "%s", message)
+}
+
+// leadiqIdentityRecord selects data.account. The Account type exposes only
+// plans (public API reference), so there is no provider account id to store
+// (issue #118); the credential is still validated.
+func leadiqIdentityRecord(payload any) (map[string]any, error) {
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+	}
+	data, ok := record["data"].(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+	}
+	account, ok := data["account"].(map[string]any)
+	if !ok {
+		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.account.")
+	}
+
+	return account, nil
 }
 
 func (e *LeadiqExecutor) graphql(ctx context.Context, auth apiKeyAuth, query string, variables map[string]any) (map[string]any, error) {

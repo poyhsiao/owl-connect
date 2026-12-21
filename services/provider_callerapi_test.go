@@ -20,6 +20,21 @@ func newCallerapiTestExecutor(t *testing.T, handler http.HandlerFunc) *callerapi
 	return executor
 }
 
+// A numeric id above 2^53 keeps every digit: identity queries decode numbers
+// exactly instead of rounding them through float64.
+func TestCallerapiQueryIdentityKeepsExactNumericID(t *testing.T) {
+	t.Parallel()
+
+	executor := newCallerapiTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"status":"success","id":9007199254740993}`)
+	})
+
+	identity, err := executor.QueryIdentity(context.Background(), callerapiTestCredentials)
+	if err != nil || identity != "9007199254740993" {
+		t.Fatalf("identity = %q, err = %v", identity, err)
+	}
+}
+
 func TestCallerapiGetUserInformation(t *testing.T) {
 	t.Parallel()
 

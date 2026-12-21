@@ -85,11 +85,11 @@ func (s *SaasService) StartRequest(ctx context.Context, in SaasRequestInput) (*S
 		ReturnURI:        in.ReturnURI,
 		ExpiresAt:        now.Add(in.TTL),
 	}
-	if err := model.Create(ctx, request); err != nil {
+	if err := requestTransitions.create(ctx, request); err != nil {
 		return nil, err
 	}
 
-	remote, err := s.CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, completionURI(ctx, request.State))
+	remote, err := s.remote().CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, completionURI(ctx, request.State))
 	if err != nil {
 		code, message := "oauth_source_result_unknown", "Authorization creation could not be confirmed. Check SaaS accounts before starting again."
 		var saasErr *SaasError
@@ -107,23 +107,11 @@ func (s *SaasService) StartRequest(ctx context.Context, in SaasRequestInput) (*S
 	if parsed, parseErr := time.Parse(time.RFC3339, remote.ExpiresAt); parseErr == nil {
 		expiresAt = parsed
 	}
-	rows, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("lease_id", leaseID).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		WhereEq("saas_phase", models.SaasPhaseCreating).
-		Update(ctx, db.Values{
-			"remote_request_id": remote.ID,
-			"saas_phase":        models.SaasPhasePending,
-			"expires_at":        expiresAt,
-			"lease_id":          nil,
-			"lease_until":       nil,
-			"next_poll_at":      now.Add(2 * time.Second).UnixMilli(),
-		})
+	advanced, err := requestTransitions.hostedCreated(ctx, request, leaseID, remote.ID, expiresAt, now.Add(2*time.Second))
 	if err != nil {
 		return nil, err
 	}
-	if rows != 1 {
+	if !advanced {
 		return nil, &SaasError{Code: "request_superseded", Message: "This authorization request was replaced or its lease was lost.", StatusCode: http.StatusConflict}
 	}
 
@@ -149,22 +137,11 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 
 	now := time.Now()
 	leaseID := uuid.NewString()
-	rows, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("workspace_id", workspaceID).
-		WhereEq("kind", models.ConnectionRequestSaas).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Where("expires_at", ">", now).
-		Where("next_poll_at", "<=", now.UnixMilli()).
-		WhereRaw("(lease_until is null or lease_until <= ?)", now.UnixMilli()).
-		Update(ctx, db.Values{
-			"lease_id":    leaseID,
-			"lease_until": now.Add(45 * time.Second).UnixMilli(),
-		})
+	claimed, err := requestTransitions.claimLease(ctx, request, workspaceID, leaseID, now)
 	if err != nil {
 		return nil, err
 	}
-	if rows != 1 {
+	if !claimed {
 		return result, nil
 	}
 
@@ -182,24 +159,16 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 // safe to call repeatedly: a settled request is returned unchanged and a lease
 // held by another poller makes the poll a no-op.
 func (s *SaasService) CompleteByState(ctx context.Context, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		WhereEq("state", state).
-		WhereEq("kind", models.ConnectionRequestSaas).
-		First(ctx)
+	request, err := requestTransitions.find(ctx, state)
 	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-
 		return nil, err
+	}
+	if request.Kind != models.ConnectionRequestSaas {
+		return nil, ErrConnectionRecordNotFound
 	}
 	if request.Status == models.ConnectionRequestInitiated {
 		now := time.Now()
-		if _, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			WhereRaw("(lease_until is null or lease_until <= ?)", now.UnixMilli()).
-			Update(ctx, db.Values{"next_poll_at": now.UnixMilli()}); err != nil {
+		if err := requestTransitions.makeDue(ctx, request.ID, now); err != nil {
 			return nil, err
 		}
 		if _, err := s.PollRequest(ctx, request.WorkspaceID, state); err != nil {
@@ -209,7 +178,7 @@ func (s *SaasService) CompleteByState(ctx context.Context, state string) (*model
 		return s.request(ctx, request.WorkspaceID, state)
 	}
 
-	return &request, nil
+	return request, nil
 }
 
 // PollDue advances every hosted request whose poll schedule is due. Each
@@ -271,7 +240,7 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 		return &SaasPollResult{Request: failed}, failErr
 	}
 
-	remote, err := s.GetRemoteRequest(ctx, project, *request.RemoteRequestID)
+	remote, err := s.remote().GetRequest(ctx, project, *request.RemoteRequestID)
 	if err != nil {
 		return s.pollFailed(ctx, request, leaseID, err)
 	}
@@ -294,7 +263,7 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 
 			return &SaasPollResult{Request: failed}, failErr
 		}
-		account, err := s.GetRemoteAccount(ctx, project, ptrValue(request.ProviderConfigID), ptrValue(request.ExternalUserID), *remote.ConnectedAccountID, request.Provider)
+		account, err := s.remote().GetAccount(ctx, project, ptrValue(request.ProviderConfigID), ptrValue(request.ExternalUserID), *remote.ConnectedAccountID, request.Provider)
 		if err != nil {
 			return s.pollFailed(ctx, request, leaseID, err)
 		}
@@ -308,22 +277,13 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 
 			return &SaasPollResult{Request: failed}, failErr
 		}
-		rows, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("lease_id", leaseID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"remote_account_id": account.ConnectedAccountID,
-				"saas_phase":        models.SaasPhaseCandidate,
-			})
+		marked, err := requestTransitions.markCandidate(ctx, request, leaseID, account.ConnectedAccountID)
 		if err != nil {
 			return nil, err
 		}
-		if rows != 1 {
+		if !marked {
 			return &SaasPollResult{Request: request}, nil
 		}
-		request.RemoteAccountID = &account.ConnectedAccountID
-		request.SaasPhase = new(models.SaasPhaseCandidate)
 		connection, completed, err := s.completeRequest(ctx, request, leaseID, account.ProviderAccountID)
 
 		return &SaasPollResult{Request: completed, Connection: connection}, err
@@ -357,74 +317,20 @@ func (s *SaasService) pollFailed(ctx context.Context, request *models.Connection
 }
 
 func (s *SaasService) request(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-		WhereEq("state", state).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-
-		return nil, err
-	}
-
-	return &request, nil
+	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
 }
 
 func (s *SaasService) release(ctx context.Context, request *models.ConnectionRequest, leaseID string, next time.Time, failed bool) (*models.ConnectionRequest, error) {
-	attempts := 0
-	if failed {
-		attempts = request.PollAttempts + 1
-	}
-	rows, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("lease_id", leaseID).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Update(ctx, db.Values{
-			"lease_id":      nil,
-			"lease_until":   nil,
-			"next_poll_at":  next.UnixMilli(),
-			"poll_attempts": attempts,
-		})
-	if err != nil {
+	if _, err := requestTransitions.release(ctx, request, leaseID, next, failed); err != nil {
 		return nil, err
-	}
-	if rows == 1 {
-		request.LeaseID, request.LeaseUntil = nil, nil
-		request.NextPollAt, request.PollAttempts = next.UnixMilli(), attempts
 	}
 
 	return request, nil
 }
 
 func (s *SaasService) failRequest(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (*models.ConnectionRequest, error) {
-	if err := queueRequestCleanup(ctx, request); err != nil {
+	if _, err := requestTransitions.failHosted(ctx, request, leaseID, code, message); err != nil {
 		return nil, err
-	}
-	query := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("status", models.ConnectionRequestInitiated)
-	if leaseID != "" {
-		query = query.WhereEq("lease_id", leaseID)
-	}
-	rows, err := query.Update(ctx, db.Values{
-		"status":          models.ConnectionRequestFailed,
-		"error_code":      code,
-		"error_message":   message,
-		"value":           nil,
-		"candidate_value": nil,
-		"lease_id":        nil,
-		"lease_until":     nil,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if rows == 1 {
-		request.Status = models.ConnectionRequestFailed
-		request.ErrorCode, request.ErrorMessage = &code, &message
-		request.Value, request.CandidateValue = nil, nil
-		request.LeaseID, request.LeaseUntil = nil, nil
 	}
 
 	return request, nil
@@ -435,111 +341,27 @@ func (s *SaasService) failRequest(ctx context.Context, request *models.Connectio
 func (s *SaasService) completeRequest(ctx context.Context, request *models.ConnectionRequest, leaseID string, providerAccountID *string) (*models.Connection, *models.ConnectionRequest, error) {
 	var connection *models.Connection
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		active := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("lease_id", leaseID).
-			WhereEq("status", models.ConnectionRequestInitiated)
-		now := time.Now()
-		if rows, err := active.Update(ctx, db.Values{"lease_until": now.Add(45 * time.Second).UnixMilli()}); err != nil {
-			return err
-		} else if rows != 1 {
-			return nil
-		}
-
-		existing, err := model.Query[models.Connection]().
-			Scope(models.ConnectionForWorkspace(request.WorkspaceID)).
-			WhereEq("provider", request.Provider).
-			WhereEq("name", request.Name).
-			First(ctx)
-		switch {
-		case err == nil:
-			if existing.Status == models.ConnectionRetired {
-				return ErrConnectionRetired
-			}
-			if existing.RemoteAccountID != nil &&
-				(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
-				if err := queueAccountCleanup(ctx, &existing); err != nil {
-					return err
-				}
-			}
-			providerID := providerAccountID
-			if providerID == nil {
-				providerID = existing.ProviderAccountID
-			}
-			revision := existing.Revision + 1
-			rows, err := model.Query[models.Connection]().
-				WhereEq("id", existing.ID).
-				WhereEq("revision", existing.Revision).
-				Update(ctx, db.Values{
-					"revision":            revision,
-					"credentials":         nil,
-					"source":              models.ConnectionSourceSaas,
-					"managed_project_id":  request.ManagedProjectID,
-					"provider_config_id":  request.ProviderConfigID,
-					"external_user_id":    request.ExternalUserID,
-					"remote_account_id":   request.RemoteAccountID,
-					"local_request_id":    request.State,
-					"provider_account_id": providerID,
-				})
-			if err != nil {
-				return err
-			}
-			if rows != 1 {
-				return ErrConnectionStaleRevision
-			}
-			refreshed, err := model.Query[models.Connection]().WhereEq("id", existing.ID).First(ctx)
-			if err != nil {
-				return err
-			}
-			connection = &refreshed
-		case db.IsNotFound(err):
-			created := &models.Connection{
-				WorkspaceID:       request.WorkspaceID,
-				Provider:          request.Provider,
-				Name:              request.Name,
-				AuthType:          models.AuthOAuth2,
-				Status:            models.ConnectionActive,
-				Revision:          1,
-				Source:            models.ConnectionSourceSaas,
-				ManagedProjectID:  request.ManagedProjectID,
-				ProviderConfigID:  request.ProviderConfigID,
-				ExternalUserID:    request.ExternalUserID,
-				RemoteAccountID:   request.RemoteAccountID,
-				LocalRequestID:    &request.State,
-				ProviderAccountID: providerAccountID,
-			}
-			if err := model.Create(ctx, created); err != nil {
-				return err
-			}
-			connection = created
-		default:
-			return err
-		}
-
-		rows, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("lease_id", leaseID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":          models.ConnectionRequestConnected,
-				"connection_id":   connection.ID,
-				"revision":        connection.Revision,
-				"value":           nil,
-				"candidate_value": nil,
-				"lease_id":        nil,
-				"lease_until":     nil,
-			})
+		active, err := requestTransitions.extendLease(ctx, request, leaseID, time.Now().Add(45*time.Second))
 		if err != nil {
 			return err
 		}
-		if rows != 1 {
+		if !active {
+			return nil
+		}
+
+		written, replaced, err := connectionStates.hosted(ctx, request, providerAccountID)
+		if err != nil {
+			return err
+		}
+		connection = written
+
+		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replaced)
+		if err != nil {
+			return err
+		}
+		if !completed {
 			return ErrConnectionRequestSettled
 		}
-		request.Status = models.ConnectionRequestConnected
-		request.ConnectionID = &connection.ID
-		request.Revision = &connection.Revision
-		request.Value, request.CandidateValue = nil, nil
-		request.LeaseID, request.LeaseUntil = nil, nil
 
 		return nil
 	})
@@ -548,58 +370,6 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 	}
 
 	return connection, request, nil
-}
-
-// queueRequestCleanup records the remote resources of a request that will
-// never finish, so the cleanup job can release them. Every path that settles a
-// hosted request uses this one statement.
-func queueRequestCleanup(ctx context.Context, request *models.ConnectionRequest) error {
-	status := models.SaasCleanupManual
-	if request.RemoteRequestID != nil || request.RemoteAccountID != nil {
-		status = models.SaasCleanupPending
-	}
-	_, err := db.Exec(ctx, `insert into saas_cleanup
-		(id, managed_project_id, provider_config_id, external_user_id, remote_request_id, remote_account_id, status, created_at, service, request_expires_at)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		on conflict (id) do nothing`,
-		"request:"+request.State,
-		ptrValue(request.ManagedProjectID),
-		ptrValue(request.ProviderConfigID),
-		ptrValue(request.ExternalUserID),
-		request.RemoteRequestID,
-		request.RemoteAccountID,
-		status,
-		time.Now().UnixMilli(),
-		request.Provider,
-		request.ExpiresAt.UTC().Format(time.RFC3339),
-	)
-
-	return err
-}
-
-// queueAccountCleanup records a remote account that no local Connection
-// references any more. The cleanup job releases it; the id matches the
-// reference's account:<managed project>:<remote account> key.
-func queueAccountCleanup(ctx context.Context, connection *models.Connection) error {
-	if connection == nil || connection.Source != models.ConnectionSourceSaas ||
-		connection.ManagedProjectID == nil || connection.RemoteAccountID == nil ||
-		*connection.RemoteAccountID == "" {
-		return nil
-	}
-	_, err := db.Exec(ctx, `insert into saas_cleanup
-		(id, managed_project_id, provider_config_id, external_user_id, remote_account_id, created_at, service)
-		values (?, ?, ?, ?, ?, ?, ?)
-		on conflict (id) do nothing`,
-		"account:"+*connection.ManagedProjectID+":"+*connection.RemoteAccountID,
-		*connection.ManagedProjectID,
-		ptrValue(connection.ProviderConfigID),
-		ptrValue(connection.ExternalUserID),
-		*connection.RemoteAccountID,
-		time.Now().UnixMilli(),
-		connection.Provider,
-	)
-
-	return err
 }
 
 func ptrValue[T any](value *T) T {

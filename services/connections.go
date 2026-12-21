@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,29 +48,6 @@ func (s *ConnectionService) validateCredential(ctx context.Context, provider, cr
 	return validator.Validate(ctx, provider, credential)
 }
 
-// credentialError keeps a provider's own error classification: a rejected
-// credential stays ErrCredentialInvalid, and a transient failure stays a
-// provider error instead of being reported as a bad credential.
-func credentialError(err error) error {
-	var runtimeError *RuntimeError
-	if errors.As(err, &runtimeError) {
-		return runtimeError
-	}
-
-	return &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
-}
-
-// providerAccountID turns a validated identity into the stored column value:
-// providers without an identity query keep it NULL.
-func providerAccountID(identity CredentialIdentity) *string {
-	if identity.AccountID == "" {
-		return nil
-	}
-	accountID := identity.AccountID
-
-	return &accountID
-}
-
 // RequestInput starts a Connection Request for a provider/name pair.
 type RequestInput struct {
 	WorkspaceID      int64
@@ -111,7 +87,7 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 	if in.Value != nil {
 		request.SetValue(*in.Value)
 	}
-	if err := model.Create(ctx, request); err != nil {
+	if err := requestTransitions.create(ctx, request); err != nil {
 		return nil, err
 	}
 
@@ -121,18 +97,7 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 // GetRequest reads a request by state inside the Workspace. A request of
 // another Workspace is reported as not found, never as forbidden.
 func (s *ConnectionService) GetRequest(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
-	request, err := model.Query[models.ConnectionRequest]().
-		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-		WhereEq("state", state).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, ErrConnectionRecordNotFound
-		}
-		return nil, err
-	}
-
-	return &request, nil
+	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
 }
 
 // CompleteRequest turns a pending local request into a Connection. It is
@@ -147,19 +112,13 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, ErrConnectionRequestSettled
 	}
 	if request.IsExpired() {
-		_, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestExpired,
-				"value":         nil,
-				"error_code":    "connection_request_expired",
-				"error_message": "the connection request expired before it was completed",
-			})
+		settled, err := requestTransitions.expireOne(ctx, request)
 		if err != nil {
 			return nil, nil, err
 		}
-		request.Status = models.ConnectionRequestExpired
+		if !settled {
+			return nil, request, ErrConnectionRequestSettled
+		}
 
 		return nil, request, ErrConnectionRequestExpired
 	}
@@ -169,9 +128,8 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 	credential := request.Value.Value
 	identity, err := s.validateCredential(ctx, request.Provider, credential)
 	if err != nil {
-		return nil, request, credentialError(err)
+		return nil, nil, credentialError(err)
 	}
-	accountID := providerAccountID(identity)
 
 	var connection *models.Connection
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -180,76 +138,35 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 			WhereEq("provider", request.Provider).
 			WhereEq("name", request.Name).
 			First(ctx)
+		transition := connectionTransition{
+			kind:        connectionWrite,
+			workspaceID: workspaceID,
+			provider:    request.Provider,
+			name:        request.Name,
+			credential:  credential,
+			identity:    &identity,
+		}
 		switch {
 		case err == nil:
-			if existing.Status == models.ConnectionRetired {
-				return ErrConnectionRetired
-			}
-			revision := existing.Revision + 1
-			values := db.Values{"revision": revision, "credentials": credential}
-			if accountID != nil {
-				values["provider_account_id"] = accountID
-			}
-			restored := existing.Status == models.ConnectionReauthRequired
-			if restored {
-				values["status"] = models.ConnectionActive
-			}
-			rows, err := model.Query[models.Connection]().
-				WhereEq("id", existing.ID).
-				WhereEq("revision", existing.Revision).
-				Update(ctx, values)
-			if err != nil {
-				return err
-			}
-			if rows != 1 {
-				return ErrConnectionStaleRevision
-			}
-			existing.Revision = revision
-			if accountID != nil {
-				existing.ProviderAccountID = accountID
-			}
-			if restored {
-				existing.Status = models.ConnectionActive
-			}
-			connection = &existing
+			transition.connection = &existing
+			transition.expectedRevision = existing.Revision
 		case db.IsNotFound(err):
-			created := &models.Connection{
-				WorkspaceID:       workspaceID,
-				Provider:          request.Provider,
-				Name:              request.Name,
-				AuthType:          models.AuthAPIKey,
-				Status:            models.ConnectionActive,
-				Revision:          1,
-				ProviderAccountID: accountID,
-			}
-			created.SetCredentials(credential)
-			if err := model.Create(ctx, created); err != nil {
-				return err
-			}
-			connection = created
 		default:
 			return err
 		}
-
-		rows, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestConnected,
-				"connection_id": connection.ID,
-				"revision":      connection.Revision,
-				"value":         nil,
-			})
+		outcome, err := connectionStates.apply(ctx, s, transition)
 		if err != nil {
 			return err
 		}
-		if rows != 1 {
+		connection = outcome.connection
+
+		connected, err := requestTransitions.connectLocal(ctx, request, connection.ID, connection.Revision)
+		if err != nil {
+			return err
+		}
+		if !connected {
 			return ErrConnectionRequestSettled
 		}
-		request.Status = models.ConnectionRequestConnected
-		request.ConnectionID = &connection.ID
-		request.Revision = &connection.Revision
-		request.Value = nil
 
 		return nil
 	})
@@ -262,34 +179,15 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 
 // ExpireRequests marks pending requests past their expiry as expired and
 // clears their credential, so an abandoned request cannot keep it forever.
-// A hosted request queues its remote resources for cleanup first: once the
-// request is settled, nothing else remembers them.
+// Settling a hosted request also queues its remote resources for cleanup.
 func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
 	var expired []models.ConnectionRequest
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		rows, err := db.Select[models.ConnectionRequest](ctx, `update connection_requests
-			set status = ?, value = null, candidate_value = null, lease_id = null, lease_until = null,
-				error_code = ?, error_message = ?
-			where status = ? and expires_at <= ?
-			returning *`,
-			models.ConnectionRequestExpired,
-			"connection_request_expired",
-			"the connection request expired before it was completed",
-			models.ConnectionRequestInitiated,
-			now,
-		)
+		rows, err := requestTransitions.expireDue(ctx, now)
 		if err != nil {
 			return err
 		}
 		expired = rows
-		for i := range rows {
-			if rows[i].Kind != models.ConnectionRequestSaas {
-				continue
-			}
-			if err := queueRequestCleanup(ctx, &rows[i]); err != nil {
-				return err
-			}
-		}
 
 		return nil
 	})
@@ -314,45 +212,18 @@ func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, c
 		}
 		return nil, err
 	}
-	if connection.Status == models.ConnectionRetired {
-		return nil, ErrConnectionRetired
-	}
-	values := db.Values{"revision": connection.Revision + 1, "credentials": credentials}
-	var validatedAccountID *string
-	validated := !connection.UsesHostedCredentials()
-	if validated {
-		identity, err := s.validateCredential(ctx, connection.Provider, credentials)
-		if err != nil {
-			return nil, credentialError(err)
-		}
-		validatedAccountID = providerAccountID(identity)
-		if validatedAccountID != nil {
-			values["provider_account_id"] = validatedAccountID
-		}
-	}
-	restored := connection.Status == models.ConnectionReauthRequired
-	if restored {
-		values["status"] = models.ConnectionActive
-	}
-	rows, err := model.Query[models.Connection]().
-		WhereEq("id", connection.ID).
-		WhereEq("revision", expectedRevision).
-		Update(ctx, values)
+	outcome, err := connectionStates.apply(ctx, s, connectionTransition{
+		kind:             connectionWrite,
+		connection:       &connection,
+		credential:       credentials,
+		validate:         !connection.UsesHostedCredentials(),
+		expectedRevision: expectedRevision,
+	})
 	if err != nil {
 		return nil, err
 	}
-	if rows != 1 {
-		return nil, ErrConnectionStaleRevision
-	}
-	connection.Revision++
-	if validated && validatedAccountID != nil {
-		connection.ProviderAccountID = validatedAccountID
-	}
-	if restored {
-		connection.Status = models.ConnectionActive
-	}
 
-	return &connection, nil
+	return outcome.connection, nil
 }
 
 // RevalidationResult counts one background revalidation pass.
@@ -390,59 +261,31 @@ func (s *ConnectionService) RevalidateConnections(ctx context.Context) (Revalida
 		if connection.UsesHostedCredentials() {
 			continue
 		}
-		identity, err := s.validateCredential(ctx, connection.Provider, connection.CredentialJSON())
-		switch {
-		case err == nil && !identity.Queried:
+		outcome, err := connectionStates.apply(ctx, s, connectionTransition{
+			kind:       connectionRecheck,
+			connection: connection,
+			credential: connection.CredentialJSON(),
+			validate:   true,
+		})
+		if err != nil {
+			return result, err
+		}
+		if !outcome.checked {
 			continue
-		case err == nil:
-			result.Checked++
-			values := db.Values{}
-			converged := identity.AccountID != "" && (connection.ProviderAccountID == nil || *connection.ProviderAccountID != identity.AccountID)
-			if converged {
-				values["provider_account_id"] = identity.AccountID
-			}
-			restored := connection.Status == models.ConnectionReauthRequired
-			if restored {
-				values["status"] = models.ConnectionActive
-			}
-			if len(values) == 0 {
-				continue
-			}
-			rows, err := model.Query[models.Connection]().
-				WhereEq("id", connection.ID).
-				WhereEq("status", connection.Status).
-				WhereEq("revision", connection.Revision).
-				Update(ctx, values)
-			if err != nil {
-				return result, err
-			}
-			if rows == 1 {
-				if converged {
-					result.Converged++
-				}
-				if restored {
-					result.Restored++
-				}
-			}
-		case credentialRejected(err):
-			result.Checked++
-			if connection.Status == models.ConnectionReauthRequired {
-				continue
-			}
-			rows, err := model.Query[models.Connection]().
-				WhereEq("id", connection.ID).
-				WhereEq("status", connection.Status).
-				WhereEq("revision", connection.Revision).
-				Update(ctx, db.Values{"status": models.ConnectionReauthRequired})
-			if err != nil {
-				return result, err
-			}
-			if rows == 1 {
-				result.Rejected++
-			}
-		default:
-			result.Checked++
+		}
+		result.Checked++
+		switch {
+		case outcome.transient:
 			result.Transient++
+		case outcome.rejected:
+			result.Rejected++
+		default:
+			if outcome.restored {
+				result.Restored++
+			}
+			if outcome.converged {
+				result.Converged++
+			}
 		}
 	}
 
@@ -466,11 +309,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 
 	var retirement *models.ConnectionRetirement
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := model.Query[models.Connection]().WhereEq("id", connection.ID).
-			Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
-			return err
-		}
-		if err := queueAccountCleanup(ctx, &connection); err != nil {
+		if err := requestTransitions.retireConnection(ctx, &connection, "connection_retired", "the connection was retired"); err != nil {
 			return err
 		}
 
@@ -510,19 +349,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 			return err
 		}
 
-		_, err = model.Query[models.ConnectionRequest]().
-			Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-			WhereEq("provider", connection.Provider).
-			WhereEq("name", connection.Name).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestFailed,
-				"value":         nil,
-				"error_code":    "connection_retired",
-				"error_message": "the connection was retired",
-			})
-
-		return err
+		return nil
 	})
 	if err != nil {
 		return nil, err

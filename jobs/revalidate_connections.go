@@ -11,7 +11,7 @@ import (
 type RevalidateConnections struct{}
 
 func (RevalidateConnections) Handle(ctx context.Context) error {
-	_, err := services.NewConnectionService().RevalidateConnections(ctx)
+	_, err := services.From(ctx).Connections.RevalidateConnections(ctx)
 
 	return err
 }
