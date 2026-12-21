@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 )
 
@@ -40,6 +41,17 @@ const (
 	PermissionFilesRead         = "files.read"
 	PermissionFilesWrite        = "files.write"
 )
+
+// PermissionForWorkspace scopes the shared permission catalog to the
+// permissions granted to roles in a workspace.
+func PermissionForWorkspace(workspaceID int64) func(q *model.Builder[Permission]) *model.Builder[Permission] {
+	return func(q *model.Builder[Permission]) *model.Builder[Permission] {
+		return q.WhereIn("id", db.Table("role_permission").
+			Join("roles", "roles.id", "=", "role_permission.role_id").
+			WhereEq("roles.workspace_id", workspaceID).
+			Select("role_permission.permission_id"))
+	}
+}
 
 // AllPermissions returns the canonical permission catalog for seeding.
 func AllPermissions() []Permission {

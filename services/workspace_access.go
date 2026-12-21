@@ -51,7 +51,7 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 	}
 
 	exists, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		WhereEq("user_id", user.ID).
 		Exists(ctx)
 	if err != nil {
@@ -62,7 +62,7 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 	}
 
 	member, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		WhereEq("user_id", user.ID).
 		With("role", "role.permissions", "workspace").
 		First(ctx)

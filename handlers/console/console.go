@@ -346,15 +346,15 @@ func settingsData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 }
 
 func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	connections, err := model.Query[models.Connection]().WhereEq("workspace_id", workspaceID).Count(r)
+	connections, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
-	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspaceID).Count(r)
+	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
-	members, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).Count(r)
+	members, err := model.Query[models.WorkspaceMember]().Scope(models.WorkspaceMemberForWorkspace(workspaceID)).Count(r)
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +400,7 @@ func actionData(r *web.Request) (inertia.Props, error) {
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	apps, err := model.Query[models.OAuthApp]().WhereEq("workspace_id", workspaceID).OrderBy("id").Get(r)
+	apps, err := model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(workspaceID)).OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +408,7 @@ func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
-	runs, err := model.Query[models.Run]().WhereEq("workspace_id", workspace.ID).OrderBy("id").Limit(100).Get(r)
+	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspace.ID)).OrderBy("id").Limit(100).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -431,7 +431,7 @@ func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error)
 
 func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	members, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).
 		With("user", "role", "role.permissions").
 		OrderBy("id").Get(r)
 	if err != nil {
@@ -452,7 +452,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		memberViews = append(memberViews, view)
 	}
 
-	roles, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).With("permissions").OrderBy("id").Get(r)
+	roles, err := model.Query[models.Role]().Scope(models.ForWorkspace(workspaceID)).With("permissions").OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +513,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func resourceData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	files, err := model.Query[models.FileRecord]().WhereEq("workspace_id", workspaceID).OrderBy("id").Limit(100).Get(r)
+	files, err := model.Query[models.FileRecord]().Scope(models.FileForWorkspace(workspaceID)).OrderBy("id").Limit(100).Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +544,7 @@ func StoreMember(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	exists, err := model.Query[models.WorkspaceMember]().
-		WhereEq("workspace_id", workspaceID).WhereEq("user_id", user.ID).Exists(r)
+		Scope(models.WorkspaceMemberForWorkspace(workspaceID)).WhereEq("user_id", user.ID).Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -721,7 +721,7 @@ func validRole(r *web.Request, workspaceID, roleID int64) bool {
 	if roleID == 0 {
 		return false
 	}
-	count, err := model.Query[models.Role]().WhereEq("workspace_id", workspaceID).WhereEq("id", roleID).Count(r)
+	count, err := model.Query[models.Role]().Scope(models.ForWorkspace(workspaceID)).WhereEq("id", roleID).Count(r)
 
 	return err == nil && count == 1
 }

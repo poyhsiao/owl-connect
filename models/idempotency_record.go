@@ -20,3 +20,10 @@ type IdempotencyRecord struct {
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
+
+// IdempotencyRecordForWorkspace scopes records to a workspace.
+func IdempotencyRecordForWorkspace(workspaceID int64) func(q *model.Builder[IdempotencyRecord]) *model.Builder[IdempotencyRecord] {
+	return func(q *model.Builder[IdempotencyRecord]) *model.Builder[IdempotencyRecord] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
+}

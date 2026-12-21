@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // MarketplaceSetting is the platform-wide marketplace configuration. It is not
@@ -43,4 +44,11 @@ type ProviderPreference struct {
 	Enabled     bool      `json:"enabled"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ProviderPreferenceForWorkspace scopes provider preferences to a workspace.
+func ProviderPreferenceForWorkspace(workspaceID int64) func(q *model.Builder[ProviderPreference]) *model.Builder[ProviderPreference] {
+	return func(q *model.Builder[ProviderPreference]) *model.Builder[ProviderPreference] {
+		return q.WhereEq("workspace_id", workspaceID)
+	}
 }

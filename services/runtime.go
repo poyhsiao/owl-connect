@@ -181,7 +181,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 }
 
 func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) {
-	p, err := model.Query[models.RuntimePolicy]().WhereEq("workspace_id", wsID).First(ctx)
+	p, err := model.Query[models.RuntimePolicy]().Scope(models.RuntimePolicyForWorkspace(wsID)).First(ctx)
 	if err != nil {
 		if isNotFound(err) {
 			return &models.RuntimePolicy{WorkspaceID: wsID}, nil
@@ -256,7 +256,7 @@ func requestHash(in ExecuteActionInput, tokenID int64) string {
 
 func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) (*models.IdempotencyRecord, bool, error) {
 	rec, err := model.Query[models.IdempotencyRecord]().
-		WhereEq("workspace_id", wsID).
+		Scope(models.IdempotencyRecordForWorkspace(wsID)).
 		WhereEq("scope", scope).
 		WhereEq("key", key).
 		First(ctx)
@@ -292,7 +292,7 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 	}
 	if err := model.Create(ctx, &newRec); err != nil {
 		// concurrent claim won; re-read
-		rec2, err2 := model.Query[models.IdempotencyRecord]().WhereEq("workspace_id", wsID).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+		rec2, err2 := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 		if err2 == nil {
 			return &rec2, true, nil
 		}
@@ -303,7 +303,7 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 }
 
 func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int) error {
-	rec, err := model.Query[models.IdempotencyRecord]().WhereEq("workspace_id", wsID).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+	rec, err := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 	if err != nil {
 		return err
 	}
