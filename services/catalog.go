@@ -260,6 +260,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("urlhaus", newUrlhausExecutor()),
 		mustImportedProvider("valyu", newValyuExecutor()),
+		mustImportedProvider("wejam_ai", newWejamAIExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
 	)

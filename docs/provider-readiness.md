@@ -53,6 +53,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ThreatFox | `threatfox` | api_key | ready | `threatfox.lookup_ioc` |
 | URLhaus | `urlhaus` | api_key | ready | `urlhaus.lookup_url` |
 | Valyu | `valyu` | api_key | ready | `valyu.search` |
+| Jam | `wejam_ai` | api_key | ready | `wejam_ai.export_data` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
 
