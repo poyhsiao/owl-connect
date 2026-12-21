@@ -224,6 +224,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("api_route", newAPIRouteExecutor()),
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
+		mustImportedProvider("bigpicture_io", newBigPictureIOExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("bitquery", newBitqueryExecutor()),
 		mustImportedProvider("bookingmood", newBookingmoodExecutor()),
