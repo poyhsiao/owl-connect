@@ -114,6 +114,38 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	}
 }
 
+// The console completion handler runs the ConnectionService from the
+// application container: a validator injected there drives the write.
+func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	services.From(ctx).Connections.Validator = &stubCredentialValidator{
+		identity: services.CredentialIdentity{AccountID: "handler-account", Queried: true},
+	}
+	value := "secret"
+	request, err := services.From(ctx).Connections.StartRequest(ctx, services.RequestInput{
+		WorkspaceID: fixture.workspace.ID,
+		Provider:    "example",
+		Name:        "handler",
+		Value:       &value,
+	})
+	if err != nil {
+		t.Fatalf("start request: %v", err)
+	}
+
+	fixture.client.ActingAs(&fixture.owner).From("/console/connections").
+		PostJSON("/console/connections/requests/complete", map[string]any{"state": request.State}).
+		AssertRedirectBack()
+
+	stored, err := storedConnection(t, fixture, "example", "handler")
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID == nil || *stored.ProviderAccountID != "handler-account" {
+		t.Fatalf("provider account = %v, want the container validator's handler-account", stored.ProviderAccountID)
+	}
+}
+
 // A rejected credential creates nothing and leaves an existing Connection at
 // its current revision.
 func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
