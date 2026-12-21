@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log/slog"
 	"time"
 
 	"go.laravel.com/db"
@@ -122,7 +123,7 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
-	recordAudit(ctx, auditRecorder(ctx), RunOutcome{
+	recordAudit(ctx, slog.Default(), auditRecorder(ctx), RunOutcome{
 		WorkspaceID:    trigger.WorkspaceID,
 		RuntimeTokenID: tokenID,
 		Caller:         caller,

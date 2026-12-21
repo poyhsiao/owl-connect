@@ -184,6 +184,38 @@ func TestIdentityRunner(t *testing.T) {
 	}
 }
 
+// An injection the runner cannot place on the request must fail instead of
+// sending the call without its credential.
+func TestIdentityRunnerRejectsUnsupportedInjection(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name      string
+		injection apiKeyInjection
+	}{
+		{name: "json body", injection: apiKeyJSONBody("key")},
+		{name: "form body", injection: apiKeyFormBody("key")},
+		{name: "path", injection: apiKeyPath()},
+	} {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				t.Errorf("sent %s %s without its credential", r.Method, r.URL.Path)
+			})
+			runner := identityRunner{
+				client:  server.Client(),
+				baseURL: server.URL,
+				spec:    identitySpec{Label: "example", Path: "/identity", Injection: test.injection},
+			}
+
+			_, err := runner.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
+			requireRuntimeStatus(t, err, ErrProviderRequest.Code, http.StatusBadGateway)
+		})
+	}
+}
+
 // runIdentitySuite covers the runner contract every provider spec shares:
 // success, rejected credentials, upstream failures, malformed bodies and a
 // payload without an identity.

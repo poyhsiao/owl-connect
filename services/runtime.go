@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -112,7 +113,7 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
-	recordAudit(ctx, auditRecorder(ctx), outcome)
+	recordAudit(ctx, slog.Default(), auditRecorder(ctx), outcome)
 
 	status := outcome.HTTPStatus()
 	body, err := json.Marshal(outcome.Output)

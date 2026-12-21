@@ -33,7 +33,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Runtime:     NewRuntime(catalog),
 		Catalog:     catalog,
 		Files:       files,
-		Connections: &ConnectionService{Validator: NewCatalogCredentialValidator(catalog)},
+		Connections: NewConnectionService(),
 		Saas:        NewSaasService(),
 		Runs:        RunRetentionFromEnv(env),
 	}

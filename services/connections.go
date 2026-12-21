@@ -126,6 +126,10 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, ErrConnectionRequestSettled
 	}
 	credential := request.Value.Value
+	identity, err := s.validateCredential(ctx, request.Provider, credential)
+	if err != nil {
+		return nil, nil, credentialError(err)
+	}
 
 	var connection *models.Connection
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -140,7 +144,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 			provider:    request.Provider,
 			name:        request.Name,
 			credential:  credential,
-			validate:    true,
+			identity:    &identity,
 		}
 		switch {
 		case err == nil:

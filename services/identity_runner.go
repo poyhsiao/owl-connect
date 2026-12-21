@@ -58,10 +58,10 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 
 	requestURL := strings.TrimRight(r.baseURL, "/") + r.spec.Path
 	headers := map[string]string{}
-	if auth.HeaderName != "" {
+	switch {
+	case auth.HeaderName != "":
 		headers[auth.HeaderName] = auth.HeaderValue
-	}
-	if auth.QueryName != "" {
+	case auth.QueryName != "":
 		parsed, parseErr := url.Parse(requestURL)
 		if parseErr != nil {
 			return "", parseErr
@@ -70,6 +70,8 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 		query.Set(auth.QueryName, auth.QueryValue)
 		parsed.RawQuery = query.Encode()
 		requestURL = parsed.String()
+	case auth.BodyName != "" || auth.PathValue != "":
+		return "", runtimeErr(ErrProviderRequest, "%s identity query does not support this api key injection.", r.spec.Label)
 	}
 
 	method := r.spec.Method

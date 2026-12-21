@@ -349,13 +349,13 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			return nil
 		}
 
-		written, replacedAccountID, err := connectionStates.hosted(ctx, request, providerAccountID)
+		written, replaced, err := connectionStates.hosted(ctx, request, providerAccountID)
 		if err != nil {
 			return err
 		}
 		connection = written
 
-		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replacedAccountID)
+		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replaced)
 		if err != nil {
 			return err
 		}

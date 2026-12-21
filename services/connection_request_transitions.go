@@ -224,7 +224,9 @@ func (t connectionRequestTransitions) failHosted(ctx context.Context, request *m
 }
 
 // completeHosted settles a candidate request into the Connection it produced.
-func (t connectionRequestTransitions) completeHosted(ctx context.Context, request *models.ConnectionRequest, leaseID string, connectionID, revision int64, replacedAccountID string) (bool, error) {
+// replaced is the Connection whose remote account the completion overwrote;
+// its own references, not the request's, name the account to clean up.
+func (t connectionRequestTransitions) completeHosted(ctx context.Context, request *models.ConnectionRequest, leaseID string, connectionID, revision int64, replaced *models.Connection) (bool, error) {
 	settled, err := t.settle(ctx, request, leaseID, models.ConnectionRequestConnected, db.Values{
 		"connection_id":   connectionID,
 		"revision":        revision,
@@ -237,8 +239,8 @@ func (t connectionRequestTransitions) completeHosted(ctx context.Context, reques
 	request.ConnectionID = &connectionID
 	request.Revision = &revision
 	request.Value, request.CandidateValue = nil, nil
-	if replacedAccountID != "" {
-		return true, t.queueAccountCleanup(ctx, request.ManagedProjectID, request.ProviderConfigID, request.ExternalUserID, request.Provider, replacedAccountID)
+	if replaced != nil && replaced.RemoteAccountID != nil {
+		return true, t.queueAccountCleanup(ctx, replaced.ManagedProjectID, replaced.ProviderConfigID, replaced.ExternalUserID, replaced.Provider, *replaced.RemoteAccountID)
 	}
 
 	return true, nil

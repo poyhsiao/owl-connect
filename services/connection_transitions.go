@@ -34,6 +34,10 @@ type connectionTransition struct {
 	name        string
 	// credential is validated and, for a write, stored.
 	credential string
+	// identity is the credential's already-resolved provider identity. When
+	// set, apply writes it without querying the provider again, so a caller
+	// can validate before opening a transaction.
+	identity *CredentialIdentity
 	// validate runs the provider identity query. A hosted credential has no
 	// local value to check.
 	validate bool
@@ -90,7 +94,9 @@ func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t 
 	}
 
 	var identity CredentialIdentity
-	if t.validate {
+	if t.identity != nil {
+		identity = *t.identity
+	} else if t.validate {
 		provider := t.provider
 		if connection != nil {
 			provider = connection.Provider
@@ -153,9 +159,9 @@ func (connectionTransitions) retire(ctx context.Context, connection *models.Conn
 
 // hosted applies the remote references of a completed hosted request to the
 // Connection it names: it replaces the existing row or creates one, storing no
-// local credential, and reports the remote account it replaced so the caller
-// can queue it for cleanup.
-func (connectionTransitions) hosted(ctx context.Context, request *models.ConnectionRequest, providerAccountID *string) (*models.Connection, string, error) {
+// local credential, and returns the Connection whose remote account it
+// replaced so the caller can queue that account for cleanup.
+func (connectionTransitions) hosted(ctx context.Context, request *models.ConnectionRequest, providerAccountID *string) (*models.Connection, *models.Connection, error) {
 	existing, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(request.WorkspaceID)).
 		WhereEq("provider", request.Provider).
@@ -164,12 +170,13 @@ func (connectionTransitions) hosted(ctx context.Context, request *models.Connect
 	switch {
 	case err == nil:
 		if existing.Status == models.ConnectionRetired {
-			return nil, "", ErrConnectionRetired
+			return nil, nil, ErrConnectionRetired
 		}
-		var replacedAccountID string
+		var replaced *models.Connection
 		if existing.RemoteAccountID != nil &&
 			(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
-			replacedAccountID = *existing.RemoteAccountID
+			previous := existing
+			replaced = &previous
 		}
 		providerID := providerAccountID
 		if providerID == nil {
@@ -191,17 +198,17 @@ func (connectionTransitions) hosted(ctx context.Context, request *models.Connect
 				"provider_account_id": providerID,
 			})
 		if err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 		if rows != 1 {
-			return nil, "", ErrConnectionStaleRevision
+			return nil, nil, ErrConnectionStaleRevision
 		}
 		refreshed, err := model.Query[models.Connection]().WhereEq("id", existing.ID).First(ctx)
 		if err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 
-		return &refreshed, replacedAccountID, nil
+		return &refreshed, replaced, nil
 	case db.IsNotFound(err):
 		created := &models.Connection{
 			WorkspaceID:       request.WorkspaceID,
@@ -219,12 +226,12 @@ func (connectionTransitions) hosted(ctx context.Context, request *models.Connect
 			ProviderAccountID: providerAccountID,
 		}
 		if err := model.Create(ctx, created); err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 
-		return created, "", nil
+		return created, nil, nil
 	default:
-		return nil, "", err
+		return nil, nil, err
 	}
 }
 
@@ -273,11 +280,12 @@ func (connectionTransitions) rotate(ctx context.Context, t connectionTransition,
 }
 
 // recheck writes the identity and status a provider check resolved without
-// bumping the revision: a check is not a credential write.
+// bumping the revision: a check is not a credential write. An unchanged
+// identity writes nothing.
 func (connectionTransitions) recheck(ctx context.Context, connection *models.Connection, identity CredentialIdentity) (bool, bool, error) {
 	status, revision := connection.Status, connection.Revision
 	change := resolveConnectionIdentity(connection, identity)
-	if len(change.values) == 0 {
+	if !change.converged && !change.restored {
 		return false, false, nil
 	}
 	rows, err := model.Query[models.Connection]().

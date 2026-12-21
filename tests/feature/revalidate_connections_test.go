@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/services"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 )
 
@@ -186,6 +187,40 @@ func TestRevalidateConnectionsConvergesProviderAccountID(t *testing.T) {
 	}
 	if stored.Status != models.ConnectionActive {
 		t.Fatalf("status = %s, want active", stored.Status)
+	}
+}
+
+// A revalidation that resolves the stored identity writes nothing: the row
+// version (xmin) must not change.
+func TestRevalidateConnectionsDoesNotRewriteUnchangedIdentity(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
+	connection.ProviderAccountID = new("account-1")
+	if err := model.Save(ctx, &connection); err != nil {
+		t.Fatalf("save connection: %v", err)
+	}
+	before, err := db.SelectOne[string](ctx, "select xmin::text from connections where id = ?", connection.ID)
+	if err != nil {
+		t.Fatalf("read row version: %v", err)
+	}
+	service := newValidatingConnectionService(&stubCredentialValidator{
+		identity: services.CredentialIdentity{AccountID: "account-1", Queried: true},
+	})
+
+	result, err := service.RevalidateConnections(ctx)
+	if err != nil {
+		t.Fatalf("revalidate: %v", err)
+	}
+	if result.Checked != 1 || result.Converged != 0 || result.Restored != 0 {
+		t.Fatalf("result = %+v, want one checked with no change", result)
+	}
+	after, err := db.SelectOne[string](ctx, "select xmin::text from connections where id = ?", connection.ID)
+	if err != nil {
+		t.Fatalf("read row version: %v", err)
+	}
+	if after != before {
+		t.Fatalf("row version = %s, want the unchanged %s (revalidation updated an unchanged identity)", after, before)
 	}
 }
 

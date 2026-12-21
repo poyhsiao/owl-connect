@@ -555,6 +555,8 @@ func TestSaasReauthorizationQueuesReplacedRemoteAccount(t *testing.T) {
 		t.Fatalf("create connection: %v", err)
 	}
 
+	// The request references differ from the connection's: the replaced
+	// account is named by the connection that owned it, not by the request.
 	request := &models.ConnectionRequest{
 		WorkspaceID:      workspace.ID,
 		Provider:         "example",
@@ -562,9 +564,9 @@ func TestSaasReauthorizationQueuesReplacedRemoteAccount(t *testing.T) {
 		Kind:             models.ConnectionRequestSaas,
 		State:            "state-reauth",
 		Status:           models.ConnectionRequestInitiated,
-		ManagedProjectID: new("mp_1"),
-		ProviderConfigID: new("pc_1"),
-		ExternalUserID:   new("open-connector:instance_1"),
+		ManagedProjectID: new("mp_2"),
+		ProviderConfigID: new("pc_2"),
+		ExternalUserID:   new("open-connector:instance_2"),
 		RemoteAccountID:  new("account-new"),
 		SaasPhase:        new(models.SaasPhaseCandidate),
 		ExpiresAt:        time.Now().Add(time.Hour),
@@ -583,6 +585,10 @@ func TestSaasReauthorizationQueuesReplacedRemoteAccount(t *testing.T) {
 	}
 	if cleanup.RemoteAccountID == nil || *cleanup.RemoteAccountID != "account-old" {
 		t.Fatalf("cleanup = %+v, want the replaced account", cleanup)
+	}
+	if cleanup.ManagedProjectID != "mp_1" || cleanup.ProviderConfigID != "pc_1" ||
+		cleanup.ExternalUserID != "open-connector:instance_1" {
+		t.Fatalf("cleanup = %+v, want the replaced connection's references", cleanup)
 	}
 }
 

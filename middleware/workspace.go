@@ -1,9 +1,11 @@
 package middleware
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/policies"
 	"app/services"
 )
 
@@ -47,15 +49,18 @@ func GuardCurrent(r *web.Request, permission string, requireWorkspace bool) (*Wo
 }
 
 // GuardWorkspace resolves access to the Workspace named by the route and
-// enforces permission on it. Non-members are denied, never given implicit
-// access by SuperAdmin status (ADR-0006/0007).
+// enforces permission on it through the workspace policy. Non-members are
+// denied, never given implicit access by SuperAdmin status (ADR-0006/0007).
 func GuardWorkspace(r *web.Request, workspaceID int64, permission string) (*WorkspaceScope, *web.Response) {
 	user := models.CurrentUser(r.Context())
+	if err := auth.AuthorizeFor(r, user, policies.HasPermissionInWorkspace(workspaceID, permission)); err != nil {
+		return nil, web.Fail(err)
+	}
 	access, ok, err := services.AccessFor(r, user, workspaceID)
 	if err != nil {
 		return nil, web.Fail(err)
 	}
-	if !ok || !access.HasPermission(permission) {
+	if !ok {
 		return nil, web.Abort(403)
 	}
 	return &WorkspaceScope{Access: access}, nil

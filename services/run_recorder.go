@@ -147,14 +147,14 @@ func auditRecorder(ctx context.Context) RunWriter {
 	return NewRunRecorder(RetentionPruner{Retention: From(ctx).Runs})
 }
 
-// recordAudit writes one outcome and reports a failure.
+// recordAudit writes one outcome and reports a failure through logger.
 //
 // Decision: auditing is best-effort. The execution already happened and its
 // result is real, so an audit failure is logged and never replaces that
 // result with an error (a client retry could repeat a non-idempotent provider
 // call). It is never discarded silently either.
-func recordAudit(ctx context.Context, rec RunWriter, outcome RunOutcome) {
+func recordAudit(ctx context.Context, logger *slog.Logger, rec RunWriter, outcome RunOutcome) {
 	if err := rec.Record(ctx, outcome); err != nil {
-		slog.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
+		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
 	}
 }

@@ -20,10 +20,14 @@ type stubCredentialValidator struct {
 	identity services.CredentialIdentity
 	err      error
 	calls    int
+	// inTransaction records whether the last validation ran inside a
+	// database transaction.
+	inTransaction bool
 }
 
-func (v *stubCredentialValidator) Validate(context.Context, string, string) (services.CredentialIdentity, error) {
+func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (services.CredentialIdentity, error) {
 	v.calls++
+	v.inTransaction = db.InTransaction(ctx)
 
 	return v.identity, v.err
 }
@@ -59,6 +63,22 @@ func storedConnection(t *testing.T, fixture *connectionLifecycle, provider, name
 		WhereEq("provider", provider).
 		WhereEq("name", name).
 		First(fixture.client.Context())
+}
+
+// The provider call is not part of the completion transaction: it runs
+// before the transaction opens, so a slow provider never holds row locks.
+func TestCompleteRequestValidatesOutsideTheTransaction(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-1"}}
+	service := newValidatingConnectionService(validator)
+
+	request := startLocalRequest(t, service, fixture, "outside-transaction", "secret")
+	if _, _, err := service.CompleteRequest(fixture.client.Context(), fixture.workspace.ID, request.State); err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	if validator.inTransaction {
+		t.Fatal("credential validation ran inside the completion transaction")
+	}
 }
 
 // Successful identity validation writes provider_account_id on create and on

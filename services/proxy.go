@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -43,7 +44,7 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
-	recordAudit(ctx, auditRecorder(ctx), outcome)
+	recordAudit(ctx, slog.Default(), auditRecorder(ctx), outcome)
 	if runErr != nil {
 		return ProxyResult{}, runErr
 	}

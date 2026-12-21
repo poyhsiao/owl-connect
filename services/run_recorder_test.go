@@ -108,22 +108,12 @@ func (f *fakeRunWriter) Record(_ context.Context, outcome RunOutcome) error {
 	return f.err
 }
 
-func captureLogs(t *testing.T) *bytes.Buffer {
-	t.Helper()
-
-	var buf bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-
-	return &buf
-}
-
 func TestRecordAuditReportsWriteFailure(t *testing.T) {
-	logs := captureLogs(t)
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	writer := &fakeRunWriter{err: errString("audit store down")}
 
-	recordAudit(context.Background(), writer, RunOutcome{WorkspaceID: 5, Kind: models.RunKindProxy, Action: "proxy"})
+	recordAudit(context.Background(), logger, writer, RunOutcome{WorkspaceID: 5, Kind: models.RunKindProxy, Action: "proxy"})
 
 	if len(writer.outcomes) != 1 || writer.outcomes[0].Action != "proxy" {
 		t.Fatalf("outcomes = %+v, want the proxy outcome recorded once", writer.outcomes)
@@ -137,10 +127,11 @@ func TestRecordAuditReportsWriteFailure(t *testing.T) {
 }
 
 func TestRecordAuditStaysQuietOnSuccess(t *testing.T) {
-	logs := captureLogs(t)
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	writer := &fakeRunWriter{}
 
-	recordAudit(context.Background(), writer, RunOutcome{Kind: models.RunKindTrigger, Action: "example.poll"})
+	recordAudit(context.Background(), logger, writer, RunOutcome{Kind: models.RunKindTrigger, Action: "example.poll"})
 
 	if len(writer.outcomes) != 1 {
 		t.Fatalf("outcomes = %+v, want one", writer.outcomes)
