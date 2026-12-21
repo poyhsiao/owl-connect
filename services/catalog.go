@@ -265,6 +265,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("trawlingweb", newTrawlingwebExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
+		mustImportedProvider("zenscrape", newZenscrapeExecutor()),
 	)
 }
 

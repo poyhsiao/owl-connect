@@ -58,6 +58,7 @@ anything else is absent — indistinguishable from nonexistent.
 | TrawlingWeb | `trawlingweb` | api_key | ready | `trawlingweb.search_news` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 
 ## Imported catalog assets
 
