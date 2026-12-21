@@ -18,6 +18,7 @@ anything else is absent — indistinguishable from nonexistent.
 | API Route | `api_route` | api_key | ready | `api_route.create_chat_completion`, `api_route.list_models` |
 | AppleDB | `appledb` | no_auth | ready | `appledb.get_device`, `appledb.get_os_build`, `appledb.search_devices`, `appledb.search_os_builds` |
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
+| Ashby | `ashby` | api_key | ready | `ashby.api_key_info`, `ashby.list_jobs`, `ashby.list_candidates`, `ashby.search_candidates` |
 | Beebole | `beebole` | api_key | ready | `beebole.execute_graphql` |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
 | Bitquery | `bitquery` | api_key | ready | `bitquery.run_query` |
