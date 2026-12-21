@@ -235,6 +235,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
 		mustImportedProvider("genderize", newGenderizeExecutor()),
+		mustImportedProvider("geokeo", newGeokeoExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
