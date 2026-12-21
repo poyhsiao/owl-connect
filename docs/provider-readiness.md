@@ -52,12 +52,14 @@ anything else is absent — indistinguishable from nonexistent.
 | HasData | `hasdata` | api_key | ready | `hasdata.scrape_web`, `hasdata.search_google_serp` |
 | HTML to Image | `html_to_image` | api_key | ready | `html_to_image.convert_html_to_image`, `html_to_image.capture_website_screenshot` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
+| IPQualityScore | `ipqualityscore` | api_key | ready | `ipqualityscore.check_ip_reputation`, `ipqualityscore.validate_email`, `ipqualityscore.validate_phone`, `ipqualityscore.scan_url` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
 | Jina AI | `jina_ai` | api_key | ready | `jina_ai.create_embeddings`, `jina_ai.rerank_documents` |
 | Keenable | `keenable` | no_auth, api_key | ready | `keenable.fetch`, `keenable.search` |
 | KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
 | Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
+| Linguapop | `linguapop` | api_key | ready | `linguapop.list_available_languages`, `linguapop.send_invitation` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | LiveSession | `livesession` | api_key | ready | `livesession.list_sessions` |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
@@ -73,6 +75,7 @@ anything else is absent — indistinguishable from nonexistent.
 | OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Pod AI | `pod_ai` | api_key | ready | `pod_ai.create_outbound_call` |
+| Poper | `poper` | api_key | ready | `poper.list_popups`, `poper.list_popup_responses` |
 | PubMed | `pubmed` | no_auth, api_key | ready | `pubmed.convert_article_ids`, `pubmed.find_related_articles`, `pubmed.get_article`, `pubmed.get_article_references`, `pubmed.get_articles`, `pubmed.get_citing_articles`, `pubmed.match_citation`, `pubmed.search_articles` |
 | Pushinator | `pushinator` | api_key | ready | `pushinator.create_channel`, `pushinator.send_notification` |
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
