@@ -34,6 +34,12 @@ Feature: Trigger、Webhook、檔案與 MCP 介面
     Then 內容寫入 S3 相容儲存的甲專屬前綴
     And 乙 Workspace 不可讀取該檔案
 
+  Scenario: 非 active 的 Connection 不執行 Trigger
+    Given 一筆 Trigger 綁定於 retired 或 reauth_required 的 Connection
+    When webhook 觸發該 Trigger
+    Then 回應 connection_inactive
+    And 不以過期憑證執行 provider action
+
   Scenario: MCP 雙 transport 沿用 Runtime Token 授權
     Given Agent 透過 HTTP/SSE 或 stdio 連到 MCP 端點
     When Agent 以甲的 Runtime Token 呼叫 MCP 工具

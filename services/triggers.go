@@ -161,6 +161,9 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 		WhereEq("name", name).First(ctx); err == nil {
 		conn = &c
 	}
+	if conn != nil && conn.Status != models.ConnectionActive {
+		return nil, nil, runtimeErr(ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
+	}
 	credentials := ""
 	if conn != nil {
 		credentials = conn.CredentialJSON()
