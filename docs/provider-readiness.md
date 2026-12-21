@@ -18,6 +18,7 @@ anything else is absent — indistinguishable from nonexistent.
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
 | Bookingmood | `bookingmood` | api_key | ready | `bookingmood.list_bookings`, `bookingmood.list_products`, `bookingmood.query_availability` |
+| Censys | `censys` | api_key | ready | `censys.get_certificate`, `censys.get_host`, `censys.get_web_property` |
 | ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
 | Cheaper Inference | `cheaperinference` | api_key | ready | `cheaperinference.create_chat_completion`, `cheaperinference.create_message`, `cheaperinference.list_models` |
 | Claid AI | `claid_ai` | api_key | ready | `claid_ai.edit_image`, `claid_ai.get_edit_task`, `claid_ai.submit_edit_image` |

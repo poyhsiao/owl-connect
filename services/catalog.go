@@ -225,6 +225,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("bookingmood", newBookingmoodExecutor()),
+		mustImportedProvider("censys", newCensysExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("cheaperinference", newCheaperInferenceExecutor()),
 		mustImportedProvider("claid_ai", newClaidAIExecutor()),
