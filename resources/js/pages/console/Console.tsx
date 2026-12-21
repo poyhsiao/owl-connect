@@ -851,10 +851,6 @@ export default function Console({
                                 <table className="w-full text-sm">
                                     <thead>
                                         <tr>
-                                            <th className={thClass}>ID</th>
-                                            <th className={thClass}>Project</th>
-                                            <th className={thClass}>Base URL</th>
-                                            <th className={thClass}>Cleanup paused until</th>
                                             <th scope="col" className={thClass}>
                                                 ID
                                             </th>
@@ -895,9 +891,6 @@ export default function Console({
                                 <table className="w-full text-sm">
                                     <thead>
                                         <tr>
-                                            <th className={thClass}>Service</th>
-                                            <th className={thClass}>Managed project</th>
-                                            <th className={thClass}>Provider config</th>
                                             <th scope="col" className={thClass}>
                                                 Service
                                             </th>
