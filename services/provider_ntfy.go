@@ -59,37 +59,22 @@ func (e *ntfyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 	return ntfyMessage(payload)
 }
 
+// ntfyIdentitySpec declares ntfy's identity query; identityRunner owns the
+// auth, call, classify, parse, extract and redact flow.
+var ntfyIdentitySpec = identitySpec{
+	Label:           "ntfy",
+	Path:            "/v1/account",
+	Injection:       apiKeyHeader("Authorization", "Bearer "),
+	ErrorMessage:    ntfyIdentityErrorMessage,
+	IdentityFields:  []string{"username", "id", "email"},
+	InvalidResponse: "ntfy account response was not a JSON object.",
+	MissingIdentity: "ntfy returned an account without a username.",
+}
+
 // QueryIdentity resolves the ntfy account of an access token. A token ntfy
 // rejects is ErrCredentialInvalid; anything else stays a transient failure.
 func (e *ntfyExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	auth, err := resolveAPIKey(credential, "ntfy", apiKeyHeader("Authorization", "Bearer "))
-	if err != nil {
-		return "", err
-	}
-	raw, status, err := doProviderCall(ctx, e.client, providerCall{
-		Method:  http.MethodGet,
-		URL:     e.baseURL + "/v1/account",
-		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
-	})
-	if err != nil {
-		return "", err
-	}
-	payload, parseErr := providerJSONValueExact(raw)
-	if err := identityStatusError("ntfy", status, ntfyErrorMessage(payload, raw, status)); err != nil {
-		return "", err
-	}
-	if parseErr != nil {
-		return "", parseErr
-	}
-	account, ok := payload.(map[string]any)
-	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "ntfy account response was not a JSON object.")
-	}
-	if identity, ok := providerIdentity(account, "username", "id", "email"); ok {
-		return identity, nil
-	}
-
-	return "", runtimeErr(ErrProviderRequest, "ntfy returned an account without a username.")
+	return identityRunner{client: e.client, baseURL: e.baseURL, spec: ntfyIdentitySpec}.QueryIdentity(ctx, credential)
 }
 
 func ntfyPublishBody(input map[string]any) map[string]any {
@@ -180,6 +165,20 @@ func ntfyCopyRecords(out, source map[string]any, field string) {
 }
 
 func ntfyErrorMessage(payload any, raw []byte, status int) string {
+	if message := ntfyPayloadMessage(payload, raw); message != "" {
+		return message
+	}
+
+	return "ntfy request failed with status " + http.StatusText(status)
+}
+
+func ntfyIdentityErrorMessage(raw []byte) string {
+	payload, _ := providerJSONValue(raw)
+
+	return ntfyPayloadMessage(payload, raw)
+}
+
+func ntfyPayloadMessage(payload any, raw []byte) string {
 	if record, ok := payload.(map[string]any); ok {
 		for _, field := range []string{"error", "message", "detail"} {
 			if message, ok := record[field].(string); ok && message != "" {
@@ -187,9 +186,6 @@ func ntfyErrorMessage(payload any, raw []byte, status int) string {
 			}
 		}
 	}
-	if text := string(raw); text != "" {
-		return text
-	}
 
-	return "ntfy request failed with status " + http.StatusText(status)
+	return string(raw)
 }

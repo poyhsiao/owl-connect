@@ -216,33 +216,22 @@ func (e *chartMogulExecutor) get(
 	return providerJSONObject(raw, "ChartMogul")
 }
 
+// chartMogulIdentitySpec declares ChartMogul's identity query; identityRunner
+// owns the auth, call, classify, parse, extract and redact flow.
+var chartMogulIdentitySpec = identitySpec{
+	Label:           "ChartMogul",
+	Path:            "/v1/account",
+	Injection:       apiKeyBasic(":"),
+	ErrorMessage:    chartMogulErrorMessage,
+	IdentityFields:  []string{"chartmogul_account_uuid", "email"},
+	InvalidResponse: "ChartMogul returned a non-object JSON response.",
+	MissingIdentity: "ChartMogul returned an account without an id.",
+}
+
 // QueryIdentity resolves the ChartMogul account of an API key. A key
 // ChartMogul rejects is ErrCredentialInvalid; anything else stays transient.
 func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	auth, err := resolveAPIKey(credential, "ChartMogul", apiKeyBasic(":"))
-	if err != nil {
-		return "", err
-	}
-	raw, status, err := doProviderCall(ctx, e.client, providerCall{
-		Method:  http.MethodGet,
-		URL:     e.baseURL + "/v1/account",
-		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
-	})
-	if err != nil {
-		return "", err
-	}
-	if err := identityStatusError("ChartMogul", status, chartMogulErrorMessage(raw)); err != nil {
-		return "", err
-	}
-	account, err := providerJSONObjectExact(raw, "ChartMogul")
-	if err != nil {
-		return "", err
-	}
-	if identity, ok := providerIdentity(account, "chartmogul_account_uuid", "email"); ok {
-		return identity, nil
-	}
-
-	return "", runtimeErr(ErrProviderRequest, "ChartMogul returned an account without an id.")
+	return identityRunner{client: e.client, baseURL: e.baseURL, spec: chartMogulIdentitySpec}.QueryIdentity(ctx, credential)
 }
 
 func chartMogulInclude(input map[string]any) (string, error) {

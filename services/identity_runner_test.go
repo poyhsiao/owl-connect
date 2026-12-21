@@ -24,6 +24,49 @@ func TestIdentityRunner(t *testing.T) {
 
 	for _, suite := range []identitySuite{
 		{
+			name:         "callerapi",
+			spec:         callerapiIdentitySpec,
+			credential:   callerapiTestCredentials,
+			acceptedBody: `{"status":"success","id":42,"email":"person@example.com"}`,
+			wantIdentity: "42",
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				if got := r.Header.Get("x-auth"); got != "test-key" {
+					t.Errorf("x-auth = %q, want test-key", got)
+				}
+			},
+		},
+		{
+			name:         "chartmogul",
+			spec:         chartMogulIdentitySpec,
+			credential:   chartMogulTestCredentials,
+			acceptedBody: `{"chartmogul_account_uuid":"acc-1","name":"Acme"}`,
+			wantIdentity: "acc-1",
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				want := "Basic " + base64.StdEncoding.EncodeToString([]byte("secret:"))
+				if got := r.Header.Get("Authorization"); got != want {
+					t.Errorf("Authorization = %q, want %q", got, want)
+				}
+			},
+		},
+		{
+			name:         "ntfy",
+			spec:         ntfyIdentitySpec,
+			credential:   `{"apiKey":"secret"}`,
+			acceptedBody: `{"username":"alice"}`,
+			wantIdentity: "alice",
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				if got := r.Header.Get("Authorization"); got != "Bearer secret" {
+					t.Errorf("Authorization = %q, want Bearer secret", got)
+				}
+			},
+		},
+		{
 			name:         "streak",
 			spec:         streakIdentitySpec,
 			credential:   `{"apiKey":"secret"}`,
