@@ -174,15 +174,32 @@ func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
 		t.Fatalf("revision = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
 	}
 
-	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.connection.Revision, "secret"); !isCredentialInvalid(err) {
-		t.Fatalf("update credential err = %v, want connection_credential_invalid", err)
+	// A rejected rotation must leave every stored field alone, including a
+	// reauth_required status it could otherwise be tempted to clear.
+	existing.Status = models.ConnectionReauthRequired
+	if err := model.Save(ctx, &existing); err != nil {
+		t.Fatalf("flag connection: %v", err)
 	}
-	existing, err = storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	before, err := storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
 	if err != nil {
 		t.Fatalf("read connection: %v", err)
 	}
-	if existing.Revision != fixture.connection.Revision {
-		t.Fatalf("revision after rejected rotation = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
+
+	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, before.Revision, "secret"); !isCredentialInvalid(err) {
+		t.Fatalf("update credential err = %v, want connection_credential_invalid", err)
+	}
+	after, err := storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if after.Revision != before.Revision || after.Status != before.Status ||
+		after.CredentialJSON() != before.CredentialJSON() ||
+		(after.ProviderAccountID == nil) != (before.ProviderAccountID == nil) ||
+		(after.ProviderAccountID != nil && *after.ProviderAccountID != *before.ProviderAccountID) {
+		t.Fatalf("rejected rotation changed the Connection: before %+v after %+v", before, after)
+	}
+	if after.Status != models.ConnectionReauthRequired {
+		t.Fatalf("status after rejected rotation = %s, want unchanged %s", after.Status, models.ConnectionReauthRequired)
 	}
 }
 
