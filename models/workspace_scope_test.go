@@ -65,6 +65,11 @@ func TestForWorkspaceScopes(t *testing.T) {
 		assertWorkspaceScope(t, sql, args, "workspace_members")
 	})
 
+	t.Run("ProviderPreference", func(t *testing.T) {
+		sql, args := compiledSQL(t, models.ProviderPreferenceForWorkspace(7))
+		assertWorkspaceScope(t, sql, args, "provider_preferences")
+	})
+
 	t.Run("Permission", func(t *testing.T) {
 		sql, args := compiledSQL(t, models.PermissionForWorkspace(7))
 

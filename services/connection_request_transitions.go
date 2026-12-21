@@ -47,7 +47,7 @@ func (connectionRequestTransitions) hostedCreated(ctx context.Context, request *
 func (connectionRequestTransitions) claimLease(ctx context.Context, request *models.ConnectionRequest, workspaceID int64, leaseID string, now time.Time) (bool, error) {
 	rows, err := model.Query[models.ConnectionRequest]().
 		WhereEq("id", request.ID).
-		WhereEq("workspace_id", workspaceID).
+		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
 		WhereEq("kind", models.ConnectionRequestSaas).
 		WhereEq("status", models.ConnectionRequestInitiated).
 		Where("expires_at", ">", now).

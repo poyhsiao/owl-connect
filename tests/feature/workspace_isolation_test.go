@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"testing"
+	"time"
 
 	"app/database/factories"
 	"app/models"
@@ -65,6 +66,33 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("transit file: %v", err)
 	}
 
+	idempotency := &models.IdempotencyRecord{WorkspaceID: wsA.ID, Scope: "isolation", Key: "key", ExpiresAt: time.Now().Add(time.Hour)}
+	if err := model.Create(ctx, idempotency); err != nil {
+		t.Fatalf("idempotency record: %v", err)
+	}
+
+	role := &models.Role{WorkspaceID: wsA.ID, Name: "Isolation Role"}
+	if err := model.Create(ctx, role); err != nil {
+		t.Fatalf("role: %v", err)
+	}
+	permission, err := model.Query[models.Permission]().First(ctx)
+	if err != nil {
+		t.Fatalf("permission: %v", err)
+	}
+	if err := model.AttachTo(ctx, role, "permissions", permission.ID); err != nil {
+		t.Fatalf("attach permission: %v", err)
+	}
+
+	member := &models.WorkspaceMember{WorkspaceID: wsA.ID, UserID: owner.ID, RoleID: role.ID}
+	if err := model.Create(ctx, member); err != nil {
+		t.Fatalf("workspace member: %v", err)
+	}
+
+	trigger := &models.Trigger{WorkspaceID: wsA.ID, Provider: "example", TriggerID: "isolation", Operation: models.TriggerRead, Status: models.TriggerActive}
+	if err := model.Create(ctx, trigger); err != nil {
+		t.Fatalf("trigger: %v", err)
+	}
+
 	resources := []struct {
 		name  string
 		count func(workspaceID int64) (int, error)
@@ -73,7 +101,7 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 			return model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(id)).Count(ctx)
 		}},
 		{"OAuth App", func(id int64) (int, error) {
-			return model.Query[models.OAuthApp]().WhereEq("workspace_id", id).Count(ctx)
+			return model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(id)).Count(ctx)
 		}},
 		{"Runtime Token", func(id int64) (int, error) {
 			return model.Query[models.RuntimeToken]().Scope(models.TokenForWorkspace(id)).Count(ctx)
@@ -82,10 +110,25 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 			return model.Query[models.Run]().Scope(models.RunForWorkspace(id)).Count(ctx)
 		}},
 		{"Runtime Policy", func(id int64) (int, error) {
-			return models.ScopeWorkspace(model.Query[models.RuntimePolicy](), id).Count(ctx)
+			return model.Query[models.RuntimePolicy]().Scope(models.RuntimePolicyForWorkspace(id)).Count(ctx)
 		}},
 		{"Provider Preference", func(id int64) (int, error) {
-			return models.ScopeWorkspace(model.Query[models.ProviderPreference](), id).Count(ctx)
+			return model.Query[models.ProviderPreference]().Scope(models.ProviderPreferenceForWorkspace(id)).Count(ctx)
+		}},
+		{"Idempotency Record", func(id int64) (int, error) {
+			return model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(id)).Count(ctx)
+		}},
+		{"Role", func(id int64) (int, error) {
+			return model.Query[models.Role]().Scope(models.ForWorkspace(id)).Count(ctx)
+		}},
+		{"Permission", func(id int64) (int, error) {
+			return model.Query[models.Permission]().Scope(models.PermissionForWorkspace(id)).Count(ctx)
+		}},
+		{"Workspace Member", func(id int64) (int, error) {
+			return model.Query[models.WorkspaceMember]().Scope(models.WorkspaceMemberForWorkspace(id)).Count(ctx)
+		}},
+		{"Trigger", func(id int64) (int, error) {
+			return model.Query[models.Trigger]().Scope(models.TriggerForWorkspace(id)).Count(ctx)
 		}},
 		{"Connection Request", func(id int64) (int, error) {
 			return model.Query[models.ConnectionRequest]().Scope(models.ConnectionRequestForWorkspace(id)).Count(ctx)

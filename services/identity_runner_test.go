@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +82,39 @@ func TestIdentityRunner(t *testing.T) {
 			},
 		},
 		{
+			name:         "leadiq",
+			spec:         leadiqIdentitySpec,
+			credential:   leadiqTestCredentials,
+			acceptedBody: `{"data":{"account":{"plans":[{"name":"Growth"}]}}}`,
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				if got := r.Header.Get("Authorization"); got != "Basic secret" {
+					t.Errorf("Authorization = %q, want Basic secret", got)
+				}
+				raw, _ := io.ReadAll(r.Body)
+				if !strings.Contains(string(raw), `"query"`) || !strings.Contains(string(raw), "account") {
+					t.Errorf("body = %s, want the account query", raw)
+				}
+			},
+			extraCases: []identityCase{
+				{
+					name:       "graphql rejected",
+					status:     http.StatusOK,
+					body:       `{"errors":[{"message":"bad key","extensions":{"response":{"status":401}}}]}`,
+					wantCode:   ErrCredentialInvalid.Code,
+					wantStatus: http.StatusUnprocessableEntity,
+				},
+				{
+					name:       "graphql error",
+					status:     http.StatusOK,
+					body:       `{"errors":[{"message":"boom"}]}`,
+					wantCode:   "provider_error",
+					wantStatus: http.StatusBadGateway,
+				},
+			},
+		},
+		{
 			name:         "ntfy",
 			spec:         ntfyIdentitySpec,
 			credential:   `{"apiKey":"secret"}`,
@@ -92,6 +126,37 @@ func TestIdentityRunner(t *testing.T) {
 				if got := r.Header.Get("Authorization"); got != "Bearer secret" {
 					t.Errorf("Authorization = %q, want Bearer secret", got)
 				}
+			},
+		},
+		{
+			name:         "npm",
+			spec:         npmIdentitySpec,
+			credential:   `{"apiKey":"npm-token"}`,
+			acceptedBody: `{"username":"octocat"}`,
+			wantIdentity: "octocat",
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				if got := r.Header.Get("authorization"); got != "Bearer npm-token" {
+					t.Errorf("authorization = %q, want Bearer npm-token", got)
+				}
+			},
+		},
+		{
+			name:         "riveter",
+			spec:         riveterIdentitySpec,
+			credential:   `{"apiKey":"secret"}`,
+			acceptedBody: `{"account":{"uuid":"acct-1"}}`,
+			wantIdentity: "acct-1",
+			checkRequest: func(t *testing.T, r *http.Request) {
+				t.Helper()
+
+				if got := r.Header.Get("Authorization"); got != "Bearer secret" {
+					t.Errorf("Authorization = %q, want Bearer secret", got)
+				}
+			},
+			extraCases: []identityCase{
+				{"accepted email fallback", http.StatusOK, `{"account":{"email":"person@example.com"}}`, "", 0, "person@example.com"},
 			},
 		},
 		{
@@ -134,14 +199,21 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 		{"missing identity", http.StatusOK, `{"unrelated":"value"}`, "provider_error", http.StatusBadGateway, ""},
 	}
 	cases = append(cases, suite.extraCases...)
+	method := suite.spec.Method
+	if method == "" {
+		method = http.MethodGet
+	}
 	for _, test := range cases {
 		test := test
+		if test.name == "missing identity" && suite.spec.AllowMissingIdentity {
+			continue
+		}
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
 			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet || r.URL.Path != suite.spec.Path {
-					t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.Path, suite.spec.Path)
+				if r.Method != method || r.URL.Path != suite.spec.Path {
+					t.Errorf("request = %s %s, want %s %s", r.Method, r.URL.Path, method, suite.spec.Path)
 				}
 				if suite.checkRequest != nil {
 					suite.checkRequest(t, r)
