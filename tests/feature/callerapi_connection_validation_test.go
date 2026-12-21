@@ -13,6 +13,7 @@ import (
 // fakeProviderServer is a fake provider API on one path: tests switch its
 // response between calls.
 type fakeProviderServer struct {
+	method string
 	path   string
 	mu     sync.Mutex
 	status int
@@ -24,7 +25,11 @@ func (s *fakeProviderServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status, body := s.status, s.body
 	s.mu.Unlock()
 
-	if r.Method != http.MethodGet || r.URL.Path != s.path {
+	method := s.method
+	if method == "" {
+		method = http.MethodGet
+	}
+	if r.Method != method || r.URL.Path != s.path {
 		http.NotFound(w, r)
 
 		return
