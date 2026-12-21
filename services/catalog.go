@@ -227,6 +227,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("clinicaltrials_gov", newClinicalTrialsExecutor()),
+		mustImportedProvider("collegiate", newCollegiateExecutor()),
 		mustImportedProvider("crtsh", newCrtshExecutor()),
 		mustImportedProvider("crossref", newCrossrefExecutor()),
 		mustImportedProvider("datacite", newDataCiteExecutor()),
