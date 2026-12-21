@@ -238,6 +238,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("hackernews", newHackerNewsExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
+		mustImportedProvider("jina_ai", newJinaAIExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
