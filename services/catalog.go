@@ -261,6 +261,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("tinyurl", newTinyurlExecutor()),
 		mustImportedProvider("triggercmd", newTriggercmdExecutor()),
+		mustImportedProvider("typesafe_ai", newTypesafeAIExecutor()),
 		mustImportedProvider("veriphone", newVeriphoneExecutor()),
 		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
 		mustImportedProvider("webvizio", newWebvizioExecutor()),
