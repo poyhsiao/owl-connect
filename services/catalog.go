@@ -244,6 +244,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("livesession", newLivesessionExecutor()),
+		mustImportedProvider("microsoft_clarity", newMicrosoftClarityExecutor()),
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
