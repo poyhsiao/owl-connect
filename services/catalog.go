@@ -257,6 +257,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("voicemaker", newVoicemakerExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
+		mustImportedProvider("writer", newWriterExecutor()),
 	)
 }
 

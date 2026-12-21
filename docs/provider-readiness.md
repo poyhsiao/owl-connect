@@ -50,6 +50,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 
 ## Imported catalog assets
 
