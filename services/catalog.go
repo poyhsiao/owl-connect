@@ -252,6 +252,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("pushinator", newPushinatorExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
+		mustImportedProvider("riveter", newRiveterExecutor()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("who_gho", newWhoGhoExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
