@@ -42,6 +42,25 @@ type OAuthApp = {
     redirectUris: string[];
 };
 
+type ManagedProject = {
+    id: number;
+    managed_project_id: string;
+    project_id: string;
+    base_url: string;
+    cleanup_paused: number;
+};
+
+type OAuthSource = {
+    service: string;
+    managed_project_id: string;
+    provider_config_id: string;
+};
+
+type InstanceIdentity = {
+    id: number;
+    instance_id: string;
+};
+
 type ActionItem = {
     id: number;
     service: string;
@@ -771,7 +790,11 @@ export default function Console({
                     </section>
                 );
             }
-            case 'settings':
+            case 'settings': {
+                const managedProjects = (data.managedProjects ?? []) as ManagedProject[];
+                const oauthSources = (data.oauthSources ?? []) as OAuthSource[];
+                const instanceIdentity = data.instanceIdentity as InstanceIdentity | undefined;
+                const isSuperAdmin = Boolean(data.isSuperAdmin);
                 return (
                     <section>
                         <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
@@ -819,8 +842,10 @@ export default function Console({
                                 </>
                             )}
                         </Form>
+                                    Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.
                     </section>
                 );
+            }
             default:
                 return emptyState;
         }

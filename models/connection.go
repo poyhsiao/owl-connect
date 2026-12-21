@@ -23,6 +23,9 @@ const (
 	ConnectionActive   ConnectionStatus = "active"
 	ConnectionDisabled ConnectionStatus = "disabled"
 	ConnectionRetired  ConnectionStatus = "retired"
+	ConnectionActive         ConnectionStatus = "active"
+	ConnectionDisabled       ConnectionStatus = "disabled"
+	ConnectionRetired        ConnectionStatus = "retired"
 )
 
 // ConnectionSource says who holds the provider credential: the Workspace

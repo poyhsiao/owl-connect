@@ -67,6 +67,11 @@ export default function Connections() {
                             <td style={cell}>{c.provider}</td>
                             <td style={cell}>{c.name}</td>
                             <td style={cell}>{c.status}</td>
+                                <span
+                                    style={
+                                        c.status === 'reauth_required' ? { color: '#b00', fontWeight: 600 } : undefined
+                                    }
+                                >
                             <td style={cell}>{c.revision}</td>
                             <td style={cell}>
                                 {c.status === 'retired' ? null : (

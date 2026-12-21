@@ -253,9 +253,78 @@ func sectionData(r *web.Request, section string, workspace *models.Workspace, lo
 		return accessData(r, workspace.ID)
 	case "resources":
 		return resourceData(r, workspace.ID)
+	case "settings":
+		return settingsData(r, workspace)
 	default:
 		return inertia.Props{"locale": locale}, nil
 	}
+}
+
+// settingsData returns the SaaS configuration this Workspace actually uses.
+// Managed projects and OAuth sources are deployment singletons, so they are
+// filtered through the Workspace's own hosted Connections instead of being
+// dumped whole; the instance identity is deployment-level and only shown to a
+// platform SuperAdmin.
+func settingsData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
+	hosted, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspace.ID)).
+		WhereEq("source", models.ConnectionSourceSaas).
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+	var managedProjectIDs, providerServices []string
+	seenProject, seenService := map[string]bool{}, map[string]bool{}
+	for _, connection := range hosted {
+		if connection.ManagedProjectID != nil && !seenProject[*connection.ManagedProjectID] {
+			seenProject[*connection.ManagedProjectID] = true
+			managedProjectIDs = append(managedProjectIDs, *connection.ManagedProjectID)
+		}
+		if !seenService[connection.Provider] {
+			seenService[connection.Provider] = true
+			providerServices = append(providerServices, connection.Provider)
+		}
+	}
+
+	managedProjects := []models.ManagedProject{}
+	if len(managedProjectIDs) > 0 {
+		managedProjects, err = model.Query[models.ManagedProject]().
+			WhereIn("managed_project_id", managedProjectIDs).
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+	oauthSources := []models.OAuthSource{}
+	if len(providerServices) > 0 {
+		oauthSources, err = model.Query[models.OAuthSource]().
+			WhereIn("service", providerServices).
+			OrderBy("service").
+			Get(r)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	user := models.CurrentUser(r.Context())
+	props := inertia.Props{
+		"managedProjects": managedProjects,
+		"oauthSources":    oauthSources,
+		"isSuperAdmin":    user.IsSuperAdmin,
+	}
+	if user.IsSuperAdmin {
+		identity, err := model.Query[models.InstanceIdentity]().WhereEq("id", 1).First(r)
+		switch {
+		case err == nil:
+			props["instanceIdentity"] = identity
+		case !db.IsNotFound(err):
+			return nil, err
+		}
+	}
+
+	return props, nil
 }
 
 func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {

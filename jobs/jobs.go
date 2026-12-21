@@ -7,4 +7,5 @@ var All = []any{
 	SaasCleanup{},
 	PruneRuns{},
 	PruneTransitFiles{},
+	RevalidateConnections{},
 }

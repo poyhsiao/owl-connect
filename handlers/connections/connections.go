@@ -259,6 +259,13 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func connectionError(err error) error {
+	var runtimeError *services.RuntimeError
+	if errors.As(err, &runtimeError) {
+		var invalid validation.Errors
+		invalid.Add("credentials", runtimeError.Error())
+
+		return &web.InputError{Fields: invalid}
+	}
 	switch {
 	case errors.Is(err, services.ErrConnectionRecordNotFound):
 		return &db.NotFoundError{Table: "connections"}

@@ -1,0 +1,174 @@
+// BDD connection-lifecycle.feature scenarios 8-10.
+package feature_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"app/models"
+	"app/services"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+// stubCredentialValidator stands in for the provider identity query: tests
+// decide whether the credential resolves to an account, has no identity
+// query, or is rejected.
+type stubCredentialValidator struct {
+	identity services.CredentialIdentity
+	err      error
+	calls    int
+}
+
+func (v *stubCredentialValidator) Validate(context.Context, string, string) (services.CredentialIdentity, error) {
+	v.calls++
+
+	return v.identity, v.err
+}
+
+func newValidatingConnectionService(validator *stubCredentialValidator) *services.ConnectionService {
+	service := services.NewConnectionService()
+	service.Validator = validator
+
+	return service
+}
+
+func startLocalRequest(t *testing.T, service *services.ConnectionService, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {
+	t.Helper()
+
+	request, err := service.StartRequest(fixture.client.Context(), services.RequestInput{
+		WorkspaceID: fixture.workspace.ID,
+		Provider:    "example",
+		Name:        name,
+		Value:       &value,
+	})
+	if err != nil {
+		t.Fatalf("start request: %v", err)
+	}
+
+	return request
+}
+
+func storedConnection(t *testing.T, fixture *connectionLifecycle, provider, name string) (models.Connection, error) {
+	t.Helper()
+
+	return model.Query[models.Connection]().
+		WhereEq("workspace_id", fixture.workspace.ID).
+		WhereEq("provider", provider).
+		WhereEq("name", name).
+		First(fixture.client.Context())
+}
+
+// Successful identity validation writes provider_account_id on create and on
+// every later rotation.
+func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-1"}}
+	service := newValidatingConnectionService(validator)
+
+	request := startLocalRequest(t, service, fixture, "validated", "secret")
+	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State)
+	if err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	if connection.ProviderAccountID == nil || *connection.ProviderAccountID != "account-1" {
+		t.Fatalf("provider account = %v, want account-1", connection.ProviderAccountID)
+	}
+
+	validator.identity = services.CredentialIdentity{AccountID: "account-2"}
+	request = startLocalRequest(t, service, fixture, "validated", "rotated")
+	connection, _, err = service.CompleteRequest(ctx, fixture.workspace.ID, request.State)
+	if err != nil {
+		t.Fatalf("complete rotation: %v", err)
+	}
+	if connection.Revision != 2 || connection.ProviderAccountID == nil || *connection.ProviderAccountID != "account-2" {
+		t.Fatalf("connection = revision %d account %v, want revision 2 account account-2", connection.Revision, connection.ProviderAccountID)
+	}
+
+	validator.identity = services.CredentialIdentity{AccountID: "account-3"}
+	connection, err = service.UpdateConnection(ctx, fixture.workspace.ID, connection.ID, 2, "third")
+	if err != nil {
+		t.Fatalf("update credential: %v", err)
+	}
+	stored, err := storedConnection(t, fixture, "example", "validated")
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if connection.ProviderAccountID == nil || *connection.ProviderAccountID != "account-3" ||
+		stored.ProviderAccountID == nil || *stored.ProviderAccountID != "account-3" {
+		t.Fatalf("provider account = %v / stored %v, want account-3", connection.ProviderAccountID, stored.ProviderAccountID)
+	}
+}
+
+// A rejected credential creates nothing and leaves an existing Connection at
+// its current revision.
+func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	validator := &stubCredentialValidator{err: errors.New("bad key")}
+	service := newValidatingConnectionService(validator)
+
+	request := startLocalRequest(t, service, fixture, "rejected", "secret")
+	if _, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State); !isCredentialInvalid(err) {
+		t.Fatalf("complete err = %v, want connection_credential_invalid", err)
+	}
+	if _, err := storedConnection(t, fixture, "example", "rejected"); !db.IsNotFound(err) {
+		t.Fatalf("rejected connection err = %v, want not found", err)
+	}
+
+	request = startLocalRequest(t, service, fixture, fixture.connection.Name, "secret")
+	if _, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State); !isCredentialInvalid(err) {
+		t.Fatalf("complete update err = %v, want connection_credential_invalid", err)
+	}
+	existing, err := storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if existing.Revision != fixture.connection.Revision {
+		t.Fatalf("revision = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
+	}
+
+	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.connection.Revision, "secret"); !isCredentialInvalid(err) {
+		t.Fatalf("update credential err = %v, want connection_credential_invalid", err)
+	}
+	existing, err = storedConnection(t, fixture, fixture.connection.Provider, fixture.connection.Name)
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if existing.Revision != fixture.connection.Revision {
+		t.Fatalf("revision after rejected rotation = %d, want unchanged %d", existing.Revision, fixture.connection.Revision)
+	}
+}
+
+// A provider without an identity query still stores its Connection, with a
+// NULL provider_account_id.
+func TestCredentialWithoutIdentityQueryStoresNullAccountID(t *testing.T) {
+	fixture := newConnectionLifecycle(t)
+	ctx := fixture.client.Context()
+	service := newValidatingConnectionService(&stubCredentialValidator{})
+
+	request := startLocalRequest(t, service, fixture, "anonymous", "secret")
+	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State)
+	if err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+	if connection.ProviderAccountID != nil {
+		t.Fatalf("provider account = %v, want NULL", connection.ProviderAccountID)
+	}
+	stored, err := storedConnection(t, fixture, "example", "anonymous")
+	if err != nil {
+		t.Fatalf("read connection: %v", err)
+	}
+	if stored.ProviderAccountID != nil {
+		t.Fatalf("stored provider account = %v, want NULL", stored.ProviderAccountID)
+	}
+}
+
+func isCredentialInvalid(err error) bool {
+	var runtimeError *services.RuntimeError
+
+	return errors.As(err, &runtimeError) && runtimeError.Code == services.ErrCredentialInvalid.Code
+}

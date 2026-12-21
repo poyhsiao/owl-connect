@@ -4,8 +4,9 @@ deployment-current-state.feature	單機部署含 PostgreSQL 與檔案/MinIO、�
 deployment-current-state.feature	約束 1–5 作為設計檢查（非功能測試）	design check (ADR-0003): constraints 1-5 are contract checks, no Helm/K8s manifests yet
 hosted-source-reserved.feature	介面可擴充（驗收方式為設計檢查）	design check (ADR-0012): interface extensibility is checked by design, not a functional test
 legacy-and-clients.feature	舊資料不遷移（綠地）	design check (ADR-0009): greenfield by design, no migration path exists to test
-legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）	backlog (ADR-0009): Go CLI and new SDK after the core API stabilizes
+legacy-and-clients.feature	Phase 0 客戶端範圍（Go CLI/SDK 列 backlog）	Phase 0 scope decision (ADR-0007/0009); the Go CLI/SDK backlog item was delivered by #87, covered by the Go CLI/SDK scenario
 provider-batch-migration.feature	批次順序 no_auth → api_key → custom_credential → oauth2	no_auth phase complete (Phase 1, #45); migration order is still tracked by provider-readiness, not runtime behavior
 runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check (ADR-0006): additive /v1 changes are an interface contract
 runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
-triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	deferred: stdio/SSE are SDK transports behind the same serverFor and tokenFromRequest; tool surface and token auth are covered over streamable HTTP by TestMCPExecuteActionUsesRuntimeToken
+triggers-files-mcp.feature	MCP 雙 transport 沿用 Runtime Token 授權	deferred: stdio is covered by TestMCPStdioTransportListsAndExecutesActions and streamable HTTP by TestMCPExecuteActionUsesRuntimeToken; SSE token authorization is not yet tested (handshake covered by TestMCPSSEConnectsAndAnnouncesEndpoint)
+connection-lifecycle.feature	Console 顯示 reauth_required	design check: the status column renders the stored status; no frontend test harness
