@@ -243,6 +243,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("ip2whois", newIp2whoisExecutor()),
 		mustImportedProvider("itunes_search", newITunesSearchExecutor()),
 		mustImportedProvider("keenable", newKeenableExecutor()),
+		mustImportedProvider("kickbox", newKickboxExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
 		mustImportedProvider("mailboxlayer", newMailboxlayerExecutor()),
