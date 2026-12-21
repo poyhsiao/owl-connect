@@ -252,6 +252,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("kickbox", newKickboxExecutor()),
 		mustImportedProvider("lacuna", newLacunaExecutor()),
 		mustImportedProvider("linux_do", newLinuxDoExecutor()),
+		mustImportedProvider("loomio", newLoomioExecutor()),
 		mustImportedProvider("mailboxlayer", newMailboxlayerExecutor()),
 		mustImportedProvider("mediastack", newMediastackExecutor()),
 		mustImportedProvider("nationalize", newNationalizeExecutor()),
