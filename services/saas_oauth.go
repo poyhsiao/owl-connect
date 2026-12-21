@@ -89,7 +89,7 @@ func (s *SaasService) StartRequest(ctx context.Context, in SaasRequestInput) (*S
 		return nil, err
 	}
 
-	remote, err := s.CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, completionURI(ctx, request.State))
+	remote, err := s.remote().CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, completionURI(ctx, request.State))
 	if err != nil {
 		code, message := "oauth_source_result_unknown", "Authorization creation could not be confirmed. Check SaaS accounts before starting again."
 		var saasErr *SaasError
@@ -244,7 +244,7 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 		return &SaasPollResult{Request: failed}, failErr
 	}
 
-	remote, err := s.GetRemoteRequest(ctx, project, *request.RemoteRequestID)
+	remote, err := s.remote().GetRequest(ctx, project, *request.RemoteRequestID)
 	if err != nil {
 		return s.pollFailed(ctx, request, leaseID, err)
 	}
@@ -267,7 +267,7 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 
 			return &SaasPollResult{Request: failed}, failErr
 		}
-		account, err := s.GetRemoteAccount(ctx, project, ptrValue(request.ProviderConfigID), ptrValue(request.ExternalUserID), *remote.ConnectedAccountID, request.Provider)
+		account, err := s.remote().GetAccount(ctx, project, ptrValue(request.ProviderConfigID), ptrValue(request.ExternalUserID), *remote.ConnectedAccountID, request.Provider)
 		if err != nil {
 			return s.pollFailed(ctx, request, leaseID, err)
 		}
@@ -370,6 +370,7 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			WhereEq("provider", request.Provider).
 			WhereEq("name", request.Name).
 			First(ctx)
+		var replacedAccountID string
 		switch {
 		case err == nil:
 			if existing.Status == models.ConnectionRetired {
@@ -377,9 +378,7 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			}
 			if existing.RemoteAccountID != nil &&
 				(request.RemoteAccountID == nil || *existing.RemoteAccountID != *request.RemoteAccountID) {
-				if err := queueAccountCleanup(ctx, &existing); err != nil {
-					return err
-				}
+				replacedAccountID = *existing.RemoteAccountID
 			}
 			providerID := providerAccountID
 			if providerID == nil {
@@ -435,7 +434,7 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 			return err
 		}
 
-		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision)
+		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replacedAccountID)
 		if err != nil {
 			return err
 		}
@@ -450,58 +449,6 @@ func (s *SaasService) completeRequest(ctx context.Context, request *models.Conne
 	}
 
 	return connection, request, nil
-}
-
-// queueRequestCleanup records the remote resources of a request that will
-// never finish, so the cleanup job can release them. Every path that settles a
-// hosted request uses this one statement.
-func queueRequestCleanup(ctx context.Context, request *models.ConnectionRequest) error {
-	status := models.SaasCleanupManual
-	if request.RemoteRequestID != nil || request.RemoteAccountID != nil {
-		status = models.SaasCleanupPending
-	}
-	_, err := db.Exec(ctx, `insert into saas_cleanup
-		(id, managed_project_id, provider_config_id, external_user_id, remote_request_id, remote_account_id, status, created_at, service, request_expires_at)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		on conflict (id) do nothing`,
-		"request:"+request.State,
-		ptrValue(request.ManagedProjectID),
-		ptrValue(request.ProviderConfigID),
-		ptrValue(request.ExternalUserID),
-		request.RemoteRequestID,
-		request.RemoteAccountID,
-		status,
-		time.Now().UnixMilli(),
-		request.Provider,
-		request.ExpiresAt.UTC().Format(time.RFC3339),
-	)
-
-	return err
-}
-
-// queueAccountCleanup records a remote account that no local Connection
-// references any more. The cleanup job releases it; the id matches the
-// reference's account:<managed project>:<remote account> key.
-func queueAccountCleanup(ctx context.Context, connection *models.Connection) error {
-	if connection == nil || connection.Source != models.ConnectionSourceSaas ||
-		connection.ManagedProjectID == nil || connection.RemoteAccountID == nil ||
-		*connection.RemoteAccountID == "" {
-		return nil
-	}
-	_, err := db.Exec(ctx, `insert into saas_cleanup
-		(id, managed_project_id, provider_config_id, external_user_id, remote_account_id, created_at, service)
-		values (?, ?, ?, ?, ?, ?, ?)
-		on conflict (id) do nothing`,
-		"account:"+*connection.ManagedProjectID+":"+*connection.RemoteAccountID,
-		*connection.ManagedProjectID,
-		ptrValue(connection.ProviderConfigID),
-		ptrValue(connection.ExternalUserID),
-		*connection.RemoteAccountID,
-		time.Now().UnixMilli(),
-		connection.Provider,
-	)
-
-	return err
 }
 
 func ptrValue[T any](value *T) T {

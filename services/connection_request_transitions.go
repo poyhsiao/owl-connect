@@ -22,6 +22,45 @@ func (connectionRequestTransitions) create(ctx context.Context, request *models.
 	return model.Create(ctx, request)
 }
 
+// settle writes one terminal request outcome. Poll, expire, retire and
+// completion all settle through here: it clears the lease, and unless the
+// request produced a live Connection it queues the request's remote resources
+// for cleanup in the same transaction.
+func (t connectionRequestTransitions) settle(ctx context.Context, request *models.ConnectionRequest, leaseID string, status models.ConnectionRequestStatus, values db.Values, releaseRemote bool) (bool, error) {
+	values["status"] = status
+	values["lease_id"] = nil
+	values["lease_until"] = nil
+	settled := false
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		query := model.Query[models.ConnectionRequest]().
+			WhereEq("id", request.ID).
+			WhereEq("status", models.ConnectionRequestInitiated)
+		if leaseID != "" {
+			query = query.WhereEq("lease_id", leaseID)
+		}
+		rows, err := query.Update(ctx, values)
+		if err != nil {
+			return err
+		}
+		if rows != 1 {
+			return nil
+		}
+		settled = true
+		if releaseRemote {
+			return t.queueRequestCleanup(ctx, request)
+		}
+
+		return nil
+	})
+	if err != nil || !settled {
+		return false, err
+	}
+	request.Status = status
+	request.LeaseID, request.LeaseUntil = nil, nil
+
+	return true, nil
+}
+
 // hostedCreated moves a hosted request from creating to pending once the
 // remote authorization link exists. It returns the creation lease.
 func (connectionRequestTransitions) hostedCreated(ctx context.Context, request *models.ConnectionRequest, leaseID, remoteRequestID string, expiresAt, nextPollAt time.Time) (bool, error) {
@@ -135,141 +174,192 @@ func (connectionRequestTransitions) extendLease(ctx context.Context, request *mo
 
 // failHosted settles a hosted request as failed and queues its remote
 // resources for cleanup. An empty leaseID settles any pending row.
-func (connectionRequestTransitions) failHosted(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (bool, error) {
-	if err := queueRequestCleanup(ctx, request); err != nil {
-		return false, err
-	}
-	query := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("status", models.ConnectionRequestInitiated)
-	if leaseID != "" {
-		query = query.WhereEq("lease_id", leaseID)
-	}
-	rows, err := query.Update(ctx, db.Values{
-		"status":          models.ConnectionRequestFailed,
+func (t connectionRequestTransitions) failHosted(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (bool, error) {
+	settled, err := t.settle(ctx, request, leaseID, models.ConnectionRequestFailed, db.Values{
 		"error_code":      code,
 		"error_message":   message,
 		"value":           nil,
 		"candidate_value": nil,
-		"lease_id":        nil,
-		"lease_until":     nil,
-	})
-	if err != nil {
-		return false, err
+	}, true)
+	if err != nil || !settled {
+		return settled, err
 	}
-	if rows == 1 {
-		request.Status = models.ConnectionRequestFailed
-		request.ErrorCode, request.ErrorMessage = &code, &message
-		request.Value, request.CandidateValue = nil, nil
-		request.LeaseID, request.LeaseUntil = nil, nil
-	}
+	request.ErrorCode, request.ErrorMessage = &code, &message
+	request.Value, request.CandidateValue = nil, nil
 
-	return rows == 1, nil
+	return true, nil
 }
 
 // completeHosted settles a candidate request into the Connection it produced.
-func (connectionRequestTransitions) completeHosted(ctx context.Context, request *models.ConnectionRequest, leaseID string, connectionID, revision int64) (bool, error) {
-	rows, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("lease_id", leaseID).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Update(ctx, db.Values{
-			"status":          models.ConnectionRequestConnected,
-			"connection_id":   connectionID,
-			"revision":        revision,
-			"value":           nil,
-			"candidate_value": nil,
-			"lease_id":        nil,
-			"lease_until":     nil,
-		})
-	if err != nil {
-		return false, err
+func (t connectionRequestTransitions) completeHosted(ctx context.Context, request *models.ConnectionRequest, leaseID string, connectionID, revision int64, replacedAccountID string) (bool, error) {
+	settled, err := t.settle(ctx, request, leaseID, models.ConnectionRequestConnected, db.Values{
+		"connection_id":   connectionID,
+		"revision":        revision,
+		"value":           nil,
+		"candidate_value": nil,
+	}, false)
+	if err != nil || !settled {
+		return settled, err
 	}
-	if rows == 1 {
-		request.Status = models.ConnectionRequestConnected
-		request.ConnectionID = &connectionID
-		request.Revision = &revision
-		request.Value, request.CandidateValue = nil, nil
-		request.LeaseID, request.LeaseUntil = nil, nil
+	request.ConnectionID = &connectionID
+	request.Revision = &revision
+	request.Value, request.CandidateValue = nil, nil
+	if replacedAccountID != "" {
+		return true, t.queueAccountCleanup(ctx, request.ManagedProjectID, request.ProviderConfigID, request.ExternalUserID, request.Provider, replacedAccountID)
 	}
 
-	return rows == 1, nil
+	return true, nil
 }
 
 // expireOne marks a single pending local request expired.
-func (connectionRequestTransitions) expireOne(ctx context.Context, request *models.ConnectionRequest) error {
-	_, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Update(ctx, db.Values{
-			"status":        models.ConnectionRequestExpired,
-			"value":         nil,
-			"error_code":    "connection_request_expired",
-			"error_message": "the connection request expired before it was completed",
-		})
-	if err != nil {
-		return err
+func (t connectionRequestTransitions) expireOne(ctx context.Context, request *models.ConnectionRequest) (bool, error) {
+	settled, err := t.settle(ctx, request, "", models.ConnectionRequestExpired, db.Values{
+		"value":           nil,
+		"candidate_value": nil,
+		"error_code":      "connection_request_expired",
+		"error_message":   "the connection request expired before it was completed",
+	}, true)
+	if err != nil || !settled {
+		return settled, err
 	}
-	request.Status = models.ConnectionRequestExpired
+	request.ErrorCode = new("connection_request_expired")
+	request.ErrorMessage = new("the connection request expired before it was completed")
+	request.Value, request.CandidateValue = nil, nil
 
-	return nil
+	return true, nil
 }
 
 // connectLocal settles a pending local request into the Connection it
 // produced.
-func (connectionRequestTransitions) connectLocal(ctx context.Context, request *models.ConnectionRequest, connectionID, revision int64) (bool, error) {
-	rows, err := model.Query[models.ConnectionRequest]().
-		WhereEq("id", request.ID).
-		WhereEq("status", models.ConnectionRequestInitiated).
-		Update(ctx, db.Values{
-			"status":        models.ConnectionRequestConnected,
-			"connection_id": connectionID,
-			"revision":      revision,
-			"value":         nil,
-		})
-	if err != nil {
-		return false, err
+func (t connectionRequestTransitions) connectLocal(ctx context.Context, request *models.ConnectionRequest, connectionID, revision int64) (bool, error) {
+	settled, err := t.settle(ctx, request, "", models.ConnectionRequestConnected, db.Values{
+		"connection_id": connectionID,
+		"revision":      revision,
+		"value":         nil,
+	}, true)
+	if err != nil || !settled {
+		return settled, err
 	}
-	if rows == 1 {
-		request.Status = models.ConnectionRequestConnected
-		request.ConnectionID = &connectionID
-		request.Revision = &revision
-		request.Value = nil
-	}
+	request.ConnectionID = &connectionID
+	request.Revision = &revision
+	request.Value = nil
 
-	return rows == 1, nil
+	return true, nil
 }
 
 // expireDue settles every pending request past its expiry and clears the
 // credential and lease it was holding.
-func (connectionRequestTransitions) expireDue(ctx context.Context, now time.Time) ([]models.ConnectionRequest, error) {
-	return db.Select[models.ConnectionRequest](ctx, `update connection_requests
-		set status = ?, value = null, candidate_value = null, lease_id = null, lease_until = null,
-			error_code = ?, error_message = ?
-		where status = ? and expires_at <= ?
-		returning *`,
-		models.ConnectionRequestExpired,
-		"connection_request_expired",
-		"the connection request expired before it was completed",
-		models.ConnectionRequestInitiated,
-		now,
-	)
+func (t connectionRequestTransitions) expireDue(ctx context.Context, now time.Time) ([]models.ConnectionRequest, error) {
+	requests, err := model.Query[models.ConnectionRequest]().
+		WhereEq("status", models.ConnectionRequestInitiated).
+		Where("expires_at", "<=", now).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	expired := make([]models.ConnectionRequest, 0, len(requests))
+	for i := range requests {
+		settled, err := t.expireOne(ctx, &requests[i])
+		if err != nil {
+			return nil, err
+		}
+		if settled {
+			expired = append(expired, requests[i])
+		}
+	}
+
+	return expired, nil
 }
 
 // failPendingForConnection fails the pending requests of a retired
 // Connection.
-func (connectionRequestTransitions) failPendingForConnection(ctx context.Context, workspaceID int64, provider, name, code, message string) error {
-	_, err := model.Query[models.ConnectionRequest]().
+func (t connectionRequestTransitions) failPendingForConnection(ctx context.Context, workspaceID int64, provider, name, code, message string) error {
+	requests, err := model.Query[models.ConnectionRequest]().
 		Scope(models.ConnectionRequestForWorkspace(workspaceID)).
 		WhereEq("provider", provider).
 		WhereEq("name", name).
 		WhereEq("status", models.ConnectionRequestInitiated).
-		Update(ctx, db.Values{
-			"status":        models.ConnectionRequestFailed,
-			"value":         nil,
-			"error_code":    code,
-			"error_message": message,
-		})
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range requests {
+		if _, err := t.failHosted(ctx, &requests[i], "", code, message); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// retireConnection marks a Connection retired and settles everything that
+// still points at it: its remote account is queued for cleanup and its pending
+// Connection Requests are failed, which queues their own remote resources.
+func (t connectionRequestTransitions) retireConnection(ctx context.Context, connection *models.Connection, code, message string) error {
+	if _, err := model.Query[models.Connection]().
+		WhereEq("id", connection.ID).
+		Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
+		return err
+	}
+	if connection.Source == models.ConnectionSourceSaas {
+		if err := t.queueAccountCleanup(ctx, connection.ManagedProjectID, connection.ProviderConfigID, connection.ExternalUserID, connection.Provider, ptrValue(connection.RemoteAccountID)); err != nil {
+			return err
+		}
+	}
+
+	return t.failPendingForConnection(ctx, connection.WorkspaceID, connection.Provider, connection.Name, code, message)
+}
+
+// queueRequestCleanup records the remote resources of a settled request, so
+// the cleanup job can release them. Only hosted requests own remote resources.
+func (connectionRequestTransitions) queueRequestCleanup(ctx context.Context, request *models.ConnectionRequest) error {
+	if request == nil || request.Kind == models.ConnectionRequestLocal {
+		return nil
+	}
+	status := models.SaasCleanupManual
+	if request.RemoteRequestID != nil || request.RemoteAccountID != nil {
+		status = models.SaasCleanupPending
+	}
+	_, err := db.Exec(ctx, `insert into saas_cleanup
+		(id, managed_project_id, provider_config_id, external_user_id, remote_request_id, remote_account_id, status, created_at, service, request_expires_at)
+		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		on conflict (id) do nothing`,
+		"request:"+request.State,
+		ptrValue(request.ManagedProjectID),
+		ptrValue(request.ProviderConfigID),
+		ptrValue(request.ExternalUserID),
+		request.RemoteRequestID,
+		request.RemoteAccountID,
+		status,
+		time.Now().UnixMilli(),
+		request.Provider,
+		request.ExpiresAt.UTC().Format(time.RFC3339),
+	)
+
+	return err
+}
+
+// queueAccountCleanup records a remote account that no local Connection
+// references any more. The cleanup job releases it; the id matches the
+// reference's account:<managed project>:<remote account> key.
+func (connectionRequestTransitions) queueAccountCleanup(ctx context.Context, managedProjectID, providerConfigID, externalUserID *string, service, accountID string) error {
+	if managedProjectID == nil || accountID == "" {
+		return nil
+	}
+	_, err := db.Exec(ctx, `insert into saas_cleanup
+		(id, managed_project_id, provider_config_id, external_user_id, remote_account_id, created_at, service)
+		values (?, ?, ?, ?, ?, ?, ?)
+		on conflict (id) do nothing`,
+		"account:"+*managedProjectID+":"+accountID,
+		*managedProjectID,
+		ptrValue(providerConfigID),
+		ptrValue(externalUserID),
+		accountID,
+		time.Now().UnixMilli(),
+		service,
+	)
 
 	return err
 }

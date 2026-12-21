@@ -204,8 +204,12 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, ErrConnectionRequestSettled
 	}
 	if request.IsExpired() {
-		if err := requestTransitions.expireOne(ctx, request); err != nil {
+		settled, err := requestTransitions.expireOne(ctx, request)
+		if err != nil {
 			return nil, nil, err
+		}
+		if !settled {
+			return nil, request, ErrConnectionRequestSettled
 		}
 
 		return nil, request, ErrConnectionRequestExpired
@@ -294,8 +298,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 
 // ExpireRequests marks pending requests past their expiry as expired and
 // clears their credential, so an abandoned request cannot keep it forever.
-// A hosted request queues its remote resources for cleanup first: once the
-// request is settled, nothing else remembers them.
+// Settling a hosted request also queues its remote resources for cleanup.
 func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
 	var expired []models.ConnectionRequest
 	err := db.Transaction(ctx, func(ctx context.Context) error {
@@ -304,14 +307,6 @@ func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (
 			return err
 		}
 		expired = rows
-		for i := range rows {
-			if rows[i].Kind != models.ConnectionRequestSaas {
-				continue
-			}
-			if err := queueRequestCleanup(ctx, &rows[i]); err != nil {
-				return err
-			}
-		}
 
 		return nil
 	})
@@ -465,11 +460,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 
 	var retirement *models.ConnectionRetirement
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := model.Query[models.Connection]().WhereEq("id", connection.ID).
-			Update(ctx, db.Values{"status": models.ConnectionRetired}); err != nil {
-			return err
-		}
-		if err := queueAccountCleanup(ctx, &connection); err != nil {
+		if err := requestTransitions.retireConnection(ctx, &connection, "connection_retired", "the connection was retired"); err != nil {
 			return err
 		}
 
@@ -509,7 +500,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 			return err
 		}
 
-		return requestTransitions.failPendingForConnection(ctx, workspaceID, connection.Provider, connection.Name, "connection_retired", "the connection was retired")
+		return nil
 	})
 	if err != nil {
 		return nil, err

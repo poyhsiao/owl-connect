@@ -89,7 +89,7 @@ func (s *SaasService) cleanupOne(ctx context.Context, project *models.ManagedPro
 		if task.RemoteRequestID == nil {
 			return false, s.retryCleanup(ctx, task, time.Now(), "oauth_source_result_unknown", true)
 		}
-		remote, err := s.GetRemoteRequest(ctx, project, *task.RemoteRequestID)
+		remote, err := s.remote().GetRequest(ctx, project, *task.RemoteRequestID)
 		if err != nil {
 			return s.retryCleanupFailure(ctx, project, task, err)
 		}
@@ -125,7 +125,7 @@ func (s *SaasService) cleanupOne(ctx context.Context, project *models.ManagedPro
 		task.RemoteAccountID = &accountID
 	}
 
-	err := s.DeleteRemoteAccount(ctx, project, task.ProviderConfigID, task.ExternalUserID, accountID)
+	err := s.remote().DeleteAccount(ctx, project, task.ProviderConfigID, task.ExternalUserID, accountID)
 	if err != nil {
 		return s.retryCleanupFailure(ctx, project, task, err)
 	}
