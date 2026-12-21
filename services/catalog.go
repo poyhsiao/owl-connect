@@ -254,6 +254,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
+		mustImportedProvider("geckoboard", newGeckoboardExecutor()),
 		mustImportedProvider("getform", newGetformExecutor()),
 		mustImportedProvider("gptzero", newGptzeroExecutor()),
 		mustImportedProvider("greynoise", newGreyNoiseExecutor()),
