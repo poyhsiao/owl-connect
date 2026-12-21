@@ -145,6 +145,7 @@ anything else is absent — indistinguishable from nonexistent.
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 | Zyte API | `zyte_api` | api_key | ready | `zyte_api.fetch_browser_html`, `zyte_api.extract_product`, `zyte_api.extract_article`, `zyte_api.extract_page_content` |
 
 ## Imported catalog assets
@@ -164,8 +165,6 @@ These providers cannot be verified yet and are absent from the catalog.
 |---|---|---|---|---|
 | DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
 | ImageTranslate.AI | `imagetranslate_ai` | api_key | blocked | binary PNG output / transit storage: the executor needs file-transit service injection, which the provider executor contract does not provide |
-| Latchshot | `latchshot` | api_key | blocked | capture_page returns a transit file artifact: executors have no transit file storage and no file-path testing strategy exists |
-| Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 
 ## Rules
 
