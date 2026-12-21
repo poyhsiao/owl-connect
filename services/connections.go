@@ -168,7 +168,7 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 	if in.Value != nil {
 		request.SetValue(*in.Value)
 	}
-	if err := model.Create(ctx, request); err != nil {
+	if err := requestTransitions.create(ctx, request); err != nil {
 		return nil, err
 	}
 
@@ -204,19 +204,9 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 		return nil, request, ErrConnectionRequestSettled
 	}
 	if request.IsExpired() {
-		_, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestExpired,
-				"value":         nil,
-				"error_code":    "connection_request_expired",
-				"error_message": "the connection request expired before it was completed",
-			})
-		if err != nil {
+		if err := requestTransitions.expireOne(ctx, request); err != nil {
 			return nil, nil, err
 		}
-		request.Status = models.ConnectionRequestExpired
 
 		return nil, request, ErrConnectionRequestExpired
 	}
@@ -282,25 +272,13 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 			return err
 		}
 
-		rows, err := model.Query[models.ConnectionRequest]().
-			WhereEq("id", request.ID).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestConnected,
-				"connection_id": connection.ID,
-				"revision":      connection.Revision,
-				"value":         nil,
-			})
+		connected, err := requestTransitions.connectLocal(ctx, request, connection.ID, connection.Revision)
 		if err != nil {
 			return err
 		}
-		if rows != 1 {
+		if !connected {
 			return ErrConnectionRequestSettled
 		}
-		request.Status = models.ConnectionRequestConnected
-		request.ConnectionID = &connection.ID
-		request.Revision = &connection.Revision
-		request.Value = nil
 
 		return nil
 	})
@@ -321,17 +299,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
 	var expired []models.ConnectionRequest
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		rows, err := db.Select[models.ConnectionRequest](ctx, `update connection_requests
-			set status = ?, value = null, candidate_value = null, lease_id = null, lease_until = null,
-				error_code = ?, error_message = ?
-			where status = ? and expires_at <= ?
-			returning *`,
-			models.ConnectionRequestExpired,
-			"connection_request_expired",
-			"the connection request expired before it was completed",
-			models.ConnectionRequestInitiated,
-			now,
-		)
+		rows, err := requestTransitions.expireDue(ctx, now)
 		if err != nil {
 			return err
 		}
@@ -541,19 +509,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 			return err
 		}
 
-		_, err = model.Query[models.ConnectionRequest]().
-			Scope(models.ConnectionRequestForWorkspace(workspaceID)).
-			WhereEq("provider", connection.Provider).
-			WhereEq("name", connection.Name).
-			WhereEq("status", models.ConnectionRequestInitiated).
-			Update(ctx, db.Values{
-				"status":        models.ConnectionRequestFailed,
-				"value":         nil,
-				"error_code":    "connection_retired",
-				"error_message": "the connection was retired",
-			})
-
-		return err
+		return requestTransitions.failPendingForConnection(ctx, workspaceID, connection.Provider, connection.Name, "connection_retired", "the connection was retired")
 	})
 	if err != nil {
 		return nil, err
