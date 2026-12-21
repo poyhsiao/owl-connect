@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/middleware"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -145,43 +146,13 @@ func scopeList(values []string) []string {
 	return values
 }
 
-// WorkspaceScope is the request-scoped Workspace boundary of one Console
-// request. guard resolves it once and every section shares it instead of
-// resolving the workspace and permission again.
-type WorkspaceScope struct {
-	Access *services.WorkspaceAccess
-}
-
-// WorkspaceID returns the scoped Workspace id, or 0 when the user belongs to
-// no Workspace.
-func (s *WorkspaceScope) WorkspaceID() int64 {
-	if s == nil || s.Access == nil || s.Access.Workspace == nil {
-		return 0
-	}
-	return s.Access.Workspace.ID
-}
+// WorkspaceScope is the request-scoped Workspace boundary shared by Console,
+// Connection and runtime-token handlers.
+type WorkspaceScope = middleware.WorkspaceScope
 
 // guard resolves the request's Workspace once and enforces permission on it.
-// superadmin landing pages pass requireWorkspace=false so a user who belongs
-// to no Workspace still renders the switcher-only Console; writes pass true
-// and a request without a Workspace is rejected with 404.
 func guard(r *web.Request, permission string, requireWorkspace bool) (*WorkspaceScope, *web.Response) {
-	user := models.CurrentUser(r.Context())
-	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
-	access, err := services.CurrentAccess(r, sessionWorkspaceID, user)
-	if err != nil {
-		return nil, web.Fail(err)
-	}
-	if access == nil {
-		if requireWorkspace {
-			return nil, web.Abort(404)
-		}
-		return &WorkspaceScope{}, nil
-	}
-	if !access.HasPermission(permission) {
-		return nil, web.Abort(403)
-	}
-	return &WorkspaceScope{Access: access}, nil
+	return middleware.GuardCurrent(r, permission, requireWorkspace)
 }
 
 // Show renders one Console section. Every section resolves the workspace from
