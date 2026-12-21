@@ -68,6 +68,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
+| Trent | `trent` | api_key | ready | `trent.send_chat` |
 | TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |
 | TypeSafe AI | `typesafe_ai` | api_key | ready | `typesafe_ai.evaluate`, `typesafe_ai.list_models` |
 | Veriphone | `veriphone` | api_key | ready | `veriphone.get_credits`, `veriphone.verify_phone_number` |
