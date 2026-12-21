@@ -262,6 +262,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
 		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
+		mustImportedProvider("parsehub", newParsehubExecutor()),
 		mustImportedProvider("pubmed", newPubmedExecutor()),
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
