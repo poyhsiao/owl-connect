@@ -249,6 +249,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
+		mustImportedProvider("openpagerank", newOpenPageRankExecutor()),
 		mustImportedProvider("ossinsight", newOssinsightExecutor()),
 		mustImportedProvider("osv", newOSVExecutor()),
 		mustImportedProvider("pubmed", newPubmedExecutor()),
