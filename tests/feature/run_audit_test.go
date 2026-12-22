@@ -10,6 +10,8 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/runs"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/laraveltest"
@@ -156,7 +158,7 @@ func TestRunRecorderPrunesThroughInjectedCollaborator(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{}
 
-	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",
@@ -179,7 +181,7 @@ func TestRunRecorderKeepsRunWhenRetentionFails(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{err: errors.New("retention store down")}
 
-	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",
@@ -201,7 +203,7 @@ func TestRunAuditIsNotReadableAcrossWorkspaces(t *testing.T) {
 	client.Seed("database")
 
 	member := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &member)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &member)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

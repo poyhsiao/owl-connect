@@ -8,6 +8,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -56,7 +57,7 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 
 	// 3. The template role assignment grants the permissions the workspace
 	// needs (the Owner template grants everything seeded).
-	access, ok, err := services.LoadAccess(ctx, &user, ws.ID)
+	access, ok, err := workspace.LoadAccess(ctx, &user, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("access ok=%v err=%v", ok, err)
 	}
@@ -125,7 +126,7 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 	if !strings.Contains(foreign.Body, "connection_not_found") {
 		t.Fatalf("body = %s, want connection_not_found", foreign.Body)
 	}
-	if _, ok, err := services.LoadAccess(ctx, &admin, ws.ID); err != nil || ok {
+	if _, ok, err := workspace.LoadAccess(ctx, &admin, ws.ID); err != nil || ok {
 		t.Fatalf("SuperAdmin access ok=%v err=%v, want none", ok, err)
 	}
 }

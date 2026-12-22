@@ -15,15 +15,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
-)
-
-// Runtime errors surfaced to the /v1 wire as errorCode values (ADR-0006).
-var (
-	ErrMailProtocol = &contract.RuntimeError{Code: "mail_protocol_error", Status: 502}
-
-	ErrMailFolderNotFound     = &contract.RuntimeError{Code: "mail_folder_not_found", Status: 404}
-	ErrMailUIDNotFound        = &contract.RuntimeError{Code: "mail_uid_not_found", Status: 404}
-	ErrMailAttachmentNotFound = &contract.RuntimeError{Code: "mail_attachment_not_found", Status: 404}
+	"app/services/runs"
 )
 
 // ExecuteActionInput is one POST /v1/actions/{actionId} call.
@@ -106,8 +98,8 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	return ExecuteActionResult{Status: status, Body: string(body)}, nil
 }
 
-func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (RunOutcome, error) {
-	out := RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
+func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.RunOutcome, error) {
+	out := runs.RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
 		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)

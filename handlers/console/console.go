@@ -19,6 +19,7 @@ import (
 	"app/policies"
 	"app/services"
 	"app/services/contract"
+	"app/services/workspace"
 )
 
 type localeQuery struct {
@@ -190,7 +191,7 @@ func Show(r *web.Request, section, permission string) *web.Response {
 // consoleBase builds the props every Console section shares.
 func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 	user := models.CurrentUser(r.Context())
-	workspaces, err := services.ListWorkspaces(r, user)
+	workspaces, err := workspace.ListWorkspaces(r, user)
 	if err != nil {
 		return nil, err
 	}

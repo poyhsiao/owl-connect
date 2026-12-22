@@ -16,6 +16,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/files"
 	"app/tests"
 )
 
@@ -24,7 +25,7 @@ import (
 func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laraveltest.Client, *httpclienttest.Fake) {
 	t.Helper()
 	client := tests.New(t)
-	services.From(client.Context()).Files = services.NewFileService(store)
+	services.From(client.Context()).Files = files.NewFileService(store)
 
 	provider := services.ExampleProvider()
 	provider.Proxy = &services.HTTPProxyExecutor{

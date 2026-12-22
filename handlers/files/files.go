@@ -51,7 +51,7 @@ func Upload(r *web.Request) *web.Response {
 			err = runtimeErr("file_invalid", 422, "Missing multipart field file.")
 		}
 		if err == nil {
-			if form.File.Size > services.MaxFileBytes {
+			if form.File.Size > contract.MaxFileBytes {
 				return failRuntime(runtimeErr("file_too_large", 413, "Files may not exceed 10 MiB."))
 			}
 			filename, mimeType = form.File.Name, form.File.ContentType()
@@ -59,7 +59,7 @@ func Upload(r *web.Request) *web.Response {
 			f, err = form.File.Open()
 			if err == nil {
 				defer f.Close()
-				body, err = io.ReadAll(io.LimitReader(f, services.MaxFileBytes+1))
+				body, err = io.ReadAll(io.LimitReader(f, contract.MaxFileBytes+1))
 			}
 		}
 	}

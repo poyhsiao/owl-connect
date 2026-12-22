@@ -1,4 +1,4 @@
-package services
+package mail
 
 import (
 	"context"
@@ -17,6 +17,15 @@ import (
 
 // MailService is the provider service name for IMAP/SMTP mailbox actions.
 const MailService = "mail"
+
+// Mail errors surfaced to the /v1 wire as errorCode values (ADR-0006).
+var (
+	ErrMailProtocol = &contract.RuntimeError{Code: "mail_protocol_error", Status: 502}
+
+	ErrMailFolderNotFound     = &contract.RuntimeError{Code: "mail_folder_not_found", Status: 404}
+	ErrMailUIDNotFound        = &contract.RuntimeError{Code: "mail_uid_not_found", Status: 404}
+	ErrMailAttachmentNotFound = &contract.RuntimeError{Code: "mail_attachment_not_found", Status: 404}
+)
 
 // Mail action ids. Sending is its own action so a workspace policy can block
 // it without blocking mailbox reads; destructive mailbox actions stay
@@ -251,17 +260,6 @@ func MailProvider(opts MailProviderOptions) *contract.Provider {
 	if opts.Protocol == nil {
 		opts.Protocol = NewIMAPSMTPProtocol()
 	}
-	if opts.UploadTransit == nil {
-		opts.UploadTransit = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
-			svc := From(ctx)
-			if svc == nil || svc.Files == nil {
-				return nil, contract.Errorf(contract.ErrPolicyDenied, "File storage is not available.")
-			}
-
-			return svc.Files.UploadTransit(ctx, token, filename, body, mimeType)
-		}
-	}
-
 	return &contract.Provider{
 		Service:     MailService,
 		DisplayName: "Mail",
@@ -534,7 +532,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 			return nil, mailProtocolErr(err)
 		}
 		if len(content.Body) == 0 {
-			return nil, contract.Errorf(ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
+			return nil, contract.Errorf(contract.ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
 		}
 		if req.Token == nil {
 			return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to store a downloaded attachment.")

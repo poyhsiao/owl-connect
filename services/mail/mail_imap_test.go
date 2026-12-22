@@ -1,4 +1,4 @@
-package services
+package mail
 
 import (
 	"bufio"
@@ -551,19 +551,19 @@ func TestIMAPFetchMessageDoesNotDecodeAttachmentBodies(t *testing.T) {
 // The attachment ceiling matches what the transit file store accepts, and one
 // byte over is rejected before storage.
 func TestMailAttachmentLimitMatchesTransitStorage(t *testing.T) {
-	if MailAttachmentDownloadByteLimit != MaxFileBytes {
-		t.Fatalf("attachment limit = %d, want the transit file limit %d", MailAttachmentDownloadByteLimit, MaxFileBytes)
+	if MailAttachmentDownloadByteLimit != contract.MaxFileBytes {
+		t.Fatalf("attachment limit = %d, want the transit file limit %d", MailAttachmentDownloadByteLimit, contract.MaxFileBytes)
 	}
 	header := []byte("Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n\r\n")
-	body := bytes.Repeat([]byte("a"), MaxFileBytes)
+	body := bytes.Repeat([]byte("a"), contract.MaxFileBytes)
 	content, err := parseMailAttachmentParts("1", header, body)
-	if err != nil || len(content.Body) != MaxFileBytes {
+	if err != nil || len(content.Body) != contract.MaxFileBytes {
 		t.Fatalf("content = %d bytes, err = %v, want exactly the limit accepted", len(content.Body), err)
 	}
 	_, err = parseMailAttachmentParts("1", header, append(body, 'a'))
 	var re *contract.RuntimeError
-	if !errors.As(err, &re) || re.Code != ErrFileTooLarge.Code {
-		t.Fatalf("err = %v, want %s", err, ErrFileTooLarge.Code)
+	if !errors.As(err, &re) || re.Code != contract.ErrFileTooLarge.Code {
+		t.Fatalf("err = %v, want %s", err, contract.ErrFileTooLarge.Code)
 	}
 }
 

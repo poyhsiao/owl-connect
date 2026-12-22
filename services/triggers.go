@@ -14,6 +14,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
+	"app/services/runs"
 )
 
 // ADR-0008 payload ceilings. A poll page keeps at most 100 events so the
@@ -124,7 +125,7 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
-	recordAudit(ctx, slog.Default(), auditRecorder(ctx), RunOutcome{
+	recordAudit(ctx, slog.Default(), auditRecorder(ctx), runs.RunOutcome{
 		WorkspaceID:    trigger.WorkspaceID,
 		RuntimeTokenID: tokenID,
 		Caller:         caller,

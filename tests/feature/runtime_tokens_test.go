@@ -8,6 +8,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/crypt"
@@ -89,7 +90,7 @@ func provisionActor(t *testing.T, client *laraveltest.Client) (*models.User, *mo
 	t.Helper()
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

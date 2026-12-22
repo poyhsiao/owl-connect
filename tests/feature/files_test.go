@@ -17,6 +17,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/files"
 	"app/tests"
 )
 
@@ -66,7 +67,7 @@ func (s *memoryStore) has(key string) bool {
 func fileClient(t *testing.T, store *memoryStore) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
-	services.From(client.Context()).Files = services.NewFileService(store)
+	services.From(client.Context()).Files = files.NewFileService(store)
 	return client
 }
 

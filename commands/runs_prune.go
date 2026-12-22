@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/services"
+	"app/services/runs"
 )
 
 // RunsPrune deletes Runs past their retention period (issue #23).
@@ -19,7 +20,7 @@ func (*RunsPrune) Description() string {
 }
 
 func (*RunsPrune) Run(ctx context.Context, c *console.Console) error {
-	deleted, err := services.PruneRuns(ctx, services.From(ctx).Runs)
+	deleted, err := runs.PruneRuns(ctx, services.From(ctx).Runs)
 	if err != nil {
 		return err
 	}

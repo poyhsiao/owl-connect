@@ -7,7 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/workspace"
 	"app/tests"
 )
 
@@ -19,13 +19,13 @@ func TestAccessResolverMemoizesAccessPerWorkspace(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 
 	ctx := client.ActingAs(&user).Context()
-	resolver := services.NewAccessResolver(ctx)
+	resolver := workspace.NewAccessResolver(ctx)
 
 	first, ok, err := resolver.Access(ws.ID)
 	if err != nil || !ok {
@@ -51,7 +51,7 @@ func TestAccessResolverMemoizesAccessPerWorkspace(t *testing.T) {
 		t.Fatal("the same resolver must return the memoized access")
 	}
 
-	fresh := services.NewAccessResolver(ctx)
+	fresh := workspace.NewAccessResolver(ctx)
 	if access, ok, err := fresh.Access(ws.ID); err != nil || ok || access != nil {
 		t.Fatalf("fresh resolver access=%v ok=%v err=%v, want no access", access, ok, err)
 	}
@@ -64,12 +64,12 @@ func TestAccessForWithoutResolverLoadsDirectly(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 
-	access, ok, err := services.AccessFor(client.Context(), &user, ws.ID)
+	access, ok, err := workspace.AccessFor(client.Context(), &user, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("access ok=%v err=%v", ok, err)
 	}

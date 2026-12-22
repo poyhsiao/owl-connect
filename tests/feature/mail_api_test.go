@@ -10,6 +10,8 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/files"
+	"app/services/mail"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -28,7 +30,7 @@ func TestMailSendEmailIsBlockedByWorkspacePolicy(t *testing.T) {
 	}
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
-		c.Provider = services.MailService
+		c.Provider = mail.MailService
 		c.Name = "default"
 		c.AuthType = models.AuthCustomCredential
 		c.Status = models.ConnectionActive
@@ -60,7 +62,7 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 	b := client.Create(factories.Workspace)
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = a.ID
-		c.Provider = services.MailService
+		c.Provider = mail.MailService
 		c.Name = "default"
 		c.AuthType = models.AuthCustomCredential
 		c.Status = models.ConnectionActive
@@ -82,10 +84,10 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 
 // mailActionClient swaps the bootstrap catalog for one mail provider backed by
 // a fake protocol and an in-memory transit uploader.
-func mailActionClient(t *testing.T, protocol services.MailProtocol) *laraveltest.Client {
+func mailActionClient(t *testing.T, protocol mail.MailProtocol) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
-	catalog := services.NewCatalog(services.ExampleProvider(), services.MailProvider(services.MailProviderOptions{
+	catalog := services.NewCatalog(services.ExampleProvider(), mail.MailProvider(mail.MailProviderOptions{
 		Protocol: protocol,
 		UploadTransit: func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, _ string) (*models.FileRecord, error) {
 			return &models.FileRecord{ID: 77, Filename: filename, Size: int64(len(body))}, nil
@@ -101,7 +103,7 @@ func mailActionConnection(t *testing.T, client *laraveltest.Client, workspaceID 
 	t.Helper()
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = workspaceID
-		c.Provider = services.MailService
+		c.Provider = mail.MailService
 		c.Name = "default"
 		c.AuthType = models.AuthCustomCredential
 		c.Status = models.ConnectionActive
@@ -121,12 +123,12 @@ func mailActionToken(t *testing.T, client *laraveltest.Client, workspaceID int64
 
 // BDD misc-services.feature scenario 10: searching returns summaries.
 func TestMailSearchEmailsAction(t *testing.T) {
-	var got services.MailSearchInput
+	var got mail.MailSearchInput
 	client := mailActionClient(t, &featureMailProtocol{
-		onSearch: func(in services.MailSearchInput) (services.MailSearchResult, error) {
+		onSearch: func(in mail.MailSearchInput) (mail.MailSearchResult, error) {
 			got = in
 
-			return services.MailSearchResult{Folder: in.Folder, Emails: []services.MailMessageSummary{{UID: 3, Subject: "Report", To: []services.MailAddress{}, Flags: []string{}}}}, nil
+			return mail.MailSearchResult{Folder: in.Folder, Emails: []mail.MailMessageSummary{{UID: 3, Subject: "Report", To: []mail.MailAddress{}, Flags: []string{}}}}, nil
 		},
 	})
 	ws := client.Create(factories.Workspace)
@@ -167,8 +169,8 @@ func TestMailGetEmailAction(t *testing.T) {
 // BDD misc-services.feature scenario 12: attachments are stored as transit files.
 func TestMailDownloadAttachmentAction(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{
-		onDownload: func(ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
-			return services.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
+		onDownload: func(ref mail.MailMessageRef, attachmentID string) (mail.MailAttachmentContent, error) {
+			return mail.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
 		},
 	})
 	ws := client.Create(factories.Workspace)
@@ -189,13 +191,15 @@ func TestMailDownloadAttachmentAction(t *testing.T) {
 func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 	store := newMemoryStore()
 	client := tests.New(t)
-	services.From(client.Context()).Files = services.NewFileService(store)
-	catalog := services.NewCatalog(services.MailProvider(services.MailProviderOptions{
+	fileService := files.NewFileService(store)
+	services.From(client.Context()).Files = fileService
+	catalog := services.NewCatalog(mail.MailProvider(mail.MailProviderOptions{
 		Protocol: &featureMailProtocol{
-			onDownload: func(_ services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
-				return services.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
+			onDownload: func(_ mail.MailMessageRef, attachmentID string) (mail.MailAttachmentContent, error) {
+				return mail.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
 			},
 		},
+		UploadTransit: fileService.UploadTransit,
 	}))
 	services.From(client.Context()).Catalog = catalog
 	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
@@ -235,7 +239,7 @@ func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 func TestMailMarkEmailReadAction(t *testing.T) {
 	var seen bool
 	client := mailActionClient(t, &featureMailProtocol{
-		onSetSeen: func(_ services.MailMessageRef, value bool) error { seen = value; return nil },
+		onSetSeen: func(_ mail.MailMessageRef, value bool) error { seen = value; return nil },
 	})
 	ws := client.Create(factories.Workspace)
 	mailActionConnection(t, client, ws.ID)
@@ -254,7 +258,7 @@ func TestMailMarkEmailReadAction(t *testing.T) {
 func TestMailMarkEmailUnreadAction(t *testing.T) {
 	var seen bool
 	client := mailActionClient(t, &featureMailProtocol{
-		onSetSeen: func(_ services.MailMessageRef, value bool) error { seen = value; return nil },
+		onSetSeen: func(_ mail.MailMessageRef, value bool) error { seen = value; return nil },
 	})
 	ws := client.Create(factories.Workspace)
 	mailActionConnection(t, client, ws.ID)
@@ -273,7 +277,7 @@ func TestMailMarkEmailUnreadAction(t *testing.T) {
 func TestMailMoveEmailAction(t *testing.T) {
 	var target string
 	client := mailActionClient(t, &featureMailProtocol{
-		onMove: func(_ services.MailMessageRef, value string) error { target = value; return nil },
+		onMove: func(_ mail.MailMessageRef, value string) error { target = value; return nil },
 	})
 	ws := client.Create(factories.Workspace)
 	mailActionConnection(t, client, ws.ID)
@@ -312,7 +316,7 @@ func TestMailMoveEmailIsBlockedByWorkspacePolicy(t *testing.T) {
 func TestMailDeleteEmailAction(t *testing.T) {
 	var deleted int
 	client := mailActionClient(t, &featureMailProtocol{
-		onDelete: func(ref services.MailMessageRef) error { deleted = ref.UID; return nil },
+		onDelete: func(ref mail.MailMessageRef) error { deleted = ref.UID; return nil },
 	})
 	ws := client.Create(factories.Workspace)
 	mailActionConnection(t, client, ws.ID)
@@ -330,11 +334,11 @@ func TestMailDeleteEmailAction(t *testing.T) {
 // BDD misc-services.feature scenario 17: folder status returns counters.
 func TestMailGetFolderStatusAction(t *testing.T) {
 	client := mailActionClient(t, &featureMailProtocol{
-		onStatus: func(folder string) (services.MailFolderStatus, error) {
+		onStatus: func(folder string) (mail.MailFolderStatus, error) {
 			messages, unseen := 7, 2
 			uidValidity := "42"
 
-			return services.MailFolderStatus{Folder: folder, Messages: &messages, Unseen: &unseen, UIDValidity: &uidValidity}, nil
+			return mail.MailFolderStatus{Folder: folder, Messages: &messages, Unseen: &unseen, UIDValidity: &uidValidity}, nil
 		},
 	})
 	ws := client.Create(factories.Workspace)
@@ -352,12 +356,12 @@ func TestMailGetFolderStatusAction(t *testing.T) {
 
 // BDD misc-services.feature scenario 18: replies thread and quote the original.
 func TestMailReplyEmailAction(t *testing.T) {
-	var sent services.MailSendInput
+	var sent mail.MailSendInput
 	client := mailActionClient(t, &featureMailProtocol{
-		onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+		onSend: func(_ mail.MailCredential, in mail.MailSendInput) (mail.MailSendResult, error) {
 			sent = in
 
-			return services.MailSendResult{Accepted: in.To}, nil
+			return mail.MailSendResult{Accepted: in.To}, nil
 		},
 	})
 	ws := client.Create(factories.Workspace)
@@ -378,12 +382,12 @@ func TestMailReplyEmailAction(t *testing.T) {
 
 // BDD misc-services.feature scenario 19: forwards carry the original content.
 func TestMailForwardEmailAction(t *testing.T) {
-	var sent services.MailSendInput
+	var sent mail.MailSendInput
 	client := mailActionClient(t, &featureMailProtocol{
-		onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+		onSend: func(_ mail.MailCredential, in mail.MailSendInput) (mail.MailSendResult, error) {
 			sent = in
 
-			return services.MailSendResult{Accepted: in.To}, nil
+			return mail.MailSendResult{Accepted: in.To}, nil
 		},
 	})
 	ws := client.Create(factories.Workspace)
@@ -418,62 +422,62 @@ func TestMailGetEmailDoesNotCrossWorkspaces(t *testing.T) {
 
 // featureMailProtocol is a scriptable MailProtocol for HTTP feature tests.
 type featureMailProtocol struct {
-	onSearch   func(in services.MailSearchInput) (services.MailSearchResult, error)
-	onFetch    func(ref services.MailMessageRef, maxBytes int) (services.MailFetchedMessage, error)
-	onDownload func(ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error)
-	onSetSeen  func(ref services.MailMessageRef, seen bool) error
-	onMove     func(ref services.MailMessageRef, targetFolder string) error
-	onDelete   func(ref services.MailMessageRef) error
-	onStatus   func(folder string) (services.MailFolderStatus, error)
-	onSend     func(credential services.MailCredential, in services.MailSendInput) (services.MailSendResult, error)
+	onSearch   func(in mail.MailSearchInput) (mail.MailSearchResult, error)
+	onFetch    func(ref mail.MailMessageRef, maxBytes int) (mail.MailFetchedMessage, error)
+	onDownload func(ref mail.MailMessageRef, attachmentID string) (mail.MailAttachmentContent, error)
+	onSetSeen  func(ref mail.MailMessageRef, seen bool) error
+	onMove     func(ref mail.MailMessageRef, targetFolder string) error
+	onDelete   func(ref mail.MailMessageRef) error
+	onStatus   func(folder string) (mail.MailFolderStatus, error)
+	onSend     func(credential mail.MailCredential, in mail.MailSendInput) (mail.MailSendResult, error)
 }
 
-func (f *featureMailProtocol) ValidateIMAP(context.Context, services.MailCredential) error {
+func (f *featureMailProtocol) ValidateIMAP(context.Context, mail.MailCredential) error {
 	return nil
 }
 
-func (f *featureMailProtocol) ValidateSMTP(context.Context, services.MailCredential) error {
+func (f *featureMailProtocol) ValidateSMTP(context.Context, mail.MailCredential) error {
 	return nil
 }
 
-func (f *featureMailProtocol) ListFolders(context.Context, services.MailCredential) ([]services.MailFolder, error) {
-	return []services.MailFolder{{Path: "INBOX", Name: "INBOX"}}, nil
+func (f *featureMailProtocol) ListFolders(context.Context, mail.MailCredential) ([]mail.MailFolder, error) {
+	return []mail.MailFolder{{Path: "INBOX", Name: "INBOX"}}, nil
 }
 
-func (f *featureMailProtocol) SearchEmails(_ context.Context, _ services.MailCredential, in services.MailSearchInput) (services.MailSearchResult, error) {
+func (f *featureMailProtocol) SearchEmails(_ context.Context, _ mail.MailCredential, in mail.MailSearchInput) (mail.MailSearchResult, error) {
 	if f.onSearch != nil {
 		return f.onSearch(in)
 	}
 
-	return services.MailSearchResult{Folder: in.Folder, Emails: []services.MailMessageSummary{}}, nil
+	return mail.MailSearchResult{Folder: in.Folder, Emails: []mail.MailMessageSummary{}}, nil
 }
 
-func (f *featureMailProtocol) FetchMessage(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, maxBytes int) (services.MailFetchedMessage, error) {
+func (f *featureMailProtocol) FetchMessage(_ context.Context, _ mail.MailCredential, ref mail.MailMessageRef, maxBytes int) (mail.MailFetchedMessage, error) {
 	if f.onFetch != nil {
 		return f.onFetch(ref, maxBytes)
 	}
 	date := time.Date(2025, 12, 1, 10, 0, 0, 0, time.UTC)
 
-	return services.MailFetchedMessage{
-		MailMessage: services.MailMessage{
+	return mail.MailFetchedMessage{
+		MailMessage: mail.MailMessage{
 			Folder: ref.Folder, UID: ref.UID, MessageID: "<original@example.com>", Subject: "Original",
-			From: &services.MailAddress{Name: "Alice", Email: "alice@example.com"},
-			To:   []services.MailAddress{{Email: "agent@example.com"}}, Cc: []services.MailAddress{},
-			Date: &date, Text: "Hello from Alice", Flags: []string{}, Attachments: []services.MailAttachmentMeta{},
+			From: &mail.MailAddress{Name: "Alice", Email: "alice@example.com"},
+			To:   []mail.MailAddress{{Email: "agent@example.com"}}, Cc: []mail.MailAddress{},
+			Date: &date, Text: "Hello from Alice", Flags: []string{}, Attachments: []mail.MailAttachmentMeta{},
 		},
 		References: []string{"<root@example.com>"},
 	}, nil
 }
 
-func (f *featureMailProtocol) DownloadAttachment(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
+func (f *featureMailProtocol) DownloadAttachment(_ context.Context, _ mail.MailCredential, ref mail.MailMessageRef, attachmentID string) (mail.MailAttachmentContent, error) {
 	if f.onDownload != nil {
 		return f.onDownload(ref, attachmentID)
 	}
 
-	return services.MailAttachmentContent{AttachmentID: attachmentID, Body: []byte("x")}, nil
+	return mail.MailAttachmentContent{AttachmentID: attachmentID, Body: []byte("x")}, nil
 }
 
-func (f *featureMailProtocol) SetSeen(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, seen bool) error {
+func (f *featureMailProtocol) SetSeen(_ context.Context, _ mail.MailCredential, ref mail.MailMessageRef, seen bool) error {
 	if f.onSetSeen != nil {
 		return f.onSetSeen(ref, seen)
 	}
@@ -481,7 +485,7 @@ func (f *featureMailProtocol) SetSeen(_ context.Context, _ services.MailCredenti
 	return nil
 }
 
-func (f *featureMailProtocol) MoveEmail(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, targetFolder string) error {
+func (f *featureMailProtocol) MoveEmail(_ context.Context, _ mail.MailCredential, ref mail.MailMessageRef, targetFolder string) error {
 	if f.onMove != nil {
 		return f.onMove(ref, targetFolder)
 	}
@@ -489,7 +493,7 @@ func (f *featureMailProtocol) MoveEmail(_ context.Context, _ services.MailCreden
 	return nil
 }
 
-func (f *featureMailProtocol) DeleteEmail(_ context.Context, _ services.MailCredential, ref services.MailMessageRef) error {
+func (f *featureMailProtocol) DeleteEmail(_ context.Context, _ mail.MailCredential, ref mail.MailMessageRef) error {
 	if f.onDelete != nil {
 		return f.onDelete(ref)
 	}
@@ -497,18 +501,18 @@ func (f *featureMailProtocol) DeleteEmail(_ context.Context, _ services.MailCred
 	return nil
 }
 
-func (f *featureMailProtocol) FolderStatus(_ context.Context, _ services.MailCredential, folder string) (services.MailFolderStatus, error) {
+func (f *featureMailProtocol) FolderStatus(_ context.Context, _ mail.MailCredential, folder string) (mail.MailFolderStatus, error) {
 	if f.onStatus != nil {
 		return f.onStatus(folder)
 	}
 
-	return services.MailFolderStatus{Folder: folder}, nil
+	return mail.MailFolderStatus{Folder: folder}, nil
 }
 
-func (f *featureMailProtocol) SendMail(_ context.Context, credential services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+func (f *featureMailProtocol) SendMail(_ context.Context, credential mail.MailCredential, in mail.MailSendInput) (mail.MailSendResult, error) {
 	if f.onSend != nil {
 		return f.onSend(credential, in)
 	}
 
-	return services.MailSendResult{Accepted: in.To}, nil
+	return mail.MailSendResult{Accepted: in.To}, nil
 }

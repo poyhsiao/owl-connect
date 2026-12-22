@@ -1,4 +1,4 @@
-package services
+package mail
 
 import (
 	"bufio"
@@ -31,8 +31,8 @@ const (
 	MailMessageFetchByteLimit = 5 << 20
 	// MailAttachmentDownloadByteLimit is the decoded attachment ceiling. It
 	// matches the transit file store so a downloaded attachment can always be
-	// stored (see FileService.MaxFileBytes).
-	MailAttachmentDownloadByteLimit = MaxFileBytes
+	// stored (see FileService.contract.MaxFileBytes).
+	MailAttachmentDownloadByteLimit = contract.MaxFileBytes
 	// MailAttachmentWireByteLimit bounds one raw IMAP literal while
 	// downloading an attachment: base64 expands content by 4/3, and the
 	// message-sized allowance covers the MIME header.
@@ -924,7 +924,7 @@ func parseMailAttachmentParts(id string, header, body []byte) (MailAttachmentCon
 		return MailAttachmentContent{}, err
 	}
 	if len(data) > MailAttachmentDownloadByteLimit {
-		return MailAttachmentContent{}, contract.Errorf(ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
+		return MailAttachmentContent{}, contract.Errorf(contract.ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
 	}
 
 	return MailAttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: data}, nil

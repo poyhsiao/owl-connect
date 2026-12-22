@@ -1,4 +1,4 @@
-package services_test
+package mail_test
 
 // Optional smoke tests against a real IMAP/SMTP server. They are skipped
 // unless OWL_MAIL_TEST_IMAP_HOST / OWL_MAIL_TEST_SMTP_HOST /
@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"app/services"
 	"app/services/contract"
+	"app/services/mail"
 )
 
 const (
@@ -109,7 +109,7 @@ func (s mailSmokeServer) credential(t *testing.T, password string) string {
 }
 
 func mailSmokeProvider() *contract.Provider {
-	return services.MailProvider(services.MailProviderOptions{})
+	return mail.MailProvider(mail.MailProviderOptions{})
 }
 
 func mailSmokeExecute(t *testing.T, provider *contract.Provider, actionID, credential string, input map[string]any) (any, error) {
@@ -124,7 +124,7 @@ func mailSmokeExecute(t *testing.T, provider *contract.Provider, actionID, crede
 func TestMailSmokeListFolders(t *testing.T) {
 	server := requireIMAPSmokeServer(t)
 
-	out, err := mailSmokeExecute(t, mailSmokeProvider(), services.MailActionListFolders, server.credential(t, server.password), nil)
+	out, err := mailSmokeExecute(t, mailSmokeProvider(), mail.MailActionListFolders, server.credential(t, server.password), nil)
 	if err != nil {
 		t.Fatalf("list_folders against %s: %v", server.imapHost, err)
 	}
@@ -132,9 +132,9 @@ func TestMailSmokeListFolders(t *testing.T) {
 	if !ok {
 		t.Fatalf("list_folders output = %T, want a folder map", out)
 	}
-	folders, ok := body["folders"].([]services.MailFolder)
+	folders, ok := body["folders"].([]mail.MailFolder)
 	if !ok {
-		t.Fatalf("folders = %T, want []services.MailFolder", body["folders"])
+		t.Fatalf("folders = %T, want []mail.MailFolder", body["folders"])
 	}
 	if len(folders) == 0 {
 		t.Fatal("the server returned no folders")
@@ -159,11 +159,11 @@ func TestMailSmokeSendEmailWithChineseSubjectAndMultipart(t *testing.T) {
 		"html":    "<p>這是 <strong>HTML</strong> 內容。</p>",
 	}
 
-	out, err := mailSmokeExecute(t, mailSmokeProvider(), services.MailActionSendEmail, server.credential(t, server.password), input)
+	out, err := mailSmokeExecute(t, mailSmokeProvider(), mail.MailActionSendEmail, server.credential(t, server.password), input)
 	if err != nil {
 		t.Fatalf("send_email against %s: %v", server.smtpHost, err)
 	}
-	result, ok := out.(services.MailSendResult)
+	result, ok := out.(mail.MailSendResult)
 	if !ok {
 		t.Fatalf("send_email output = %T, want MailSendResult", out)
 	}
@@ -184,7 +184,7 @@ func TestMailSmokeMapsBadCredential(t *testing.T) {
 	server := requireIMAPSmokeServer(t)
 	const wrongPassword = "owl-smoke-wrong-password"
 
-	_, err := mailSmokeExecute(t, mailSmokeProvider(), services.MailActionListFolders, server.credential(t, wrongPassword), nil)
+	_, err := mailSmokeExecute(t, mailSmokeProvider(), mail.MailActionListFolders, server.credential(t, wrongPassword), nil)
 	assertMailSmokeProtocolError(t, err, server.password, wrongPassword)
 }
 
@@ -194,7 +194,7 @@ func TestMailSmokeMapsNetworkError(t *testing.T) {
 	server := requireIMAPSmokeServer(t)
 	server.imapHost = "mail-smoke.invalid"
 
-	_, err := mailSmokeExecute(t, mailSmokeProvider(), services.MailActionListFolders, server.credential(t, server.password), nil)
+	_, err := mailSmokeExecute(t, mailSmokeProvider(), mail.MailActionListFolders, server.credential(t, server.password), nil)
 	assertMailSmokeProtocolError(t, err, server.password)
 
 	var dnsErr *net.DNSError
