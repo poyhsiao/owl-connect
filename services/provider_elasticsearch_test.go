@@ -598,6 +598,12 @@ func TestElasticsearchActions(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if got := r.Header.Get("authorization"); got != "ApiKey test-key" {
+					t.Errorf("authorization = %q", got)
+				}
+				if got := r.Header.Get("accept"); got != "application/json" {
+					t.Errorf("accept = %q", got)
+				}
 				testCase.handle(t, w, r)
 			})
 			executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
