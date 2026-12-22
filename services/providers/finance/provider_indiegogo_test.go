@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
 	t.Parallel()
 	var paths []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
 		switch r.URL.Path {
 		case "/api/public/creators/getCreator":

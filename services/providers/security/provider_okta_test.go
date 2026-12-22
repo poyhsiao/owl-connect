@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestOktaActions(t *testing.T) {
@@ -86,7 +86,7 @@ func TestOktaActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.update_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.delete_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
 	if err != nil {
@@ -103,7 +103,7 @@ func TestOktaActions(t *testing.T) {
 		t.Fatalf("query = %q", lastQuery)
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.lifecycle_user", Input: map[string]any{"userId": "u1", "operation": "nope"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.add_user_to_group", Input: map[string]any{"groupId": "g1", "userId": "u1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("add to group: %v", err)
@@ -111,7 +111,7 @@ func TestOktaActions(t *testing.T) {
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.list_groups", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestOktaIdentity(t *testing.T) {
@@ -139,5 +139,5 @@ func TestOktaIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

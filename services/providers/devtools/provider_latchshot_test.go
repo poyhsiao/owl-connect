@@ -10,7 +10,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const latchshotTestCredentials = `{"apiKey":"test-key"}`
@@ -27,7 +27,7 @@ type latchshotUpload struct {
 func newLatchshotTestExecutor(t *testing.T, handler http.HandlerFunc, upload *latchshotUpload) *latchshotExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewLatchshotExecutor(nil)
 	executor.client, executor.baseURL = server.Client(), server.URL
 	if upload != nil {
@@ -160,7 +160,7 @@ func TestLatchshotCapturePageArtifactErrors(t *testing.T) {
 				Credentials: latchshotTestCredentials,
 				Token:       &models.RuntimeToken{},
 			})
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }
@@ -231,15 +231,31 @@ func TestLatchshotErrors(t *testing.T) {
 
 	status = http.StatusTooManyRequests
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.unknown", Credentials: latchshotTestCredentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
+}
+
+func TestLatchshotCapturePageRequiresTransitStorage(t *testing.T) {
+	t.Parallel()
+
+	executor := newLatchshotTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("content-type", "image/png")
+		_, _ = w.Write(latchshotTestPNG)
+	}, nil)
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "latchshot.capture_page",
+		Input:       map[string]any{"url": "https://example.com"},
+		Credentials: latchshotTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "policy_denied")
 }

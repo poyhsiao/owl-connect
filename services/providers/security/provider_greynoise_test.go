@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	body := `{"ip":"8.8.8.8","noise":true,"riot":false,"classification":"benign","message":"ok"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v3/community/8.8.8.8" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
@@ -52,5 +52,5 @@ func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "example.com"}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

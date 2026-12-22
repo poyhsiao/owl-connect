@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func trawlingwebTestExecutor(t *testing.T, handler http.HandlerFunc) *trawlingwebExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewTrawlingwebExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -84,11 +84,11 @@ func TestTrawlingwebExecutorInputValidation(t *testing.T) {
 		{"query": "go", "countryPreference": "es", "size": 1.5},
 	} {
 		_, err := trawlingwebExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trawlingweb.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestTrawlingwebExecutorUpstreamErrors(t *testing.T) {
@@ -115,7 +115,7 @@ func TestTrawlingwebExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := trawlingwebExecute(executor, map[string]any{"query": "go", "countryPreference": "es"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -135,7 +135,7 @@ func TestTrawlingwebExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := trawlingwebExecute(executor, map[string]any{"query": "go", "countryPreference": "es"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

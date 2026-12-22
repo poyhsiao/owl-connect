@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const context7TestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const context7TestCredentials = `{"apiKey":"secret"}`
 func newContext7TestExecutor(t *testing.T, handler http.HandlerFunc) *Context7Executor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &Context7Executor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -109,7 +109,7 @@ func TestContext7InputValidation(t *testing.T) {
 				Credentials: context7TestCredentials,
 				Input:       tc.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -127,7 +127,7 @@ func TestContext7CredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"libraryName": "x", "query": "y"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestContext7UpstreamErrors(t *testing.T) {
 				Credentials: context7TestCredentials,
 				Input:       map[string]any{"libraryName": "x", "query": "y"},
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -180,7 +180,7 @@ func TestContext7InvalidResponses(t *testing.T) {
 		Credentials: context7TestCredentials,
 		Input:       map[string]any{"libraryName": "x", "query": "y"},
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestContext7UnknownAction(t *testing.T) {
@@ -194,5 +194,5 @@ func TestContext7UnknownAction(t *testing.T) {
 		ActionID:    "context7.other",
 		Credentials: context7TestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

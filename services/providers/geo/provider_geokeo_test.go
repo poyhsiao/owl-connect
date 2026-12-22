@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func geokeoTestExecutor(t *testing.T, handler http.HandlerFunc) *geokeoExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewGeokeoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -81,7 +81,7 @@ func TestGeokeoExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"q": ""}, {"q": 42}} {
 		_, err := geokeoExecute(executor, "geokeo.geocode_forward", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{
 		{"lat": 1},
@@ -89,11 +89,11 @@ func TestGeokeoExecutorInputValidation(t *testing.T) {
 		{"lat": 1, "lng": "2"},
 	} {
 		_, err := geokeoExecute(executor, "geokeo.geocode_reverse", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "geokeo.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestGeokeoExecutorStatusErrors(t *testing.T) {
@@ -117,7 +117,7 @@ func TestGeokeoExecutorStatusErrors(t *testing.T) {
 		})
 
 		_, err := geokeoExecute(executor, "geokeo.geocode_forward", map[string]any{"q": "Taipei"}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -128,7 +128,7 @@ func TestGeokeoExecutorInvalidResponses(t *testing.T) {
 	})
 
 	_, err := geokeoExecute(executor, "geokeo.geocode_forward", map[string]any{"q": "Taipei"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestGeokeoExecutorCredentialValidation(t *testing.T) {

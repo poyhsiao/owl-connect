@@ -17,7 +17,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const (
@@ -325,7 +325,7 @@ func TestFlexmailInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: credentials,
 			})
-			providers.AssertRuntimeCode(t, err, tc.code)
+			providertest.AssertRuntimeCode(t, err, tc.code)
 		})
 	}
 }
@@ -384,7 +384,7 @@ func TestFlexmailInvalidResponses(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: input, Credentials: flexmailTestCredentials,
 			})
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }
@@ -409,11 +409,11 @@ func TestFlexmailIdentity(t *testing.T) {
 
 	rejected := newFlexmailTestExecutor(t, http.StatusUnauthorized, `{"title":"bad token"}`, nil, &flexmailTestCapture{})
 	_, err = rejected.QueryIdentity(context.Background(), flexmailTestCredentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	failed := newFlexmailTestExecutor(t, http.StatusInternalServerError, "", nil, &flexmailTestCapture{})
 	_, err = failed.QueryIdentity(context.Background(), flexmailTestCredentials)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestFlexmailProxy(t *testing.T) {
@@ -471,7 +471,7 @@ func TestFlexmailProxy(t *testing.T) {
 	}
 
 	_, err = proxy.Proxy(ctx, contract.ProxyRequest{Method: http.MethodGet, Path: "/", Credentials: "nope"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func requireRuntimeError(t *testing.T, err error, code string) *contract.RuntimeError {

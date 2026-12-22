@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const bigpictureTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const bigpictureTestCredentials = `{"apiKey":"secret"}`
 func newBigPictureTestExecutor(t *testing.T, handler http.HandlerFunc) *BigPictureIOExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &BigPictureIOExecutor{Client: server.Client(), CompanyBaseURL: server.URL, IPBaseURL: server.URL}
 }
 
@@ -108,7 +108,7 @@ func TestBigPictureErrors(t *testing.T) {
 				Credentials: bigpictureTestCredentials,
 				Input:       map[string]any{"domain": "example.com"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -132,7 +132,7 @@ func TestBigPictureInputAndCredentialErrors(t *testing.T) {
 			Credentials: bigpictureTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -141,7 +141,7 @@ func TestBigPictureInputAndCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"domain": "example.com"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -152,5 +152,5 @@ func TestBigPictureUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bigpicture_io.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

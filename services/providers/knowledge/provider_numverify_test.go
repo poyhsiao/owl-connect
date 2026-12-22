@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func numverifyTestExecutor(t *testing.T, handler http.HandlerFunc) *numverifyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewNumverifyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -92,11 +92,11 @@ func TestNumverifyExecutorInputValidation(t *testing.T) {
 		{"number": 42},
 	} {
 		_, err := numverifyExecute(executor, "numverify.validate_phone_number", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "numverify.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestNumverifyExecutorUpstreamErrors(t *testing.T) {
@@ -123,7 +123,7 @@ func TestNumverifyExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := numverifyExecute(executor, "numverify.validate_phone_number", map[string]any{"number": "14158586273"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -141,7 +141,7 @@ func TestNumverifyExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := numverifyExecute(executor, "numverify.list_countries", map[string]any{}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

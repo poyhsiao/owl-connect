@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCloudflareEmailRoutingActions(t *testing.T) {
@@ -81,7 +81,7 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 		Input:       map[string]any{"accountId": "A", "zoneId": "Z"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "cloudflare_email_routing.create_routing_rule",
@@ -103,7 +103,7 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 		Input:       map[string]any{"zoneId": "Z", "ruleId": "r1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.delete_routing_rule",
@@ -120,7 +120,7 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 		Input:       map[string]any{"accountId": "A"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if err == nil || err.Error() != "zone not found" {
 		t.Fatalf("err = %v", err)
 	}
@@ -160,9 +160,9 @@ func TestCloudflareEmailRoutingIdentity(t *testing.T) {
 	}
 
 	_, err = executor.QueryIdentity(context.Background(), `{"apiKey":"cfat_token"}`)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), `{"apiKey":"cfut_token"}`)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

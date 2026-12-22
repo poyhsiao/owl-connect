@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestUpstashRedisNormalizesRestURL(t *testing.T) {
@@ -37,7 +37,7 @@ func TestUpstashRedisNormalizesRestURL(t *testing.T) {
 			t.Parallel()
 			got, err := executor.normalizeRestURL(tt.value)
 			if tt.wantErr {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
 			}
 			if err != nil {
@@ -80,30 +80,30 @@ func TestUpstashRedisCommandMapsResponses(t *testing.T) {
 	status = http.StatusBadRequest
 	payload = `{"error":"ERR wrong type"}`
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !strings.Contains(err.Error(), "ERR wrong type") {
 		t.Fatalf("err = %v", err)
 	}
 
 	payload = `{"error":"max daily request limit exceeded"}`
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, false)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusUnauthorized
 	payload = `{"error":"bad token"}`
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, true)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusOK
 	payload = `{"error":"boom"}`
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	payload = `{}`
 	_, err = executor.command(ctx, restURL, "token", []any{"GET", "key"}, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestUpstashRedisExecuteValidatesBeforeCalling(t *testing.T) {
@@ -117,21 +117,21 @@ func TestUpstashRedisExecuteValidatesBeforeCalling(t *testing.T) {
 		Input:       map[string]any{"key": "k", "value": "v", "condition": "BAD"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "upstash_redis.get",
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "upstash_redis.get",
 		Input:       map[string]any{"key": "k"},
 		Credentials: `{"restUrl":"https://example.com","restToken":"token"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestUpstashRedisScanResult(t *testing.T) {

@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func ip2proxyTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2proxyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewIp2proxyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -65,11 +65,11 @@ func TestIp2proxyExecutorInputValidation(t *testing.T) {
 		{"ip": 42, "package": "PX1"},
 	} {
 		_, err := ip2proxyExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ip2proxy.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestIp2proxyExecutorUpstreamErrors(t *testing.T) {
@@ -95,7 +95,7 @@ func TestIp2proxyExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := ip2proxyExecute(executor, map[string]any{"ip": "8.8.8.8", "package": "PX1"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -114,7 +114,7 @@ func TestIp2proxyExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := ip2proxyExecute(executor, map[string]any{"ip": "8.8.8.8", "package": "PX1"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const deeplTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const deeplTestCredentials = `{"apiKey":"secret"}`
 func newDeepLTestExecutor(t *testing.T, handler http.HandlerFunc) *DeepLExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &DeepLExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -205,7 +205,7 @@ func TestDeepLErrors(t *testing.T) {
 				ActionID:    "deepl.get_usage",
 				Credentials: deeplTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -236,7 +236,7 @@ func TestDeepLInvalidResponses(t *testing.T) {
 				Credentials: deeplTestCredentials,
 				Input:       map[string]any{"texts": []any{"hello"}, "target_lang": "DE"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -259,7 +259,7 @@ func TestDeepLInputAndCredentialErrors(t *testing.T) {
 			Credentials: deeplTestCredentials,
 			Input:       input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -267,7 +267,7 @@ func TestDeepLInputAndCredentialErrors(t *testing.T) {
 			ActionID:    "deepl.get_usage",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -278,5 +278,5 @@ func TestDeepLUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "deepl.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

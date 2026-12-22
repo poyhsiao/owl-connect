@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestGatherupListsBusinesses(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v2/businesses/get" || r.Method != http.MethodGet {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -58,7 +58,7 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 	t.Parallel()
 	status := http.StatusUnauthorized
 	payload := `{"errorMessage":"bad token"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v2/test" && status == http.StatusOK {
 			_, _ = io.WriteString(w, `{"ok":true}`)
 			return
@@ -74,13 +74,13 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if err == nil || err.Error() == "" {
 		t.Fatal("want the upstream message")
 	}
 
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	payload = `{"message":"slow down"}`
@@ -89,7 +89,7 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusOK
 	payload = `plain text`
@@ -118,19 +118,19 @@ func TestGatherupValidatesInput(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{"page": float64(0)},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{},
 		Credentials: `{"apiKey":"key"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

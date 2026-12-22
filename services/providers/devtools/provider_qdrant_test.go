@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestQdrantNormalizesClusterURL(t *testing.T) {
@@ -37,7 +37,7 @@ func TestQdrantNormalizesClusterURL(t *testing.T) {
 			t.Parallel()
 			got, err := executor.normalizeClusterURL(tt.value)
 			if tt.wantErr {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
 			}
 			if err != nil {
@@ -81,14 +81,14 @@ func TestQdrantRequestEnvelope(t *testing.T) {
 
 	payload = `{"status":{"error":"boom"}}`
 	_, err = executor.request(ctx, clusterURL, "key", "/collections", http.MethodGet, nil, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	payload = `{"result":true}`
 	status = http.StatusUnauthorized
 	_, err = executor.request(ctx, clusterURL, "key", "/collections", http.MethodGet, nil, false)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	_, err = executor.request(ctx, clusterURL, "key", "/collections", http.MethodGet, nil, true)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestQdrantValidatesInput(t *testing.T) {
@@ -108,6 +108,6 @@ func TestQdrantValidatesInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }

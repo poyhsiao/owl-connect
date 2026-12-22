@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func parsehubTestExecutor(t *testing.T, handler http.HandlerFunc) *parsehubExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewParsehubExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -131,15 +131,15 @@ func TestParsehubExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{"limit": 1.5}, {"offset": "x"}} {
 		_, err := parsehubExecute(executor, "parsehub.list_projects", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{{}, {"projectToken": ""}, {"projectToken": 42}} {
 		_, err := parsehubExecute(executor, "parsehub.get_project", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "parsehub.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestParsehubExecutorUpstreamErrors(t *testing.T) {
@@ -163,7 +163,7 @@ func TestParsehubExecutorUpstreamErrors(t *testing.T) {
 		})
 
 		_, err := parsehubExecute(executor, "parsehub.list_projects", map[string]any{}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -192,7 +192,7 @@ func TestParsehubExecutorInvalidResponses(t *testing.T) {
 				input = map[string]any{"projectToken": "p1"}
 			}
 			_, err := parsehubExecute(executor, action, input, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 	t.Parallel()
 	var queries []url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		queries = append(queries, r.URL.Query())
 		if r.URL.Path == "/lookup" && r.URL.Query().Get("id") == "broken" {
 			_, _ = io.WriteString(w, `{"resultCount":0}`)
@@ -52,11 +52,11 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 		ActionID: "itunes_search.lookup_store",
 		Input:    map[string]any{"id": "1", "upc": "2"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "itunes_search.lookup_store", Input: map[string]any{"id": "broken"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

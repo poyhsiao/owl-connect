@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func kickboxTestExecutor(t *testing.T, handler http.HandlerFunc) *kickboxExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewKickboxExecutor()
 	executor.client = server.Client()
 	executor.baseURL, executor.openAPIURL = server.URL, server.URL
@@ -85,15 +85,15 @@ func TestKickboxExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"email": ""}, {"email": 42}} {
 		_, err := kickboxExecute(executor, "kickbox.verify_email", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{{}, {"domain_or_email": ""}, {"domain_or_email": 42}} {
 		_, err := kickboxExecute(executor, "kickbox.check_disposable_email", input, "")
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kickbox.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestKickboxExecutorUpstreamErrors(t *testing.T) {
@@ -119,7 +119,7 @@ func TestKickboxExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := kickboxExecute(executor, "kickbox.verify_email", map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -138,7 +138,7 @@ func TestKickboxExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := kickboxExecute(executor, "kickbox.verify_email", map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

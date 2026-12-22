@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestVoicemakerExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestVoicemakerExecutor(t *testing.T) {
 
 	var authorization string
 	var body map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		switch r.URL.Path {
@@ -62,12 +62,12 @@ func TestVoicemakerExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "voicemaker.list_voices"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "voicemaker.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"bad key"}`)
 	})
@@ -77,5 +77,5 @@ func TestVoicemakerExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"language": "en-US"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

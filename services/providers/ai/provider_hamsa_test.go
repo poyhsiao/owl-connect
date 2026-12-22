@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const hamsaTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const hamsaTestCredentials = `{"apiKey":"secret"}`
 func newHamsaTestExecutor(t *testing.T, handler http.HandlerFunc) *HamsaExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &HamsaExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -166,7 +166,7 @@ func TestHamsaErrors(t *testing.T) {
 				ActionID:    "hamsa.get_project",
 				Credentials: hamsaTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -183,7 +183,7 @@ func TestHamsaCredentialErrors(t *testing.T) {
 			ActionID:    "hamsa.get_project",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -194,5 +194,5 @@ func TestHamsaUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hamsa.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

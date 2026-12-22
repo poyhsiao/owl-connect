@@ -71,7 +71,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 
 	provider, ok := rt.Catalog.Provider(in.Service)
 	if !ok {
-		return ProxyResult{}, out, contract.Errorf(contract.ErrServiceNotFound, "contract.Provider %s does not exist.", in.Service)
+		return ProxyResult{}, out, contract.Errorf(contract.ErrServiceNotFound, "Provider %s does not exist.", in.Service)
 	}
 	out.Provider = provider.Service
 
@@ -141,10 +141,10 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 	if resp == nil {
-		return ProxyResult{}, out, contract.Errorf(contract.ErrProviderRequest, "contract.Provider returned no response.")
+		return ProxyResult{}, out, contract.Errorf(contract.ErrProviderRequest, "Provider returned no response.")
 	}
 	if int64(len(resp.Body)) > contract.DefaultProxyMaxResponseBytes {
-		return ProxyResult{}, out, contract.Errorf(contract.ErrProxyResponseTooLarge, "contract.Provider response exceeded the %d byte limit.", contract.DefaultProxyMaxResponseBytes)
+		return ProxyResult{}, out, contract.Errorf(contract.ErrProxyResponseTooLarge, "Provider response exceeded the %d byte limit.", contract.DefaultProxyMaxResponseBytes)
 	}
 
 	out.Output = map[string]any{"status": resp.Status, "bytes": len(resp.Body)}

@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestOssinsightExecutorCoversEveryAction(t *testing.T) {
@@ -66,7 +66,7 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 	var requests []request
 	status := http.StatusOK
 	body := ""
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, request{path: r.URL.EscapedPath(), query: r.URL.RawQuery})
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
@@ -310,7 +310,7 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 
 	// Errors: unknown action, invalid input, and upstream status mapping.
 	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ossinsight.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 	for _, input := range []map[string]any{
 		{"repo": "r"},
 		{"owner": "o", "repo": "r", "page": float64(0)},
@@ -323,7 +323,7 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 			action = "ossinsight.list_collection_repos"
 		}
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: action, Input: input})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, tc := range []struct {
@@ -339,7 +339,7 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 	} {
 		status, body = tc.status, tc.body
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ossinsight.list_collections"})
-		providers.AssertRuntimeCode(t, err, tc.code)
+		providertest.AssertRuntimeCode(t, err, tc.code)
 		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) {
 			t.Fatalf("status %d error = %v", tc.status, err)
@@ -360,11 +360,11 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 
 	status, body = http.StatusOK, `{"type":"other","data":{}}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ossinsight.list_collections"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `{"type":"sql_endpoint","data":{"columns":[],"rows":[],"result":{}}}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ossinsight.list_collections"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, sqlResponse(
 		`[{"country_code":"TW","stargazers":"many","percentage":0.5}]`,
@@ -376,9 +376,9 @@ func TestOssinsightExecutorRequestsAndNormalizes(t *testing.T) {
 			Input:    map[string]any{"owner": "o", "repo": "r"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, "not json"
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ossinsight.list_collections"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

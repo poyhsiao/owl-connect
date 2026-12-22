@@ -12,6 +12,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestGagelistActions(t *testing.T) {
@@ -131,7 +132,7 @@ func TestGagelistActions(t *testing.T) {
 	responses := map[string]string{}
 	var lastMethod, lastPath, lastQuery, lastContentType, lastBody string
 	var tokenForm url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token" {
 			if err := r.ParseForm(); err != nil {
 				t.Errorf("token form: %v", err)
@@ -190,7 +191,7 @@ func TestGagelistErrors(t *testing.T) {
 	tokenStatus := http.StatusOK
 	apiStatus := http.StatusOK
 	apiBody := `{"success":true,"data":{}}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token" {
 			if tokenStatus != http.StatusOK {
 				w.WriteHeader(tokenStatus)
@@ -208,54 +209,54 @@ func TestGagelistErrors(t *testing.T) {
 	ctx := context.Background()
 
 	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: ""})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: `{"clientId":"cid"}`})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.unknown", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.create_manufacturer", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.update_manufacturer", Input: map[string]any{"id": float64(0), "name": "N"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": "7"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	apiStatus = http.StatusUnauthorized
 	apiBody = `{"message":"unauthorized"}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	apiStatus = http.StatusForbidden
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	apiStatus = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 	apiStatus = http.StatusOK
 	apiBody = `{"success":false,"message":"nope"}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	apiBody = `not json`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	apiBody = `{"success":true,"data":"x"}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": float64(1)}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	tokenStatus = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	_, err = executor.QueryIdentity(ctx, credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	tokenStatus = http.StatusOK
 	apiStatus = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(ctx, credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestGagelistIdentityAndProxy(t *testing.T) {
 	t.Parallel()
 	apiBody := `{"success":true,"data":{"RequestedSite":{"Name":"Site"}}}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token" {
 			_, _ = io.WriteString(w, `{"access_token":"token"}`)
 			return
@@ -275,12 +276,12 @@ func TestGagelistIdentityAndProxy(t *testing.T) {
 		forward:  &providers.HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "proxy_target_blocked")
+	providertest.AssertRuntimeCode(t, err, "proxy_target_blocked")
 	proxy.executor.apiURL = "http://8.8.8.8"
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "/anything", Credentials: ""})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func assertGagelistJSON(t *testing.T, got any, want string) {

@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func ip2whoisTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2whoisExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewIp2whoisExecutor()
 	executor.client = server.Client()
 	executor.baseURL, executor.hostedDomainsBase = server.URL, server.URL
@@ -82,15 +82,15 @@ func TestIp2whoisExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"domain": ""}, {"domain": 42}} {
 		_, err := ip2whoisExecute(executor, "ip2whois.lookup_domain", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{{}, {"ip": ""}, {"ip": "1.2.3.4", "page": 0}, {"ip": "1.2.3.4", "page": 1.5}} {
 		_, err := ip2whoisExecute(executor, "ip2whois.lookup_hosted_domains", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ip2whois.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestIp2whoisExecutorUpstreamErrors(t *testing.T) {
@@ -116,7 +116,7 @@ func TestIp2whoisExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := ip2whoisExecute(executor, "ip2whois.lookup_domain", map[string]any{"domain": "example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }

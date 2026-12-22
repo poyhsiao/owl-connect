@@ -134,6 +134,8 @@ func TestServicesPackagesAreDeclared(t *testing.T) {
 			domain := strings.TrimPrefix(pkg, "services/providers/")
 			if strings.Contains(domain, "/") {
 				t.Errorf("%s is nested below a provider subpackage; ADR-0013 §2.1 has one level", pkg)
+			} else if domain == "providertest" {
+				// Test-only helpers for provider tests, not a provider domain.
 			} else if !domains[domain] {
 				t.Errorf("%s is not a provider subpackage in the ADR-0013 §2.1 table", pkg)
 			}

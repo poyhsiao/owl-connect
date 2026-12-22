@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestWalmartMarketplaceActions(t *testing.T) {
@@ -121,7 +121,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 		Input:       map[string]any{"sku": "s"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if err == nil || err.Error() != "E1 sku: bad sku" {
 		t.Fatalf("err = %v", err)
 	}
@@ -143,7 +143,7 @@ func TestWalmartMarketplaceCursorAndValidation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }
 
@@ -169,11 +169,11 @@ func TestWalmartMarketplaceIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "walmart_marketplace.get_inventory", Input: map[string]any{"sku": "s"}, Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }

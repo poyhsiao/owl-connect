@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const mindbodyTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const mindbodyTestCredentials = `{"apiKey":"test-key"}`
 func newMindbodyTestExecutor(t *testing.T, handler http.HandlerFunc) *mindbodyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMindbodyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -95,7 +95,7 @@ func TestMindbodyMalformedResponses(t *testing.T) {
 				ActionID:    "mindbody.list_businesses",
 				Credentials: mindbodyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -126,7 +126,7 @@ func TestMindbodyUpstreamErrors(t *testing.T) {
 				ActionID:    "mindbody.list_businesses",
 				Credentials: mindbodyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -141,13 +141,13 @@ func TestMindbodyInputAndCredentialErrors(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mindbody.list_businesses", Input: map[string]any{"pageNumber": 1.5}, Credentials: mindbodyTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "mindbody.list_businesses", Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -156,5 +156,5 @@ func TestMindbodyUnknownAction(t *testing.T) {
 
 	executor := NewMindbodyExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mindbody.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

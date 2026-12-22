@@ -545,6 +545,9 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if mimeType == "" {
 			mimeType = "application/octet-stream"
 		}
+		if e.uploadTransit == nil {
+			return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
+		}
 		record, err := e.uploadTransit(ctx, req.Token, name, content.Body, mimeType)
 		if err != nil {
 			return nil, err

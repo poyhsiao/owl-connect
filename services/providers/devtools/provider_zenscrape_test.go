@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func zenscrapeTestExecutor(t *testing.T, handler http.HandlerFunc) *zenscrapeExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewZenscrapeExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -100,11 +100,11 @@ func TestZenscrapeExecutorInputValidation(t *testing.T) {
 		{"url": "https://example.com", "cookies": "a=b", "keepHeaders": false},
 	} {
 		_, err := zenscrapeExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "zenscrape.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestZenscrapeExecutorUpstreamErrors(t *testing.T) {
@@ -130,7 +130,7 @@ func TestZenscrapeExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := zenscrapeExecute(executor, map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }

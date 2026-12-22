@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const profileapiTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const profileapiTestCredentials = `{"apiKey":"secret"}`
 func newProfileAPITestExecutor(t *testing.T, handler http.HandlerFunc) *ProfileAPIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &ProfileAPIExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -96,7 +96,7 @@ func TestProfileAPIErrors(t *testing.T) {
 				Credentials: profileapiTestCredentials,
 				Input:       map[string]any{"email": "person@example.com"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -120,7 +120,7 @@ func TestProfileAPIInputAndCredentialErrors(t *testing.T) {
 			Credentials: profileapiTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -129,7 +129,7 @@ func TestProfileAPIInputAndCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"email": "person@example.com"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -140,5 +140,5 @@ func TestProfileAPIUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "profileapi.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

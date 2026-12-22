@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
@@ -28,7 +28,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	var algoliaQueries []url.Values
 	forcedStatus := 0
 	forcedBody := ""
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if forcedStatus != 0 {
 			w.WriteHeader(forcedStatus)
 			_, _ = io.WriteString(w, forcedBody)
@@ -256,7 +256,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		{"hackernews.get_user", map[string]any{}},
 	} {
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: tc.action, Input: tc.input})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	if len(firebasePaths)+len(algoliaQueries) != requests {
 		t.Fatalf("invalid input reached upstream")
@@ -265,25 +265,25 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	// Upstream status mapping.
 	forcedStatus, forcedBody = http.StatusTooManyRequests, `slow down`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 	forcedStatus, forcedBody = http.StatusInternalServerError, `boom`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	forcedStatus, forcedBody = http.StatusUnauthorized, `unauthorized`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	forcedStatus, forcedBody = http.StatusOK, `not json`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.nope"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestHackerNewsTreeExpansionSharesNodeBudget(t *testing.T) {
 	t.Parallel()
 	requests := 0
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		rawID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v0/item/"), ".json")
 		id, err := strconv.ParseInt(rawID, 10, 64)

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 type npmStubResponse struct {
@@ -28,7 +28,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 	var auditMethod string
 	var auditBody map[string][]string
 
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		rawPaths = append(rawPaths, r.URL.EscapedPath())
 		if override, ok := overrides[r.URL.Path]; ok {
 			w.WriteHeader(override.status)
@@ -114,7 +114,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 		t.Fatalf("get_current_user = %#v, authorization = %q", out, authorization)
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "npm.get_current_user"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(
 		ctx,
@@ -265,7 +265,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	t.Parallel()
 	overrides := map[string]npmStubResponse{}
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if override, ok := overrides[r.URL.Path]; ok {
 			w.WriteHeader(override.status)
 			_, _ = io.WriteString(w, override.body)
@@ -296,7 +296,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	ctx := context.Background()
 
 	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "npm.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for _, input := range []map[string]any{
 		{"text": "x"},
@@ -308,7 +308,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			ctx,
 			contract.ExecuteRequest{ActionID: "npm.search_packages", Input: input},
 		)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, input := range []map[string]any{
@@ -321,7 +321,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			ctx,
 			contract.ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: input},
 		)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, versions := range []any{
@@ -338,7 +338,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 				Input:    map[string]any{"packages": map[string]any{"lodash": versions}},
 			},
 		)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	_, err = executor.Execute(
 		ctx,
@@ -347,7 +347,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packages": map[string]any{}},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if !npmIsExactVersion("v1.2.3-beta.1+build.5") || npmIsExactVersion("1.2.3-01") ||
 		npmIsExactVersion("1.2.3.4") {
 		t.Fatal("exact npm version validation diverged from upstream")
@@ -361,35 +361,35 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.search_packages", Input: map[string]any{"text": "lodash"}},
 	)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	overrides["/-/whoami"] = npmStubResponse{http.StatusUnauthorized, `{"message":"bad token"}`}
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"bad"}`},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusInternalServerError, `{"message":"boom"}`}
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusNotFound, `{"error":"missing"}`}
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusOK, "not json"}
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{
 		http.StatusOK,
@@ -399,7 +399,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	delete(overrides, "/lodash")
 	overrides["/lodash/latest"] = npmStubResponse{http.StatusOK, `[]`}
@@ -410,7 +410,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packageName": "lodash"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/downloads/point/last-week/a,b"] = npmStubResponse{
 		http.StatusOK,
@@ -423,7 +423,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/downloads/point/last-week/a,b"] = npmStubResponse{
 		http.StatusOK,
@@ -436,7 +436,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	delete(overrides, "/downloads/point/last-week/a,b")
 	overrides["/downloads/range/last-week/a"] = npmStubResponse{
@@ -450,7 +450,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packageName": "a", "period": "last-week"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	overrides["/versions/a/last-week"] = npmStubResponse{
 		http.StatusOK,
@@ -463,5 +463,5 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 			Input:    map[string]any{"packageName": "a"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

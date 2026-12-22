@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const ocrWebServiceTestCredentials = `{"username":"user","licenseCode":"license"}`
@@ -20,7 +20,7 @@ func ocrWebServiceTestAuthorization() string {
 
 func TestOcrWebServiceAccountInformation(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/restservices/getAccountInformation" || r.URL.RawQuery != "" {
 			t.Errorf("request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
@@ -53,7 +53,7 @@ func TestOcrWebServiceAccountInformation(t *testing.T) {
 
 func TestOcrWebServiceAccountInformationOmitsOptionalFields(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"SubscriptionPlan":"Pro","LastProcessingTime":null,"ExpirationDate":"2027-01-01"}`)
 	})
 	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
@@ -79,7 +79,7 @@ func TestOcrWebServiceAccountInformationOmitsOptionalFields(t *testing.T) {
 func TestOcrWebServiceProcessDocumentFromURL(t *testing.T) {
 	t.Parallel()
 	file := []byte("fake image bytes")
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/file" {
 			_, _ = w.Write(file)
 			return
@@ -155,7 +155,7 @@ func TestOcrWebServiceProcessDocumentFromURL(t *testing.T) {
 
 func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/file":
 			_, _ = io.WriteString(w, "file")
@@ -184,7 +184,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		if err == nil {
 			t.Fatalf("case %d %#v: expected an error", index, input)
 		}
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -192,7 +192,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		Input:       map[string]any{"fileUrl": server.URL + "/missing", "returnText": true},
 		Credentials: ocrWebServiceTestCredentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestOcrWebServiceCredentialValidation(t *testing.T) {
@@ -204,7 +204,7 @@ func TestOcrWebServiceCredentialValidation(t *testing.T) {
 			ActionID:    "ocr_web_service.get_account_information",
 			Credentials: credential,
 		})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
 
@@ -212,7 +212,7 @@ func TestOcrWebServiceErrorMapping(t *testing.T) {
 	t.Parallel()
 	status := http.StatusUnauthorized
 	body := `{"ErrorMessage":"license rejected"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -223,30 +223,30 @@ func TestOcrWebServiceErrorMapping(t *testing.T) {
 	}
 
 	_, err := executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusBadRequest
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusOK
 	body = `{"ErrorMessage":"embedded failure"}`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	body = `not json`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestOcrWebServiceQueryIdentity(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/restservices/getAccountInformation" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
@@ -269,7 +269,7 @@ func TestOcrWebServiceQueryIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), ocrWebServiceTestCredentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestOcrWebServiceProxyValidatesCredential(t *testing.T) {
@@ -277,5 +277,5 @@ func TestOcrWebServiceProxyValidatesCredential(t *testing.T) {
 	proxy := NewOcrWebServiceProxy()
 
 	_, err := proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "ocr_web_service", Method: http.MethodGet, Path: "/account", Credentials: `{"username":"user"}`})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

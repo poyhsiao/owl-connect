@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestPushinatorExecutor(t *testing.T) {
@@ -17,7 +17,7 @@ func TestPushinatorExecutor(t *testing.T) {
 	var authorization string
 	var paths []string
 	var body map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		paths = append(paths, r.URL.Path)
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -63,12 +63,12 @@ func TestPushinatorExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pushinator.create_channel"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pushinator.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	failureServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	failureServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = io.WriteString(w, `{"success":false,"message":"boom"}`)
 	})
@@ -78,9 +78,9 @@ func TestPushinatorExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"name": "alerts"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
-	invalidServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	invalidServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "not json")
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
@@ -89,5 +89,5 @@ func TestPushinatorExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"name": "alerts"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

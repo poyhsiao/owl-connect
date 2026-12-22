@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const nightfallAITestCredentials = `{"apiKey":"nf-secret"}`
@@ -15,7 +15,7 @@ const nightfallAITestCredentials = `{"apiKey":"nf-secret"}`
 func newNightfallAITestExecutor(t *testing.T, handler http.HandlerFunc) *NightfallAIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &NightfallAIExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -78,7 +78,7 @@ func TestNightfallAICredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"payload": []any{"x"}},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -111,7 +111,7 @@ func TestNightfallAIUpstreamErrors(t *testing.T) {
 				Credentials: nightfallAITestCredentials,
 				Input:       map[string]any{"payload": []any{"x"}},
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 			if tc.status == http.StatusUnauthorized {
 				if got := err.Error(); got != "bad key [REDACTED]" {
 					t.Fatalf("message = %q", got)
@@ -141,7 +141,7 @@ func TestNightfallAIInvalidResponses(t *testing.T) {
 				Credentials: nightfallAITestCredentials,
 				Input:       map[string]any{"payload": []any{"x"}},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -154,5 +154,5 @@ func TestNightfallAIUnknownAction(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "nightfall_ai.other"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

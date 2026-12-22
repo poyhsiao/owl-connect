@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const pubmedTestXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -82,7 +82,7 @@ const pubmedTestXML = `<?xml version="1.0" encoding="UTF-8"?>
 func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 	t.Parallel()
 	var searchQuery, fetchQuery url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/esearch.fcgi":
 			searchQuery = r.URL.Query()
@@ -194,7 +194,7 @@ func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
 	t.Parallel()
 	var linkNames []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/elink.fcgi":
 			linkNames = append(linkNames, r.URL.Query().Get("linkname"))
@@ -275,7 +275,7 @@ func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
 func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
 	t.Parallel()
 	var matcherQuery, converterQuery url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/citmatch":
 			matcherQuery = r.URL.Query()
@@ -356,7 +356,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 		{status: http.StatusOK, body: pubmedTestXML},
 	}
 	var attempts int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		reply := replies[min(attempts, len(replies)-1)]
 		attempts++
 		if reply.retryAfter != "" {
@@ -396,7 +396,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	attempts = 0
 	delays = nil
 	err := execute()
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 	if len(delays) != 2 || delays[0] != 30*time.Second || delays[1] != 30*time.Second {
 		t.Fatalf("capped delays = %v", delays)
 	}
@@ -404,7 +404,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	replies = []reply{{status: http.StatusUnauthorized, body: `{"error":"nope"}`}}
 	attempts = 0
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "nope" {
@@ -414,17 +414,17 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	replies = []reply{{status: http.StatusOK, body: `<PubmedArticleSet><PubmedArticle>`}}
 	attempts = 0
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	replies = []reply{{status: http.StatusOK, body: `<NotAnArticleSet/>`}}
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	replies = []reply{{status: http.StatusOK, body: ``}}
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
-	closed := providers.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
+	closed := providertest.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL
@@ -443,7 +443,7 @@ func TestPubmedExecutorValidatesInput(t *testing.T) {
 	t.Parallel()
 	executor := NewPubmedExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pubmed.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for name, request := range map[string]contract.ExecuteRequest{
 		"missing query":   {ActionID: "pubmed.search_articles", Input: map[string]any{}},
@@ -466,7 +466,7 @@ func TestPubmedExecutorValidatesInput(t *testing.T) {
 		if _, err := executor.Execute(context.Background(), request); err == nil {
 			t.Fatalf("%s: expected an error", name)
 		} else {
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		}
 	}
 }

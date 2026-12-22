@@ -10,7 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 type cloudflareSearchInput struct {
@@ -74,16 +74,16 @@ func TestCloudflareDocsActions(t *testing.T) {
 		ActionID: "cloudflare_docs.search_cloudflare_documentation",
 		Input:    map[string]any{"query": "fail"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "cloudflare_docs.search_cloudflare_documentation",
 		Input:    map[string]any{},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cloudflare_docs.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestCloudflareDocsProxySetsMCPAcceptHeader(t *testing.T) {

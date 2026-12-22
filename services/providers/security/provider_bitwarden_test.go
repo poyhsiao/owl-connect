@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestBitwardenActions(t *testing.T) {
@@ -88,18 +88,18 @@ func TestBitwardenActions(t *testing.T) {
 		t.Fatalf("policy: %v", err)
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_policy", Input: map[string]any{"type": "1"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	clientError = true
 	_, err = executor.QueryIdentity(ctx, credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: `{"clientId":"cid","clientSecret":"secret","region":"mars"}`})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestBitwardenIdentity(t *testing.T) {

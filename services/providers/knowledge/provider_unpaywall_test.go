@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestUnpaywallActions(t *testing.T) {
@@ -57,15 +57,15 @@ func TestUnpaywallActions(t *testing.T) {
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusNotFound
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusOK
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: `{"email":"not-an-email"}`})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestUnpaywallIdentity(t *testing.T) {
@@ -85,5 +85,5 @@ func TestUnpaywallIdentity(t *testing.T) {
 
 	status = http.StatusInternalServerError
 	_, err = executor.QueryIdentity(context.Background(), `{"email":"researcher@example.com"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

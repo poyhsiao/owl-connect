@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestTriggercmdExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 
 	var authorization string
 	var triggerBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		w.Header().Set("content-type", "application/json")
 		switch r.URL.Path {
@@ -57,7 +57,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 		t.Fatalf("body = %#v", triggerBody)
 	}
 
-	textServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	textServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "text/plain")
 		_, _ = io.WriteString(w, "triggered")
 	})
@@ -72,25 +72,25 @@ func TestTriggercmdExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"bad token"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
-	invalidServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	invalidServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "application/json")
 		_, _ = io.WriteString(w, `{"records":"nope"}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

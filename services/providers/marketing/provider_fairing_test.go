@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const fairingTestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const fairingTestCredentials = `{"apiKey":"secret"}`
 func newFairingTestExecutor(t *testing.T, handler http.HandlerFunc) *FairingExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &FairingExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -94,7 +94,7 @@ func TestFairingRejectsConflictingCursors(t *testing.T) {
 		Credentials: fairingTestCredentials,
 		Input:       map[string]any{"starting_after": "a", "ending_before": "b"},
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
 func TestFairingUpstreamErrors(t *testing.T) {
@@ -123,7 +123,7 @@ func TestFairingUpstreamErrors(t *testing.T) {
 				ActionID:    "fairing.list_responses",
 				Credentials: fairingTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -138,7 +138,7 @@ func TestFairingInvalidPayload(t *testing.T) {
 		ActionID:    "fairing.list_responses",
 		Credentials: fairingTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestFairingCredentialErrors(t *testing.T) {
@@ -153,7 +153,7 @@ func TestFairingCredentialErrors(t *testing.T) {
 			ActionID:    "fairing.list_responses",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -164,5 +164,5 @@ func TestFairingUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fairing.other", Credentials: fairingTestCredentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

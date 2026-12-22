@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func screenshotFyiTestExecutor(t *testing.T, handler http.HandlerFunc) *screenshotFyiExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewScreenshotFyiExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -81,11 +81,11 @@ func TestScreenshotFyiExecutorInputValidation(t *testing.T) {
 		{"url": "https://example.com", "height": "600"},
 	} {
 		_, err := screenshotFyiExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "screenshot_fyi.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestScreenshotFyiExecutorUpstreamErrors(t *testing.T) {
@@ -110,7 +110,7 @@ func TestScreenshotFyiExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := screenshotFyiExecute(executor, map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -131,7 +131,7 @@ func TestScreenshotFyiExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := screenshotFyiExecute(executor, map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

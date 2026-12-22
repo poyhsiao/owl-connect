@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCensysExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestCensysExecutor(t *testing.T) {
 	var authorization string
 	var paths []string
 	var queries []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		paths = append(paths, r.URL.EscapedPath())
 		queries = append(queries, r.URL.RawQuery)
@@ -63,15 +63,15 @@ func TestCensysExecutor(t *testing.T) {
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "censys.get_host"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "censys.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = io.WriteString(w, `{"message":"no such asset"}`)
 	})
@@ -81,9 +81,9 @@ func TestCensysExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"host_id": "1.2.3.4"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	rateServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	rateServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
@@ -93,5 +93,5 @@ func TestCensysExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"host_id": "1.2.3.4"},
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }

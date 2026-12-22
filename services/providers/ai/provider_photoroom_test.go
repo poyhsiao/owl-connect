@@ -10,7 +10,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const photoroomTestCredentials = `{"apiKey":"test-key"}`
@@ -27,7 +27,7 @@ type photoroomUpload struct {
 func newPhotoroomTestExecutor(t *testing.T, handler http.HandlerFunc, upload *photoroomUpload) *photoroomExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewPhotoroomExecutor(nil)
 	executor.client, executor.baseURL = server.Client(), server.URL
 	executor.upload = func(_ context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
@@ -182,7 +182,7 @@ func TestPhotoroomInputErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "photoroom.edit_product_image", Input: test.input, Credentials: photoroomTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -200,7 +200,7 @@ func TestPhotoroomInvalidImageBytes(t *testing.T) {
 		Credentials: photoroomTestCredentials,
 		Token:       &models.RuntimeToken{},
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestPhotoroomUpstreamErrors(t *testing.T) {
@@ -231,7 +231,7 @@ func TestPhotoroomUpstreamErrors(t *testing.T) {
 				Credentials: photoroomTestCredentials,
 				Token:       &models.RuntimeToken{},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -249,7 +249,7 @@ func TestPhotoroomCredentialErrors(t *testing.T) {
 			Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -258,5 +258,22 @@ func TestPhotoroomUnknownAction(t *testing.T) {
 
 	executor := NewPhotoroomExecutor(nil)
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "photoroom.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+}
+
+func TestPhotoroomMissingTransitStorage(t *testing.T) {
+	t.Parallel()
+
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(photoroomTestPNG)
+	})
+	executor := NewPhotoroomExecutor(nil)
+	executor.client, executor.baseURL = server.Client(), server.URL
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "photoroom.edit_product_image",
+		Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
+		Credentials: photoroomTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "policy_denied")
 }

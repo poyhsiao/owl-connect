@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest/USD":
 			_, _ = io.WriteString(
@@ -60,11 +60,11 @@ func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
 		ActionID: "allratestoday.get_latest_rates",
 		Input:    map[string]any{"symbols": []any{"GBP"}},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "allratestoday.get_latest_rates",
 		Input:    map[string]any{"base": "XXX"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestClickhouseExecuteQuery(t *testing.T) {
@@ -144,7 +144,7 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.get_table_schema", Input: map[string]any{"table": "events"}, Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if err == nil || !strings.Contains(err.Error(), "table not found") {
 		t.Fatalf("err = %v", err)
 	}
@@ -159,13 +159,13 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.execute_query", Input: map[string]any{"query": "SELECT 1"}, Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestClickhouseBaseURLPolicy(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const htmlToImageTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const htmlToImageTestCredentials = `{"apiKey":"test-key"}`
 func newHtmlToImageTestExecutor(t *testing.T, handler http.HandlerFunc) *htmlToImageExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewHtmlToImageExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -115,14 +115,14 @@ func TestHtmlToImageInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "html_to_image.convert_html_to_image", Input: test.input, Credentials: htmlToImageTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "html_to_image.capture_website_screenshot", Input: map[string]any{}, Credentials: htmlToImageTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
 func TestHtmlToImageMalformedResponses(t *testing.T) {
@@ -147,7 +147,7 @@ func TestHtmlToImageMalformedResponses(t *testing.T) {
 				ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 				Credentials: htmlToImageTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -178,7 +178,7 @@ func TestHtmlToImageUpstreamErrors(t *testing.T) {
 				ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 				Credentials: htmlToImageTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -195,7 +195,7 @@ func TestHtmlToImageCredentialErrors(t *testing.T) {
 			ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -204,5 +204,5 @@ func TestHtmlToImageUnknownAction(t *testing.T) {
 
 	executor := NewHtmlToImageExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "html_to_image.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

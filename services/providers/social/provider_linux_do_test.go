@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const linuxDoTopicRSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -85,7 +85,7 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	t.Parallel()
 	var lastPath string
 	var lastQuery url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		lastPath, lastQuery = r.URL.EscapedPath(), r.URL.Query()
 		path := lastPath
 		switch {
@@ -238,14 +238,14 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 	}
 
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "linux_do.unknown"}); err != nil {
-		providers.AssertRuntimeCode(t, err, "action_not_found")
+		providertest.AssertRuntimeCode(t, err, "action_not_found")
 	}
 }
 
 func TestLinuxDoExecutorMapsErrors(t *testing.T) {
 	t.Parallel()
 	status, body := http.StatusOK, linuxDoTopicRSS
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -262,22 +262,22 @@ func TestLinuxDoExecutorMapsErrors(t *testing.T) {
 		return err
 	}
 
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("linux_do.list_category_topics", map[string]any{"id": float64(5)}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("linux_do.list_category_topics", map[string]any{"slug": "develop", "id": float64(0)}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("linux_do.list_latest_topics", map[string]any{"limit": float64(0)}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("linux_do.list_latest_topics", map[string]any{"limit": float64(101)}),
 		"invalid_input",
@@ -285,31 +285,31 @@ func TestLinuxDoExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusNotFound, "missing"
 	err := call("linux_do.list_tag_topics", map[string]any{"tag": "chatgpt"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound {
 		t.Fatalf("status = %v, want 404", err)
 	}
 
 	status, body = http.StatusTooManyRequests, "later"
-	providers.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "rate_limited")
+	providertest.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "rate_limited")
 
 	status, body = http.StatusInternalServerError, "boom"
-	providers.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+	providertest.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
 
 	status, body = http.StatusForbidden, "blocked"
 	err = call("linux_do.list_latest_topics", nil)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("status = %v, want 502", err)
 	}
 
 	status, body = http.StatusOK, "Just a moment..."
-	providers.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+	providertest.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
 
 	status, body = http.StatusOK, "<html>not rss</html>"
-	providers.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+	providertest.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
 
 	status, body = http.StatusOK, "<?xml version=\"1.0\"?><rss><channel><item></channel></rss>"
-	providers.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
+	providertest.AssertRuntimeCode(t, call("linux_do.list_latest_topics", nil), "provider_error")
 }

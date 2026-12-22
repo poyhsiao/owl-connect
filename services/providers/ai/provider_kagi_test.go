@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const kagiTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const kagiTestCredentials = `{"apiKey":"secret"}`
 func newKagiTestExecutor(t *testing.T, handler http.HandlerFunc) *KagiExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &KagiExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -100,7 +100,7 @@ func TestKagiInputValidation(t *testing.T) {
 				Credentials: kagiTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -133,7 +133,7 @@ func TestKagiUpstreamErrors(t *testing.T) {
 				Credentials: kagiTestCredentials,
 				Input:       map[string]any{"text": "hello"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 			if err != nil && strings.Contains(err.Error(), "secret") {
 				t.Errorf("error %q leaks the api key", err)
 			}
@@ -164,7 +164,7 @@ func TestKagiInvalidResponses(t *testing.T) {
 				Credentials: kagiTestCredentials,
 				Input:       map[string]any{"text": "hello"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -182,7 +182,7 @@ func TestKagiCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"text": "hello"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -193,5 +193,5 @@ func TestKagiUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kagi.other", Credentials: kagiTestCredentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

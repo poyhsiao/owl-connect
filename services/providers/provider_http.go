@@ -159,7 +159,7 @@ func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall)
 
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
+		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 	if call.ResponseHeader != nil {
@@ -191,7 +191,7 @@ func AllowPrivateNetwork() bool {
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.
 func ProviderStatusError(status int, message string) error {
 	if strings.TrimSpace(message) == "" {
-		message = fmt.Sprintf("contract.Provider request failed with HTTP %d.", status)
+		message = fmt.Sprintf("Provider request failed with HTTP %d.", status)
 	}
 	if status == http.StatusTooManyRequests {
 		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const podAITestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const podAITestCredentials = `{"apiKey":"test-key"}`
 func newPodAITestExecutor(t *testing.T, handler http.HandlerFunc) *podAIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewPodAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -87,7 +87,7 @@ func TestPodAIInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "pod_ai.create_outbound_call", Input: test.input, Credentials: podAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -122,7 +122,7 @@ func TestPodAIUpstreamErrors(t *testing.T) {
 				},
 				Credentials: podAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -150,7 +150,7 @@ func TestPodAIMalformedResponses(t *testing.T) {
 				},
 				Credentials: podAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -170,7 +170,7 @@ func TestPodAICredentialErrors(t *testing.T) {
 			},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -179,5 +179,5 @@ func TestPodAIUnknownAction(t *testing.T) {
 
 	executor := NewPodAIExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pod_ai.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

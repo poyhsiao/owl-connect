@@ -16,6 +16,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func stackAiTestExecutor(server *httptest.Server) *stackAiExecutor {
@@ -40,7 +41,7 @@ func TestStackAiActions(t *testing.T) {
 	var method, path, query, body string
 	var headers http.Header
 	response := `{}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query = r.Method, r.URL.Path, r.URL.RawQuery
 		headers = r.Header.Clone()
 		raw, _ := io.ReadAll(r.Body)
@@ -127,7 +128,7 @@ func TestStackAiActions(t *testing.T) {
 func TestStackAiNormalizationFallbacks(t *testing.T) {
 	t.Parallel()
 	response := `{"status":"queued","response":"hello"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, response)
 	})
 	executor := stackAiTestExecutor(server)
@@ -165,7 +166,7 @@ func TestStackAiNormalizationFallbacks(t *testing.T) {
 
 func TestStackAiInputAndCredentialValidation(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 	executor := stackAiTestExecutor(server)
@@ -176,17 +177,17 @@ func TestStackAiInputAndCredentialValidation(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.get_run_metadata",
 		Input:       map[string]any{"runId": " "},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "stack_ai.unknown", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for _, credential := range []string{
 		"",
@@ -200,7 +201,7 @@ func TestStackAiInputAndCredentialValidation(t *testing.T) {
 			Input:       map[string]any{"userId": "user-1"},
 			Credentials: credential,
 		})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
 
@@ -208,7 +209,7 @@ func TestStackAiErrorMapping(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	response := `{}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, response)
 	})
@@ -242,14 +243,14 @@ func TestStackAiErrorMapping(t *testing.T) {
 		Input:       map[string]any{"userId": "user-1"},
 		Credentials: stackAiTestCredentials(),
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestStackAiIdentity(t *testing.T) {
 	t.Parallel()
 	var method, path, query string
 	status := http.StatusOK
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query = r.Method, r.URL.Path, r.URL.RawQuery
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, `{}`)
@@ -269,11 +270,11 @@ func TestStackAiIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), stackAiTestCredentials())
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.QueryIdentity(context.Background(), stackAiTestCredentials())
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestStackAiProxy(t *testing.T) {
@@ -282,7 +283,7 @@ func TestStackAiProxy(t *testing.T) {
 	var query url.Values
 	var headers http.Header
 	var body string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query = r.Method, r.URL.Path, r.URL.Query()
 		headers = r.Header.Clone()
 		raw, _ := io.ReadAll(r.Body)
@@ -340,5 +341,5 @@ func TestStackAiProxy(t *testing.T) {
 	}
 
 	_, err = proxy.Proxy(ctx, contract.ProxyRequest{Method: http.MethodGet, Path: "/extra"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

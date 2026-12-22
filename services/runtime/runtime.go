@@ -122,7 +122,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 	}
 
 	if provider.Executor == nil {
-		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "contract.Provider " + provider.Service + " has no executor."}
+		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
 
 	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{
@@ -284,9 +284,7 @@ func completeIdempotency(ctx context.Context, wsID int64, scope, key, body strin
 // best-effort: the execution already happened and its result is real, so a
 // write failure is logged, never returned as the execution result.
 func (rt *Runtime) recordAudit(ctx context.Context, outcome runs.Outcome) {
-	if err := rt.Runs.Record(ctx, outcome); err != nil {
-		slog.Default().ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
-	}
+	runs.RecordAudit(ctx, slog.Default(), rt.Runs, outcome)
 }
 
 func isNotFound(err error) bool {

@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 	t.Parallel()
 	var query url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.Query()
 		_, _ = io.WriteString(w, `{
 			"current_condition":[{"observation_time":"10:00","weatherDesc":[{"value":"Sunny "}],"weatherCode":"113","temp_C":"20","FeelsLikeC":"19","humidity":"50","weatherIconUrl":[{"value":"https://icon"}]}],
@@ -56,5 +56,5 @@ func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 		_, _ = io.WriteString(w, `{"nearest_area":[]}`)
 	})
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "wttr_in.get_weather"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

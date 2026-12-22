@@ -72,6 +72,9 @@ func (e *photoroomExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Photoroom response was not a supported PNG, JPEG, or WebP image.")
 	}
 
+	if e.upload == nil {
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
+	}
 	name := "photoroom-product-image." + photoroomImageExtension(mimeType)
 	record, err := e.upload(ctx, req.Token, name, raw, mimeType)
 	if err != nil {

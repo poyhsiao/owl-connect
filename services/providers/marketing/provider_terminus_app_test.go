@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const terminusAppTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const terminusAppTestCredentials = `{"apiKey":"secret"}`
 func newTerminusAppTestExecutor(t *testing.T, handler http.HandlerFunc) *TerminusAppExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &TerminusAppExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -159,7 +159,7 @@ func TestTerminusAppInputValidation(t *testing.T) {
 			Credentials: terminusAppTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -173,7 +173,7 @@ func TestTerminusAppMalformedResponse(t *testing.T) {
 		ActionID:    "terminus_app.list_projects",
 		Credentials: terminusAppTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestTerminusAppUpstreamErrors(t *testing.T) {
@@ -200,7 +200,7 @@ func TestTerminusAppUpstreamErrors(t *testing.T) {
 				ActionID:    "terminus_app.list_projects",
 				Credentials: terminusAppTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -216,7 +216,7 @@ func TestTerminusAppCredentialErrors(t *testing.T) {
 			ActionID:    "terminus_app.list_projects",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -230,5 +230,5 @@ func TestTerminusAppUnknownAction(t *testing.T) {
 		ActionID:    "terminus_app.delete_link",
 		Credentials: terminusAppTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

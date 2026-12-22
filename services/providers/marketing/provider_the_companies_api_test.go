@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const theCompaniesAPITestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const theCompaniesAPITestCredentials = `{"apiKey":"secret"}`
 func newTheCompaniesAPITestExecutor(t *testing.T, handler http.HandlerFunc) *TheCompaniesAPIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &TheCompaniesAPIExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -139,7 +139,7 @@ func TestTheCompaniesAPIInputValidation(t *testing.T) {
 			Credentials: theCompaniesAPITestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestTheCompaniesAPIUpstreamErrors(t *testing.T) {
 				ActionID:    "the_companies_api.search_companies",
 				Credentials: theCompaniesAPITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -185,7 +185,7 @@ func TestTheCompaniesAPICredentialErrors(t *testing.T) {
 			ActionID:    "the_companies_api.search_companies",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -199,5 +199,5 @@ func TestTheCompaniesAPIUnknownAction(t *testing.T) {
 		ActionID:    "the_companies_api.get_user",
 		Credentials: theCompaniesAPITestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

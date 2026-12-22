@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const documensoTestCredentials = `{"apiKey":"secret"}`
@@ -20,7 +20,7 @@ const documensoTemplateJSON = `{"id":5,"envelopeId":"env_2","title":"Template","
 func newDocumensoTestExecutor(t *testing.T, handler http.HandlerFunc) *DocumensoExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &DocumensoExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -159,7 +159,7 @@ func TestDocumensoErrors(t *testing.T) {
 				Credentials: documensoTestCredentials,
 				Input:       map[string]any{"envelopeId": "env_1"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -176,7 +176,7 @@ func TestDocumensoInputAndCredentialErrors(t *testing.T) {
 			ActionID:    action,
 			Credentials: documensoTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -184,7 +184,7 @@ func TestDocumensoInputAndCredentialErrors(t *testing.T) {
 			ActionID:    "documenso.list_envelopes",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -195,5 +195,5 @@ func TestDocumensoUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "documenso.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

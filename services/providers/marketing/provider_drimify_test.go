@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const drimifyTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const drimifyTestCredentials = `{"apiKey":"test-key"}`
 func newDrimifyTestExecutor(t *testing.T, handler http.HandlerFunc) *drimifyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDrimifyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -135,7 +135,7 @@ func TestDrimifyInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: drimifyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -163,7 +163,7 @@ func TestDrimifyMalformedResponses(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: drimifyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -192,7 +192,7 @@ func TestDrimifyUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "drimify.list_app_data_collections", Credentials: drimifyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -208,7 +208,7 @@ func TestDrimifyCredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "drimify.list_app_data_collections", Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -217,5 +217,5 @@ func TestDrimifyUnknownAction(t *testing.T) {
 
 	executor := NewDrimifyExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "drimify.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

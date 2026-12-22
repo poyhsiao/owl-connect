@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func taigaTestExecutor(server *httptest.Server) *taigaExecutor {
@@ -42,7 +42,7 @@ func TestTaigaNormalizesBaseURL(t *testing.T) {
 			executor := &taigaExecutor{AllowPrivateNetwork: tt.private}
 			got, err := executor.normalizeBaseURL(tt.value)
 			if tt.wantErr {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
 			}
 			if err != nil {
@@ -127,7 +127,7 @@ func TestTaigaActions(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestTaigaIdentityAndErrors(t *testing.T) {
@@ -158,7 +158,7 @@ func TestTaigaIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusNotFound
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -166,5 +166,5 @@ func TestTaigaIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"projectId": float64(7)},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

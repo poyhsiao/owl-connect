@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const talentHRTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const talentHRTestCredentials = `{"apiKey":"secret"}`
 func newTalentHRTestExecutor(t *testing.T, handler http.HandlerFunc) *TalentHRExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &TalentHRExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -89,7 +89,7 @@ func TestTalentHRInputValidation(t *testing.T) {
 				Credentials: talentHRTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -118,7 +118,7 @@ func TestTalentHRMalformedResponse(t *testing.T) {
 				Credentials: talentHRTestCredentials,
 				Input:       map[string]any{"employeeId": 1, "role": "employee"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -150,7 +150,7 @@ func TestTalentHRUpstreamErrors(t *testing.T) {
 				Credentials: talentHRTestCredentials,
 				Input:       map[string]any{"employeeId": 1, "role": "employee"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -167,7 +167,7 @@ func TestTalentHRCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"employeeId": 1, "role": "employee"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -181,5 +181,5 @@ func TestTalentHRUnknownAction(t *testing.T) {
 		ActionID:    "talenthr.list_employees",
 		Credentials: talentHRTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

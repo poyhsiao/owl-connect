@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const leadiqTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const leadiqTestCredentials = `{"apiKey":"secret"}`
 func newLeadiqTestExecutor(t *testing.T, handler http.HandlerFunc) *LeadiqExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &LeadiqExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -149,7 +149,7 @@ func TestLeadiqInputValidation(t *testing.T) {
 			Credentials: leadiqTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestLeadiqGraphQLErrors(t *testing.T) {
 				ActionID:    "leadiq.get_account",
 				Credentials: leadiqTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -206,7 +206,7 @@ func TestLeadiqUpstreamErrors(t *testing.T) {
 				ActionID:    "leadiq.get_account",
 				Credentials: leadiqTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -221,7 +221,7 @@ func TestLeadiqMalformedResponse(t *testing.T) {
 		ActionID:    "leadiq.get_account",
 		Credentials: leadiqTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestLeadiqCredentialErrors(t *testing.T) {
@@ -235,7 +235,7 @@ func TestLeadiqCredentialErrors(t *testing.T) {
 			ActionID:    "leadiq.get_account",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -249,5 +249,5 @@ func TestLeadiqUnknownAction(t *testing.T) {
 		ActionID:    "leadiq.enrich_person",
 		Credentials: leadiqTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

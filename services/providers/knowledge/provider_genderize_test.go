@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func genderizeTestExecutor(t *testing.T, handler http.HandlerFunc) *genderizeExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewGenderizeExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -106,7 +106,7 @@ func TestGenderizeExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"name": ""}, {"name": 42}} {
 		_, err := genderizeExecute(executor, "genderize.predict_gender", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	eleven := make([]any, 11)
 	for index := range eleven {
@@ -120,11 +120,11 @@ func TestGenderizeExecutorInputValidation(t *testing.T) {
 		{"names": "a"},
 	} {
 		_, err := genderizeExecute(executor, "genderize.predict_gender_batch", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "genderize.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestGenderizeExecutorUpstreamErrors(t *testing.T) {
@@ -150,7 +150,7 @@ func TestGenderizeExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := genderizeExecute(executor, "genderize.predict_gender", map[string]any{"name": "peter"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -173,7 +173,7 @@ func TestGenderizeExecutorNormalizationErrors(t *testing.T) {
 			})
 
 			_, err := genderizeExecute(executor, "genderize.predict_gender", map[string]any{"name": "peter"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 
@@ -181,13 +181,13 @@ func TestGenderizeExecutorNormalizationErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"name":"a","gender":"male","probability":0.5,"count":1}]`)
 	})
 	_, err := genderizeExecute(shortBatch, "genderize.predict_gender_batch", map[string]any{"names": []any{"a", "b"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	arrayForSingle := genderizeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `[]`)
 	})
 	_, err = genderizeExecute(arrayForSingle, "genderize.predict_gender", map[string]any{"name": "peter"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestGenderizeExecutorCredentialValidation(t *testing.T) {

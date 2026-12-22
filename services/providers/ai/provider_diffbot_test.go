@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func diffbotTestExecutor(t *testing.T, handler http.HandlerFunc) *diffbotExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDiffbotExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	executor.resolve = func(host string) ([]net.IP, error) {
@@ -140,7 +140,7 @@ func TestDiffbotExecutorInputValidation(t *testing.T) {
 		{"url": "https://example.com", "timeout": "fast"},
 	} {
 		_, err := diffbotExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	privateHost := diffbotTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
@@ -150,10 +150,10 @@ func TestDiffbotExecutorInputValidation(t *testing.T) {
 		return []net.IP{net.ParseIP("10.0.0.5")}, nil
 	}
 	_, err := diffbotExecute(privateHost, map[string]any{"url": "https://internal.example"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "diffbot.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestDiffbotExecutorUpstreamErrors(t *testing.T) {
@@ -179,7 +179,7 @@ func TestDiffbotExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := diffbotExecute(executor, map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -191,7 +191,7 @@ func TestDiffbotExecutorInvalidResponse(t *testing.T) {
 	})
 
 	_, err := diffbotExecute(executor, map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestDiffbotExecutorCredentialValidation(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestMauticActions(t *testing.T) {
@@ -107,16 +107,16 @@ func TestMauticActions(t *testing.T) {
 		Input:       map[string]any{"segmentId": float64(3), "contactId": float64(5)},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.create_contact", Input: map[string]any{"fields": map[string]any{}}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(0)}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(5)}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestMauticIdentity(t *testing.T) {
@@ -144,7 +144,7 @@ func TestMauticIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestMauticBaseURLPolicy(t *testing.T) {

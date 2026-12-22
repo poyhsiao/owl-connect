@@ -51,7 +51,7 @@
 | `services`（根） | Facade：`Services`、`New` 組裝、`From` | `services.go`；組裝用的建構子 | 全部 |
 | `services/contract` | 跨套件共用的 Runtime 契約與 wire 錯誤詞彙 | `runtime.go` 的 `RuntimeError`、通用 `Err*`；`catalog.go` 的 `Provider`、`ActionDefinition`、`TriggerDefinition`、`Executor`、`TriggerExecutor`、`TriggerExecuteRequest`、`ExecuteRequest`、`ProxyExecutor`、`ProxyFile`、`ProxyRequest`、`ProxyResponse`；`http_proxy.go` 的 proxy 錯誤碼與 `DefaultProxyMaxResponseBytes`；`credential_validation.go` 的 `CredentialIdentity`、`CredentialValidator`、`IdentityQuerier` | `models` |
 | `services/credentials` | 憑證驗證與 Provider 身分查詢 | `credential_validation.go`、`identity_runner.go` 及其測試 | `contract`、`models` |
-| `services/providers` | Provider 共用框架：API key 注入、HTTP 呼叫、Cloudflare envelope、MCP client、UUID、proxy helper、example 樣板 | `api_key.go`、`provider_http.go`、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`、`provider_test_helpers_test.go`、`provider_test_layout_test.go` | `contract`、`credentials`、`models` |
+| `services/providers` | Provider 共用框架：API key 注入、HTTP 呼叫、Cloudflare envelope、MCP client、UUID、proxy helper、example 樣板 | `api_key.go`、`provider_http.go`、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`、`provider_test_layout_test.go`；測試專用 helper 在子套件 `providertest/` | `contract`、`credentials`、`models` |
 | `services/providers/<domain>` | 10 個依分類拆分的 Provider executor 子套件（見 2.1） | 其餘 `provider_*.go` 與 `provider_*_test.go` 依 2.1 對照表分配 | `providers`、`contract`、`credentials`、`models` |
 | `services/catalog` | Provider registry、嵌入 metadata、市集偏好 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `contract`、`providers`、`providers/<domain>`、`mail`、`models` |
 | `services/connections` | Connection 生命週期、狀態機、Connection Request | `connections.go`、`connection_transitions.go`、`connection_request_transitions.go` | `contract`、`credentials`、`models` |
@@ -133,6 +133,8 @@
 - `triggers` 需要 `runtime` 的 policy scope 判斷（現行未匯出的 `loadRuntimeScope`）：`runtime` 匯出 `ScopeFor(ctx, token)`，回傳可 `CheckTrigger`、`CheckConnection` 的型別。
 - `saas` 需要 `connections` 的 hosted request 狀態機（現行未匯出的 `requestTransitions.*`、`connectionStates.hosted`）：`connections` 必須提供語意化的匯出 hosted-flow API，或把 `saas_oauth.go` 的本地狀態機移入 `connections`；不可把私有 helper 原樣搬過去。
 
+  **HostedFlow 分組的處置（2026-12-22 review）。** `connections.HostedFlow` 目前多數方法是私有 transition 的一對一轉接，但 `Complete` 本身有真實語意：它在一筆交易內延長 lease、寫入 Connection、結清 request。決定保留這個匯出分組並在此記錄：它給 `saas` 一組穩定的 hosted-flow API，私有 transition 仍可自由演進；不把 `saas` 的本地狀態機搬進 `connections`。
+
 **結構棘輪（後續批次的工作項）。** 最終應有一個測試（建議放 `tests/structure/imports_test.go`）解析 `services/` 下所有套件的 import，對照本節的允許矩陣；同時禁止子套件 import `app/services` 或呼叫 `From(`。違反即失敗。這讓本 ADR 的規則從文件變成可執行的約束。
 
 ### 4. 留在根套件與核心的東西
@@ -177,7 +179,7 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 | BDD 規格 | `tests/bdd/features/` | 非 Go 套件（文件） | — | `runtime-access.feature` |
 | BDD 綁定棘輪 | `tests/bdd/` | `bdd_test` | 檔案系統 | `bindings_test.go`、`bindings.tsv` |
 | 跨套件測試工具 | `tests/` | `tests` | 僅公開 API | `tests.New(t)` |
-| 套件內測試工具 | 被測套件同目錄 | `foo` | 未匯出符號 | `provider_test_helpers_test.go` |
+| 套件內測試工具 | 被測套件同目錄；provider 共用工具放 `providers/providertest` | `foo` 或 `providertest` | 未匯出符號 | `providers/providertest/helpers.go` |
 | 測試資料 | `<pkg>/testdata/`（Go 慣例）或 `tests/`（跨套件） | — | — | catalog JSON 不屬測試資料，留在 `catalog` |
 
 **外部測試套件的評估（#181）。** 不以 `package services_test` 作為 Provider 測試的統一慣例：多數 Provider 測試直接驗證未匯出的解析器、錯誤映射與私有 helper，改成黑箱就必須匯出內部符號，違反「不為集中犧牲白箱」。`foo_test` 只用在只測公開 API 的地方（`services/mail` 的外部整合測試、`services/providers` 的結構棘輪），與上表一致。

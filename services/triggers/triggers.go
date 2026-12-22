@@ -150,7 +150,7 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 		return nil, nil, contract.Errorf(contract.ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
 	}
 	if provider.TriggerExecutor == nil {
-		return nil, nil, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "contract.Provider " + provider.Service + " has no trigger executor."}
+		return nil, nil, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no trigger executor."}
 	}
 	if b, err := json.Marshal(input); err == nil && len(b) > maxJSONBodyBytes {
 		return nil, nil, contract.Errorf(ErrPayloadTooLarge, "Trigger input exceeds 160 KiB.")
@@ -266,16 +266,7 @@ func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
 }
 
 func (s *Service) recordAudit(ctx context.Context, outcome runs.Outcome) {
-	recordAudit(ctx, slog.Default(), s.Runs, outcome)
-}
-
-// recordAudit writes one outcome and reports a failure through logger.
-// Auditing is best-effort: the execution already happened, so a failed audit
-// is logged and never replaces the real result with an error.
-func recordAudit(ctx context.Context, logger *slog.Logger, rec runs.Writer, outcome runs.Outcome) {
-	if err := rec.Record(ctx, outcome); err != nil {
-		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
-	}
+	runs.RecordAudit(ctx, slog.Default(), s.Runs, outcome)
 }
 
 func isNotFound(err error) bool {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const handelsregisterAITestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const handelsregisterAITestCredentials = `{"apiKey":"test-key"}`
 func newHandelsregisterAITestExecutor(t *testing.T, handler http.HandlerFunc) *handelsregisterAIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewHandelsregisterAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -110,7 +110,7 @@ func TestHandelsregisterAIInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "handelsregister_ai.fetch_organization", Input: test.input, Credentials: handelsregisterAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -124,7 +124,7 @@ func TestHandelsregisterAIMalformedResponses(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: handelsregisterAITestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestHandelsregisterAIUpstreamErrors(t *testing.T) {
@@ -151,7 +151,7 @@ func TestHandelsregisterAIUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: handelsregisterAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -167,7 +167,7 @@ func TestHandelsregisterAICredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -176,5 +176,5 @@ func TestHandelsregisterAIUnknownAction(t *testing.T) {
 
 	executor := NewHandelsregisterAIExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "handelsregister_ai.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

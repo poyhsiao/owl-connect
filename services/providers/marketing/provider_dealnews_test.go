@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
@@ -48,7 +48,7 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	status := http.StatusOK
 	body := feed
 	var paths []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.RequestURI())
 		if accept := r.Header.Get("accept"); !strings.Contains(accept, "application/rss+xml") {
 			t.Errorf("accept = %q", accept)
@@ -134,22 +134,22 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 			ctx,
 			contract.ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input},
 		)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	status, body = http.StatusTooManyRequests, "slow down"
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusInternalServerError, "boom"
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusUnauthorized, "denied"
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("401 error = %v, want a 502 provider_error", err)
@@ -158,6 +158,6 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	for _, malformed := range []string{"", "this is not xml <", `<rss version="2.0"></rss>`, `<rss><channel><item>oops</item></channel></rss>`} {
 		status, body = http.StatusOK, malformed
 		_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
-		providers.AssertRuntimeCode(t, err, "provider_error")
+		providertest.AssertRuntimeCode(t, err, "provider_error")
 	}
 }

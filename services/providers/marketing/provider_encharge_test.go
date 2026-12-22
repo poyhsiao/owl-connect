@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const enchargeTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const enchargeTestCredentials = `{"apiKey":"test-key"}`
 func newEnchargeTestExecutor(t *testing.T, handler http.HandlerFunc) *enchargeExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewEnchargeExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -119,7 +119,7 @@ func TestEnchargeInputValidation(t *testing.T) {
 				Input:       test.input,
 				Credentials: enchargeTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -151,7 +151,7 @@ func TestEnchargeUpstreamErrors(t *testing.T) {
 				Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 				Credentials: enchargeTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -168,7 +168,7 @@ func TestEnchargeMalformedSuccessResponse(t *testing.T) {
 			Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 			Credentials: enchargeTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	}
 }
 
@@ -185,7 +185,7 @@ func TestEnchargeCredentialErrors(t *testing.T) {
 			Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -194,5 +194,5 @@ func TestEnchargeUnknownAction(t *testing.T) {
 
 	executor := NewEnchargeExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "encharge.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

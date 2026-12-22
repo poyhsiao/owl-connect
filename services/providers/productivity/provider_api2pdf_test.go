@@ -10,6 +10,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const api2pdfTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +18,7 @@ const api2pdfTestCredentials = `{"apiKey":"secret"}`
 func newAPI2PDFTestExecutor(t *testing.T, handler http.HandlerFunc) *API2PDFExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &API2PDFExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -157,7 +158,7 @@ func TestAPI2PDFOutputNormalization(t *testing.T) {
 				Input:       map[string]any{"markdown": "hello"},
 			})
 			if test.want == nil {
-				providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+				providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 				return
 			}
 			if err != nil {
@@ -198,7 +199,7 @@ func TestAPI2PDFInvalidResponses(t *testing.T) {
 				Credentials: api2pdfTestCredentials,
 				Input:       map[string]any{"markdown": "hello"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -220,7 +221,7 @@ func TestAPI2PDFInputValidation(t *testing.T) {
 			Credentials: api2pdfTestCredentials,
 			Input:       input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -228,7 +229,7 @@ func TestAPI2PDFInputValidation(t *testing.T) {
 		Credentials: api2pdfTestCredentials,
 		Input:       map[string]any{"markdown": "hello"},
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }
 
 func TestAPI2PDFUpstreamErrors(t *testing.T) {
@@ -263,7 +264,7 @@ func TestAPI2PDFUpstreamErrors(t *testing.T) {
 				Credentials: api2pdfTestCredentials,
 				Input:       map[string]any{"markdown": "hello"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 
 			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Message != test.wantMessage {
@@ -286,6 +287,6 @@ func TestAPI2PDFCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"markdown": "hello"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }

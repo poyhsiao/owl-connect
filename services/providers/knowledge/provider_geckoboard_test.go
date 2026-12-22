@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const geckoboardTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const geckoboardTestCredentials = `{"apiKey":"secret"}`
 func newGeckoboardTestExecutor(t *testing.T, handler http.HandlerFunc) *GeckoboardExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &GeckoboardExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -157,7 +157,7 @@ func TestGeckoboardInputValidation(t *testing.T) {
 				Credentials: geckoboardTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -188,7 +188,7 @@ func TestGeckoboardUpstreamErrors(t *testing.T) {
 				Credentials: geckoboardTestCredentials,
 				Input:       map[string]any{"datasetId": "x"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -204,7 +204,7 @@ func TestGeckoboardMalformedResponse(t *testing.T) {
 		Credentials: geckoboardTestCredentials,
 		Input:       map[string]any{"datasetId": "x", "fields": map[string]any{}},
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestGeckoboardCredentialErrors(t *testing.T) {
@@ -219,7 +219,7 @@ func TestGeckoboardCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"datasetId": "x"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -233,5 +233,5 @@ func TestGeckoboardUnknownAction(t *testing.T) {
 		ActionID:    "geckoboard.list_datasets",
 		Credentials: geckoboardTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -1,4 +1,4 @@
-package providers
+package providertest
 
 import (
 	"errors"

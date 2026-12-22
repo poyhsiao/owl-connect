@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestTwilioActions(t *testing.T) {
@@ -152,13 +152,13 @@ func TestTwilioActions(t *testing.T) {
 		Input:       map[string]any{"to": "+1", "from": "+2"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.create_call",
 		Input:       map[string]any{"to": "+1", "from": "+2", "url": "https://example.com", "twiml": "<Response/>"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.create_call",
 		Input:       map[string]any{"to": "+1", "from": "+2", "twiml": "<Response/>", "statusCallbackEvent": []any{"completed", "failed"}},
@@ -202,7 +202,7 @@ func TestTwilioActions(t *testing.T) {
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twilio.get_account", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestTwilioIdentity(t *testing.T) {
@@ -226,5 +226,5 @@ func TestTwilioIdentity(t *testing.T) {
 	}
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

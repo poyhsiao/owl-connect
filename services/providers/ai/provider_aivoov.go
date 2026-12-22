@@ -146,7 +146,7 @@ func (e *aivoovExecutor) postForm(ctx context.Context, endpoint, apiKey string, 
 
 	response, err := e.client.Do(request)
 	if err != nil {
-		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
+		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 

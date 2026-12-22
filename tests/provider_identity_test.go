@@ -17,6 +17,7 @@ import (
 	"app/services/providers/finance"
 	"app/services/providers/marketing"
 	"app/services/providers/productivity"
+	"app/services/providers/providertest"
 )
 
 // Credentials of the provider suites below. They mirror the values the owning
@@ -219,13 +220,13 @@ func TestIdentityRunnerRejectsUnsupportedInjection(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("sent %s %s without its credential", r.Method, r.URL.Path)
 			})
 			runner := providers.NewIdentityRunner(server.Client(), server.URL, credentials.IdentitySpec{Label: "example", Path: "/identity", Injection: test.injection})
 
 			_, err := runner.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
-			providers.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
 		})
 	}
 }
@@ -257,7 +258,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != method || r.URL.Path != suite.spec.Path {
 					t.Errorf("request = %s %s, want %s %s", r.Method, r.URL.Path, method, suite.spec.Path)
 				}
@@ -277,7 +278,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 
 				return
 			}
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }

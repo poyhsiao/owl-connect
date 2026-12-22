@@ -108,6 +108,9 @@ func (e *latchshotExecutor) capturePage(ctx context.Context, req contract.Execut
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot returned an empty artifact.")
 	}
 
+	if e.upload == nil {
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
+	}
 	record, err := e.upload(ctx, req.Token, "latchshot-capture."+extension, raw, mimeType)
 	if err != nil {
 		return nil, err

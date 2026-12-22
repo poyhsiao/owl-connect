@@ -17,6 +17,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const onePageCrmTestCredentials = `{"userId":"user","apiKey":"key"}`
@@ -248,7 +249,7 @@ func TestOnePageCrmActions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var gotBody []byte
-			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != tc.method {
 					t.Errorf("method = %s, want %s", r.Method, tc.method)
 				}
@@ -320,7 +321,7 @@ func TestOnePageCrmErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	payload := ``
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if status != http.StatusOK {
 			w.WriteHeader(status)
 		}
@@ -346,7 +347,7 @@ func TestOnePageCrmErrors(t *testing.T) {
 	} {
 		status, payload = tc.status, `{"error":{"message":"boom"}}`
 		_, err := executor.Execute(context.Background(), request)
-		providers.AssertRuntimeCode(t, err, tc.code)
+		providertest.AssertRuntimeCode(t, err, tc.code)
 		if err == nil || err.Error() != "boom" {
 			t.Errorf("status %d error = %v, want the upstream message", tc.status, err)
 		}
@@ -354,21 +355,21 @@ func TestOnePageCrmErrors(t *testing.T) {
 
 	status, payload = http.StatusOK, `{"data":{"contacts":"nope"}}`
 	_, err := executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, payload = http.StatusOK, `{"data":{"contacts":[{"contact":"nope"}]}}`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, payload = http.StatusOK, `{"data":{"contacts":[],"total_count":"many"}}`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestOnePageCrmIdentity(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/users" || r.Method != http.MethodGet {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -390,11 +391,11 @@ func TestOnePageCrmIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), onePageCrmTestCredentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.QueryIdentity(context.Background(), onePageCrmTestCredentials)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestOnePageCrmValidatesInputAndCredential(t *testing.T) {
@@ -424,7 +425,7 @@ func TestOnePageCrmValidatesInputAndCredential(t *testing.T) {
 				Input:       tc.input,
 				Credentials: tc.credentials,
 			})
-			providers.AssertRuntimeCode(t, err, tc.code)
+			providertest.AssertRuntimeCode(t, err, tc.code)
 		})
 	}
 }
@@ -436,7 +437,7 @@ func TestOnePageCrmProxy(t *testing.T) {
 	}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
 	var gotBody []byte
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/contacts" {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -483,8 +484,8 @@ func TestOnePageCrmProxy(t *testing.T) {
 	}
 
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "/contacts", Credentials: `{"apiKey":"key"}`})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "contacts", Credentials: onePageCrmTestCredentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const zyteAPITestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const zyteAPITestCredentials = `{"apiKey":"secret"}`
 func newZyteAPITestExecutor(t *testing.T, handler http.HandlerFunc) *ZyteAPIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &ZyteAPIExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -129,7 +129,7 @@ func TestZyteAPIInputValidation(t *testing.T) {
 			Credentials: zyteAPITestCredentials,
 			Input:       input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestZyteAPIMalformedResponse(t *testing.T) {
 			Credentials: zyteAPITestCredentials,
 			Input:       map[string]any{"url": "https://example.com"},
 		})
-		providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	}
 }
 
@@ -181,7 +181,7 @@ func TestZyteAPIUpstreamErrors(t *testing.T) {
 				Credentials: zyteAPITestCredentials,
 				Input:       map[string]any{"url": "https://example.com"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -198,7 +198,7 @@ func TestZyteAPICredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"url": "https://example.com"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -212,5 +212,5 @@ func TestZyteAPIUnknownAction(t *testing.T) {
 		ActionID:    "zyte_api.search",
 		Credentials: zyteAPITestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

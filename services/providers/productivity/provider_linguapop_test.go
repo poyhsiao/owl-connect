@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const linguapopTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const linguapopTestCredentials = `{"apiKey":"secret"}`
 func newLinguapopTestExecutor(t *testing.T, handler http.HandlerFunc) *LinguapopExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &LinguapopExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -127,7 +127,7 @@ func TestLinguapopInputValidation(t *testing.T) {
 				Credentials: linguapopTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
+			providertest.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 		})
 	}
 }
@@ -144,7 +144,7 @@ func TestLinguapopCredentialErrors(t *testing.T) {
 			ActionID:    "linguapop.list_available_languages",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -175,7 +175,7 @@ func TestLinguapopUpstreamErrors(t *testing.T) {
 				ActionID:    "linguapop.list_available_languages",
 				Credentials: linguapopTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -203,7 +203,7 @@ func TestLinguapopMalformedResponses(t *testing.T) {
 				ActionID:    "linguapop.list_available_languages",
 				Credentials: linguapopTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
+			providertest.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 		})
 	}
 }
@@ -214,5 +214,5 @@ func TestLinguapopUnknownAction(t *testing.T) {
 	executor := newLinguapopTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "linguapop.nope"})
-	providers.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

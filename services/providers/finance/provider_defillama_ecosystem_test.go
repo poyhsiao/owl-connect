@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // TestDefillamaEcosystemRoutes exercises every route of the ecosystem
@@ -20,7 +20,7 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
@@ -230,7 +230,7 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 			// action is rejected as invalid input and never reaches the network.
 			requestPath, requestQuery, requests = "", nil, 0
 			_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 			if requests != 0 {
 				t.Fatalf("keyed-only route made %d request(s) without a key", requests)
 			}
@@ -244,7 +244,7 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 func TestDefillamaEcosystemRequiresPathParameters(t *testing.T) {
 	t.Parallel()
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
 	})
@@ -276,7 +276,7 @@ func TestDefillamaEcosystemRequiresPathParameters(t *testing.T) {
 			Input:       tc.input,
 			Credentials: `{"apiKey":"test-key"}`,
 		})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 		if requests != 0 {
 			t.Fatalf("%s with %v made %d request(s), want none", tc.action, tc.input, requests)
 		}

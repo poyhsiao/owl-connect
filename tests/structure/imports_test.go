@@ -71,7 +71,8 @@ func importAllowed(from, to string) error {
 	if toLevel > fromLevel {
 		return fmt.Errorf("%s (layer %d) imports %s (layer %d)", from, fromLevel, to, toLevel)
 	}
-	if toLevel == fromLevel && !(isProviderDomain(from) && to == servicesModule+"/providers") {
+	if toLevel == fromLevel && !(isProviderDomain(from) && to == servicesModule+"/providers") &&
+		!((from == servicesModule+"/providers" || isProviderDomain(from)) && to == servicesModule+"/providers/providertest") {
 		return fmt.Errorf("%s imports same-layer %s", from, to)
 	}
 
@@ -177,6 +178,9 @@ func TestImportDirectionMatrix(t *testing.T) {
 		{servicesModule + "/mcp", servicesModule + "/runs", true},
 		{servicesModule + "/providers", servicesModule + "/credentials", true},
 		{servicesModule + "/providers/ai", servicesModule + "/providers", true},
+		{servicesModule + "/providers/ai", servicesModule + "/providers/providertest", true},
+		{servicesModule + "/providers", servicesModule + "/providers/providertest", true},
+		{servicesModule + "/mail", servicesModule + "/providers/providertest", false},
 		{servicesModule + "/connections", servicesModule + "/contract", true},
 		{servicesModule + "/runs", servicesModule + "/contract", true},
 		{servicesModule + "/contract", "app/models", true},

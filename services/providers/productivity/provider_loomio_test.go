@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func loomioTestExecutor(t *testing.T, handler http.HandlerFunc) *loomioExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewLoomioExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -125,15 +125,15 @@ func TestLoomioExecutorInputValidation(t *testing.T) {
 		{"groupId": 1, "offset": -1},
 	} {
 		_, err := loomioExecute(executor, "loomio.list_polls", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{{}, {"pollIdOrKey": ""}, {"pollIdOrKey": 42}} {
 		_, err := loomioExecute(executor, "loomio.get_poll", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "loomio.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestLoomioExecutorUpstreamErrors(t *testing.T) {
@@ -157,7 +157,7 @@ func TestLoomioExecutorUpstreamErrors(t *testing.T) {
 		})
 
 		_, err := loomioExecute(executor, "loomio.list_polls", map[string]any{"groupId": 1}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -183,7 +183,7 @@ func TestLoomioExecutorInvalidResponses(t *testing.T) {
 				input = map[string]any{"pollIdOrKey": "abc"}
 			}
 			_, err := loomioExecute(executor, action, input, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

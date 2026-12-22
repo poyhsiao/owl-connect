@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // newTestDefillamaExecutor points a fresh executor at a test server. Free
@@ -36,7 +36,7 @@ func newTestDefillamaExecutor(server *httptest.Server) *defillamaExecutor {
 func TestDefillamaExecutorUsesKeyedPathAndRedactsKey(t *testing.T) {
 	t.Parallel()
 	var requestURI string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"echo":"secret-key"}`)
 	})
@@ -62,7 +62,7 @@ func TestDefillamaExecutorUsesKeyedPathAndRedactsKey(t *testing.T) {
 func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 	t.Parallel()
 	var requestURI string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"protocols":[]}`)
 	})
@@ -88,7 +88,7 @@ func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 		ActionID: "defillama.get_token_protocols_by_symbol",
 		Input:    map[string]any{"symbol": "uniswap"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if requestURI != "" {
 		t.Fatalf("keyed-only route made a request without a key: %q", requestURI)
 	}
@@ -97,7 +97,7 @@ func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 	t.Parallel()
 	var requestURI string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
@@ -125,19 +125,19 @@ func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 			ActionID: "defillama.get_tvl_by_protocol",
 			Input:    map[string]any{"protocol": value},
 		})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "defillama.get_tvl_by_protocol"},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestDefillamaExecutorCredentialParsing(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
 
@@ -147,20 +147,20 @@ func TestDefillamaExecutorCredentialParsing(t *testing.T) {
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: "not-json",
 	})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: `{"apiKey":""}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestDefillamaExecutorUsageRoute(t *testing.T) {
 	t.Parallel()
 	var requestURI string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requestURI = r.RequestURI
 		_, _ = io.WriteString(w, `{"creditsLeft":10}`)
 	})
@@ -181,14 +181,14 @@ func TestDefillamaExecutorUsageRoute(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "defillama.get_usage"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	t.Parallel()
 	var status int
 	var body string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -204,7 +204,7 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusTooManyRequests, `{"code":"RATE","message":"slow down secret-key"}`
 	_, err := executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusTooManyRequests {
 		t.Fatalf("429 error = %v", err)
@@ -219,7 +219,7 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusInternalServerError, `{"error":{"code":"BOOM","message":"kaput"}}`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		!strings.Contains(runtimeError.Message, "BOOM") ||
 		!strings.Contains(runtimeError.Message, "kaput") {
@@ -228,7 +228,7 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusNotFound, `{"message":"missing"}`
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound ||
 		!strings.Contains(runtimeError.Message, "missing") {
 		t.Fatalf("404 error = %v", err)
@@ -236,23 +236,23 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusOK, "not json"
 	_, err = executor.Execute(context.Background(), request)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "defillama.not_an_action"},
 	)
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "other.get_token_protocols_by_symbol"},
 	)
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestDefillamaExecutorRedactsTransportErrors(t *testing.T) {
 	t.Parallel()
-	closed := providers.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
+	closed := providertest.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 
@@ -264,7 +264,7 @@ func TestDefillamaExecutorRedactsTransportErrors(t *testing.T) {
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: `{"apiKey":"secret-key"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if strings.Contains(err.Error(), key) {
 		t.Fatalf("transport error leaked the key: %v", err)
 	}

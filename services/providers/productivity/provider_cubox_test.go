@@ -1,7 +1,7 @@
 package productivity
 
 import (
-	"app/services/providers"
+	"app/services/providers/providertest"
 	"context"
 	"encoding/json"
 	"io"
@@ -32,7 +32,7 @@ func TestCuboxNormalizesAPIURL(t *testing.T) {
 			t.Parallel()
 			_, err := normalizeCuboxAPIURL(tt.value)
 			if tt.wantErr {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
 			}
 			if err != nil {
@@ -46,7 +46,7 @@ func TestCuboxSave(t *testing.T) {
 	t.Parallel()
 	code := float64(200)
 	var body map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %s", r.Method)
 		}
@@ -71,14 +71,14 @@ func TestCuboxSave(t *testing.T) {
 
 	code = 500
 	_, err = executor.save(context.Background(), server.URL, map[string]any{"type": "url", "content": "https://example.com"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestCuboxBlocksPrivateTargets(t *testing.T) {
 	t.Parallel()
 	blocking := &cuboxExecutor{}
 	_, err := blocking.publicURL("http://127.0.0.1:8080/admin")
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	allowed := &cuboxExecutor{AllowPrivateNetwork: true}
 	if _, err := allowed.publicURL("http://127.0.0.1:8080/admin"); err != nil {
@@ -86,5 +86,5 @@ func TestCuboxBlocksPrivateTargets(t *testing.T) {
 	}
 
 	_, err = blocking.publicURL("ftp://example.com")
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

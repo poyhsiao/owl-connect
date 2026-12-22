@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/providers/providertest"
 )
 
 func TestMCPContentTextUsesFirstTextPart(t *testing.T) {
@@ -36,7 +38,7 @@ func TestMCPClientMapsConnectFailures(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
 	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestMCPClientMapsInvalidJSONResponse(t *testing.T) {
@@ -49,7 +51,7 @@ func TestMCPClientMapsInvalidJSONResponse(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
 	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestMCPClientMapsToolErrorToProviderError(t *testing.T) {
@@ -78,7 +80,7 @@ func TestMCPClientMapsToolErrorToProviderError(t *testing.T) {
 
 		return result, nil
 	})
-	AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !strings.Contains(err.Error(), "first text") || strings.Contains(err.Error(), "second text") {
 		t.Fatalf("error = %v, want only the first text content", err)
 	}
@@ -97,7 +99,7 @@ func TestMCPClientTimesOut(t *testing.T) {
 	t.Cleanup(func() { close(release) })
 	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test", Timeout: 50 * time.Millisecond}
 	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 type stubRoundTripper struct{ body string }

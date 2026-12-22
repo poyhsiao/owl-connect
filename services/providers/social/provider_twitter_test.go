@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestTwitterReadActions(t *testing.T) {
@@ -102,19 +102,19 @@ func TestTwitterReadActions(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusForbidden
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusOK
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.full_archive_search", Input: map[string]any{"query": "x"}, Credentials: `{"userAccessToken":"user"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestTwitterIdentity(t *testing.T) {
@@ -139,5 +139,5 @@ func TestTwitterIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

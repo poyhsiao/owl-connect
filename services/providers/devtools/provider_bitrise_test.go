@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const bitriseTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const bitriseTestCredentials = `{"apiKey":"secret"}`
 func newBitriseTestExecutor(t *testing.T, handler http.HandlerFunc) *BitriseExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &BitriseExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -186,7 +186,7 @@ func TestBitriseInputErrors(t *testing.T) {
 			Credentials: bitriseTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestBitriseErrors(t *testing.T) {
 				ActionID:    "bitrise.list_apps",
 				Credentials: bitriseTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -235,7 +235,7 @@ func TestBitriseCredentialErrors(t *testing.T) {
 			ActionID:    "bitrise.list_apps",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -246,5 +246,5 @@ func TestBitriseUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bitrise.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

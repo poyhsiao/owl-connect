@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestLacunaExecutorSearchAndValidation(t *testing.T) {
 	t.Parallel()
 	var query url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/search" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
@@ -93,7 +93,7 @@ func TestLacunaExecutorSearchAndValidation(t *testing.T) {
 		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "lacuna.search", Input: input}); err == nil {
 			t.Fatalf("%s: expected an error", name)
 		} else {
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		}
 	}
 }
@@ -105,7 +105,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		query url.Values
 	}
 	var requests []recorded
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, recorded{path: r.URL.Path, query: r.URL.Query()})
 		if strings.HasPrefix(r.URL.Path, "/api/v1/context/paper/") {
 			_, _ = io.WriteString(
@@ -241,7 +241,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.unknown"}); err == nil {
 		t.Fatal("unknown action: expected an error")
 	} else {
-		providers.AssertRuntimeCode(t, err, "action_not_found")
+		providertest.AssertRuntimeCode(t, err, "action_not_found")
 	}
 
 	for name, request := range map[string]contract.ExecuteRequest{
@@ -253,7 +253,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		if _, err := executor.Execute(ctx, request); err == nil {
 			t.Fatalf("%s: expected an error", name)
 		} else {
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		}
 	}
 }
@@ -271,7 +271,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 		{status: http.StatusOK, body: `{"value":1}`},
 	}
 	var attempts int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		reply := replies[min(attempts, len(replies)-1)]
 		attempts++
 		if reply.retryAfter != "" {
@@ -320,7 +320,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 	replies = []reply{{status: http.StatusInternalServerError, body: `{"detail":"boom"}`}}
 	attempts = 0
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "boom" {
@@ -333,7 +333,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 	replies = []reply{{status: http.StatusUnauthorized, body: `{"message":"unauthorized"}`}}
 	attempts = 0
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "unauthorized" {
 		t.Fatalf("401 error = %v", err)
@@ -346,11 +346,11 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 		{status: http.StatusTooManyRequests, retryAfter: "1", body: `{"detail":"slow"}`},
 	}
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	replies = []reply{{status: http.StatusBadGateway, body: `<html>bad gateway</html>`}}
 	err = execute()
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Message != "<html>bad gateway</html>" {
 		t.Fatalf("gateway error = %v", err)
 	}
@@ -360,7 +360,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 		if err := execute(); err == nil {
 			t.Fatalf("%s: expected an error", name)
 		} else {
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		}
 	}
 }

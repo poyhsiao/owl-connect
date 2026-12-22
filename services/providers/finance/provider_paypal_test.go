@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestPaypalActions(t *testing.T) {
@@ -134,7 +134,7 @@ func TestPaypalActions(t *testing.T) {
 		Input:       map[string]any{"orderId": "ORDER1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if err == nil || err.Error() != "FIELD: bad field" {
 		t.Fatalf("err = %v", err)
 	}
@@ -162,11 +162,11 @@ func TestPaypalIdentityAndErrors(t *testing.T) {
 
 	tokenStatus = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	tokenStatus = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "paypal.get_order", Input: map[string]any{"orderId": "ORDER1"}, Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }

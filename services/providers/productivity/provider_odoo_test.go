@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 type odooRPC struct {
@@ -72,7 +72,7 @@ func TestOdooNormalizesBaseURL(t *testing.T) {
 			executor := &odooExecutor{AllowPrivateNetwork: tt.private}
 			got, err := executor.normalizeBaseURL(tt.value)
 			if tt.wantCode != "" {
-				providers.AssertRuntimeCode(t, err, tt.wantCode)
+				providertest.AssertRuntimeCode(t, err, tt.wantCode)
 				return
 			}
 			if err != nil {
@@ -158,7 +158,7 @@ func TestOdooActions(t *testing.T) {
 		Input:       map[string]any{"model": "res.partner", "ids": []any{}},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestOdooIdentityAndErrors(t *testing.T) {
@@ -185,7 +185,7 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 	badExecutor := &odooExecutor{client: badAuth.Client(), AllowPrivateNetwork: true}
 	badCredentials := `{"baseUrl":"` + badAuth.URL + `","database":"db","username":"user","password":"bad"}`
 	_, err = badExecutor.QueryIdentity(context.Background(), badCredentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	errorServer := odooTestServer(t, func(rpc odooRPC) (any, error) {
 		if rpc.Service == "common" {
@@ -200,7 +200,7 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"model": "res.partner", "ids": []any{float64(1)}},
 		Credentials: errorCredentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 var errOdooUserError = &odooTestError{message: "invalid record"}

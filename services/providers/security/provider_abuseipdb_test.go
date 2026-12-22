@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const abuseipdbTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const abuseipdbTestCredentials = `{"apiKey":"test-key"}`
 func newAbuseipdbTestExecutor(t *testing.T, handler http.HandlerFunc) *abuseipdbExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAbuseipdbExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -288,7 +288,7 @@ func TestAbuseipdbInputValidation(t *testing.T) {
 				Input:       test.input,
 				Credentials: abuseipdbTestCredentials,
 			})
-			providers.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
+			providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 		})
 	}
 }
@@ -454,7 +454,7 @@ func TestAbuseipdbMalformedResponses(t *testing.T) {
 				Input:       test.input,
 				Credentials: abuseipdbTestCredentials,
 			})
-			providers.AssertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
+			providertest.AssertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
 		})
 	}
 }

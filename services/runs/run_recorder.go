@@ -98,6 +98,15 @@ type Writer interface {
 	Record(ctx context.Context, outcome Outcome) error
 }
 
+// RecordAudit writes one outcome and reports a failure through logger.
+// Auditing is best-effort: the execution already happened, so a failed audit
+// is logged and never replaces the real result with an error.
+func RecordAudit(ctx context.Context, logger *slog.Logger, rec Writer, outcome Outcome) {
+	if err := rec.Record(ctx, outcome); err != nil {
+		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
+	}
+}
+
 // ConnectionRevisionPinner pins the Connection revision a Run used.
 // connections.Service satisfies it; the root assembles the two so
 // runs never imports connections.
