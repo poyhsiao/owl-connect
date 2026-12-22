@@ -534,7 +534,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 			return nil, mailProtocolErr(err)
 		}
 		if len(content.Body) == 0 {
-			return nil, contract.Errorf(ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
+			return nil, contract.Errorf(contract.ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
 		}
 		if req.Token == nil {
 			return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to store a downloaded attachment.")

@@ -1,4 +1,4 @@
-package services
+package files
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/str"
@@ -17,18 +18,9 @@ import (
 	"app/services/contract"
 )
 
-// MaxFileBytes is the ceiling for a single stored file (ADR-0008).
-const MaxFileBytes = 10 << 20
-
 // DefaultTransitRetention keeps execution input/output files for a day unless
 // OWL_TRANSIT_FILE_RETENTION_HOURS overrides it.
 const DefaultTransitRetention = 24 * time.Hour
-
-var (
-	ErrFileNotFound = &contract.RuntimeError{Code: "file_not_found", Status: 404}
-	ErrFileInvalid  = &contract.RuntimeError{Code: "file_invalid", Status: 422}
-	ErrFileTooLarge = &contract.RuntimeError{Code: "file_too_large", Status: 413}
-)
 
 // FileStore holds file content; keys always begin with a workspace prefix.
 type FileStore interface {
@@ -51,7 +43,7 @@ func (s *S3Store) Put(ctx context.Context, key string, body []byte, _ string) er
 }
 
 func (s *S3Store) Get(ctx context.Context, key string) ([]byte, string, error) {
-	body, err := s.disk.GetWithLimit(ctx, key, MaxFileBytes)
+	body, err := s.disk.GetWithLimit(ctx, key, contract.MaxFileBytes)
 	if err != nil {
 		return nil, "", err
 	}
@@ -79,10 +71,6 @@ func NewFileService(store FileStore) *FileService {
 	return &FileService{store: store, TransitRetention: DefaultTransitRetention}
 }
 
-func DefaultFileService() *FileService {
-	return NewFileService(nil)
-}
-
 func (s *FileService) Upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 	return s.upload(ctx, token, filename, body, mimeType, models.FileStatusActive, nil)
 }
@@ -105,10 +93,10 @@ func (s *FileService) upload(ctx context.Context, token *models.RuntimeToken, fi
 	}
 	name := safeFilename(filename)
 	if name == "" || len(body) == 0 {
-		return nil, contract.Errorf(ErrFileInvalid, "A filename and non-empty file content are required.")
+		return nil, contract.Errorf(contract.ErrFileInvalid, "A filename and non-empty file content are required.")
 	}
-	if len(body) > MaxFileBytes {
-		return nil, contract.Errorf(ErrFileTooLarge, "Files may not exceed 10 MiB.")
+	if len(body) > contract.MaxFileBytes {
+		return nil, contract.Errorf(contract.ErrFileTooLarge, "Files may not exceed 10 MiB.")
 	}
 	if mimeType == "" {
 		mimeType = http.DetectContentType(body)
@@ -140,7 +128,7 @@ func (s *FileService) Download(ctx context.Context, token *models.RuntimeToken, 
 	}
 	body, mimeType, err := s.store.Get(ctx, record.Path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, contract.Errorf(ErrFileNotFound, "File %d does not exist.", fileID)
+		return nil, nil, contract.Errorf(contract.ErrFileNotFound, "File %d does not exist.", fileID)
 	}
 	if err != nil {
 		return nil, nil, err
@@ -204,12 +192,17 @@ func (s *FileService) find(ctx context.Context, token *models.RuntimeToken, file
 	}
 	record, err := model.Query[models.FileRecord]().Scope(models.FileForWorkspace(token.WorkspaceID)).WhereEq("id", fileID).First(ctx)
 	if isNotFound(err) {
-		return nil, contract.Errorf(ErrFileNotFound, "File %d does not exist.", fileID)
+		return nil, contract.Errorf(contract.ErrFileNotFound, "File %d does not exist.", fileID)
 	}
 	if err != nil {
 		return nil, err
 	}
 	return &record, nil
+}
+
+func isNotFound(err error) bool {
+	var notFound *db.NotFoundError
+	return errors.As(err, &notFound)
 }
 
 func safeFilename(name string) string {

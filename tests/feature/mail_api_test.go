@@ -10,6 +10,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/files"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -189,7 +190,7 @@ func TestMailDownloadAttachmentAction(t *testing.T) {
 func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 	store := newMemoryStore()
 	client := tests.New(t)
-	services.From(client.Context()).Files = services.NewFileService(store)
+	services.From(client.Context()).Files = files.NewFileService(store)
 	catalog := services.NewCatalog(services.MailProvider(services.MailProviderOptions{
 		Protocol: &featureMailProtocol{
 			onDownload: func(_ services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
