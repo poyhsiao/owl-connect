@@ -73,7 +73,7 @@
 |---|---|
 | runtime-access：Token 過期或撤銷後不可使用（原 PARTIAL，只有撤銷走 HTTP） | `tests/feature/runtime_access_test.go:TestRuntimeAccessExpiredTokenIsRejectedBeforeRun`（401 且不建立 Run） |
 | credential-security：OAuth secret 以密文落庫（原 UNBOUND） | `tests/feature/oauth_apps_test.go:TestOAuthSecretIsCiphertextAtRest` |
-| workspace-isolation：Run Connection Reference 一列（原 PARTIAL） | `tests/feature/connection_lifecycle_test.go:TestConnectionResourcesAreIsolatedAcrossWorkspaces` 擴充 |
+| workspace-isolation：Run Connection Reference 一列（原 PARTIAL） | `tests/feature/connections_lifecycle_test.go:TestConnectionResourcesAreIsolatedAcrossWorkspaces` 擴充 |
 
 ### 其餘未綁定／部分覆蓋的處置
 
@@ -106,7 +106,7 @@
 - `scripts/test-db.sh ./...`（即 `go test ./...`，PostgreSQL 17）：全綠
 - `go vet ./...`：通過
 - 前端 `npm run types:check`、`npm run check`：前次於整合分支通過；本次未變更前端程式碼
-- 既有 `rbac_test.go`、`auth_test.go`、`super_admin_test.go`：包含在 `go test ./...` 中，全綠
+- 既有 `rbac_test.go`、`auth_test.go`、`console_super_admin_test.go`：包含在 `go test ./...` 中，全綠
 
 ## 更新（2026-12-21）
 

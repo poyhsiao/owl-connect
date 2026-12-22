@@ -2,12 +2,9 @@ package feature_test
 
 import (
 	"context"
-	"encoding/base64"
-	"io/fs"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -21,49 +18,6 @@ import (
 	"app/services/runtime"
 	"app/tests"
 )
-
-type memoryStore struct {
-	mu      sync.Mutex
-	objects map[string][]byte
-	mimes   map[string]string
-}
-
-func newMemoryStore() *memoryStore {
-	return &memoryStore{objects: map[string][]byte{}, mimes: map[string]string{}}
-}
-
-func (s *memoryStore) Put(_ context.Context, key string, body []byte, mime string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.objects[key] = append([]byte(nil), body...)
-	s.mimes[key] = mime
-	return nil
-}
-
-func (s *memoryStore) Get(_ context.Context, key string) ([]byte, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	body, ok := s.objects[key]
-	if !ok {
-		return nil, "", fs.ErrNotExist
-	}
-	return append([]byte(nil), body...), s.mimes[key], nil
-}
-
-func (s *memoryStore) Delete(_ context.Context, key string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.objects, key)
-	delete(s.mimes, key)
-	return nil
-}
-
-func (s *memoryStore) has(key string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, ok := s.objects[key]
-	return ok
-}
 
 func fileClient(t *testing.T, store *memoryStore) *laraveltest.Client {
 	t.Helper()
@@ -79,23 +33,6 @@ func fileToken(t *testing.T, client *laraveltest.Client, workspaceID int64) stri
 		t.Fatalf("issue token: %v", err)
 	}
 	return plain
-}
-
-func uploadJSON(client *laraveltest.Client, token, filename, content string) *webtest.Response {
-	return client.WithToken(token).PostJSON("/v1/files", map[string]any{
-		"filename":      filename,
-		"contentBase64": base64.StdEncoding.EncodeToString([]byte(content)),
-		"mime":          "text/plain",
-	})
-}
-
-func fileIDFor(t *testing.T, client *laraveltest.Client, workspaceID int64, filename string) int64 {
-	t.Helper()
-	record, err := model.Query[models.FileRecord]().Scope(models.FileForWorkspace(workspaceID)).WhereEq("filename", filename).First(client.Context())
-	if err != nil {
-		t.Fatalf("find uploaded file: %v", err)
-	}
-	return record.ID
 }
 
 // BDD triggers-files-mcp.feature scenario 4: file content is stored in the

@@ -12,82 +12,10 @@ import (
 	"app/services/connections"
 	"app/services/credentials"
 	"app/services/runtime"
-	"app/tests"
 
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 )
-
-// connectionLifecycle is the fixture for connection-lifecycle.feature's
-// Background: Workspace 甲 with one api_key Connection, an Owner, and a
-// Member holding only connections.read.
-type connectionLifecycle struct {
-	client     *laraveltest.Client
-	workspace  models.Workspace
-	connection models.Connection
-	owner      models.User
-	reader     models.User
-}
-
-func newConnectionLifecycle(t *testing.T) *connectionLifecycle {
-	t.Helper()
-
-	client := tests.New(t)
-	client.Seed("database")
-
-	workspace := client.Create(factories.Workspace)
-	connection := client.Create(factories.Connection, func(c *models.Connection) {
-		c.WorkspaceID = workspace.ID
-		c.Provider = "example"
-		c.Name = "default"
-		c.Revision = 1
-	})
-
-	owner := client.Create(factories.User)
-	memberWithRole(t, client, workspace.ID, owner.ID, allPermissions(t, client))
-
-	reader := client.Create(factories.User)
-	memberWithRole(t, client, workspace.ID, reader.ID, []string{models.PermissionConnectionsRead})
-
-	return &connectionLifecycle{client: client, workspace: workspace, connection: connection, owner: owner, reader: reader}
-}
-
-// memberWithRole creates a workspace role granting keys and joins user to it.
-func memberWithRole(t *testing.T, client *laraveltest.Client, workspaceID, userID int64, keys []string) {
-	t.Helper()
-
-	role := client.Create(factories.Role, func(r *models.Role) { r.WorkspaceID = workspaceID })
-	permissions, err := model.Query[models.Permission]().WhereIn("key", keys).Get(client.Context())
-	if err != nil {
-		t.Fatalf("permissions: %v", err)
-	}
-	ids := make([]int64, 0, len(permissions))
-	for _, p := range permissions {
-		ids = append(ids, p.ID)
-	}
-	if err := model.AttachTo(client.Context(), &role, "permissions", ids...); err != nil {
-		t.Fatalf("attach permissions: %v", err)
-	}
-	if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: workspaceID, UserID: userID, RoleID: role.ID}); err != nil {
-		t.Fatalf("membership: %v", err)
-	}
-}
-
-func allPermissions(t *testing.T, client *laraveltest.Client) []string {
-	t.Helper()
-
-	permissions, err := model.Query[models.Permission]().Get(client.Context())
-	if err != nil {
-		t.Fatalf("permissions: %v", err)
-	}
-	keys := make([]string, 0, len(permissions))
-	for _, p := range permissions {
-		keys = append(keys, p.Key)
-	}
-
-	return keys
-}
 
 // Scenario: Connection 具備 revision，更新後遞增
 func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {

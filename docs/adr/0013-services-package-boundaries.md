@@ -180,6 +180,8 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 | 套件內測試工具 | 被測套件同目錄 | `foo` | 未匯出符號 | `provider_test_helpers_test.go` |
 | 測試資料 | `<pkg>/testdata/`（Go 慣例）或 `tests/`（跨套件） | — | — | catalog JSON 不屬測試資料，留在 `catalog` |
 
+**外部測試套件的評估（#181）。** 不以 `package services_test` 作為 Provider 測試的統一慣例：多數 Provider 測試直接驗證未匯出的解析器、錯誤映射與私有 helper，改成黑箱就必須匯出內部符號，違反「不為集中犧牲白箱」。`foo_test` 只用在只測公開 API 的地方（`services/mail` 的外部整合測試、`services/providers` 的結構棘輪），與上表一致。
+
 **明確禁止：**
 
 - 建立 `tests/unit/` 或任何鏡像 `services/` 的測試目錄。

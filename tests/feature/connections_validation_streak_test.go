@@ -68,22 +68,6 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *con
 	return connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 }
 
-func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *connections.Service, provider, name, value string) string {
-	t.Helper()
-
-	request, err := service.StartRequest(fixture.client.Context(), connections.RequestInput{
-		WorkspaceID: fixture.workspace.ID,
-		Provider:    provider,
-		Name:        name,
-		Value:       &value,
-	})
-	if err != nil {
-		t.Fatalf("start request: %v", err)
-	}
-
-	return request.State
-}
-
 // A local Streak Connection is validated against the real catalog: the
 // identity query fills provider_account_id on create and rotation, and a
 // rejected credential stores nothing.

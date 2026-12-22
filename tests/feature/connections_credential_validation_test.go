@@ -3,7 +3,6 @@ package feature_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"app/models"
@@ -52,16 +51,6 @@ func startLocalRequest(t *testing.T, service *connections.Service, fixture *conn
 	}
 
 	return request
-}
-
-func storedConnection(t *testing.T, fixture *connectionLifecycle, provider, name string) (models.Connection, error) {
-	t.Helper()
-
-	return model.Query[models.Connection]().
-		WhereEq("workspace_id", fixture.workspace.ID).
-		WhereEq("provider", provider).
-		WhereEq("name", name).
-		First(fixture.client.Context())
 }
 
 // The provider call is not part of the completion transaction: it runs
@@ -244,10 +233,4 @@ func TestCredentialWithoutIdentityQueryStoresNullAccountID(t *testing.T) {
 	if stored.ProviderAccountID != nil {
 		t.Fatalf("stored provider account = %v, want NULL", stored.ProviderAccountID)
 	}
-}
-
-func isCredentialInvalid(err error) bool {
-	var runtimeError *contract.RuntimeError
-
-	return errors.As(err, &runtimeError) && runtimeError.Code == contract.ErrCredentialInvalid.Code
 }
