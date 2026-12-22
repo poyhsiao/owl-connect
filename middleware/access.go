@@ -3,7 +3,7 @@ package middleware
 import (
 	"go.laravel.com/web"
 
-	"app/services"
+	"app/services/workspace"
 )
 
 // AccessResolver gives each web request its own workspace access memo. The
@@ -12,6 +12,6 @@ import (
 type AccessResolver struct{}
 
 func (AccessResolver) Handle(r *web.Request, next web.Next) *web.Response {
-	ctx := services.WithAccessResolver(r.Context(), services.NewAccessResolver(r.Context()))
+	ctx := workspace.WithAccessResolver(r.Context(), workspace.NewAccessResolver(r.Context()))
 	return next(r.WithContext(ctx))
 }

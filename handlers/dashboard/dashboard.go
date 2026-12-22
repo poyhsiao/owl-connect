@@ -5,7 +5,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/services"
+	"app/services/workspace"
 )
 
 // Show renders the authenticated home (route name: dashboard) with the
@@ -20,12 +20,12 @@ func Show(r *web.Request) *web.Response {
 		sessionWorkspaceID = id
 	}
 
-	workspaceID, err := services.CurrentWorkspaceID(r, sessionWorkspaceID, user)
+	workspaceID, err := workspace.CurrentWorkspaceID(r, sessionWorkspaceID, user)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	workspaces, err := services.ListWorkspaces(r, user)
+	workspaces, err := workspace.ListWorkspaces(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -33,7 +33,7 @@ func Show(r *web.Request) *web.Response {
 	var current *models.Workspace
 	var permissions []string
 	if workspaceID != 0 {
-		access, ok, err := services.AccessFor(r, user, workspaceID)
+		access, ok, err := workspace.AccessFor(r, user, workspaceID)
 		if err != nil {
 			return web.Fail(err)
 		}

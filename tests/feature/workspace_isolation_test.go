@@ -6,7 +6,10 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/catalog"
+	"app/services/connections"
+	"app/services/credentials"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -31,7 +34,7 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("oauth app: %v", err)
 	}
 
-	if _, _, err := services.IssueRuntimeToken(ctx, wsA.ID, services.IssueRuntimeTokenInput{Name: "agent"}); err != nil {
+	if _, _, err := runtime.IssueRuntimeToken(ctx, wsA.ID, runtime.IssueRuntimeTokenInput{Name: "agent"}); err != nil {
 		t.Fatalf("runtime token: %v", err)
 	}
 
@@ -44,20 +47,20 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("runtime policy: %v", err)
 	}
 
-	if err := services.SetProviderPreference(ctx, wsA.ID, "example", false); err != nil {
+	if err := catalog.SetProviderPreference(ctx, wsA.ID, "example", false); err != nil {
 		t.Fatalf("provider preference: %v", err)
 	}
 
 	value := "secret"
-	if _, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
+	if _, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, connections.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
 		t.Fatalf("connection request: %v", err)
 	}
 
-	if _, err := services.NewConnectionService().RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
+	if _, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
 		t.Fatalf("retire connection: %v", err)
 	}
 
-	if err := services.NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
+	if err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
 		t.Fatalf("reference run revision: %v", err)
 	}
 

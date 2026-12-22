@@ -11,6 +11,8 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/mcp"
+	"app/services/runtime"
 	"app/tests"
 )
 
@@ -34,11 +36,11 @@ func mcpSession(t *testing.T) *sdkmcp.ClientSession {
 	t.Cleanup(cancel)
 
 	workspace := app.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(app.Context(), workspace.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(app.Context(), workspace.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}
-	token, err := services.AuthenticateRuntimeToken(app.Context(), plain)
+	token, err := runtime.AuthenticateRuntimeToken(app.Context(), plain)
 	if err != nil {
 		t.Fatalf("authenticate token: %v", err)
 	}
@@ -51,7 +53,8 @@ func mcpSession(t *testing.T) *sdkmcp.ClientSession {
 	})
 
 	serverTransport, clientTransport := stdioTransports()
-	server := services.NewMCPServer(services.DefaultRuntime(), services.DefaultCatalog(), token)
+	svc := services.From(app.Context())
+	server := mcp.NewMCPServer(svc.Runtime, svc.Catalog, token)
 	go func() { _ = server.Run(ctx, serverTransport) }()
 
 	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "stdio-test", Version: "0.1.0"}, nil)

@@ -1,0 +1,294 @@
+package runtime
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/services/catalog"
+	"app/services/contract"
+	"app/services/runs"
+)
+
+// ExecuteActionInput is one POST /v1/actions/{actionId} call.
+type ExecuteActionInput struct {
+	ActionID       string
+	ConnectionName string
+	Input          map[string]any
+	IdempotencyKey string
+	Caller         models.RunCaller
+}
+
+// ExecuteActionResult is the outcome of an action call, replayable verbatim
+// under an idempotency key.
+type ExecuteActionResult struct {
+	Status int
+	Body   string
+}
+
+// Runtime is the action and proxy execution pipeline. Its collaborators are
+// injected: the catalog it resolves definitions from, file transit for proxy
+// inputs, and the Run audit writer.
+type Runtime struct {
+	Catalog *catalog.Catalog
+	Files   FileTransit
+	Runs    runs.Writer
+}
+
+// NewRuntime builds the runtime pipeline over a catalog, file transit and Run
+// audit writer.
+func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.Writer) *Runtime {
+	return &Runtime{Catalog: c, Files: files, Runs: runWriter}
+}
+
+// ExecuteAction runs one action for a workspace under a runtime token:
+// policy check, connection resolution, executor call, Run audit, and
+// idempotent replay (24h) when an Idempotency-Key is supplied.
+func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (ExecuteActionResult, error) {
+	wsID := token.WorkspaceID
+
+	reqHash := ""
+	if in.IdempotencyKey != "" {
+		reqHash = requestHash(in, token.ID)
+		if rec, found, err := claimIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, reqHash); err != nil {
+			return ExecuteActionResult{}, err
+		} else if found {
+			if rec.RequestHash != nil && *rec.RequestHash != reqHash {
+				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_key_conflict", Status: 409, Message: "Idempotency key already used for a different request."}
+			}
+			if rec.ResponseBody == nil || rec.ResponseStatus == nil {
+				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_request_in_progress", Status: 409, Message: "An identical request is still in progress."}
+			}
+			return ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}, nil
+		}
+	}
+
+	started := time.Now()
+	outcome, runErr := rt.dispatchAction(ctx, token, in)
+	outcome.WorkspaceID = wsID
+	outcome.RuntimeTokenID = &token.ID
+	outcome.Caller = in.Caller
+	outcome.Err = runErr
+	outcome.DurationMs = int(time.Since(started).Milliseconds())
+	rt.recordAudit(ctx, outcome)
+
+	status := outcome.HTTPStatus()
+	body, err := json.Marshal(outcome.Output)
+	if err != nil {
+		return ExecuteActionResult{}, err
+	}
+
+	if in.IdempotencyKey != "" {
+		if err := completeIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, string(body), status); err != nil {
+			return ExecuteActionResult{}, err
+		}
+	}
+
+	if runErr != nil {
+		return ExecuteActionResult{}, runErr
+	}
+
+	return ExecuteActionResult{Status: status, Body: string(body)}, nil
+}
+
+func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.Outcome, error) {
+	out := runs.Outcome{Action: in.ActionID, Kind: models.RunKindAction}
+	def, provider, ok := rt.Catalog.Action(in.ActionID)
+	if !ok {
+		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)
+	}
+
+	scope, err := ScopeFor(ctx, token)
+	if err != nil {
+		return out, err
+	}
+	if err := scope.CheckAction(def.ID); err != nil {
+		return out, err
+	}
+
+	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName)
+	if err != nil {
+		return out, err
+	}
+
+	if provider.Executor == nil {
+		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
+	}
+
+	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{
+		ActionID:       def.ID,
+		Input:          in.Input,
+		Credentials:    conn.CredentialJSON(),
+		ConnectionName: conn.Name,
+		Token:          token,
+	})
+	if err != nil {
+		out.Provider = provider.Service
+		out.Connection = conn
+		return out, err
+	}
+
+	out.Provider = provider.Service
+	out.Action = def.ID
+	out.Connection = conn
+	out.Input = in.Input
+	out.Output = output
+	out.Status = 200
+
+	return out, nil
+}
+
+func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) {
+	p, err := model.Query[models.RuntimePolicy]().Scope(models.RuntimePolicyForWorkspace(wsID)).First(ctx)
+	if err != nil {
+		if isNotFound(err) {
+			return &models.RuntimePolicy{WorkspaceID: wsID}, nil
+		}
+		return nil, err
+	}
+
+	return &p, nil
+}
+
+func allowedPass(allowed []string, subject string) bool {
+	return len(allowed) == 0 || matchesRule(allowed, subject)
+}
+
+// matchesRule implements *, prefix.* and exact matching.
+func matchesRule(rules []string, subject string) bool {
+	for _, r := range rules {
+		r = strings.TrimSpace(r)
+		if r == "*" {
+			return true
+		}
+		if strings.HasSuffix(r, ".*") {
+			if strings.HasPrefix(subject, strings.TrimSuffix(r, "*")) {
+				return true
+			}
+			continue
+		}
+		if r == subject {
+			return true
+		}
+	}
+
+	return false
+}
+
+func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *Scope, service, name string) (*models.Connection, error) {
+	if name == "" {
+		name = "default"
+	}
+	c, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
+		WhereEq("provider", service).
+		WhereEq("name", name).
+		First(ctx)
+	if err != nil {
+		if isNotFound(err) {
+			return nil, contract.Errorf(contract.ErrConnectionNotFound, "Connection %q for provider %s does not exist.", name, service)
+		}
+		return nil, err
+	}
+
+	if err := scope.CheckConnection(c.Name); err != nil {
+		return nil, err
+	}
+
+	if c.Status != models.ConnectionActive {
+		return nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
+	}
+
+	return &c, nil
+}
+
+func requestHash(in ExecuteActionInput, tokenID int64) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s|%s|%d|", in.ActionID, in.ConnectionName, tokenID)
+	if b, err := json.Marshal(in.Input); err == nil {
+		h.Write(b)
+	}
+
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) (*models.IdempotencyRecord, bool, error) {
+	rec, err := model.Query[models.IdempotencyRecord]().
+		Scope(models.IdempotencyRecordForWorkspace(wsID)).
+		WhereEq("scope", scope).
+		WhereEq("key", key).
+		First(ctx)
+	if err == nil {
+		if time.Now().After(rec.ExpiresAt) {
+			// Expired claim: reset it in place so a fresh execution can
+			// proceed; completeIdempotency will overwrite the response.
+			if _, delErr := model.Query[models.IdempotencyRecord]().WhereEq("id", rec.ID).Delete(ctx); delErr != nil {
+				return nil, false, delErr
+			}
+			h := hash
+			newRec := models.IdempotencyRecord{
+				WorkspaceID: wsID, Scope: scope, Key: key, RequestHash: &h,
+				ExpiresAt: time.Now().Add(24 * time.Hour),
+			}
+			if err := model.Create(ctx, &newRec); err != nil {
+				return nil, false, err
+			}
+
+			return &newRec, false, nil
+		}
+
+		return &rec, true, nil
+	}
+	if !isNotFound(err) {
+		return nil, false, err
+	}
+
+	h := hash
+	newRec := models.IdempotencyRecord{
+		WorkspaceID: wsID, Scope: scope, Key: key, RequestHash: &h,
+		ExpiresAt: time.Now().Add(24 * time.Hour),
+	}
+	if err := model.Create(ctx, &newRec); err != nil {
+		// concurrent claim won; re-read
+		rec2, err2 := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+		if err2 == nil {
+			return &rec2, true, nil
+		}
+		return nil, false, err
+	}
+
+	return &newRec, false, nil
+}
+
+func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int) error {
+	rec, err := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
+	if err != nil {
+		return err
+	}
+	bodyCopy, statusCopy := body, status
+
+	return model.Update(ctx, &rec, db.Values{"response_body": &bodyCopy, "response_status": &statusCopy})
+}
+
+// recordAudit writes one outcome through the injected Writer. Auditing is
+// best-effort: the execution already happened and its result is real, so a
+// write failure is logged, never returned as the execution result.
+func (rt *Runtime) recordAudit(ctx context.Context, outcome runs.Outcome) {
+	runs.RecordAudit(ctx, slog.Default(), rt.Runs, outcome)
+}
+
+func isNotFound(err error) bool {
+	var notFound *db.NotFoundError
+
+	return errors.As(err, &notFound)
+}

@@ -35,6 +35,55 @@ Touch only what you must; clean up only your own mess.
 - For multi-step tasks, state the plan as `step → verify` pairs.
 - Strong success criteria let you loop independently; weak criteria ("make it work") require constant clarification.
 
+## Structure and placement
+
+ADR-0013 is the decision record for package boundaries; this section is the
+operational rule. If they disagree, the ADR wins and this file is corrected.
+
+### services layering
+
+- Dependencies point one way through the ADR-0013 §3 layers. `contract` is the
+  vocabulary leaf: shared types and error codes only, importing `models`.
+  Two or more subpackages must need a type before it moves there; one domain's
+  type stays in that domain.
+- Root `services` is facade and composition root: `Services`, `New`, `From`.
+  No domain logic, provider implementation or SQL.
+- A subpackage never imports root `services`, and never calls
+  `services.From(ctx)`. The service locator belongs to the HTTP edge only:
+  handlers, middleware, routes, `bootstrap/`, and feature tests. Everywhere
+  else, take collaborators through constructors and fields.
+- When two packages need each other, define the minimal interface in the
+  consumer and inject the provider from the root. Do not add a third package
+  to break the cycle.
+- No `init()`, no mutable package-level globals, and no cross-package
+  `DefaultX()`: defaults are assembled in the root `New`.
+
+### Where new files go
+
+Choose the package by responsibility, not by convenience.
+
+- Provider: `services/providers/<domain>/provider_<service>.go` and
+  `provider_<service>_test.go`, plus `catalog/<service>.json` and one
+  `catalog.DefaultCatalog` registration. `<domain>` comes from the ADR-0013
+  §2.1 table, which the same PR must update. Never derive it from catalog
+  `categories`.
+- Runtime pipeline, policy, tokens → `services/runtime`.
+- Connections, state machines, connection requests → `services/connections`.
+- Hosted OAuth, remote clients, cleanup → `services/saas`.
+- Mail protocols and mail actions → `services/mail`.
+- File storage and transit → `services/files`.
+- Run audit, summary, retention → `services/runs`.
+- Workspace access and provisioning → `services/workspace`.
+
+### When to create a subpackage
+
+Open one only when ADR-0013 §7's conditions all hold: one-sentence
+responsibility, a real domain name (never `utils`, `common`, `helpers`,
+`misc`), a one-way place in the layer table, long-term existence with at least
+five files or 500 lines (or contract-core status), and no consumer forced to
+drag in a whole domain for one small function. Do not open one just to reduce
+file count, for one or two files, or to dodge a cycle.
+
 ## Data and secrets
 
 - Every query for workspace-owned data goes through a model scope
@@ -57,6 +106,21 @@ Touch only what you must; clean up only your own mess.
   cross-workspace isolation test.
 
 ## Tests and specs
+
+### Test placement
+
+- Unit tests live beside the package they test, as `package foo` (white-box)
+  or `package foo_test` (black-box, exported API only). Never create
+  `tests/unit/` or any directory mirroring `services/`.
+- Provider executor tests live in `services/providers/<domain>/`.
+- HTTP feature tests live in `tests/feature/`, one package, grouped by
+  subsystem with the file prefix (`connections_*`, `runtime_*`, `saas_*`, ...).
+  Do not retest a pure function that the unit layer already covers.
+- Structural ratchets (ADR rules encoded as tests) live in `tests/structure/`;
+  provider table ratchets live in `services/providers/`. `scripts/verify.sh`
+  runs both.
+- External integration tests skip unless their environment variable is set,
+  and stay beside the package as `package foo_test`.
 
 - BDD is a specification layer, never an executed suite. Every Scenario is
   bound to a Go test (or listed with a reason in `tests/bdd/bindings.tsv`);

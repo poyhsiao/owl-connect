@@ -8,7 +8,8 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
+	"app/services/contract"
 )
 
 // ProviderActions prints how many actions every imported metadata asset
@@ -24,11 +25,11 @@ func (*ProviderActions) Description() string {
 }
 
 func (c *ProviderActions) Run(_ context.Context, out *console.Console) error {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		return err
 	}
-	slices.SortFunc(imported, func(a, b *services.Provider) int {
+	slices.SortFunc(imported, func(a, b *contract.Provider) int {
 		return cmp.Compare(a.Service, b.Service)
 	})
 

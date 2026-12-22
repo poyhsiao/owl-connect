@@ -7,7 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/saas"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -87,7 +87,7 @@ func TestSaasOAuthStartCreatesHostedRequest(t *testing.T) {
 		PreventStrayRequests()
 
 	workspace := client.Create(factories.Workspace)
-	start, err := services.NewSaasService().StartRequest(ctx, services.SaasRequestInput{
+	start, err := saas.NewSaasService().StartRequest(ctx, saas.RequestInput{
 		WorkspaceID: workspace.ID,
 		Provider:    "example",
 		Name:        "hosted",
@@ -142,7 +142,7 @@ func TestSaasOAuthStartFallsBackToSelfHosted(t *testing.T) {
 	fake := httpclienttest.New(client).PreventStrayRequests()
 
 	workspace := client.Create(factories.Workspace)
-	start, err := services.NewSaasService().StartRequest(ctx, services.SaasRequestInput{
+	start, err := saas.NewSaasService().StartRequest(ctx, saas.RequestInput{
 		WorkspaceID: workspace.ID,
 		Provider:    "example",
 		Name:        "oauth",
@@ -211,7 +211,7 @@ func TestSaasOAuthPollCompletesHostedConnection(t *testing.T) {
 		})).
 		PreventStrayRequests()
 
-	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, state)
+	result, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, state)
 	if err != nil {
 		t.Fatalf("poll request: %v", err)
 	}
@@ -275,7 +275,7 @@ func TestSaasOAuthPollHonorsNextPollAt(t *testing.T) {
 	}
 
 	fake := httpclienttest.New(client).PreventStrayRequests()
-	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	result, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
 	if err != nil {
 		t.Fatalf("poll request: %v", err)
 	}
@@ -310,7 +310,7 @@ func TestSaasOAuthPollFailsUnconfirmedCreation(t *testing.T) {
 		t.Fatalf("create request: %v", err)
 	}
 
-	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	result, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
 	if err != nil {
 		t.Fatalf("poll request: %v", err)
 	}
@@ -511,7 +511,7 @@ func TestSaasPollRetryPreservesProviderAccountID(t *testing.T) {
 		t.Fatalf("create request: %v", err)
 	}
 
-	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	result, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
 	if err != nil {
 		t.Fatalf("poll request: %v", err)
 	}
@@ -575,7 +575,7 @@ func TestSaasReauthorizationQueuesReplacedRemoteAccount(t *testing.T) {
 		t.Fatalf("create request: %v", err)
 	}
 
-	if _, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State); err != nil {
+	if _, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, request.State); err != nil {
 		t.Fatalf("poll request: %v", err)
 	}
 
@@ -631,7 +631,7 @@ func TestSaasPollReturnsReloadedConnectionAfterRotation(t *testing.T) {
 		t.Fatalf("create request: %v", err)
 	}
 
-	result, err := services.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
+	result, err := saas.NewSaasService().PollRequest(ctx, workspace.ID, request.State)
 	if err != nil {
 		t.Fatalf("poll request: %v", err)
 	}

@@ -10,11 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"app/services"
+	"app/services/catalog"
+	"app/services/contract"
+	"app/services/providers/devtools"
 )
 
 func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		t.Fatalf("ImportedCatalogProviders() error = %v", err)
 	}
@@ -22,8 +24,8 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 		t.Fatal("expected embedded generated provider assets")
 	}
 
-	catalog := services.DefaultCatalog()
-	public := catalog.Providers()
+	cat := catalog.DefaultCatalog()
+	public := cat.Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -36,7 +38,7 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 			t.Fatalf("imported provider %s has no actions", provider.Service)
 		}
 		if publicServices[provider.Service] {
-			ready, _ := catalog.Provider(provider.Service)
+			ready, _ := cat.Provider(provider.Service)
 			if ready.Executor == nil {
 				t.Fatalf("imported provider %s is public without an executor", provider.Service)
 			}
@@ -52,7 +54,7 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 }
 
 func TestCatalogImportPreservesSchemas(t *testing.T) {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		t.Fatalf("ImportedCatalogProviders() error = %v", err)
 	}
@@ -151,7 +153,7 @@ func nullableObjectSchema(schema map[string]any) bool {
 // BDD provider-batch-migration.feature scenario 3: Go output is compared with
 // the original TypeScript fixtures at the test layer, not on the wire.
 func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
-	executor := services.QuickChartExecutor{}
+	executor := devtools.QuickChartExecutor{}
 	tests := []struct {
 		name    string
 		action  string
@@ -189,7 +191,7 @@ func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := executor.Execute(context.Background(), services.ExecuteRequest{ActionID: tt.action, Input: tt.input})
+			got, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input})
 			if err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}

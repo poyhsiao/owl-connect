@@ -14,7 +14,7 @@ import (
 	"app/database/factories"
 	"app/handlers/mcp"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/laraveltest"
@@ -276,7 +276,7 @@ func TestMCPSSEConnectsAndAnnouncesEndpoint(t *testing.T) {
 func TestMCPSSEInitializesWithRuntimeToken(t *testing.T) {
 	client := tests.New(t)
 	workspace := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), workspace.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), workspace.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestMCPSSEInitializesWithRuntimeToken(t *testing.T) {
 func TestMCPSSEToolsCallUsesRuntimeToken(t *testing.T) {
 	client := tests.New(t)
 	workspace := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), workspace.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), workspace.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

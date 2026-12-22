@@ -9,6 +9,9 @@ import (
 	"app/middleware"
 	"app/models"
 	"app/services"
+	connectionsvc "app/services/connections"
+	"app/services/contract"
+	"app/services/saas"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -99,7 +102,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 	}
 
-	input := services.SaasRequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
+	input := saas.RequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
 	if form.ReturnURI != "" {
 		input.ReturnURI = &form.ReturnURI
 	}
@@ -114,7 +117,7 @@ func StoreRequest(r *web.Request) *web.Response {
 	if form.Value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
-	request, err := services.From(r).Connections.StartRequest(r, services.RequestInput{
+	request, err := services.From(r).Connections.StartRequest(r, connectionsvc.RequestInput{
 		WorkspaceID: workspaceID,
 		Provider:    form.Provider,
 		Name:        form.Name,
@@ -140,7 +143,7 @@ func SaasComplete(r *web.Request) *web.Response {
 	}
 	request, err := services.From(r).Saas.CompleteByState(r, state)
 	if err != nil {
-		if errors.Is(err, services.ErrConnectionRecordNotFound) {
+		if errors.Is(err, connectionsvc.ErrConnectionRecordNotFound) {
 			return web.Abort(http.StatusNotFound)
 		}
 
@@ -245,20 +248,20 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func connectionError(err error) error {
-	var runtimeError *services.RuntimeError
-	if errors.As(err, &runtimeError) && runtimeError.Code == services.ErrCredentialInvalid.Code {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) && runtimeError.Code == contract.ErrCredentialInvalid.Code {
 		var invalid validation.Errors
 		invalid.Add("credentials", runtimeError.Error())
 
 		return &web.InputError{Fields: invalid}
 	}
 	switch {
-	case errors.Is(err, services.ErrConnectionRecordNotFound):
+	case errors.Is(err, connectionsvc.ErrConnectionRecordNotFound):
 		return &db.NotFoundError{Table: "connections"}
-	case errors.Is(err, services.ErrConnectionRequestExpired),
-		errors.Is(err, services.ErrConnectionRequestSettled),
-		errors.Is(err, services.ErrConnectionStaleRevision),
-		errors.Is(err, services.ErrConnectionRetired):
+	case errors.Is(err, connectionsvc.ErrConnectionRequestExpired),
+		errors.Is(err, connectionsvc.ErrConnectionRequestSettled),
+		errors.Is(err, connectionsvc.ErrConnectionStaleRevision),
+		errors.Is(err, connectionsvc.ErrConnectionRetired):
 		var invalid validation.Errors
 		invalid.Add("connection", err.Error())
 

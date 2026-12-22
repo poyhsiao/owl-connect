@@ -8,6 +8,8 @@ import (
 
 	"app/models"
 	"app/services"
+	mcpsvc "app/services/mcp"
+	"app/services/runtime"
 )
 
 // StreamableHTTP serves POST /mcp using the stateless MCP transport.
@@ -27,10 +29,10 @@ func serverFor(r *http.Request) *sdkmcp.Server {
 	svc := services.From(r.Context())
 	var token *models.RuntimeToken
 	if plain := tokenFromRequest(r); plain != "" {
-		token, _ = services.AuthenticateRuntimeToken(r.Context(), plain)
+		token, _ = runtime.AuthenticateRuntimeToken(r.Context(), plain)
 	}
 
-	return services.NewMCPServer(svc.Runtime, svc.Catalog, token)
+	return mcpsvc.NewMCPServer(svc.Runtime, svc.Catalog, token)
 }
 
 func tokenFromRequest(r *http.Request) string {

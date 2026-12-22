@@ -9,7 +9,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -23,7 +23,7 @@ func TestConsoleProvidesAllSectionsForMember(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestConsoleRendersRunTimeInWorkspaceTimezone(t *testing.T) {
 			client.Seed("database")
 
 			user := client.Create(factories.User)
-			ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+			ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 			if err != nil {
 				t.Fatalf("provision: %v", err)
 			}
@@ -81,7 +81,7 @@ func TestConsoleIsScopedToCurrentWorkspace(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	_, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	_, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestConsoleI18nFallsBackToEnglish(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	if _, err := services.ProvisionPersonalWorkspace(client.Context(), &user); err != nil {
+	if _, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user); err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 
@@ -128,7 +128,7 @@ func TestConsoleAccessManagementWritesThroughPermissions(t *testing.T) {
 	client.Seed("database")
 
 	owner := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &owner)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestConsoleAccessManagementWritesThroughPermissions(t *testing.T) {
 		"role_id": {strconv.FormatInt(ownerRole.ID, 10)},
 	}).AssertRedirect("/console/access")
 
-	access, ok, err := services.LoadAccess(client.Context(), &invitee, ws.ID)
+	access, ok, err := workspace.LoadAccess(client.Context(), &invitee, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("invitee access ok=%v err=%v", ok, err)
 	}
@@ -206,7 +206,7 @@ func TestConsoleSettingsAdoptsBrowserSuggestionOnlyOnSubmit(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

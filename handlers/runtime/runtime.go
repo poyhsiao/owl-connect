@@ -9,6 +9,8 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
+	runtimesvc "app/services/runtime"
 )
 
 // Guard authenticates /v1 callers by Bearer runtime token. The token's
@@ -16,7 +18,7 @@ import (
 // expired token is rejected before any handler runs.
 func Guard() web.Middleware {
 	return auth.Via(func(r *web.Request) (*models.RuntimeToken, error) {
-		return services.AuthenticateRuntimeToken(r, r.BearerToken())
+		return runtimesvc.AuthenticateRuntimeToken(r, r.BearerToken())
 	})
 }
 
@@ -34,7 +36,7 @@ func ExecuteAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	result, err := services.From(r).Runtime.ExecuteAction(r, token, services.ExecuteActionInput{
+	result, err := services.From(r).Runtime.ExecuteAction(r, token, runtimesvc.ExecuteActionInput{
 		ActionID:       r.PathValue("actionId"),
 		ConnectionName: body.Connection,
 		Input:          body.Input,
@@ -55,16 +57,16 @@ func ExecuteAction(r *web.Request) *web.Response {
 func ListProviders(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	return web.JSON(services.DefaultCatalog().Providers())
+	return web.JSON(services.From(r).Catalog.Providers())
 }
 
 // GetProvider handles GET /v1/providers/{service}.
 func GetProvider(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	p, ok := services.DefaultCatalog().Provider(r.PathValue("service"))
+	p, ok := services.From(r).Catalog.Provider(r.PathValue("service"))
 	if !ok {
-		return failRuntime(services.ErrServiceNotFound)
+		return failRuntime(contract.ErrServiceNotFound)
 	}
 
 	return web.JSON(p)
@@ -74,11 +76,11 @@ func GetProvider(r *web.Request) *web.Response {
 func ListActions(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	return web.JSON(services.DefaultCatalog().Actions())
+	return web.JSON(services.From(r).Catalog.Actions())
 }
 
 func failRuntime(err error) *web.Response {
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		resp := web.JSON(map[string]any{
 			"errorCode": re.Code,

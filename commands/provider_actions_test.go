@@ -9,11 +9,11 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 func TestProviderActionsListsEveryImportedProvider(t *testing.T) {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		t.Fatalf("ImportedCatalogProviders: %v", err)
 	}

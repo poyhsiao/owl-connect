@@ -9,7 +9,7 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 // ProviderBacklog prints the complete upstream provider surface with its
@@ -46,7 +46,7 @@ const (
 var builtinProviders = map[string]bool{"example": true, "mail": true}
 
 type backlogEntry struct {
-	services.ManifestProvider
+	catalog.ManifestProvider
 	Status string
 }
 
@@ -71,7 +71,7 @@ func readinessStatuses(doc string) map[string]string {
 // RenderProviderBacklog renders the migration backlog document from the
 // readiness document and the embedded upstream manifest.
 func RenderProviderBacklog(readinessDoc string) (string, error) {
-	manifest, err := services.ProviderManifest()
+	manifest, err := catalog.ProviderManifest()
 	if err != nil {
 		return "", err
 	}

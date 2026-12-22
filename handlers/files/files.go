@@ -14,6 +14,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 type multipartUpload struct {
@@ -30,7 +31,7 @@ type jsonUpload struct {
 func Upload(r *web.Request) *web.Response {
 	token := r.User[models.RuntimeToken]()
 	if token == nil {
-		return failRuntime(services.ErrPolicyDenied)
+		return failRuntime(contract.ErrPolicyDenied)
 	}
 
 	var filename, mimeType string
@@ -50,7 +51,7 @@ func Upload(r *web.Request) *web.Response {
 			err = runtimeErr("file_invalid", 422, "Missing multipart field file.")
 		}
 		if err == nil {
-			if form.File.Size > services.MaxFileBytes {
+			if form.File.Size > contract.MaxFileBytes {
 				return failRuntime(runtimeErr("file_too_large", 413, "Files may not exceed 10 MiB."))
 			}
 			filename, mimeType = form.File.Name, form.File.ContentType()
@@ -58,7 +59,7 @@ func Upload(r *web.Request) *web.Response {
 			f, err = form.File.Open()
 			if err == nil {
 				defer f.Close()
-				body, err = io.ReadAll(io.LimitReader(f, services.MaxFileBytes+1))
+				body, err = io.ReadAll(io.LimitReader(f, contract.MaxFileBytes+1))
 			}
 		}
 	}
@@ -125,7 +126,7 @@ func runtimeErr(code string, status int, format string, args ...any) error {
 }
 
 func failRuntime(err error) *web.Response {
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		resp := web.JSON(map[string]any{"errorCode": re.Code, "error": re.Message})
 		resp.Status = re.Status

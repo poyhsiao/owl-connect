@@ -18,6 +18,10 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services"
+	"app/services/catalog"
+	"app/services/contract"
+	"app/services/runtime"
+	"app/services/workspace"
 )
 
 type localeQuery struct {
@@ -189,7 +193,7 @@ func Show(r *web.Request, section, permission string) *web.Response {
 // consoleBase builds the props every Console section shares.
 func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 	user := models.CurrentUser(r.Context())
-	workspaces, err := services.ListWorkspaces(r, user)
+	workspaces, err := workspace.ListWorkspaces(r, user)
 	if err != nil {
 		return nil, err
 	}
@@ -358,11 +362,11 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
-	catalog := services.From(r).Catalog
+	cat := services.From(r).Catalog
 	providers, actions := 0, 0
-	if catalog != nil {
-		providers = len(catalog.Providers())
-		actions = len(catalog.Actions())
+	if cat != nil {
+		providers = len(cat.Providers())
+		actions = len(cat.Actions())
 	}
 
 	return inertia.Props{"counts": inertia.Props{
@@ -375,13 +379,13 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	catalog := services.From(r).Catalog
-	if catalog == nil {
+	cat := services.From(r).Catalog
+	if cat == nil {
 		return inertia.Props{"providers": []any{}}, nil
 	}
-	enabled := services.EnabledProviders(r, workspaceID)
-	providers := []*services.Provider{}
-	for _, provider := range catalog.Providers() {
+	enabled := cat.EnabledProviders(r, workspaceID)
+	providers := []*contract.Provider{}
+	for _, provider := range cat.Providers() {
 		if enabled[provider.Service] {
 			providers = append(providers, provider)
 		}
@@ -391,11 +395,11 @@ func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func actionData(r *web.Request) (inertia.Props, error) {
-	catalog := services.From(r).Catalog
-	if catalog == nil {
+	cat := services.From(r).Catalog
+	if cat == nil {
 		return inertia.Props{"actions": []any{}}, nil
 	}
-	return inertia.Props{"actions": catalog.Actions()}, nil
+	return inertia.Props{"actions": cat.Actions()}, nil
 
 }
 
@@ -470,7 +474,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		return nil, err
 	}
 
-	policy, err := services.RuntimePolicyForWorkspace(r, workspaceID)
+	policy, err := runtime.RuntimePolicyForWorkspace(r, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -709,7 +713,7 @@ func UpdateProviderPreference(r *web.Request) *web.Response {
 	if _, ok := services.From(r).Catalog.Provider(form.Service); !ok {
 		return web.Abort(404)
 	}
-	if err := services.SetProviderPreference(r, scope.WorkspaceID(), form.Service, form.Enabled); err != nil {
+	if err := catalog.SetProviderPreference(r, scope.WorkspaceID(), form.Service, form.Enabled); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Provider preference saved.")
