@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func mailboxlayerTestExecutor(t *testing.T, handler http.HandlerFunc) *mailboxlayerExecutor {
@@ -20,7 +22,7 @@ func mailboxlayerTestExecutor(t *testing.T, handler http.HandlerFunc) *mailboxla
 }
 
 func mailboxlayerExecute(executor *mailboxlayerExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mailboxlayer.check_email",
 		Input:       input,
 		Credentials: credentials,
@@ -72,7 +74,7 @@ func TestMailboxlayerExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "mailboxlayer.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailboxlayer.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -114,7 +116,7 @@ func TestMailboxlayerExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := mailboxlayerExecute(executor, map[string]any{"email": "user@example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

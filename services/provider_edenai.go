@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const edenAIBaseURL = "https://api.edenai.run/v3"
@@ -34,7 +36,7 @@ func (e *EdenAIExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *EdenAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *EdenAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Eden AI", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -48,13 +50,13 @@ func (e *EdenAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		call.URL = e.baseURL() + "/models"
 	case "edenai.create_chat_completion":
 		if stream, ok := req.Input["stream"].(bool); ok && stream {
-			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "stream=true is not supported by connector actions.")
 		}
 		call.Method = http.MethodPost
 		call.URL = e.baseURL() + "/chat/completions"
 		call.Body = req.Input
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client(), call)
@@ -67,7 +69,7 @@ func (e *EdenAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		return nil, providerStatusError(status, edenAIErrorMessage(raw, payload))
 	}
 	if parseErr != nil || len(strings.TrimSpace(string(raw))) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "edenai returned malformed JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "edenai returned malformed JSON.")
 	}
 
 	return payload, nil

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const getformTestCredentials = `{"apiKey":"test-key"}`
@@ -37,7 +39,7 @@ func TestGetformSubmitForm(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"submission":{"hashId":"h1"}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "getform.submit_form",
 		Input: map[string]any{
 			"formId": "form-1",
@@ -74,7 +76,7 @@ func TestGetformListSubmissions(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"id":"form-1","submissions":[],"pagination":{"count":0}}}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "getform.list_submissions",
 		Input: map[string]any{
 			"formId": "form-1", "page": float64(2), "size": float64(10), "query": "ada",
@@ -116,7 +118,7 @@ func TestGetformInputValidation(t *testing.T) {
 			if _, ok := test.input["blocks"]; !ok {
 				action = "getform.list_submissions"
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: action, Input: test.input, Credentials: getformTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -131,7 +133,7 @@ func TestGetformMalformedResponses(t *testing.T) {
 		executor := newGetformTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, body)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "getform.list_submissions", Input: map[string]any{"formId": "f"}, Credentials: getformTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -163,7 +165,7 @@ func TestGetformUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "getform.list_submissions", Input: map[string]any{"formId": "f"}, Credentials: getformTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -179,7 +181,7 @@ func TestGetformCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "getform.list_submissions", Input: map[string]any{"formId": "f"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -190,6 +192,6 @@ func TestGetformUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newGetformExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "getform.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "getform.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

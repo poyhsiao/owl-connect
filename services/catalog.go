@@ -1,122 +1,20 @@
 package services
 
 import (
-	"context"
 	"sort"
 	"sync"
 
-	"app/models"
+	"app/services/contract"
 )
-
-// Provider is one entry in the runtime catalog. Only providers registered in
-// DefaultCatalog appear in any public interface; unmigrated providers are
-// indistinguishable from nonexistent ones (ADR-0001).
-type Provider struct {
-	Service         string                      `json:"service"`
-	DisplayName     string                      `json:"displayName"`
-	Description     string                      `json:"description,omitempty"`
-	AuthTypes       []models.ConnectionAuthType `json:"authTypes"`
-	Actions         []ActionDefinition          `json:"actions,omitempty"`
-	Triggers        []TriggerDefinition         `json:"triggers,omitempty"`
-	Executor        Executor                    `json:"-"`
-	TriggerExecutor TriggerExecutor             `json:"-"`
-	Proxy           ProxyExecutor               `json:"-"`
-}
-
-// ActionDefinition describes one executable action of a provider.
-type ActionDefinition struct {
-	ID             string         `json:"id"`
-	Service        string         `json:"service"`
-	Name           string         `json:"name"`
-	Description    string         `json:"description,omitempty"`
-	OperationType  string         `json:"operationType,omitempty"`
-	RequiredScopes []string       `json:"requiredScopes,omitempty"`
-	InputSchema    map[string]any `json:"inputSchema,omitempty"`
-	OutputSchema   map[string]any `json:"outputSchema,omitempty"`
-}
-
-// TriggerDefinition describes one trigger exposed by a provider.
-type TriggerDefinition struct {
-	ID          string                    `json:"id"`
-	Service     string                    `json:"service"`
-	Name        string                    `json:"name"`
-	Description string                    `json:"description,omitempty"`
-	Operations  []models.TriggerOperation `json:"operations"`
-}
-
-// TriggerExecutor runs one trigger operation.
-type TriggerExecutor interface {
-	Execute(ctx context.Context, req TriggerExecuteRequest) (any, error)
-}
-
-// TriggerExecuteRequest is the input handed to a provider trigger executor.
-type TriggerExecuteRequest struct {
-	TriggerID      string
-	Operation      models.TriggerOperation
-	Input          map[string]any
-	Credentials    string
-	ConnectionName string
-}
-
-// Executor runs one action. Credentials is the decrypted credential payload
-// of the resolved connection (empty for no_auth).
-type Executor interface {
-	Execute(ctx context.Context, req ExecuteRequest) (any, error)
-}
-
-// ExecuteRequest is the input handed to a provider executor.
-type ExecuteRequest struct {
-	ActionID    string
-	Input       map[string]any
-	Credentials string
-	// ConnectionName is the resolved connection name ("default" when unnamed).
-	ConnectionName string
-	// Token is the runtime token that authorized the action. File-producing
-	// actions use it to scope transit files to the workspace.
-	Token *models.RuntimeToken
-}
-
-// ProxyExecutor forwards a request to the provider's API.
-type ProxyExecutor interface {
-	Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error)
-}
-
-// ProxyFile is a transit file handed to a proxy executor as execution input.
-type ProxyFile struct {
-	ID       int64
-	Name     string
-	MimeType string
-	Body     []byte
-}
-
-// ProxyRequest describes one proxied call.
-type ProxyRequest struct {
-	Service     string
-	Method      string
-	Path        string
-	Query       map[string][]string
-	Headers     map[string][]string
-	Body        []byte
-	ContentType string
-	Credentials string
-	File        *ProxyFile
-}
-
-// ProxyResponse is the upstream reply, returned verbatim to the caller.
-type ProxyResponse struct {
-	Status      int
-	ContentType string
-	Body        []byte
-}
 
 // Catalog is the set of migrated providers visible to callers.
 type Catalog struct {
-	providers map[string]*Provider
+	providers map[string]*contract.Provider
 }
 
 // NewCatalog builds a catalog from providers; later duplicates win.
-func NewCatalog(providers ...*Provider) *Catalog {
-	c := &Catalog{providers: make(map[string]*Provider, len(providers))}
+func NewCatalog(providers ...*contract.Provider) *Catalog {
+	c := &Catalog{providers: make(map[string]*contract.Provider, len(providers))}
 	for _, p := range providers {
 		if p == nil || p.Service == "" {
 			continue
@@ -128,14 +26,14 @@ func NewCatalog(providers ...*Provider) *Catalog {
 }
 
 // Provider returns the provider for a service, if migrated.
-func (c *Catalog) Provider(service string) (*Provider, bool) {
+func (c *Catalog) Provider(service string) (*contract.Provider, bool) {
 	p, ok := c.providers[service]
 
 	return p, ok
 }
 
 // Action returns the definition and owning provider for an action id.
-func (c *Catalog) Action(actionID string) (ActionDefinition, *Provider, bool) {
+func (c *Catalog) Action(actionID string) (contract.ActionDefinition, *contract.Provider, bool) {
 	for _, p := range c.providers {
 		for _, a := range p.Actions {
 			if a.ID == actionID {
@@ -144,11 +42,11 @@ func (c *Catalog) Action(actionID string) (ActionDefinition, *Provider, bool) {
 		}
 	}
 
-	return ActionDefinition{}, nil, false
+	return contract.ActionDefinition{}, nil, false
 }
 
 // Trigger returns the definition and owning provider for a trigger id.
-func (c *Catalog) Trigger(triggerID string) (TriggerDefinition, *Provider, bool) {
+func (c *Catalog) Trigger(triggerID string) (contract.TriggerDefinition, *contract.Provider, bool) {
 	for _, p := range c.providers {
 		for _, t := range p.Triggers {
 			if t.ID == triggerID {
@@ -157,12 +55,12 @@ func (c *Catalog) Trigger(triggerID string) (TriggerDefinition, *Provider, bool)
 		}
 	}
 
-	return TriggerDefinition{}, nil, false
+	return contract.TriggerDefinition{}, nil, false
 }
 
 // Providers lists migrated providers sorted by service.
-func (c *Catalog) Providers() []*Provider {
-	out := make([]*Provider, 0, len(c.providers))
+func (c *Catalog) Providers() []*contract.Provider {
+	out := make([]*contract.Provider, 0, len(c.providers))
 	for _, p := range c.providers {
 		out = append(out, p)
 	}
@@ -172,8 +70,8 @@ func (c *Catalog) Providers() []*Provider {
 }
 
 // Actions lists migrated actions sorted by id.
-func (c *Catalog) Actions() []ActionDefinition {
-	var out []ActionDefinition
+func (c *Catalog) Actions() []contract.ActionDefinition {
+	var out []contract.ActionDefinition
 	for _, p := range c.providers {
 		out = append(out, p.Actions...)
 	}
@@ -183,8 +81,8 @@ func (c *Catalog) Actions() []ActionDefinition {
 }
 
 // Triggers lists migrated triggers sorted by id.
-func (c *Catalog) Triggers() []TriggerDefinition {
-	var out []TriggerDefinition
+func (c *Catalog) Triggers() []contract.TriggerDefinition {
+	var out []contract.TriggerDefinition
 	for _, p := range c.providers {
 		out = append(out, p.Triggers...)
 	}
@@ -399,7 +297,7 @@ func newDefaultCatalog() *Catalog {
 
 // mustImportedProvider fails fast when embedded catalog metadata is invalid;
 // the assets are build-time constants, so this is a programming error.
-func mustImportedProvider(service string, executor Executor) *Provider {
+func mustImportedProvider(service string, executor contract.Executor) *contract.Provider {
 	provider, err := ImportedProvider(service, executor)
 	if err != nil {
 		panic(err)
@@ -410,7 +308,7 @@ func mustImportedProvider(service string, executor Executor) *Provider {
 
 // mustImportedProviderWithProxy attaches a provider-specific proxy executor,
 // for upstream providers that define a proxy alongside their actions.
-func mustImportedProviderWithProxy(service string, executor Executor, proxy ProxyExecutor) *Provider {
+func mustImportedProviderWithProxy(service string, executor contract.Executor, proxy contract.ProxyExecutor) *contract.Provider {
 	provider := mustImportedProvider(service, executor)
 	provider.Proxy = proxy
 

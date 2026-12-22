@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCloudflareWorkerActions(t *testing.T) {
@@ -50,7 +52,7 @@ func TestCloudflareWorkerActions(t *testing.T) {
 	credentials := `{"apiKey":"cfut_token","accountId":"A"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_accounts", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_accounts", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list accounts: %v", err)
 	}
@@ -66,18 +68,18 @@ func TestCloudflareWorkerActions(t *testing.T) {
 		t.Fatalf("resultInfo = %#v", info)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_workers", Input: map[string]any{"page": float64(2)}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_workers", Input: map[string]any{"page": float64(2)}, Credentials: credentials}); err != nil {
 		t.Fatalf("list workers: %v", err)
 	}
 	if lastQuery != "page=2" {
 		t.Fatalf("query = %q", lastQuery)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.get_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.get_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("get worker: %v", err)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.create_worker",
 		Input:       map[string]any{"name": "new", "tags": []any{"a", "b"}},
 		Credentials: credentials,
@@ -88,7 +90,7 @@ func TestCloudflareWorkerActions(t *testing.T) {
 		t.Fatalf("request = %s body=%#v", lastMethod, lastBody)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.update_worker",
 		Input:       map[string]any{"workerId": "w1", "name": "updated"},
 		Credentials: credentials,
@@ -99,30 +101,30 @@ func TestCloudflareWorkerActions(t *testing.T) {
 		t.Fatalf("method = %s", lastMethod)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1", "logpush": true}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1", "logpush": true}, Credentials: credentials}); err != nil {
 		t.Fatalf("edit worker: %v", err)
 	}
 	if lastMethod != http.MethodPatch {
 		t.Fatalf("method = %s", lastMethod)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.delete_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.delete_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["deleted"] != true {
 		t.Fatalf("delete = %#v, %v", out, err)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_worker_scripts", Input: map[string]any{}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_worker_scripts", Input: map[string]any{}, Credentials: credentials}); err != nil {
 		t.Fatalf("list scripts: %v", err)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{"name": "other"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{"name": "other"}, Credentials: credentials}); err != nil {
 		t.Fatalf("search scripts: %v", err)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_workers", Input: map[string]any{"accountId": "B"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_workers", Input: map[string]any{"accountId": "B"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 }
 
@@ -225,7 +227,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 	credentials := `{"apiKey":"cfut_token","accountId":"A"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "cloudflare_worker.upload_worker_script",
 		Input: map[string]any{
 			"scriptName": "s1", "mainModuleContent": "export default {}",
@@ -246,7 +248,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.put_worker_script_content",
 		Input:       map[string]any{"scriptName": "s1", "content": "export default 1"},
 		Credentials: credentials,
@@ -254,7 +256,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("put content: %v", err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.get_worker_script_content",
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
@@ -266,7 +268,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.get_worker_script_content",
 		Input:       map[string]any{"scriptName": "s2"},
 		Credentials: credentials,
@@ -278,7 +280,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.get_worker_script_settings",
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
@@ -291,7 +293,7 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("settings = %#v", settings)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.patch_worker_script_settings",
 		Input:       map[string]any{"scriptName": "s1", "compatibilityDate": "2026-02-01", "logpush": true},
 		Credentials: credentials,
@@ -302,14 +304,14 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		t.Fatalf("settings json = %q", settingsJSON)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.patch_worker_script_settings",
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.upload_worker_script",
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
@@ -360,7 +362,7 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 	credentials := `{"apiKey":"cfut_token","accountId":"A"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_worker_script_secrets", Input: map[string]any{"scriptName": "s1"}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_worker_script_secrets", Input: map[string]any{"scriptName": "s1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list secrets: %v", err)
 	}
@@ -368,22 +370,22 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.get_worker_script_secret", Input: map[string]any{"scriptName": "s1", "secretName": "SECRET"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.get_worker_script_secret", Input: map[string]any{"scriptName": "s1", "secretName": "SECRET"}, Credentials: credentials}); err != nil {
 		t.Fatalf("get secret: %v", err)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.put_worker_script_secret", Input: map[string]any{"scriptName": "s1", "name": "SECRET", "text": "value"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.put_worker_script_secret", Input: map[string]any{"scriptName": "s1", "name": "SECRET", "text": "value"}, Credentials: credentials}); err != nil {
 		t.Fatalf("put secret: %v", err)
 	}
 	if lastBody["type"] != "secret_text" || lastBody["text"] != "value" {
 		t.Fatalf("body = %#v", lastBody)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.delete_worker_script_secret", Input: map[string]any{"scriptName": "s1", "secretName": "SECRET"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.delete_worker_script_secret", Input: map[string]any{"scriptName": "s1", "secretName": "SECRET"}, Credentials: credentials}); err != nil {
 		t.Fatalf("delete secret: %v", err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.delete_worker_script", Input: map[string]any{"scriptName": "s1", "force": true}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.delete_worker_script", Input: map[string]any{"scriptName": "s1", "force": true}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["deleted"] != true {
 		t.Fatalf("delete script = %#v, %v", out, err)
 	}
@@ -391,18 +393,18 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 		t.Fatalf("request = %s %s", lastMethod, lastPath)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_build_triggers", Input: map[string]any{"scriptTag": "tag1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_build_triggers", Input: map[string]any{"scriptTag": "tag1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("list triggers: %v", err)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1", "branch": "main"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1", "branch": "main"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["buildUuid"] != "b1" {
 		t.Fatalf("create build = %#v, %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.list_builds", Input: map[string]any{"scriptTag": "tag1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_builds", Input: map[string]any{"scriptTag": "tag1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list builds: %v", err)
 	}
@@ -410,12 +412,12 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.get_build", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.get_build", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["build"].(map[string]any)["state"] != "running" {
 		t.Fatalf("get build = %#v, %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.get_build_logs", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.get_build_logs", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("logs: %v", err)
 	}
@@ -424,7 +426,7 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 		t.Fatalf("logs = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "cloudflare_worker.cancel_build", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.cancel_build", Input: map[string]any{"buildUuid": "b1"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["buildOutcome"] != "cancelled" {
 		t.Fatalf("cancel = %#v, %v", out, err)
 	}

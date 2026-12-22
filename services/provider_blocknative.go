@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"app/services/contract"
 )
 
 const blocknativeBaseURL = "https://api.blocknative.com"
@@ -38,11 +40,11 @@ func (e *BlocknativeExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *BlocknativeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *BlocknativeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "blocknative.list_supported_chains", "blocknative.list_gas_oracles", "blocknative.get_gas_prices", "blocknative.get_gas_price_distribution":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Blocknative", apiKeyHeader("Authorization", ""))
@@ -94,7 +96,7 @@ func (e *BlocknativeExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 			return nil, err
 		} else if ok {
 			if chainID != 1 {
-				return nil, runtimeErr(ErrInvalidInput, "chainId must be 1")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "chainId must be 1")
 			}
 			query.Set("chainid", strconv.Itoa(chainID))
 		}
@@ -137,12 +139,12 @@ func (e *BlocknativeExecutor) get(ctx context.Context, auth apiKeyAuth, path str
 		return nil, blocknativeStatusError(status, blocknativeErrorMessage(payload))
 	}
 	if len(raw) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Blocknative returned an empty response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Blocknative returned an empty response")
 	}
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Blocknative returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Blocknative returned invalid JSON")
 	}
 
 	return payload, nil
@@ -193,10 +195,10 @@ func blocknativeGasPricesQuery(input map[string]any) (url.Values, error) {
 	system := providerOptionalString(input, "system")
 	network := providerOptionalString(input, "network")
 	if (system == "") != (network == "") {
-		return nil, runtimeErr(ErrInvalidInput, "system and network must be provided together")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "system and network must be provided together")
 	}
 	if query.Has("chainid") && (system != "" || network != "") {
-		return nil, runtimeErr(ErrInvalidInput, "chainId cannot be combined with system or network")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "chainId cannot be combined with system or network")
 	}
 	if system != "" {
 		query.Set("system", system)
@@ -427,7 +429,7 @@ func blocknativeDistribution(payload map[string]any) (map[string]any, error) {
 	for index, pair := range pairs {
 		items, ok := pair.([]any)
 		if !ok || len(items) != 2 {
-			return nil, runtimeErr(ErrProviderRequest, "Blocknative response is missing payload.topNDistribution.distribution[%d]", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing payload.topNDistribution.distribution[%d]", index)
 		}
 		price, err := blocknativeNumber(items[0], fmt.Sprintf("payload.topNDistribution.distribution[%d][0]", index))
 		if err != nil {
@@ -451,7 +453,7 @@ func blocknativeDistribution(payload map[string]any) (map[string]any, error) {
 func blocknativeObject(value any, path string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return record, nil
@@ -460,7 +462,7 @@ func blocknativeObject(value any, path string) (map[string]any, error) {
 func blocknativeArray(value any, path string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return items, nil
@@ -469,7 +471,7 @@ func blocknativeArray(value any, path string) ([]any, error) {
 func blocknativeString(value any, path string) (string, error) {
 	text, ok := value.(string)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return text, nil
@@ -512,7 +514,7 @@ func blocknativeStringRecord(value any, path string) (map[string]any, error) {
 func blocknativeNumber(value any, path string) (float64, error) {
 	number, ok := value.(float64)
 	if !ok || math.IsNaN(number) {
-		return 0, runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return number, nil
@@ -521,7 +523,7 @@ func blocknativeNumber(value any, path string) (float64, error) {
 func blocknativeInteger(value any, path string) (int, error) {
 	number, ok := blocknativeIntegerValue(value)
 	if !ok {
-		return 0, runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return number, nil
@@ -545,7 +547,7 @@ func blocknativeIntegerValue(value any) (int, bool) {
 func blocknativeBoolean(value any, path string) (bool, error) {
 	flag, ok := value.(bool)
 	if !ok {
-		return false, runtimeErr(ErrProviderRequest, "Blocknative response is missing %s", path)
+		return false, contract.Errorf(contract.ErrProviderRequest, "Blocknative response is missing %s", path)
 	}
 
 	return flag, nil

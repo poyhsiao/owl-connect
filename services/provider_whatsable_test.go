@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const whatsableTestCredentials = `{"apiKey":"secret"}`
@@ -33,7 +35,7 @@ func TestWhatsableSendMessage(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"message":"accepted","details":{"messages":[{"id":"m1","message_status":"accepted"}]}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "whatsable.send_message",
 		Credentials: whatsableTestCredentials,
 		Input: map[string]any{
@@ -72,7 +74,7 @@ func TestWhatsableSendMessageOmitsOptionalFields(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "whatsable.send_message",
 		Credentials: whatsableTestCredentials,
 		Input:       map[string]any{"to": "+14155551234", "text": "hello"},
@@ -113,7 +115,7 @@ func TestWhatsableErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "whatsable.send_message",
 				Credentials: whatsableTestCredentials,
 				Input:       map[string]any{"to": "+14155551234", "text": "hello"},
@@ -135,7 +137,7 @@ func TestWhatsableInputAndCredentialErrors(t *testing.T) {
 		{"to": "+14155551234"},
 		{"to": "+14155551234", "text": "   "},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "whatsable.send_message",
 			Credentials: whatsableTestCredentials,
 			Input:       input,
@@ -144,7 +146,7 @@ func TestWhatsableInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "whatsable.send_message",
 			Credentials: credentials,
 			Input:       map[string]any{"to": "+14155551234", "text": "hello"},
@@ -159,6 +161,6 @@ func TestWhatsableUnknownAction(t *testing.T) {
 	executor := newWhatsableTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "whatsable.other", Credentials: whatsableTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "whatsable.other", Credentials: whatsableTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

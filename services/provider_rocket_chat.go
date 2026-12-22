@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 type rocketChatCredential struct {
@@ -28,7 +30,7 @@ func newRocketChatExecutor() *rocketChatExecutor {
 	return &rocketChatExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *rocketChatExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *rocketChatExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -81,11 +83,11 @@ func (e *rocketChatExecutor) QueryIdentity(ctx context.Context, credential strin
 
 func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return rocketChatCredential{}, runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection credential is required.")
+		return rocketChatCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential is required.")
 	}
 	var credential rocketChatCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return rocketChatCredential{}, runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection credential must be a JSON object.")
+		return rocketChatCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential must be a JSON object.")
 	}
 	baseURL, apiBaseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -96,7 +98,7 @@ func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCrede
 	credential.UserID = strings.TrimSpace(credential.UserID)
 	credential.AuthToken = strings.TrimSpace(credential.AuthToken)
 	if credential.UserID == "" || credential.AuthToken == "" {
-		return rocketChatCredential{}, runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection credential needs userId and authToken.")
+		return rocketChatCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential needs userId and authToken.")
 	}
 
 	return credential, nil
@@ -107,24 +109,24 @@ func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCrede
 func (e *rocketChatExecutor) normalizeBaseURL(value string) (string, string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection credential needs baseUrl.")
+		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential needs baseUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must be an absolute http or https URL.")
+		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must be an absolute http or https URL.")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use http or https.")
+		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use http or https.")
 	}
 	if parsed.Scheme != "https" && !e.allowPrivateNetwork {
-		return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use HTTPS.")
+		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use HTTPS.")
 	}
 	if parsed.User != nil {
-		return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not include credentials.")
+		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not include credentials.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", "", runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not target a private address.")
+			return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not target a private address.")
 		}
 	}
 	path := strings.TrimRight(parsed.Path, "/")
@@ -188,10 +190,10 @@ func rocketChatStatusError(raw []byte, status int, validate bool) error {
 		message = fmt.Sprintf("Rocket.Chat request failed with status %d.", status)
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -211,7 +213,7 @@ func rocketChatActionRequest(actionID string, input map[string]any) (string, str
 		roomID, _ := input["roomId"].(string)
 		roomName, _ := input["roomName"].(string)
 		if strings.TrimSpace(roomID) == "" && strings.TrimSpace(roomName) == "" {
-			return "", "", nil, nil, runtimeErr(ErrInvalidInput, "roomId or roomName is required.")
+			return "", "", nil, nil, contract.Errorf(contract.ErrInvalidInput, "roomId or roomName is required.")
 		}
 		query := url.Values{}
 		rocketChatSetQuery(query, "roomId", input["roomId"])
@@ -278,7 +280,7 @@ func rocketChatActionRequest(actionID string, input map[string]any) (string, str
 		body := rocketChatBody(input, "roomId", "msgId", "asUser")
 		return http.MethodPost, "/chat.delete", nil, body, nil
 	default:
-		return "", "", nil, nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return "", "", nil, nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 }
 
@@ -320,7 +322,7 @@ func rocketChatSetJSONQuery(query url.Values, key string, input map[string]any, 
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
-		return runtimeErr(ErrInvalidInput, "%s must be JSON serializable.", field)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must be JSON serializable.", field)
 	}
 	query.Set(key, string(encoded))
 
@@ -338,7 +340,7 @@ func newRocketChatProxy() *rocketChatProxy {
 	return &rocketChatProxy{
 		executor: newRocketChatExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			// Auth headers are supplied per request; suppress the default
 			// bearer Authorization header.
 			Headers: func(string) map[string]string { return nil },
@@ -346,14 +348,14 @@ func newRocketChatProxy() *rocketChatProxy {
 	}
 }
 
-func (p *rocketChatProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *rocketChatProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := p.executor.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": credential.apiBaseURL, "apiKey": credential.AuthToken})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Rocket.Chat Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 	headers := make(map[string][]string, len(req.Headers)+2)

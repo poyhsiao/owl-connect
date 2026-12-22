@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const leadiqTestCredentials = `{"apiKey":"secret"}`
@@ -108,7 +110,7 @@ func TestLeadiqActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: leadiqTestCredentials,
 				Input:       test.input,
@@ -141,7 +143,7 @@ func TestLeadiqInputValidation(t *testing.T) {
 		{"leadiq.search_company", map[string]any{}},
 		{"leadiq.flat_advanced_search", map[string]any{}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: leadiqTestCredentials,
 			Input:       test.input,
@@ -169,7 +171,7 @@ func TestLeadiqGraphQLErrors(t *testing.T) {
 			executor := newLeadiqTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "leadiq.get_account",
 				Credentials: leadiqTestCredentials,
 			})
@@ -199,7 +201,7 @@ func TestLeadiqUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"errors":[{"message":"upstream failure"}]}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "leadiq.get_account",
 				Credentials: leadiqTestCredentials,
 			})
@@ -214,7 +216,7 @@ func TestLeadiqMalformedResponse(t *testing.T) {
 	executor := newLeadiqTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"data":{}}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "leadiq.get_account",
 		Credentials: leadiqTestCredentials,
 	})
@@ -228,7 +230,7 @@ func TestLeadiqCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling LeadIQ")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "leadiq.get_account",
 			Credentials: credentials,
 		})
@@ -242,7 +244,7 @@ func TestLeadiqUnknownAction(t *testing.T) {
 	executor := newLeadiqTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach LeadIQ")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "leadiq.enrich_person",
 		Credentials: leadiqTestCredentials,
 	})

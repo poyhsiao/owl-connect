@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const threatfoxTestCredentials = `{"apiKey":"test-key"}`
@@ -39,7 +41,7 @@ func TestThreatfoxLookupIOC(t *testing.T) {
 		]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "threatfox.lookup_ioc",
 		Input:       map[string]any{"ioc": " 1.2.3.4:80 "},
 		Credentials: threatfoxTestCredentials,
@@ -80,7 +82,7 @@ func TestThreatfoxHashLookupAndNotFound(t *testing.T) {
 		_, _ = io.WriteString(w, `{"query_status":"no_result"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "threatfox.lookup_ioc",
 		Input:       map[string]any{"ioc": "44d88612fea8a8f36de82e1278abb02f"},
 		Credentials: threatfoxTestCredentials,
@@ -108,7 +110,7 @@ func TestThreatfoxInputValidation(t *testing.T) {
 	})
 
 	for _, ioc := range []any{nil, "", "  ", "1.2.3.4 5", float64(1)} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "threatfox.lookup_ioc", Input: map[string]any{"ioc": ioc}, Credentials: threatfoxTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -135,7 +137,7 @@ func TestThreatfoxMalformedResponses(t *testing.T) {
 			executor := newThreatfoxTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "threatfox.lookup_ioc", Input: map[string]any{"ioc": "x"}, Credentials: threatfoxTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -164,7 +166,7 @@ func TestThreatfoxUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "threatfox.lookup_ioc", Input: map[string]any{"ioc": "x"}, Credentials: threatfoxTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -180,7 +182,7 @@ func TestThreatfoxCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "threatfox.lookup_ioc", Input: map[string]any{"ioc": "x"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -191,6 +193,6 @@ func TestThreatfoxUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newThreatfoxExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "threatfox.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "threatfox.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

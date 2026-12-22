@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const signaturelyTestCredentials = `{"apiKey":"secret"}`
@@ -109,7 +111,7 @@ func TestSignaturelyActions(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: signaturelyTestCredentials,
 				Input:       test.input,
@@ -143,7 +145,7 @@ func TestSignaturelyInputErrors(t *testing.T) {
 		{"signaturely.create_folder", map[string]any{}},
 		{"signaturely.rename_folder", map[string]any{"id": "f1"}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: signaturelyTestCredentials,
 			Input:       test.input,
@@ -183,7 +185,7 @@ func TestSignaturelyErrors(t *testing.T) {
 				action = "signaturely.get_folder"
 				input = map[string]any{"id": "f1"}
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    action,
 				Credentials: signaturelyTestCredentials,
 				Input:       input,
@@ -201,7 +203,7 @@ func TestSignaturelyCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "signaturely.list_folders",
 			Credentials: credentials,
 			Input:       map[string]any{"page": 1, "limit": 10},
@@ -216,6 +218,6 @@ func TestSignaturelyUnknownAction(t *testing.T) {
 	executor := newSignaturelyTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "signaturely.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "signaturely.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

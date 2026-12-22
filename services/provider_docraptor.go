@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // docraptorBaseURL is the DocRaptor API root.
@@ -39,9 +41,9 @@ func (e *DocRaptorExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *DocRaptorExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *DocRaptorExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "docraptor.create_hosted_document" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "DocRaptor", apiKeyBasic(":"))
@@ -89,13 +91,13 @@ func docRaptorDocumentRequest(input map[string]any) (map[string]any, error) {
 	switch documentType {
 	case "pdf", "xls", "xlsx":
 	default:
-		return nil, runtimeErr(ErrInvalidInput, "documentType must be pdf, xls or xlsx.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "documentType must be pdf, xls or xlsx.")
 	}
 
 	documentContent := providerOptionalString(input, "documentContent")
 	documentURL := providerOptionalString(input, "documentUrl")
 	if (documentContent == "") == (documentURL == "") {
-		return nil, runtimeErr(ErrInvalidInput, "Exactly one of documentContent or documentUrl is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Exactly one of documentContent or documentUrl is required.")
 	}
 
 	doc := map[string]any{
@@ -149,7 +151,7 @@ func docRaptorDocumentRequest(input map[string]any) (map[string]any, error) {
 		return nil, err
 	} else if ok {
 		if value <= 0 {
-			return nil, runtimeErr(ErrInvalidInput, "hostedDownloadLimit must be a positive integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "hostedDownloadLimit must be a positive integer.")
 		}
 		doc["hosted_download_limit"] = value
 	}
@@ -163,13 +165,13 @@ func docRaptorDocumentRequest(input map[string]any) (map[string]any, error) {
 func docRaptorPublicURL(value, field string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a public HTTP or HTTPS URL.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a public HTTP or HTTPS URL.", field)
 	}
 	if parsed.Scheme != "https" {
-		return "", runtimeErr(ErrInvalidInput, "%s must use https.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must use https.", field)
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must not include credentials.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must not include credentials.", field)
 	}
 
 	return parsed.String(), nil
@@ -188,7 +190,7 @@ func docRaptorHostedDocument(payload map[string]any) (map[string]any, error) {
 		payload["document_url"], payload["download_url"], payload["url"],
 	)
 	if documentURL == "" {
-		return nil, runtimeErr(ErrProviderRequest, "DocRaptor response did not include a hosted document URL.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DocRaptor response did not include a hosted document URL.")
 	}
 
 	var documentID any

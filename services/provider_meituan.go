@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -49,9 +51,9 @@ func (e *MeituanExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *MeituanExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *MeituanExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "meituan.query_travel" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Meituan", apiKeyHeader("Authorization", ""))
@@ -89,7 +91,7 @@ func (e *MeituanExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	payload, parseErr := providerJSONValue(raw)
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Meituan Travel returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Meituan Travel returned invalid JSON")
 	}
 	if status < 200 || status >= 300 {
 		return nil, meituanStatusError(status, payload)
@@ -112,10 +114,10 @@ func meituanTravelResult(payload any) (map[string]any, error) {
 	content, _ := record["data"].(string)
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Meituan Travel response did not include content")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Meituan Travel response did not include content")
 	}
 	if meituanAuthError(content) {
-		return nil, runtimeErr(ErrProviderRequest, "%s", content)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", content)
 	}
 
 	return map[string]any{"content": content}, nil

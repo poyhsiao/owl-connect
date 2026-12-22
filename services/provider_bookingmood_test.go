@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestBookingmoodExecutor(t *testing.T) {
@@ -31,7 +33,7 @@ func TestBookingmoodExecutor(t *testing.T) {
 	executor := newBookingmoodExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bookingmood.list_products",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"limit": float64(5), "organization_id": "org-1"},
@@ -49,7 +51,7 @@ func TestBookingmoodExecutor(t *testing.T) {
 		t.Fatalf("query = %#v", queries[0])
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bookingmood.list_bookings",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"select": "id"},
@@ -58,7 +60,7 @@ func TestBookingmoodExecutor(t *testing.T) {
 		t.Fatalf("list_bookings: %v query = %#v", err, queries[1])
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bookingmood.query_availability",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"product_id": "p1", "start": "2026-01-01"},
@@ -73,16 +75,16 @@ func TestBookingmoodExecutor(t *testing.T) {
 		t.Fatalf("query = %#v", queries[2])
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bookingmood.query_availability",
 		Credentials: `{"apiKey":"secret"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "bookingmood.list_products"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.list_products"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "bookingmood.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +92,6 @@ func TestBookingmoodExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"bad key"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "bookingmood.list_products", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.list_products", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"app/services/contract"
 )
 
 var currencyCodePattern = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -21,14 +23,14 @@ func newAllRatesTodayExecutor() *allRatesTodayExecutor {
 	return &allRatesTodayExecutor{client: http.DefaultClient, baseURL: "https://allratestoday.com/api/open"}
 }
 
-func (e *allRatesTodayExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *allRatesTodayExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "allratestoday.get_latest_rates":
 		return e.latestRates(ctx, req.Input)
 	case "allratestoday.convert":
 		return e.convert(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -67,7 +69,7 @@ func (e *allRatesTodayExecutor) latestRates(ctx context.Context, input map[strin
 		rates[code] = rate
 	}
 	if len(missing) > 0 {
-		return nil, runtimeErr(ErrInvalidInput, "AllRatesToday open rates do not include %s.", strings.Join(missing, ", "))
+		return nil, contract.Errorf(contract.ErrInvalidInput, "AllRatesToday open rates do not include %s.", strings.Join(missing, ", "))
 	}
 	latest["rates"] = rates
 
@@ -99,13 +101,13 @@ func (e *allRatesTodayExecutor) convert(ctx context.Context, input map[string]an
 		table, _ := latest["rates"].(map[string]any)
 		value, exists := table[to]
 		if !exists {
-			return nil, runtimeErr(ErrInvalidInput, "AllRatesToday open rates do not include %s.", to)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "AllRatesToday open rates do not include %s.", to)
 		}
 		rate, _ = value.(float64)
 	}
 	result := amount * rate
 	if math.IsInf(result, 0) || math.IsNaN(result) {
-		return nil, runtimeErr(ErrInvalidInput, "The converted amount is too large to represent.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The converted amount is too large to represent.")
 	}
 
 	out := map[string]any{
@@ -136,7 +138,7 @@ func (e *allRatesTodayExecutor) requestLatest(ctx context.Context, base string) 
 			message = text
 		}
 		if body["error-type"] == "unsupported-code" {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -152,11 +154,11 @@ func (e *allRatesTodayExecutor) requestLatest(ctx context.Context, base string) 
 			message = "AllRatesToday returned an error result"
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	table, ok := body["rates"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AllRatesToday response has no rates table")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AllRatesToday response has no rates table")
 	}
 	rates := make(map[string]any, len(table))
 	for code, value := range table {
@@ -166,7 +168,7 @@ func (e *allRatesTodayExecutor) requestLatest(ctx context.Context, base string) 
 	}
 	date, _ := body["date"].(string)
 	if date == "" {
-		return nil, runtimeErr(ErrProviderRequest, "AllRatesToday response has no date")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AllRatesToday response has no date")
 	}
 
 	out := map[string]any{"base": base, "date": date, "rates": rates}
@@ -186,11 +188,11 @@ func (e *allRatesTodayExecutor) requestLatest(ctx context.Context, base string) 
 func currencyCode(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 	code := strings.ToUpper(strings.TrimSpace(text))
 	if !currencyCodePattern.MatchString(code) {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a three-letter currency code such as USD.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a three-letter currency code such as USD.", field)
 	}
 
 	return code, nil

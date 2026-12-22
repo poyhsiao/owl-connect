@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const flexmailBaseURL = "https://api.flexmail.eu"
@@ -39,7 +41,7 @@ func newFlexmailExecutor() *flexmailExecutor {
 	return &flexmailExecutor{client: http.DefaultClient, baseURL: flexmailBaseURL}
 }
 
-func (e *flexmailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *flexmailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readFlexmailCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -277,7 +279,7 @@ func (e *flexmailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 
 		return e.resource(ctx, credential, http.MethodGet, "/sources/"+id)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -313,7 +315,7 @@ func (e *flexmailExecutor) collection(ctx context.Context, credential flexmailCr
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Flexmail collection response was not an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Flexmail collection response was not an object.")
 	}
 	items := []any{}
 	if embedded, ok := record["_embedded"].(map[string]any); ok {
@@ -349,7 +351,7 @@ func (e *flexmailExecutor) resourceBody(ctx context.Context, credential flexmail
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Flexmail resource response was not an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Flexmail resource response was not an object.")
 	}
 
 	return map[string]any{"resource": record}, nil
@@ -407,7 +409,7 @@ func (e *flexmailExecutor) call(ctx context.Context, credential flexmailCredenti
 	if status < 200 || status >= 300 {
 		message := providerRedactKey(flexmailErrorMessage(raw, status), credential.PersonalAccessToken)
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, nil, status, runtimeErr(ErrCredentialInvalid, "Flexmail rejected the credential: %s", message)
+			return nil, nil, status, contract.Errorf(contract.ErrCredentialInvalid, "Flexmail rejected the credential: %s", message)
 		}
 
 		return nil, nil, status, providerStatusError(status, message)
@@ -418,19 +420,19 @@ func (e *flexmailExecutor) call(ctx context.Context, credential flexmailCredenti
 
 func readFlexmailCredential(credentials string) (flexmailCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return flexmailCredential{}, runtimeErr(ErrCredentialInvalid, "The Flexmail Connection credential is required.")
+		return flexmailCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Flexmail Connection credential is required.")
 	}
 	var credential flexmailCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return flexmailCredential{}, runtimeErr(ErrCredentialInvalid, "The Flexmail Connection credential must be a JSON object.")
+		return flexmailCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Flexmail Connection credential must be a JSON object.")
 	}
 	credential.AccountID = strings.TrimSpace(credential.AccountID)
 	credential.PersonalAccessToken = strings.TrimSpace(credential.PersonalAccessToken)
 	if credential.AccountID == "" {
-		return flexmailCredential{}, runtimeErr(ErrCredentialInvalid, "accountId is required.")
+		return flexmailCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "accountId is required.")
 	}
 	if credential.PersonalAccessToken == "" {
-		return flexmailCredential{}, runtimeErr(ErrCredentialInvalid, "personalAccessToken is required.")
+		return flexmailCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "personalAccessToken is required.")
 	}
 
 	return credential, nil
@@ -448,7 +450,7 @@ func flexmailJSONPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Flexmail returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Flexmail returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -494,30 +496,30 @@ func flexmailPathID(input map[string]any, name string) (string, error) {
 	case string:
 		trimmed := strings.TrimSpace(value)
 		if trimmed == "" {
-			return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 		}
 
 		return url.PathEscape(trimmed), nil
 	case float64:
 		if value != math.Trunc(value) {
-			return "", runtimeErr(ErrInvalidInput, "%s must be an integer.", name)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", name)
 		}
 
 		return strconv.FormatFloat(value, 'f', -1, 64), nil
 	case int:
 		return strconv.Itoa(value), nil
 	default:
-		return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 }
 
 func flexmailRequiredValue(input map[string]any, name string) (any, error) {
 	value, ok := input[name]
 	if !ok || value == nil {
-		return nil, runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 	if text, ok := value.(string); ok && strings.TrimSpace(text) == "" {
-		return nil, runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 
 	return value, nil
@@ -538,7 +540,7 @@ func flexmailTrimmed(input map[string]any, name string) (string, bool, error) {
 	}
 	text, ok := value.(string)
 	if !ok {
-		return "", false, runtimeErr(ErrInvalidInput, "%s must be a string.", name)
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be a string.", name)
 	}
 
 	return strings.TrimSpace(text), true, nil
@@ -550,7 +552,7 @@ func flexmailRequireTrimmed(input map[string]any, name string) (string, error) {
 		return "", err
 	}
 	if !present || text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 
 	return text, nil
@@ -577,7 +579,7 @@ func flexmailSetLanguage(body, input map[string]any) error {
 		return nil
 	}
 	if !flexmailSupportedLanguages[language] {
-		return runtimeErr(ErrInvalidInput, "language must be one of the Flexmail supported contact languages.")
+		return contract.Errorf(contract.ErrInvalidInput, "language must be one of the Flexmail supported contact languages.")
 	}
 	body["language"] = language
 
@@ -616,18 +618,18 @@ type flexmailProxy struct {
 func newFlexmailProxy() *flexmailProxy {
 	return &flexmailProxy{
 		executor: newFlexmailExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *flexmailProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *flexmailProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readFlexmailCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.baseURL})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Flexmail Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Flexmail Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

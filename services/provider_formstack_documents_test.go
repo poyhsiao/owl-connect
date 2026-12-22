@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestFormstackDocumentsRequests(t *testing.T) {
@@ -24,7 +26,7 @@ func TestFormstackDocumentsRequests(t *testing.T) {
 	executor := &formstackDocumentsExecutor{client: server.Client(), baseURL: server.URL}
 	credentials := `{"apiKey":"key","apiSecret":"secret"}`
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "formstack_documents.list_documents",
 		Input:       map[string]any{"search": "invoice", "folder": "billing"},
 		Credentials: credentials,
@@ -40,7 +42,7 @@ func TestFormstackDocumentsRequests(t *testing.T) {
 	}
 
 	response = `[{"name":"field"}]`
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "formstack_documents.get_document_fields",
 		Input:       map[string]any{"document_id": "abc", "attributes": true},
 		Credentials: credentials,
@@ -52,7 +54,7 @@ func TestFormstackDocumentsRequests(t *testing.T) {
 	}
 
 	response = `{"id":{"value":1}}`
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "formstack_documents.update_document",
 		Input:       map[string]any{"document_id": "abc", "name": "renamed"},
 		Credentials: credentials,
@@ -68,7 +70,7 @@ func TestFormstackDocumentsRequests(t *testing.T) {
 	}
 
 	response = `{"success":1}`
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "formstack_documents.delete_document",
 		Input:       map[string]any{"document_id": "abc"},
 		Credentials: credentials,
@@ -96,7 +98,7 @@ func TestFormstackDocumentsValidatesInput(t *testing.T) {
 		{"formstack_documents.update_document", map[string]any{"document_id": "abc"}},
 	}
 	for _, tt := range tests {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 }
@@ -111,7 +113,7 @@ func TestFormstackDocumentsErrorsAndIdentity(t *testing.T) {
 	executor := &formstackDocumentsExecutor{client: server.Client(), baseURL: server.URL}
 	credentials := `{"apiKey":"key","apiSecret":"secret"}`
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "formstack_documents.list_documents",
 		Input:       map[string]any{},
 		Credentials: credentials,

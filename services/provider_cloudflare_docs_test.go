@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/contract"
 )
 
 type cloudflareSearchInput struct {
@@ -39,7 +41,7 @@ func TestCloudflareDocsActions(t *testing.T) {
 	httpServer := cloudflareDocsTestServer(t)
 	executor := &cloudflareDocsExecutor{client: httpServer.Client(), endpoint: httpServer.URL}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "cloudflare_docs.search_cloudflare_documentation",
 		Input:    map[string]any{"query": "workers"},
 	})
@@ -55,7 +57,7 @@ func TestCloudflareDocsActions(t *testing.T) {
 		t.Fatalf("structured = %#v", result.StructuredContent)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "cloudflare_docs.get_pages_to_workers_migration_guide",
 		Input:    map[string]any{},
 	})
@@ -67,19 +69,19 @@ func TestCloudflareDocsActions(t *testing.T) {
 		t.Fatalf("structured = %#v", structured)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "cloudflare_docs.search_cloudflare_documentation",
 		Input:    map[string]any{"query": "fail"},
 	})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "cloudflare_docs.search_cloudflare_documentation",
 		Input:    map[string]any{},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cloudflare_docs.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cloudflare_docs.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 

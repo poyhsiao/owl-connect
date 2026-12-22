@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"regexp"
 	"testing"
+
+	"app/services/contract"
 )
 
 const orimonTestCredentials = `{"apiKey":"secret"}`
@@ -36,7 +38,7 @@ func TestOrimonSendMessage(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"ok","message":"sent","data":{"sessionId":"s1","messages":[{"id":"m1","payload":{"text":"hi"}}]}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "orimon.send_message",
 		Credentials: orimonTestCredentials,
 		Input:       map[string]any{"tenantId": "tenant-1", "message": "hello"},
@@ -76,7 +78,7 @@ func TestOrimonSendMessageKeepsProvidedIdentifiers(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"ok"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "orimon.send_message",
 		Credentials: orimonTestCredentials,
 		Input:       map[string]any{"tenantId": "tenant-1", "message": "hello", "psid": "  session-1  ", "messageId": " message-1 "},
@@ -115,7 +117,7 @@ func TestOrimonErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "orimon.send_message",
 				Credentials: orimonTestCredentials,
 				Input:       map[string]any{"tenantId": "tenant-1", "message": "hello"},
@@ -137,7 +139,7 @@ func TestOrimonInputAndCredentialErrors(t *testing.T) {
 		{"tenantId": "tenant-1", "message": "   "},
 		{"message": "hello"},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "orimon.send_message",
 			Credentials: orimonTestCredentials,
 			Input:       input,
@@ -146,7 +148,7 @@ func TestOrimonInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "orimon.send_message",
 			Credentials: credentials,
 			Input:       map[string]any{"tenantId": "tenant-1", "message": "hello"},
@@ -161,6 +163,6 @@ func TestOrimonUnknownAction(t *testing.T) {
 	executor := newOrimonTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "orimon.other", Credentials: orimonTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "orimon.other", Credentials: orimonTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

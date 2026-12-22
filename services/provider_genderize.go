@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const genderizeBaseURL = "https://api.genderize.io"
@@ -21,18 +23,18 @@ func newGenderizeExecutor() *genderizeExecutor {
 	return &genderizeExecutor{client: http.DefaultClient, baseURL: genderizeBaseURL}
 }
 
-func (e *genderizeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *genderizeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "genderize.predict_gender":
 		return e.predict(ctx, req, false)
 	case "genderize.predict_gender_batch":
 		return e.predict(ctx, req, true)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *genderizeExecutor) predict(ctx context.Context, req ExecuteRequest, batch bool) (any, error) {
+func (e *genderizeExecutor) predict(ctx context.Context, req contract.ExecuteRequest, batch bool) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Genderize", apiKeyQuery("apikey"))
 	if err != nil {
 		return nil, err
@@ -75,7 +77,7 @@ func (e *genderizeExecutor) predict(ctx context.Context, req ExecuteRequest, bat
 	if status < 200 || status >= 300 {
 		message := providerRedactKey(genderizeErrorMessage(payload, status), auth.QueryValue)
 		if status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(genderizeErrorStatus(status), message)
@@ -87,7 +89,7 @@ func (e *genderizeExecutor) predict(ctx context.Context, req ExecuteRequest, bat
 
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for predict_gender_batch was not an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for predict_gender_batch was not an array.")
 	}
 	predictions := make([]any, 0, len(items))
 	for index, item := range items {
@@ -98,7 +100,7 @@ func (e *genderizeExecutor) predict(ctx context.Context, req ExecuteRequest, bat
 		predictions = append(predictions, prediction)
 	}
 	if len(predictions) != len(names) {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize returned %d predictions for %d names.", len(predictions), len(names))
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize returned %d predictions for %d names.", len(predictions), len(names))
 	}
 
 	return map[string]any{"predictions": predictions}, nil
@@ -107,13 +109,13 @@ func (e *genderizeExecutor) predict(ctx context.Context, req ExecuteRequest, bat
 func genderizeInputNames(input map[string]any) ([]string, error) {
 	values, ok := input["names"].([]any)
 	if !ok || len(values) == 0 || len(values) > 10 {
-		return nil, runtimeErr(ErrInvalidInput, "names must be an array of 1 to 10 non-empty strings.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "names must be an array of 1 to 10 non-empty strings.")
 	}
 	names := make([]string, 0, len(values))
 	for _, value := range values {
 		name, ok := value.(string)
 		if !ok || strings.TrimSpace(name) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "names must contain non-empty strings.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "names must contain non-empty strings.")
 		}
 		names = append(names, name)
 	}
@@ -161,19 +163,19 @@ func genderizeErrorStatus(status int) int {
 func genderizeNormalizePrediction(payload any, endpoint string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s was not a JSON object.", endpoint)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s was not a JSON object.", endpoint)
 	}
 	name, ok := record["name"].(string)
 	if !ok || strings.TrimSpace(name) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s is missing name.", endpoint)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s is missing name.", endpoint)
 	}
 	probability, ok := record["probability"].(float64)
 	if !ok || math.IsNaN(probability) || math.IsInf(probability, 0) {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s is missing probability.", endpoint)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s is missing probability.", endpoint)
 	}
 	count, ok := record["count"].(float64)
 	if !ok || count != math.Trunc(count) {
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s is missing count.", endpoint)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s is missing count.", endpoint)
 	}
 
 	var gender any
@@ -182,11 +184,11 @@ func genderizeNormalizePrediction(payload any, endpoint string) (map[string]any,
 		gender = nil
 	case string:
 		if value != "male" && value != "female" {
-			return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s has unsupported gender value.", endpoint)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s has unsupported gender value.", endpoint)
 		}
 		gender = value
 	default:
-		return nil, runtimeErr(ErrProviderRequest, "Genderize response for %s has unsupported gender value.", endpoint)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Genderize response for %s has unsupported gender value.", endpoint)
 	}
 
 	result := map[string]any{

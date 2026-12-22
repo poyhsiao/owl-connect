@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestUpstashRedisNormalizesRestURL(t *testing.T) {
@@ -109,21 +111,21 @@ func TestUpstashRedisExecuteValidatesBeforeCalling(t *testing.T) {
 	credentials := `{"restUrl":"https://my-db.upstash.io","restToken":"token"}`
 	ctx := context.Background()
 
-	_, err := executor.Execute(ctx, ExecuteRequest{
+	_, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "upstash_redis.set",
 		Input:       map[string]any{"key": "k", "value": "v", "condition": "BAD"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "upstash_redis.get",
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "upstash_redis.get",
 		Input:       map[string]any{"key": "k"},
 		Credentials: `{"restUrl":"https://example.com","restToken":"token"}`,

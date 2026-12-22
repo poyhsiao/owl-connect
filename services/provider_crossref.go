@@ -16,6 +16,8 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
+
+	"app/services/contract"
 )
 
 const (
@@ -63,7 +65,7 @@ func newCrossrefExecutor() *crossrefExecutor {
 	return &crossrefExecutor{client: http.DefaultClient, baseURL: crossrefDefaultBaseURL}
 }
 
-func (e *crossrefExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "crossref.get_work":
 		return e.getWork(ctx, req)
@@ -88,11 +90,11 @@ func (e *crossrefExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	case "crossref.list_citation_locales":
 		return e.listCitationOptions(ctx, req, "/locales")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *crossrefExecutor) getWork(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) getWork(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	doi, err := crossrefRequiredDOI(req.Input)
 	if err != nil {
 		return nil, err
@@ -110,7 +112,7 @@ func (e *crossrefExecutor) getWork(ctx context.Context, req ExecuteRequest) (any
 	return map[string]any{"work": crossrefNormalizeWork(raw)}, nil
 }
 
-func (e *crossrefExecutor) getWorkAgency(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) getWorkAgency(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	doi, err := crossrefRequiredDOI(req.Input)
 	if err != nil {
 		return nil, err
@@ -126,7 +128,7 @@ func (e *crossrefExecutor) getWorkAgency(ctx context.Context, req ExecuteRequest
 	}
 	raw, ok := crossrefOptionalRecord(message["agency"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Crossref returned an invalid agency payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Crossref returned an invalid agency payload.")
 	}
 
 	agency := map[string]any{
@@ -138,7 +140,7 @@ func (e *crossrefExecutor) getWorkAgency(ctx context.Context, req ExecuteRequest
 	return map[string]any{"doi": doi, "agency": agency}, nil
 }
 
-func (e *crossrefExecutor) listWorks(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) listWorks(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	worksParams, err := crossrefWorksParams(req.Input)
 	if err != nil {
 		return nil, err
@@ -156,7 +158,7 @@ func (e *crossrefExecutor) listWorks(ctx context.Context, req ExecuteRequest) (a
 	return crossrefNormalizeWorksList(ctx, payload, cursorContext)
 }
 
-func (e *crossrefExecutor) matchReference(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) matchReference(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	reference, err := providerInputString(req.Input, "reference")
 	if err != nil {
 		return nil, err
@@ -171,7 +173,7 @@ func (e *crossrefExecutor) matchReference(ctx context.Context, req ExecuteReques
 		return nil, err
 	} else if ok {
 		if value < 1 || value > 20 {
-			return nil, runtimeErr(ErrInvalidInput, "rows must be between 1 and 20.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "rows must be between 1 and 20.")
 		}
 		rows = value
 	}
@@ -186,14 +188,14 @@ func (e *crossrefExecutor) matchReference(ctx context.Context, req ExecuteReques
 	return crossrefNormalizeWorksList(ctx, payload, "")
 }
 
-func (e *crossrefExecutor) listChangedWorks(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) listChangedWorks(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	changeSource := "indexed"
 	if value, ok := crossrefOptionalInputString(req.Input, "changeSource"); ok {
 		changeSource = value
 	}
 	changeFilter, ok := crossrefChangeFilters[changeSource]
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "unsupported Crossref change source: %s", changeSource)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "unsupported Crossref change source: %s", changeSource)
 	}
 
 	fromDate, err := crossrefReadTimestamp(req.Input, "fromDate")
@@ -205,7 +207,7 @@ func (e *crossrefExecutor) listChangedWorks(ctx context.Context, req ExecuteRequ
 		return nil, err
 	}
 	if crossrefCompareTimestamps(untilDate.upper, fromDate.lower) < 0 {
-		return nil, runtimeErr(ErrInvalidInput, "untilDate must not be earlier than fromDate")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "untilDate must not be earlier than fromDate")
 	}
 
 	filters := []string{changeFilter[0] + ":" + fromDate.value, changeFilter[1] + ":" + untilDate.value}
@@ -223,7 +225,7 @@ func (e *crossrefExecutor) listChangedWorks(ctx context.Context, req ExecuteRequ
 		return nil, err
 	} else if ok {
 		if value < 1 || value > 100 {
-			return nil, runtimeErr(ErrInvalidInput, "rows must be between 1 and 100.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "rows must be between 1 and 100.")
 		}
 		rows = value
 	}
@@ -248,7 +250,7 @@ func (e *crossrefExecutor) listChangedWorks(ctx context.Context, req ExecuteRequ
 	return crossrefNormalizeWorksList(ctx, payload, cursorContext)
 }
 
-func (e *crossrefExecutor) listScopedWorks(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) listScopedWorks(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	scope, err := crossrefResourceType(req.Input, "scope")
 	if err != nil {
 		return nil, err
@@ -276,7 +278,7 @@ func (e *crossrefExecutor) listScopedWorks(ctx context.Context, req ExecuteReque
 	return crossrefNormalizeWorksList(ctx, payload, cursorContext)
 }
 
-func (e *crossrefExecutor) getResource(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) getResource(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	resourceType, err := crossrefResourceType(req.Input, "resourceType")
 	if err != nil {
 		return nil, err
@@ -299,7 +301,7 @@ func (e *crossrefExecutor) getResource(ctx context.Context, req ExecuteRequest) 
 	return map[string]any{"resource": crossrefNormalizeResource(raw, resourceType)}, nil
 }
 
-func (e *crossrefExecutor) listResources(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) listResources(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	collection, err := crossrefResourceCollection(req.Input)
 	if err != nil {
 		return nil, err
@@ -330,7 +332,7 @@ func (e *crossrefExecutor) listResources(ctx context.Context, req ExecuteRequest
 	return crossrefNormalizeResourceList(ctx, payload, collection, cursorContext)
 }
 
-func (e *crossrefExecutor) exportWorkCitation(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crossrefExecutor) exportWorkCitation(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	doi, err := crossrefRequiredDOI(req.Input)
 	if err != nil {
 		return nil, err
@@ -342,13 +344,13 @@ func (e *crossrefExecutor) exportWorkCitation(ctx context.Context, req ExecuteRe
 	}
 	mediaType, ok := crossrefCitationMediaTypes[format]
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "unsupported Crossref citation format: %s", format)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "unsupported Crossref citation format: %s", format)
 	}
 
 	style, hasStyle := crossrefOptionalInputString(req.Input, "style")
 	locale, hasLocale := crossrefOptionalInputString(req.Input, "locale")
 	if format != "formatted" && (hasStyle || hasLocale) {
-		return nil, runtimeErr(ErrInvalidInput, "style and locale are only supported when format is formatted")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "style and locale are only supported when format is formatted")
 	}
 
 	accept := mediaType
@@ -392,7 +394,7 @@ func (e *crossrefExecutor) exportWorkCitation(ctx context.Context, req ExecuteRe
 	}, nil
 }
 
-func (e *crossrefExecutor) listCitationOptions(ctx context.Context, req ExecuteRequest, path string) (any, error) {
+func (e *crossrefExecutor) listCitationOptions(ctx context.Context, req contract.ExecuteRequest, path string) (any, error) {
 	payload, err := e.requestJSON(ctx, req, path, crossrefIdentityParams(req.Input))
 	if err != nil {
 		return nil, err
@@ -418,7 +420,7 @@ func (e *crossrefExecutor) listCitationOptions(ctx context.Context, req ExecuteR
 	return map[string]any{"totalResults": totalResults, "items": items}, nil
 }
 
-func (e *crossrefExecutor) requestJSON(ctx context.Context, req ExecuteRequest, path string, params url.Values) (map[string]any, error) {
+func (e *crossrefExecutor) requestJSON(ctx context.Context, req contract.ExecuteRequest, path string, params url.Values) (map[string]any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "Crossref", true)
 	if err != nil {
 		return nil, err
@@ -434,7 +436,7 @@ func (e *crossrefExecutor) requestJSON(ctx context.Context, req ExecuteRequest, 
 	value := crossrefParsePayload(raw)
 	envelope, ok := value.(map[string]any)
 	if !ok || envelope["status"] != "ok" {
-		return nil, runtimeErr(ErrProviderRequest, "Crossref returned an invalid response envelope.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Crossref returned an invalid response envelope.")
 	}
 
 	return envelope, nil
@@ -460,7 +462,7 @@ func (e *crossrefExecutor) request(ctx context.Context, path string, params url.
 		return nil, 0, nil, err
 	}
 	if len(raw) > crossrefMaxResponseBytes {
-		return nil, status, nil, runtimeErr(ErrProviderRequest, "Crossref response exceeds %d bytes.", crossrefMaxResponseBytes)
+		return nil, status, nil, contract.Errorf(contract.ErrProviderRequest, "Crossref response exceeds %d bytes.", crossrefMaxResponseBytes)
 	}
 
 	return raw, status, header, nil
@@ -515,7 +517,7 @@ func crossrefErrorMessage(payload any) string {
 func crossrefMessageObject(payload map[string]any, message string) (map[string]any, error) {
 	raw, ok := crossrefOptionalRecord(payload["message"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return raw, nil
@@ -562,7 +564,7 @@ func crossrefWorksParams(input map[string]any) (url.Values, error) {
 			continue
 		}
 		if value < field.minimum || value > field.maximum {
-			return nil, runtimeErr(ErrInvalidInput, "%s must be between %d and %d.", field.name, field.minimum, field.maximum)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be between %d and %d.", field.name, field.minimum, field.maximum)
 		}
 		params.Set(field.name, strconv.Itoa(value))
 	}
@@ -585,7 +587,7 @@ func crossrefSetOptionalInt(params url.Values, input map[string]any, name, key s
 		return nil
 	}
 	if value < minimum || value > maximum {
-		return runtimeErr(ErrInvalidInput, "%s must be between %d and %d.", name, minimum, maximum)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must be between %d and %d.", name, minimum, maximum)
 	}
 	params.Set(key, strconv.Itoa(value))
 
@@ -628,13 +630,13 @@ func crossrefNormalizeDOI(value string) (string, error) {
 	if isDOIURL {
 		decoded, err := url.PathUnescape(doi)
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "doi URL contains invalid percent encoding")
+			return "", contract.Errorf(contract.ErrInvalidInput, "doi URL contains invalid percent encoding")
 		}
 		doi = decoded
 	}
 	doi = strings.TrimSpace(doi)
 	if doi == "" {
-		return "", runtimeErr(ErrInvalidInput, "doi is required")
+		return "", contract.Errorf(contract.ErrInvalidInput, "doi is required")
 	}
 
 	return doi, nil
@@ -650,7 +652,7 @@ func crossrefResourceType(input map[string]any, name string) (string, error) {
 		return value, nil
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "unsupported Crossref resource type: %s", value)
+	return "", contract.Errorf(contract.ErrInvalidInput, "unsupported Crossref resource type: %s", value)
 }
 
 func crossrefResourceCollection(input map[string]any) (string, error) {
@@ -663,14 +665,14 @@ func crossrefResourceCollection(input map[string]any) (string, error) {
 	case "journals", "members", "funders", "types", "licenses":
 		return value, nil
 	default:
-		return "", runtimeErr(ErrInvalidInput, "unsupported Crossref collection: %s", value)
+		return "", contract.Errorf(contract.ErrInvalidInput, "unsupported Crossref collection: %s", value)
 	}
 }
 
 func crossrefValidateFilterValue(value, fieldName string) error {
 	for _, character := range value {
 		if character < 32 || character == 127 || character == ',' || character == ':' {
-			return runtimeErr(ErrInvalidInput, "%s contains unsupported filter characters", fieldName)
+			return contract.Errorf(contract.ErrInvalidInput, "%s contains unsupported filter characters", fieldName)
 		}
 	}
 
@@ -680,7 +682,7 @@ func crossrefValidateFilterValue(value, fieldName string) error {
 func crossrefValidateHeaderParameter(value, fieldName string) error {
 	for _, character := range value {
 		if character < 32 || character == 127 || character == ';' || character == ',' {
-			return runtimeErr(ErrInvalidInput, "%s contains unsupported header characters", fieldName)
+			return contract.Errorf(contract.ErrInvalidInput, "%s contains unsupported header characters", fieldName)
 		}
 	}
 
@@ -824,7 +826,7 @@ func crossrefTimestampPart(value string, length int, fieldName string) (*int, er
 }
 
 func crossrefInvalidTimestamp(fieldName string) error {
-	return runtimeErr(ErrInvalidInput, "%s must use a valid Crossref ISO timestamp", fieldName)
+	return contract.Errorf(contract.ErrInvalidInput, "%s must use a valid Crossref ISO timestamp", fieldName)
 }
 
 func crossrefDaysInMonth(year, month int) int {
@@ -896,7 +898,7 @@ func crossrefCursorSecret(ctx context.Context) ([]byte, error) {
 	cfg := config.From(ctx)
 	encrypter, err := crypt.New(cfg.App.Key, cfg.App.Cipher)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Crossref cursor signing is not configured.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Crossref cursor signing is not configured.")
 	}
 
 	return encrypter.Keys()[0], nil
@@ -925,12 +927,12 @@ func crossrefEncodeCursor(ctx context.Context, cursor, cursorContext string) (st
 
 func crossrefDecodeCursor(ctx context.Context, value, expectedContext string) (string, error) {
 	if !strings.HasPrefix(value, crossrefCursorPrefix) {
-		return "", runtimeErr(ErrInvalidInput, crossrefCursorInstruction)
+		return "", contract.Errorf(contract.ErrInvalidInput, crossrefCursorInstruction)
 	}
 	token := value[len(crossrefCursorPrefix):]
 	separator := strings.Index(token, ".")
 	if separator <= 0 || separator != strings.LastIndex(token, ".") {
-		return "", runtimeErr(ErrInvalidInput, crossrefCursorMismatch)
+		return "", contract.Errorf(contract.ErrInvalidInput, crossrefCursorMismatch)
 	}
 	payload, signature := token[:separator], token[separator+1:]
 	secret, err := crossrefCursorSecret(ctx)
@@ -939,18 +941,18 @@ func crossrefDecodeCursor(ctx context.Context, value, expectedContext string) (s
 	}
 	expectedSignature := crossrefSignCursor(secret, payload)
 	if !hmac.Equal([]byte(signature), []byte(expectedSignature)) {
-		return "", runtimeErr(ErrInvalidInput, crossrefCursorMismatch)
+		return "", contract.Errorf(contract.ErrInvalidInput, crossrefCursorMismatch)
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, crossrefCursorMismatch)
+		return "", contract.Errorf(contract.ErrInvalidInput, crossrefCursorMismatch)
 	}
 	var record struct {
 		Cursor  string `json:"cursor"`
 		Context string `json:"context"`
 	}
 	if err := json.Unmarshal(decoded, &record); err != nil || record.Cursor == "" || record.Context != expectedContext {
-		return "", runtimeErr(ErrInvalidInput, crossrefCursorMismatch)
+		return "", contract.Errorf(contract.ErrInvalidInput, crossrefCursorMismatch)
 	}
 
 	return record.Cursor, nil

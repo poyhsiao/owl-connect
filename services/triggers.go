@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // ADR-0008 payload ceilings. A poll page keeps at most 100 events so the
@@ -25,10 +26,10 @@ const (
 
 // Trigger wire errors (ADR-0006).
 var (
-	ErrTriggerNotFound          = &RuntimeError{Code: "trigger_not_found", Status: 404}
-	ErrTriggerOperationNotFound = &RuntimeError{Code: "trigger_operation_not_found", Status: 404}
-	ErrWebhookSignatureInvalid  = &RuntimeError{Code: "webhook_signature_invalid", Status: 401}
-	ErrPayloadTooLarge          = &RuntimeError{Code: "payload_too_large", Status: 413}
+	ErrTriggerNotFound          = &contract.RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrTriggerOperationNotFound = &contract.RuntimeError{Code: "trigger_operation_not_found", Status: 404}
+	ErrWebhookSignatureInvalid  = &contract.RuntimeError{Code: "webhook_signature_invalid", Status: 401}
+	ErrPayloadTooLarge          = &contract.RuntimeError{Code: "payload_too_large", Status: 413}
 )
 
 // SubscribeTriggerInput creates a persisted subscription for a catalog trigger.
@@ -60,11 +61,11 @@ func DefaultTriggerService() *TriggerService {
 // Subscribe validates the token trigger grant and persists an active trigger.
 func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeToken, in SubscribeTriggerInput) (*models.Trigger, error) {
 	if token == nil {
-		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required to subscribe to a trigger.")
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to subscribe to a trigger.")
 	}
 	def, provider, ok := s.Catalog.Trigger(in.TriggerID)
 	if !ok {
-		return nil, runtimeErr(ErrTriggerNotFound, "Trigger %s does not exist.", in.TriggerID)
+		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", in.TriggerID)
 	}
 	scope, err := loadRuntimeScope(ctx, token)
 	if err != nil {
@@ -78,7 +79,7 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 		op = def.Operations[0]
 	}
 	if !triggerAllows(def, op) {
-		return nil, runtimeErr(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+		return nil, contract.Errorf(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
 	}
 	config := make(map[string]any, len(in.Config)+2)
 	for k, v := range in.Config {
@@ -112,14 +113,14 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 // gets the same not-found answer as another Workspace (reference 0017).
 func (s *TriggerService) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, tokenID int64) (any, error) {
 	if trigger != nil && trigger.TokenID != nil && *trigger.TokenID != tokenID {
-		return nil, runtimeErr(ErrTriggerNotFound, "Trigger does not exist.")
+		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
 	return s.execute(ctx, trigger, op, input, models.CallerHTTP, &tokenID)
 }
 
 func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
 	if trigger == nil {
-		return nil, runtimeErr(ErrTriggerNotFound, "Trigger does not exist.")
+		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
@@ -145,16 +146,16 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, *models.Connection, error) {
 	def, provider, ok := s.Catalog.Trigger(trigger.TriggerID)
 	if !ok || provider.Service != trigger.Provider {
-		return nil, nil, runtimeErr(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
+		return nil, nil, contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
 	}
 	if !triggerAllows(def, op) {
-		return nil, nil, runtimeErr(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+		return nil, nil, contract.Errorf(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
 	}
 	if provider.TriggerExecutor == nil {
-		return nil, nil, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no trigger executor."}
+		return nil, nil, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "contract.Provider " + provider.Service + " has no trigger executor."}
 	}
 	if b, err := json.Marshal(input); err == nil && len(b) > maxJSONBodyBytes {
-		return nil, nil, runtimeErr(ErrPayloadTooLarge, "Trigger input exceeds 160 KiB.")
+		return nil, nil, contract.Errorf(ErrPayloadTooLarge, "Trigger input exceeds 160 KiB.")
 	}
 	name, _ := trigger.Config.V["connection"].(string)
 	if name == "" {
@@ -174,14 +175,14 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 		conn = &c
 	}
 	if conn != nil && conn.Status != models.ConnectionActive {
-		return nil, nil, runtimeErr(ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
+		return nil, nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
 	}
 	credentials := ""
 	if conn != nil {
 		credentials = conn.CredentialJSON()
 		name = conn.Name
 	}
-	out, err := provider.TriggerExecutor.Execute(ctx, TriggerExecuteRequest{
+	out, err := provider.TriggerExecutor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID:      def.ID,
 		Operation:      op,
 		Input:          input,
@@ -220,7 +221,7 @@ func (s *TriggerService) Poll(ctx context.Context, triggerID int64) error {
 // and the provider (ADR-0008).
 func (s *TriggerService) ReceiveWebhook(ctx context.Context, triggerID int64, body []byte, signature string) (any, error) {
 	if len(body) > maxWebhookBodyBytes {
-		return nil, runtimeErr(ErrPayloadTooLarge, "Webhook body exceeds 64 KiB.")
+		return nil, contract.Errorf(ErrPayloadTooLarge, "Webhook body exceeds 64 KiB.")
 	}
 	trigger, err := findTriggerByID(ctx, triggerID)
 	if err != nil {
@@ -228,12 +229,12 @@ func (s *TriggerService) ReceiveWebhook(ctx context.Context, triggerID int64, bo
 	}
 	secret, _ := trigger.Config.V["secret"].(string)
 	if !validWebhookSignature(body, secret, signature) {
-		return nil, runtimeErr(ErrWebhookSignatureInvalid, "Invalid webhook signature.")
+		return nil, contract.Errorf(ErrWebhookSignatureInvalid, "Invalid webhook signature.")
 	}
 	payload := map[string]any{}
 	if len(body) > 0 {
 		if err := json.Unmarshal(body, &payload); err != nil || payload == nil {
-			return nil, &RuntimeError{Code: "invalid_webhook_payload", Status: 400, Message: "Webhook body must be a JSON object."}
+			return nil, &contract.RuntimeError{Code: "invalid_webhook_payload", Status: 400, Message: "Webhook body must be a JSON object."}
 		}
 	}
 	return s.execute(ctx, &trigger, models.TriggerReceive, payload, models.CallerWeb, nil)
@@ -259,14 +260,14 @@ func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
 	trigger, err := model.Find[models.Trigger](ctx, id)
 	if err != nil {
 		if isNotFound(err) {
-			return models.Trigger{}, runtimeErr(ErrTriggerNotFound, "Trigger %d does not exist.", id)
+			return models.Trigger{}, contract.Errorf(ErrTriggerNotFound, "Trigger %d does not exist.", id)
 		}
 		return models.Trigger{}, err
 	}
 	return trigger, nil
 }
 
-func triggerAllows(def TriggerDefinition, op models.TriggerOperation) bool {
+func triggerAllows(def contract.TriggerDefinition, op models.TriggerOperation) bool {
 	for _, candidate := range def.Operations {
 		if candidate == op {
 			return true

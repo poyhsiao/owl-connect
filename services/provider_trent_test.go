@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const trentTestCredentials = `{"apiKey":"secret"}`
@@ -37,7 +39,7 @@ func TestTrentSendChatJSON(t *testing.T) {
 		_, _ = io.WriteString(w, `{"content":"hello","thread_id":"thread-1"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "trent.send_chat",
 		Credentials: trentTestCredentials,
 		Input: map[string]any{
@@ -81,7 +83,7 @@ func TestTrentSendChatSSE(t *testing.T) {
 		_, _ = io.WriteString(w, "data: [DONE]\n\n")
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "trent.send_chat",
 		Credentials: trentTestCredentials,
 		Input:       map[string]any{"message": "hi"},
@@ -120,7 +122,7 @@ func TestTrentExpirationWarning(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, `{"content":"ok"}`)
 			})
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "trent.send_chat",
 				Credentials: trentTestCredentials,
 				Input:       map[string]any{"message": "hi"},
@@ -157,7 +159,7 @@ func TestTrentErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "trent.send_chat",
 				Credentials: trentTestCredentials,
 				Input:       map[string]any{"message": "hi"},
@@ -174,14 +176,14 @@ func TestTrentInputAndCredentialErrors(t *testing.T) {
 		t.Error("invalid requests must not reach the upstream")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "trent.send_chat",
 		Credentials: trentTestCredentials,
 	})
 	requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "trent.send_chat",
 			Credentials: credentials,
 			Input:       map[string]any{"message": "hi"},
@@ -196,6 +198,6 @@ func TestTrentUnknownAction(t *testing.T) {
 	executor := newTrentTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "trent.other", Credentials: trentTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trent.other", Credentials: trentTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

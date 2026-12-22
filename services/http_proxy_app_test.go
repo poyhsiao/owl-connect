@@ -9,6 +9,7 @@ import (
 
 	"app/bootstrap"
 	"app/services"
+	"app/services/contract"
 )
 
 // The api_key proxy keeps its existing behavior: the Connection's apiKey is
@@ -24,7 +25,7 @@ func TestHTTPProxyExecutorKeepsBearerCredentialBehavior(t *testing.T) {
 		return []net.IP{net.ParseIP("93.184.216.34")}, nil
 	}
 
-	res, err := executor.Proxy(client.Context(), services.ProxyRequest{
+	res, err := executor.Proxy(client.Context(), contract.ProxyRequest{
 		Method:      "GET",
 		Path:        "/echo",
 		Credentials: `{"baseUrl":"https://provider.test","apiKey":"secret-key"}`,

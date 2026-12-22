@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // greyNoiseExecutor implements the GreyNoise Community API actions.
@@ -19,9 +21,9 @@ func newGreyNoiseExecutor() *greyNoiseExecutor {
 	return &greyNoiseExecutor{client: http.DefaultClient, baseURL: "https://api.greynoise.io"}
 }
 
-func (e *greyNoiseExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *greyNoiseExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "greynoise.lookup_ip" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	value, err := providerInputString(req.Input, "ip")
@@ -30,7 +32,7 @@ func (e *greyNoiseExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	}
 	ip := net.ParseIP(value)
 	if ip == nil || ip.To4() == nil {
-		return nil, runtimeErr(ErrInvalidInput, "ip must be an IPv4 address such as 8.8.8.8.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ip must be an IPv4 address such as 8.8.8.8.")
 	}
 	address := ip.To4().String()
 

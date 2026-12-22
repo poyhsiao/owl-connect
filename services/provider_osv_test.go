@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestOSVExecutorQueryAndGet(t *testing.T) {
@@ -28,7 +30,7 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 	executor := newOSVExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "osv.query_vulnerabilities",
 		Input:    map[string]any{"ecosystem": "Go", "package": "example.com/mod", "version": "v1.0.0"},
 	})
@@ -45,7 +47,7 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 
 	out, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "GHSA-1"}},
+		contract.ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "GHSA-1"}},
 	)
 	if err != nil || out.(map[string]any)["summary"] != "issue" {
 		t.Fatalf("get: %#v %v", out, err)
@@ -53,7 +55,7 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "missing"}},
+		contract.ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "missing"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const dataForSeoAPIBaseURL = "https://api.dataforseo.com/v3"
@@ -28,7 +30,7 @@ func newDataForSeoExecutor() *dataForSeoExecutor {
 	return &dataForSeoExecutor{client: http.DefaultClient, apiURL: dataForSeoAPIBaseURL}
 }
 
-func (e *dataForSeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dataForSeoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readDataForSeoCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -196,7 +198,7 @@ func (e *dataForSeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		}
 		return e.taskResults(ctx, credential, "/backlinks/anchors/live", []any{body})
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -219,15 +221,15 @@ func (e *dataForSeoExecutor) QueryIdentity(ctx context.Context, credential strin
 
 func readDataForSeoCredential(credentials string) (dataForSeoCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return dataForSeoCredential{}, runtimeErr(ErrCredentialInvalid, "The DataForSEO Connection credential is required.")
+		return dataForSeoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The DataForSEO Connection credential is required.")
 	}
 	var credential dataForSeoCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return dataForSeoCredential{}, runtimeErr(ErrCredentialInvalid, "The DataForSEO Connection credential must be a JSON object.")
+		return dataForSeoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The DataForSEO Connection credential must be a JSON object.")
 	}
 	credential.Login = strings.TrimSpace(credential.Login)
 	if credential.Login == "" || credential.Password == "" {
-		return dataForSeoCredential{}, runtimeErr(ErrCredentialInvalid, "The DataForSEO Connection credential needs login and password.")
+		return dataForSeoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The DataForSEO Connection credential needs login and password.")
 	}
 
 	return credential, nil
@@ -267,7 +269,7 @@ func (e *dataForSeoExecutor) asyncTaskResults(ctx context.Context, credential da
 	}
 	task := dataForSeoFirstTask(envelope)
 	if task == nil {
-		return nil, runtimeErr(ErrProviderRequest, "DataForSEO returned an asynchronous response without a task")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DataForSEO returned an asynchronous response without a task")
 	}
 	results := []any{}
 	for _, result := range dataForSeoResultArray(task["result"]) {
@@ -318,7 +320,7 @@ func (e *dataForSeoExecutor) requestJSON(ctx context.Context, credential dataFor
 		},
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "DataForSEO request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DataForSEO request failed: %s", err)
 	}
 	payload, parseErr := dataForSeoPayload(raw)
 	if parseErr != nil {
@@ -326,7 +328,7 @@ func (e *dataForSeoExecutor) requestJSON(ctx context.Context, credential dataFor
 	}
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DataForSEO returned an invalid response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DataForSEO returned an invalid response")
 	}
 	if status < 200 || status >= 300 || !dataForSeoSuccessful(envelope["status_code"]) {
 		return nil, dataForSeoError(status, envelope, validate)
@@ -345,7 +347,7 @@ func dataForSeoPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "DataForSEO returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DataForSEO returned invalid JSON")
 	}
 
 	return payload, nil
@@ -461,13 +463,13 @@ func dataForSeoError(httpStatus int, envelope map[string]any, validate bool) err
 	isAuthError := httpStatus == 401 || httpStatus == 403 || statusCode == int64(40100)
 	full := "DataForSEO request failed (HTTP " + strconv.Itoa(httpStatus) + ", status_code " + dataForSeoStatusText(statusCode) + "): " + message
 	if validate {
-		return runtimeErr(ErrCredentialInvalid, "%s", full)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", full)
 	}
 	if isAuthError {
 		return providerStatusError(http.StatusUnauthorized, full)
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", full)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", full)
 }
 
 func dataForSeoTaskError(task map[string]any, validate bool) error {
@@ -479,13 +481,13 @@ func dataForSeoTaskError(task map[string]any, validate bool) error {
 	isAuthError := statusCode == int64(40100)
 	full := "DataForSEO task failed (status_code " + dataForSeoStatusText(statusCode) + "): " + message
 	if validate {
-		return runtimeErr(ErrCredentialInvalid, "%s", full)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", full)
 	}
 	if isAuthError {
 		return providerStatusError(http.StatusUnauthorized, full)
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", full)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", full)
 }
 
 func dataForSeoStatusText(value any) string {
@@ -570,7 +572,7 @@ func dataForSeoCompact(fields map[string]any) map[string]any {
 func dataForSeoRequiredString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -591,7 +593,7 @@ func dataForSeoOptionalString(value any) any {
 func dataForSeoRequiredStringArray(value any, field string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok || len(array) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s must contain at least one keyword", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at least one keyword", field)
 	}
 	out := make([]any, 0, len(array))
 	for index, item := range array {
@@ -611,7 +613,7 @@ func dataForSeoOptionalInteger(value any, field string) (any, error) {
 	}
 	number := dataForSeoNumberValue(value)
 	if number == nil || *number != float64(int64(*number)) {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be an integer", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer", field)
 	}
 
 	return int64(*number), nil
@@ -623,7 +625,7 @@ func dataForSeoOptionalStringArray(value any, field string) (any, error) {
 	}
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a string array", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a string array", field)
 	}
 	out := make([]any, 0, len(array))
 	for index, item := range array {
@@ -643,7 +645,7 @@ func dataForSeoOptionalJSONArray(value any, field string) (any, error) {
 	}
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be an array", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array", field)
 	}
 
 	return array, nil
@@ -655,7 +657,7 @@ func dataForSeoOptionalObject(value any) (any, error) {
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "object input is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "object input is required")
 	}
 
 	return record, nil
@@ -1014,14 +1016,14 @@ type dataForSeoProxy struct {
 
 func newDataForSeoProxy() *dataForSeoProxy {
 	return &dataForSeoProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "Authorization", "Basic " + apiKey
 		},
 	}}
 }
 
-func (p *dataForSeoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *dataForSeoProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readDataForSeoCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -1031,7 +1033,7 @@ func (p *dataForSeoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRe
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.Login + ":" + credential.Password)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The DataForSEO Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The DataForSEO Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

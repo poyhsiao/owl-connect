@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const dropcontactBaseURL = "https://api.dropcontact.com"
@@ -24,18 +26,18 @@ func newDropcontactExecutor() *dropcontactExecutor {
 	return &dropcontactExecutor{client: http.DefaultClient, baseURL: dropcontactBaseURL}
 }
 
-func (e *dropcontactExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dropcontactExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "dropcontact.submit_enrichment":
 		return e.submitEnrichment(ctx, req)
 	case "dropcontact.get_enrichment_result":
 		return e.getEnrichmentResult(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *dropcontactExecutor) submitEnrichment(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dropcontactExecutor) submitEnrichment(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	contacts, err := dropcontactContacts(req.Input["data"])
 	if err != nil {
 		return nil, err
@@ -56,7 +58,7 @@ func (e *dropcontactExecutor) submitEnrichment(ctx context.Context, req ExecuteR
 	return dropcontactNormalizeSubmission(payload)
 }
 
-func (e *dropcontactExecutor) getEnrichmentResult(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dropcontactExecutor) getEnrichmentResult(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	requestID, err := providerInputString(req.Input, "request_id")
 	if err != nil {
 		return nil, err
@@ -76,7 +78,7 @@ func (e *dropcontactExecutor) getEnrichmentResult(ctx context.Context, req Execu
 
 func (e *dropcontactExecutor) request(
 	ctx context.Context,
-	req ExecuteRequest,
+	req contract.ExecuteRequest,
 	method, path string,
 	query url.Values,
 	body map[string]any,
@@ -106,7 +108,7 @@ func (e *dropcontactExecutor) request(
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Dropcontact returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Dropcontact returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -131,7 +133,7 @@ func dropcontactStatusError(status int, message string) error {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return providerStatusError(http.StatusBadGateway, message)
 	case status >= 400 && status < 500:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		return providerStatusError(status, message)
 	}
@@ -155,13 +157,13 @@ func dropcontactErrorMessage(payload any) string {
 func dropcontactContacts(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "data must be an array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "data must be an array.")
 	}
 	contacts := make([]any, 0, len(items))
 	for index, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "data.%d must be an object.", index)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "data.%d must be an object.", index)
 		}
 		contact := make(map[string]any, len(record))
 		for name, field := range record {
@@ -180,7 +182,7 @@ func dropcontactContacts(value any) ([]any, error) {
 		hasPersonAndCompany := (hasText("company") || hasText("website")) &&
 			((hasText("first_name") && hasText("last_name")) || hasText("full_name"))
 		if !hasText("email") && !hasText("linkedin") && !hasPersonAndCompany {
-			return nil, runtimeErr(ErrInvalidInput, "email, linkedin, or a name with company or website is required.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "email, linkedin, or a name with company or website is required.")
 		}
 		contacts = append(contacts, contact)
 	}
@@ -191,7 +193,7 @@ func dropcontactContacts(value any) ([]any, error) {
 func dropcontactResponseObject(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s was not a JSON object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s was not a JSON object.", label)
 	}
 
 	return record, nil

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestKeenableExecutorSearchAndFetch(t *testing.T) {
@@ -37,7 +39,7 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "keenable.search",
 		Input:    map[string]any{"query": "golang", "mode": "pro", "max_results": float64(5)},
 	})
@@ -60,7 +62,7 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		t.Fatalf("search body = %s (err %v)", last.body, err)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "keenable.search",
 		Input:       map[string]any{"query": "golang"},
 		Credentials: `{"apiKey":"k-123"}`,
@@ -73,7 +75,7 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 	}
 
 	body = `{"url":"https://example.com/page","content":"# Hi","title":"Example"}`
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "keenable.fetch",
 		Input:    map[string]any{"url": "https://example.com/page", "max_chars": float64(100), "live": true},
 	})
@@ -109,37 +111,37 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		{"keenable.fetch", map[string]any{"url": "https://example.com", "max_chars": float64(0)}},
 		{"keenable.fetch", map[string]any{"url": "https://example.com", "prompt": strings.Repeat("a", 2001)}},
 	} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: tt.action, Input: tt.input})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: tt.action, Input: tt.input})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"},
+		contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"},
 	)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.missing"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	status, body = http.StatusTooManyRequests, `{"message":"slow down"}`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"error":"bad key"}`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "bad key" {
 		t.Fatalf("401 error = %v", err)
 	}
 
 	status, body = http.StatusInternalServerError, ``
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `[]`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const consensusTestCredentials = `{"apiKey":"test-key"}`
@@ -33,7 +35,7 @@ func TestConsensusSearchPapers(t *testing.T) {
 		_, _ = io.WriteString(w, `{"results":[{"title":"A paper"}],"page":0,"page_size":2,"is_end":false,"next_page":1}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "consensus.search_papers",
 		Input: map[string]any{
 			"query":       "sleep and memory",
@@ -93,7 +95,7 @@ func TestConsensusInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "consensus.search_papers",
 				Input:       test.input,
 				Credentials: consensusTestCredentials,
@@ -122,7 +124,7 @@ func TestConsensusMalformedResponses(t *testing.T) {
 			executor := newConsensusTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "consensus.search_papers",
 				Input:       map[string]any{"query": "x"},
 				Credentials: consensusTestCredentials,
@@ -152,7 +154,7 @@ func TestConsensusUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "consensus.search_papers",
 				Input:       map[string]any{"query": "x"},
 				Credentials: consensusTestCredentials,
@@ -170,7 +172,7 @@ func TestConsensusCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "consensus.search_papers",
 			Input:       map[string]any{"query": "x"},
 			Credentials: credentials,
@@ -183,6 +185,6 @@ func TestConsensusUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newConsensusExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "consensus.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "consensus.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

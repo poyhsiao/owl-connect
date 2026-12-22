@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const geokeoBaseURL = "https://geokeo.com"
@@ -19,11 +21,11 @@ func newGeokeoExecutor() *geokeoExecutor {
 	return &geokeoExecutor{client: http.DefaultClient, baseURL: geokeoBaseURL}
 }
 
-func (e *geokeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *geokeoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "geokeo.geocode_forward", "geokeo.geocode_reverse":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Geokeo", apiKeyQuery("api"))
@@ -47,11 +49,11 @@ func (e *geokeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	case "geokeo.geocode_reverse":
 		lat, ok, err := providerOptionalNumber(req.Input, "lat")
 		if err != nil || !ok {
-			return nil, runtimeErr(ErrInvalidInput, "lat must be a number.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "lat must be a number.")
 		}
 		lng, ok, err := providerOptionalNumber(req.Input, "lng")
 		if err != nil || !ok {
-			return nil, runtimeErr(ErrInvalidInput, "lng must be a number.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "lng must be a number.")
 		}
 		path = "/geocode/v1/reverse.php"
 		query.Set("lat", strconv.FormatFloat(lat, 'f', -1, 64))
@@ -75,7 +77,7 @@ func (e *geokeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 
 	if message, code := geokeoStatusError(payload); code != nil {
-		return nil, runtimeErr(code, "%s", providerRedactKey(message, auth.QueryValue))
+		return nil, contract.Errorf(code, "%s", providerRedactKey(message, auth.QueryValue))
 	}
 	if status < 200 || status >= 300 {
 		return nil, providerStatusError(status, "Geokeo request failed.")
@@ -85,7 +87,7 @@ func (e *geokeoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 }
 
 // geokeoStatusError maps the provider's status field onto a runtime error.
-func geokeoStatusError(payload any) (string, *RuntimeError) {
+func geokeoStatusError(payload any) (string, *contract.RuntimeError) {
 	object, ok := payload.(map[string]any)
 	if !ok {
 		return "", nil
@@ -96,10 +98,10 @@ func geokeoStatusError(payload any) (string, *RuntimeError) {
 	}
 	switch status {
 	case "OVER_QUERY_LIMIT":
-		return status, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}
+		return status, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}
 	case "INVALID_REQUEST", "ACCESS_DENIED":
-		return status, ErrInvalidInput
+		return status, contract.ErrInvalidInput
 	default:
-		return status, &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway}
+		return status, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway}
 	}
 }

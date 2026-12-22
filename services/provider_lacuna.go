@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -96,7 +98,7 @@ func newLacunaExecutor() *lacunaExecutor {
 	return &lacunaExecutor{client: http.DefaultClient, baseURL: lacunaBaseURL, sleep: lacunaSleep}
 }
 
-func (e *lacunaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *lacunaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "lacuna.search":
 		return e.search(ctx, req.Input)
@@ -111,7 +113,7 @@ func (e *lacunaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	case "lacuna.get_hypothesis":
 		return e.getHypothesis(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -351,7 +353,7 @@ func (e *lacunaExecutor) readPaperID(input map[string]any) (string, error) {
 	}
 	match := lacunaPaperIDPattern.FindString(candidate)
 	if match == "" {
-		return "", runtimeErr(ErrInvalidInput, "paperIdOrUrl must contain a Lacuna art_ paper identifier.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "paperIdOrUrl must contain a Lacuna art_ paper identifier.")
 	}
 
 	return match, nil
@@ -387,7 +389,7 @@ func (e *lacunaExecutor) readDirectionID(input map[string]any) (int, error) {
 	}
 	number, err := strconv.ParseFloat(raw, 64)
 	if err != nil || math.IsNaN(number) || math.IsInf(number, 0) || number != math.Trunc(number) || number <= 0 || number > 1<<53-1 {
-		return 0, runtimeErr(ErrInvalidInput, "directionIdOrUrl must contain a positive Lacuna direction identifier.")
+		return 0, contract.Errorf(contract.ErrInvalidInput, "directionIdOrUrl must contain a positive Lacuna direction identifier.")
 	}
 
 	return int(number), nil
@@ -408,7 +410,7 @@ func (e *lacunaExecutor) readHypothesisID(input map[string]any) (string, error) 
 	}
 	match := lacunaHypothesisIDPattern.FindStringSubmatch(segment)
 	if match == nil {
-		return "", runtimeErr(ErrInvalidInput, "hypothesisIdOrUrl must contain a 16-character Lacuna hypothesis ID.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "hypothesisIdOrUrl must contain a 16-character Lacuna hypothesis ID.")
 	}
 
 	return strings.ToLower(match[1]), nil
@@ -440,7 +442,7 @@ func (e *lacunaExecutor) readRouteID(input map[string]any, field, route string) 
 		}
 	}
 	if routeIndex < 0 || routeIndex == len(parts)-1 {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a Lacuna %s ID or URL.", field, route)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a Lacuna %s ID or URL.", field, route)
 	}
 	last, err := lacunaDecodeRouteText(parts[len(parts)-1], field)
 	if err != nil {
@@ -454,7 +456,7 @@ func lacunaRouteIDShape(id, field, route string) (string, error) {
 	// Dots survive percent-encoding, so an unchecked ".." would collapse the
 	// request path instead of addressing a record.
 	if id == "." || id == ".." || !lacunaRouteIDPattern.MatchString(id) {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a Lacuna %s ID or URL.", field, route)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a Lacuna %s ID or URL.", field, route)
 	}
 
 	return id, nil
@@ -466,15 +468,15 @@ func (e *lacunaExecutor) readRouteCandidate(input, field string) (string, error)
 	}
 	base, err := url.Parse(e.baseURL)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
 	}
 	reference, err := url.Parse(input)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
 	}
 	resolved := base.ResolveReference(reference)
 	if resolved.Scheme != base.Scheme || resolved.Host != base.Host {
-		return "", runtimeErr(ErrInvalidInput, "%s must use %s.", field, lacunaBaseURL)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must use %s.", field, lacunaBaseURL)
 	}
 
 	return lacunaDecodeRouteText(resolved.EscapedPath(), field)
@@ -483,7 +485,7 @@ func (e *lacunaExecutor) readRouteCandidate(input, field string) (string, error)
 func lacunaDecodeRouteText(value, field string) (string, error) {
 	decoded, err := url.PathUnescape(value)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid Lacuna ID or URL.", field)
 	}
 
 	return decoded, nil
@@ -507,11 +509,11 @@ func lacunaOptionalText(input map[string]any, field string) (string, bool, error
 	}
 	text, ok := value.(string)
 	if !ok {
-		return "", false, runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", field)
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", field)
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return "", false, runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", field)
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", field)
 	}
 
 	return text, true, nil
@@ -526,7 +528,7 @@ func lacunaAlias(input map[string]any, field string, aliases map[string]string, 
 	}
 	value, ok := aliases[raw]
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "%s has an unsupported value: %s.", field, raw)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s has an unsupported value: %s.", field, raw)
 	}
 
 	return value, nil
@@ -545,7 +547,7 @@ func lacunaEnum(input map[string]any, field string, allowed []string, fallback s
 		}
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "%s has an unsupported value: %s.", field, raw)
+	return "", contract.Errorf(contract.ErrInvalidInput, "%s has an unsupported value: %s.", field, raw)
 }
 
 func lacunaBoundedInteger(input map[string]any, field string, min, max, fallback int) (int, error) {
@@ -570,10 +572,10 @@ func lacunaOptionalBoundedInteger(input map[string]any, field string, min, max i
 	}
 	if number < min || number > max {
 		if max == math.MaxInt {
-			return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer greater than or equal to %d.", field, min)
+			return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer greater than or equal to %d.", field, min)
 		}
 
-		return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer between %d and %d.", field, min, max)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer between %d and %d.", field, min, max)
 	}
 
 	return number, true, nil
@@ -595,7 +597,7 @@ func lacunaReadPartialDate(input map[string]any, field string) (*lacunaPartialDa
 	}
 	match := lacunaPartialDatePattern.FindStringSubmatch(text)
 	if match == nil {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
 	}
 	year, _ := strconv.Atoi(match[1])
 	month := 0
@@ -607,7 +609,7 @@ func lacunaReadPartialDate(input map[string]any, field string) (*lacunaPartialDa
 		day, _ = strconv.Atoi(match[3])
 	}
 	if year < 1 || (month != 0 && (month < 1 || month > 12)) {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
 	}
 
 	startMonth := month
@@ -620,7 +622,7 @@ func lacunaReadPartialDate(input map[string]any, field string) (*lacunaPartialDa
 	}
 	endOfMonth := lacunaDaysInMonth(year, endMonth)
 	if day != 0 && (day < 1 || day > endOfMonth) {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a valid date in YYYY, YYYY-MM, or YYYY-MM-DD format.", field)
 	}
 
 	startDay := day
@@ -651,7 +653,7 @@ func lacunaDaysInMonth(year, month int) int {
 
 func lacunaValidateDateRange(dateFrom, dateTo *lacunaPartialDate) error {
 	if dateFrom != nil && dateTo != nil && dateFrom.earliestDay > dateTo.latestDay {
-		return runtimeErr(ErrInvalidInput, "dateFrom must not be after dateTo.")
+		return contract.Errorf(contract.ErrInvalidInput, "dateFrom must not be after dateTo.")
 	}
 
 	return nil
@@ -660,17 +662,17 @@ func lacunaValidateDateRange(dateFrom, dateTo *lacunaPartialDate) error {
 func lacunaValidateSearchOptions(searchType, ranking, sortOrder, fields string) error {
 	if ranking == "semantic" {
 		if searchType != "all" && searchType != "paper" {
-			return runtimeErr(ErrInvalidInput, "semantic ranking supports only paper or all searches.")
+			return contract.Errorf(contract.ErrInvalidInput, "semantic ranking supports only paper or all searches.")
 		}
 		if fields != "" {
-			return runtimeErr(ErrInvalidInput, "semantic ranking cannot be combined with fields.")
+			return contract.Errorf(contract.ErrInvalidInput, "semantic ranking cannot be combined with fields.")
 		}
 		if sortOrder != "relevance" {
-			return runtimeErr(ErrInvalidInput, "semantic ranking cannot be combined with year sorting.")
+			return contract.Errorf(contract.ErrInvalidInput, "semantic ranking cannot be combined with year sorting.")
 		}
 	}
 	if ranking == "bm25_title_abstract" && (searchType == "author" || searchType == "institution") {
-		return runtimeErr(ErrInvalidInput, "BM25 title/abstract ranking does not support author or institution searches.")
+		return contract.Errorf(contract.ErrInvalidInput, "BM25 title/abstract ranking does not support author or institution searches.")
 	}
 	if fields == "" {
 		return nil
@@ -686,15 +688,15 @@ func lacunaValidateSearchOptions(searchType, ranking, sortOrder, fields string) 
 				label = "empty field"
 			}
 
-			return runtimeErr(ErrInvalidInput, "Unsupported Lacuna search field: %s.", label)
+			return contract.Errorf(contract.ErrInvalidInput, "Unsupported Lacuna search field: %s.", label)
 		}
 		if searchType != "all" && !supported[searchType] {
-			return runtimeErr(ErrInvalidInput, "Search field %s does not exist on %s results.", field, searchType)
+			return contract.Errorf(contract.ErrInvalidInput, "Search field %s does not exist on %s results.", field, searchType)
 		}
 		if len(parts) == 2 {
 			weight, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
 			if err != nil || math.IsNaN(weight) || math.IsInf(weight, 0) || weight <= 0 || weight > 100 {
-				return runtimeErr(ErrInvalidInput, "Search field weight must be greater than 0 and at most 100: %s.", weightedField)
+				return contract.Errorf(contract.ErrInvalidInput, "Search field weight must be greater than 0 and at most 100: %s.", weightedField)
 			}
 		}
 	}
@@ -757,7 +759,7 @@ func (e *lacunaExecutor) sleepFor(ctx context.Context, delay time.Duration) erro
 		sleep = lacunaSleep
 	}
 	if err := sleep(ctx, delay); err != nil {
-		return runtimeErr(ErrProviderRequest, "Lacuna request failed: %s.", err)
+		return contract.Errorf(contract.ErrProviderRequest, "Lacuna request failed: %s.", err)
 	}
 
 	return nil
@@ -810,15 +812,15 @@ func lacunaRetryDelay(retryAfter string) (time.Duration, bool) {
 
 func (e *lacunaExecutor) parseRecord(raw []byte) (map[string]any, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Lacuna returned an invalid response object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Lacuna returned an invalid response object.")
 	}
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Lacuna returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Lacuna returned invalid JSON.")
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Lacuna returned an invalid response object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Lacuna returned an invalid response object.")
 	}
 
 	return e.normalizeRecord(record), nil

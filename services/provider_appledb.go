@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -30,7 +32,7 @@ func newAppledbExecutor() *appledbExecutor {
 	return &appledbExecutor{client: http.DefaultClient, baseURL: "https://api.appledb.dev"}
 }
 
-func (e *appledbExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *appledbExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "appledb.get_device":
 		return e.getDevice(ctx, req.Input)
@@ -41,7 +43,7 @@ func (e *appledbExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	case "appledb.search_os_builds":
 		return e.searchOSBuilds(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -71,7 +73,7 @@ func (e *appledbExecutor) searchDevices(ctx context.Context, input map[string]an
 	if value, exists := input["type"]; exists && value != nil {
 		text, ok := value.(string)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "type must be a string.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "type must be a string.")
 		}
 		typeFilter = strings.ToLower(strings.TrimSpace(text))
 	}
@@ -86,11 +88,11 @@ func (e *appledbExecutor) searchDevices(ctx context.Context, input map[string]an
 	}
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "AppleDB returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AppleDB returned invalid JSON.")
 	}
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AppleDB device search response must be an array of objects.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AppleDB device search response must be an array of objects.")
 	}
 
 	type rankedDevice struct {
@@ -102,7 +104,7 @@ func (e *appledbExecutor) searchDevices(ctx context.Context, input map[string]an
 	for _, item := range list {
 		device, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "AppleDB device search response must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AppleDB device search response must be an array of objects.")
 		}
 		deviceType := appledbOptionalString(device["type"])
 		if typeFilter != "" && strings.ToLower(deviceType) != typeFilter {
@@ -232,7 +234,7 @@ func (e *appledbExecutor) request(ctx context.Context, path, accept string) ([]b
 	if status < 200 || status >= 300 {
 		switch {
 		case status == http.StatusNotFound:
-			return nil, &RuntimeError{Code: "provider_error", Status: http.StatusNotFound, Message: "AppleDB has no record at " + path}
+			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusNotFound, Message: "AppleDB has no record at " + path}
 		case status == http.StatusUnauthorized || status == http.StatusForbidden:
 			return nil, providerStatusError(status, fmt.Sprintf("AppleDB refused the request with HTTP %d", status))
 		default:
@@ -258,7 +260,7 @@ func appledbLimit(input map[string]any) (int, error) {
 	}
 	if ok {
 		if value < 1 || value > appledbMaxSearchLimit {
-			return 0, runtimeErr(ErrInvalidInput, "limit must be between 1 and 100.")
+			return 0, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 100.")
 		}
 		limit = value
 	}
@@ -270,7 +272,7 @@ func appledbLimit(input map[string]any) (int, error) {
 // segments, so encoding alone cannot keep a lookup inside its prefix.
 func appledbPathSegment(value, field string) (string, error) {
 	if value == "." || value == ".." || strings.ContainsAny(value, `/\`) {
-		return "", runtimeErr(ErrInvalidInput, "%s must not contain path separators or dot segments.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must not contain path separators or dot segments.", field)
 	}
 	var segment strings.Builder
 	for index := range len(value) {
@@ -288,11 +290,11 @@ func appledbPathSegment(value, field string) (string, error) {
 func appledbResponseObject(raw []byte, label string) (map[string]any, error) {
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "AppleDB returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AppleDB returned invalid JSON.")
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an object.", label)
 	}
 	return object, nil
 }

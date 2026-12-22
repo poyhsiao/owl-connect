@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const webvizioAPIBaseURL = "https://app.webvizio.com/api/v1"
@@ -20,7 +22,7 @@ func newWebvizioExecutor() *webvizioExecutor {
 	return &webvizioExecutor{client: http.DefaultClient, baseURL: webvizioAPIBaseURL}
 }
 
-func (e *webvizioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *webvizioExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Webvizio", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -52,7 +54,7 @@ func (e *webvizioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		call.Method = http.MethodDelete
 		call.URL = e.baseURL + "/webhook/" + strconv.Itoa(id)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, call)
@@ -106,7 +108,7 @@ func webvizioErrorMessage(payload any, status int) string {
 func webvizioResponseID(payload any) (int, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return 0, runtimeErr(ErrProviderRequest, "Webvizio returned an invalid webhook ID.")
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Webvizio returned an invalid webhook ID.")
 	}
 	switch id := record["id"].(type) {
 	case float64:
@@ -122,7 +124,7 @@ func webvizioResponseID(payload any) (int, error) {
 		}
 	}
 
-	return 0, runtimeErr(ErrProviderRequest, "Webvizio returned an invalid webhook ID.")
+	return 0, contract.Errorf(contract.ErrProviderRequest, "Webvizio returned an invalid webhook ID.")
 }
 
 func webvizioWebhookID(value any) (int, error) {
@@ -142,5 +144,5 @@ func webvizioWebhookID(value any) (int, error) {
 		}
 	}
 
-	return 0, runtimeErr(ErrInvalidInput, "id must be a positive integer.")
+	return 0, contract.Errorf(contract.ErrInvalidInput, "id must be a positive integer.")
 }

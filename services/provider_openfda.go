@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // openfdaDrugDatasets is the set of drug datasets the openFDA drug endpoints expose.
@@ -30,18 +32,18 @@ func newOpenfdaExecutor() *openfdaExecutor {
 	return &openfdaExecutor{client: http.DefaultClient, baseURL: "https://api.fda.gov"}
 }
 
-func (e *openfdaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *openfdaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "openfda.search_drug_records":
 		return e.searchDrugRecords(ctx, req)
 	case "openfda.count_drug_values":
 		return e.countDrugValues(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *openfdaExecutor) searchDrugRecords(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *openfdaExecutor) searchDrugRecords(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	dataset, err := openfdaDataset(req.Input)
 	if err != nil {
 		return nil, err
@@ -70,7 +72,7 @@ func (e *openfdaExecutor) searchDrugRecords(ctx context.Context, req ExecuteRequ
 		windowSkip = skip
 	}
 	if windowSkip+windowLimit > 26000 {
-		return nil, runtimeErr(ErrInvalidInput, "skip and limit must address at most the first 26,000 matching records.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "skip and limit must address at most the first 26,000 matching records.")
 	}
 
 	params := url.Values{}
@@ -102,7 +104,7 @@ func (e *openfdaExecutor) searchDrugRecords(ctx context.Context, req ExecuteRequ
 	}, nil
 }
 
-func (e *openfdaExecutor) countDrugValues(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *openfdaExecutor) countDrugValues(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	dataset, err := openfdaDataset(req.Input)
 	if err != nil {
 		return nil, err
@@ -141,11 +143,11 @@ func (e *openfdaExecutor) countDrugValues(ctx context.Context, req ExecuteReques
 		record := item.(map[string]any)
 		term, ok := record["term"].(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "openFDA results[].term must be a string.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "openFDA results[].term must be a string.")
 		}
 		count, ok := openfdaInteger(record["count"])
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "openFDA results[].count must be an integer.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "openFDA results[].count must be an integer.")
 		}
 		counts = append(counts, map[string]any{"term": term, "count": count})
 	}
@@ -192,7 +194,7 @@ func openfdaDataset(input map[string]any) (string, error) {
 		return "", err
 	}
 	if !openfdaDrugDatasets[dataset] {
-		return "", runtimeErr(ErrInvalidInput, "dataset must be one of event, label, ndc, enforcement, orangebook, drugsfda, shortages.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "dataset must be one of event, label, ndc, enforcement, orangebook, drugsfda, shortages.")
 	}
 
 	return dataset, nil
@@ -205,7 +207,7 @@ func openfdaOptionalNonEmptyString(input map[string]any, name string) (string, e
 	}
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return text, nil
@@ -217,7 +219,7 @@ func openfdaLimit(input map[string]any) (int, bool, error) {
 		return 0, false, err
 	}
 	if ok && (limit < 1 || limit > 99) {
-		return 0, false, runtimeErr(ErrInvalidInput, "limit must be between 1 and 99.")
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 99.")
 	}
 
 	return limit, ok, nil
@@ -229,7 +231,7 @@ func openfdaSkip(input map[string]any) (int, bool, error) {
 		return 0, false, err
 	}
 	if ok && (skip < 0 || skip > 25999) {
-		return 0, false, runtimeErr(ErrInvalidInput, "skip must be between 0 and 25999.")
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "skip must be between 0 and 25999.")
 	}
 
 	return skip, ok, nil
@@ -285,13 +287,13 @@ func openfdaMeta(value any) map[string]any {
 func openfdaObjectArray(value any, field string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "openFDA %s must be an array.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "openFDA %s must be an array.", field)
 	}
 	out := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "openFDA %s must contain objects.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "openFDA %s must contain objects.", field)
 		}
 		out = append(out, record)
 	}

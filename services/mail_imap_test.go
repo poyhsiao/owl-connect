@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"app/services/contract"
 )
 
 // fakeIMAPMessage is one mailbox message served by the fake IMAP server.
@@ -559,7 +561,7 @@ func TestMailAttachmentLimitMatchesTransitStorage(t *testing.T) {
 		t.Fatalf("content = %d bytes, err = %v, want exactly the limit accepted", len(content.Body), err)
 	}
 	_, err = parseMailAttachmentParts("1", header, append(body, 'a'))
-	var re *RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != ErrFileTooLarge.Code {
 		t.Fatalf("err = %v, want %s", err, ErrFileTooLarge.Code)
 	}

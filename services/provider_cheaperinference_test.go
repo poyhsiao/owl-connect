@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"app/services/contract"
 )
 
 type cheaperInferenceDeadlineTransport struct {
@@ -35,7 +37,7 @@ func TestCheaperInferenceInferenceTimeout(t *testing.T) {
 	}}
 	executor.baseURL = server.URL + "/v1"
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.list_models",
 		Credentials: `{"apiKey":"secret"}`,
 	}); err != nil {
@@ -45,7 +47,7 @@ func TestCheaperInferenceInferenceTimeout(t *testing.T) {
 		t.Fatalf("list_models deadline = %v, want the shared 30s default", remaining)
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.create_chat_completion",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "m1"},
@@ -83,7 +85,7 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 	executor := newCheaperInferenceExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.list_models",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -94,7 +96,7 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 		t.Fatalf("authorization = %q, out = %#v", authorization, out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.create_chat_completion",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "m1", "messages": []any{map[string]any{"role": "user", "content": "hi"}}},
@@ -106,7 +108,7 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 		t.Fatalf("chat body = %#v", chatBody)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.create_message",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "m1", "max_tokens": 10, "messages": []any{}},
@@ -118,17 +120,17 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 		t.Fatalf("anthropic-version = %q", anthropicVersion)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cheaperinference.create_chat_completion",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"stream": true},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.list_models"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.list_models"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -136,6 +138,6 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"message":"slow"}}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cheaperinference.list_models", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.list_models", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "rate_limited")
 }

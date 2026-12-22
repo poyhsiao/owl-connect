@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 const ocrWebServiceTestCredentials = `{"username":"user","licenseCode":"license"}`
@@ -28,7 +30,7 @@ func TestOcrWebServiceAccountInformation(t *testing.T) {
 	})
 	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", allowPrivateNetwork: true}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Input:       map[string]any{},
 		Credentials: ocrWebServiceTestCredentials,
@@ -55,7 +57,7 @@ func TestOcrWebServiceAccountInformationOmitsOptionalFields(t *testing.T) {
 	})
 	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", allowPrivateNetwork: true}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Input:       map[string]any{},
 		Credentials: ocrWebServiceTestCredentials,
@@ -115,7 +117,7 @@ func TestOcrWebServiceProcessDocumentFromURL(t *testing.T) {
 	})
 	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", allowPrivateNetwork: true}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "ocr_web_service.process_document_from_url",
 		Input: map[string]any{
 			"fileUrl":         server.URL + "/file",
@@ -173,7 +175,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		{"fileUrl": fileURL, "outputFormats": []any{"pdf"}, "zones": []any{map[string]any{"top": "x", "left": float64(1), "height": float64(1), "width": float64(1)}}},
 	}
 	for index, input := range cases {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "ocr_web_service.process_document_from_url",
 			Input:       input,
 			Credentials: ocrWebServiceTestCredentials,
@@ -184,7 +186,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.process_document_from_url",
 		Input:       map[string]any{"fileUrl": server.URL + "/missing", "returnText": true},
 		Credentials: ocrWebServiceTestCredentials,
@@ -197,7 +199,7 @@ func TestOcrWebServiceCredentialValidation(t *testing.T) {
 	executor := &ocrWebServiceExecutor{client: http.DefaultClient, baseURL: "https://example.test/restservices", allowPrivateNetwork: true}
 
 	for _, credential := range []string{"", `{}`, `{"username":"user"}`, `{"licenseCode":"license"}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "ocr_web_service.get_account_information",
 			Credentials: credential,
 		})
@@ -214,7 +216,7 @@ func TestOcrWebServiceErrorMapping(t *testing.T) {
 		_, _ = io.WriteString(w, body)
 	})
 	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", allowPrivateNetwork: true}
-	request := ExecuteRequest{
+	request := contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Credentials: ocrWebServiceTestCredentials,
 	}
@@ -273,6 +275,6 @@ func TestOcrWebServiceProxyValidatesCredential(t *testing.T) {
 	t.Parallel()
 	proxy := newOcrWebServiceProxy()
 
-	_, err := proxy.Proxy(context.Background(), ProxyRequest{Service: "ocr_web_service", Method: http.MethodGet, Path: "/account", Credentials: `{"username":"user"}`})
+	_, err := proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "ocr_web_service", Method: http.MethodGet, Path: "/account", Credentials: `{"username":"user"}`})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }

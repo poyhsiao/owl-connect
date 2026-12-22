@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 // TestDefillamaTvlRoutes exercises every route of the tvl definition group.
@@ -264,7 +266,7 @@ func TestDefillamaTvlRoutes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err := executor.Execute(ctx, ExecuteRequest{
+			out, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Input:       tc.input,
 				Credentials: `{"apiKey":"test-key"}`,
@@ -286,7 +288,7 @@ func TestDefillamaTvlRoutes(t *testing.T) {
 
 			if tc.freePath == "" {
 				requestPath, requests = "", 0
-				_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+				_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 				assertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("keyed-only route reached the network without a key")
@@ -296,7 +298,7 @@ func TestDefillamaTvlRoutes(t *testing.T) {
 			}
 
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+			out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 			if err != nil {
 				t.Fatalf("free execute: %v", err)
 			}

@@ -16,6 +16,8 @@ import (
 	"reflect"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,7 +45,7 @@ func (m *MultipartBody) encode() ([]byte, string, error) {
 	for _, part := range m.Parts {
 		if part.FileName == "" {
 			if err := writer.WriteField(part.Name, string(part.Content)); err != nil {
-				return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+				return nil, "", contract.Errorf(contract.ErrInvalidInput, "The multipart body is invalid.")
 			}
 			continue
 		}
@@ -54,14 +56,14 @@ func (m *MultipartBody) encode() ([]byte, string, error) {
 		}
 		section, err := writer.CreatePart(header)
 		if err != nil {
-			return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+			return nil, "", contract.Errorf(contract.ErrInvalidInput, "The multipart body is invalid.")
 		}
 		if _, err := section.Write(part.Content); err != nil {
-			return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+			return nil, "", contract.Errorf(contract.ErrInvalidInput, "The multipart body is invalid.")
 		}
 	}
 	if err := writer.Close(); err != nil {
-		return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+		return nil, "", contract.Errorf(contract.ErrInvalidInput, "The multipart body is invalid.")
 	}
 
 	return buffer.Bytes(), writer.FormDataContentType(), nil
@@ -136,7 +138,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	case providerBodyPresent(call.Body):
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
-			return nil, 0, runtimeErr(ErrInvalidInput, "The request body is not JSON serializable.")
+			return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The request body is not JSON serializable.")
 		}
 		body = bytes.NewReader(raw)
 		contentType = "application/json"
@@ -144,7 +146,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 
 	request, err := http.NewRequestWithContext(ctx, call.Method, call.URL, body)
 	if err != nil {
-		return nil, 0, runtimeErr(ErrInvalidInput, "The provider request URL is invalid.")
+		return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	request.Header.Set("accept", "application/json")
 	request.Header.Set("user-agent", providerUserAgent)
@@ -157,7 +159,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, 0, runtimeErr(ErrProviderRequest, "Provider request failed: %s.", err)
+		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 	if call.ResponseHeader != nil {
@@ -166,10 +168,10 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "Reading the provider response failed: %s.", err)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
 	if int64(len(raw)) > providerMaxResponseBytes {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
 	}
 
 	return raw, response.StatusCode, nil
@@ -189,10 +191,10 @@ func allowPrivateNetwork() bool {
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.
 func providerStatusError(status int, message string) error {
 	if strings.TrimSpace(message) == "" {
-		message = fmt.Sprintf("Provider request failed with HTTP %d.", status)
+		message = fmt.Sprintf("contract.Provider request failed with HTTP %d.", status)
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	// Upstream 401/403 mean the provider rejected the request itself (a bad or
 	// missing provider key, a blocked pool), never the caller's credentials, so
@@ -202,7 +204,7 @@ func providerStatusError(status int, message string) error {
 		status = http.StatusBadGateway
 	}
 
-	return &RuntimeError{Code: "provider_error", Status: status, Message: message}
+	return &contract.RuntimeError{Code: "provider_error", Status: status, Message: message}
 }
 
 // providerAPIKey parses an optional {"apiKey":"..."} connection credential.
@@ -217,11 +219,11 @@ func providerAPIKey(credentials, label string, required bool) (string, error) {
 		APIKey string `json:"apiKey"`
 	}
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
 	}
 	apiKey := strings.TrimSpace(credential.APIKey)
 	if required && apiKey == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
 	}
 
 	return apiKey, nil
@@ -241,14 +243,14 @@ func providerRedactKey(message, secret string) string {
 	return message
 }
 
-// providerRedactError scrubs a secret from a RuntimeError message (copying it,
+// providerRedactError scrubs a secret from a contract.RuntimeError message (copying it,
 // never mutating the shared sentinel) or from an arbitrary error's text.
 func providerRedactError(err error, secret string) error {
 	if secret == "" {
 		return err
 	}
 
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if errors.As(err, &runtimeError) && runtimeError != nil {
 		redacted := *runtimeError
 		redacted.Message = providerRedactKey(redacted.Message, secret)
@@ -256,13 +258,13 @@ func providerRedactError(err error, secret string) error {
 		return &redacted
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", providerRedactKey(err.Error(), secret))
+	return contract.Errorf(contract.ErrProviderRequest, "%s", providerRedactKey(err.Error(), secret))
 }
 
 func providerInputString(input map[string]any, name string) (string, error) {
 	value, ok := input[name].(string)
 	if !ok || strings.TrimSpace(value) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return value, nil
@@ -282,12 +284,12 @@ func providerOptionalNumber(input map[string]any, name string) (float64, bool, e
 		return float64(value), true, nil
 	case float64:
 		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return 0, false, runtimeErr(ErrInvalidInput, "%s must be a finite number.", name)
+			return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a finite number.", name)
 		}
 
 		return value, true, nil
 	default:
-		return 0, false, runtimeErr(ErrInvalidInput, "%s must be a number.", name)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a number.", name)
 	}
 }
 
@@ -299,12 +301,12 @@ func providerOptionalInt(input map[string]any, name string) (int, bool, error) {
 		return value, true, nil
 	case float64:
 		if value != math.Trunc(value) {
-			return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer.", name)
+			return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", name)
 		}
 
 		return int(value), true, nil
 	default:
-		return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer.", name)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", name)
 	}
 }
 
@@ -316,7 +318,7 @@ func providerJSONValue(raw []byte) (any, error) {
 
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "The provider returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "The provider returned invalid JSON.")
 	}
 
 	return value, nil
@@ -334,7 +336,7 @@ func providerJSONValueExact(raw []byte) (any, error) {
 	decoder.UseNumber()
 	var value any
 	if err := decoder.Decode(&value); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "The provider returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "The provider returned invalid JSON.")
 	}
 
 	return value, nil
@@ -350,7 +352,7 @@ func providerJSONObjectExact(raw []byte, label string) (map[string]any, error) {
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s returned a non-object JSON response.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s returned a non-object JSON response.", label)
 	}
 
 	return object, nil
@@ -366,7 +368,7 @@ func providerJSONObject(raw []byte, label string) (map[string]any, error) {
 	}
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s returned a non-object JSON response.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s returned a non-object JSON response.", label)
 	}
 
 	return object, nil

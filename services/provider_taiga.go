@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 type taigaCredential struct {
@@ -27,7 +29,7 @@ func newTaigaExecutor() *taigaExecutor {
 	return &taigaExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *taigaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *taigaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -83,7 +85,7 @@ func (e *taigaExecutor) QueryIdentity(ctx context.Context, credential string) (s
 		id = strconv.FormatFloat(value, 'f', -1, 64)
 	}
 	if id == "" || username == "" {
-		return "", runtimeErr(ErrProviderRequest, "Taiga returned an invalid user profile.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Taiga returned an invalid user profile.")
 	}
 	host := ""
 	if parsedURL, err := url.Parse(parsed.BaseURL); err == nil {
@@ -95,11 +97,11 @@ func (e *taigaExecutor) QueryIdentity(ctx context.Context, credential string) (s
 
 func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return taigaCredential{}, runtimeErr(ErrCredentialInvalid, "The Taiga Connection credential is required.")
+		return taigaCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential is required.")
 	}
 	var credential taigaCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return taigaCredential{}, runtimeErr(ErrCredentialInvalid, "The Taiga Connection credential must be a JSON object.")
+		return taigaCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential must be a JSON object.")
 	}
 	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -108,7 +110,7 @@ func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, err
 	credential.BaseURL = baseURL
 	credential.Username = strings.TrimSpace(credential.Username)
 	if credential.Username == "" || credential.Password == "" {
-		return taigaCredential{}, runtimeErr(ErrCredentialInvalid, "The Taiga Connection credential needs username and password.")
+		return taigaCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential needs username and password.")
 	}
 
 	return credential, nil
@@ -118,21 +120,21 @@ func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, err
 func (e *taigaExecutor) normalizeBaseURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection credential needs baseUrl.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential needs baseUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must be an absolute https URL.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must be an absolute https URL.")
 	}
 	if parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must use HTTPS.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must use HTTPS.")
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must not include credentials, a query string, or a fragment.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must not include credentials, a query string, or a fragment.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must not target a private address.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must not target a private address.")
 		}
 	}
 	path := strings.TrimRight(parsed.Path, "/")
@@ -158,7 +160,7 @@ func (e *taigaExecutor) authenticate(ctx context.Context, credential taigaCreden
 	}
 	token, _ := payload["auth_token"].(string)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "Taiga authentication returned no auth_token.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Taiga authentication returned no auth_token.")
 	}
 
 	return token, nil
@@ -188,9 +190,9 @@ func (e *taigaExecutor) call(ctx context.Context, credential taigaCredential, to
 		message := fmt.Sprintf("Taiga request failed with status %d.", status)
 		switch {
 		case status == http.StatusBadRequest || status == http.StatusNotFound:
-			return nil, nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		case (status == http.StatusUnauthorized || status == http.StatusForbidden) && validate:
-			return nil, nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		default:
 			return nil, nil, providerStatusError(status, message)
 		}
@@ -254,7 +256,7 @@ func taigaActionRequest(actionID string, input map[string]any) (method, path str
 		}
 		return http.MethodPatch, "/" + resource + "/" + id, nil, body, outputKey, false, nil
 	default:
-		return "", "", nil, nil, "", false, runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return "", "", nil, nil, "", false, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 }
 
@@ -287,7 +289,7 @@ func taigaPathID(value any, field string) (string, error) {
 		return strconv.FormatFloat(typed, 'f', -1, 64), nil
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "%s is required.", field)
+	return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", field)
 }
 
 func taigaListResult(raw []byte, header http.Header, input map[string]any) (map[string]any, error) {
@@ -297,7 +299,7 @@ func taigaListResult(raw []byte, header http.Header, input map[string]any) (map[
 	}
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Taiga returned an invalid list response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Taiga returned an invalid list response.")
 	}
 	pageSize := taigaHeaderInteger(header, "x-paginated-by", taigaInputInt(input["pageSize"], 30))
 	count := taigaHeaderInteger(header, "x-pagination-count", len(items))
@@ -348,11 +350,11 @@ type taigaProxy struct {
 func newTaigaProxy() *taigaProxy {
 	return &taigaProxy{
 		executor: &taigaExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()},
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *taigaProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *taigaProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := p.executor.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -363,7 +365,7 @@ func (p *taigaProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespons
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": credential.BaseURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Taiga Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

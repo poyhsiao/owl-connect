@@ -11,6 +11,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 type subscribeRequest struct {
@@ -101,7 +102,7 @@ func ReceiveWebhook(r *web.Request) *web.Response {
 }
 
 func failTrigger(err error) *web.Response {
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		resp := web.JSON(map[string]any{
 			"errorCode": re.Code,

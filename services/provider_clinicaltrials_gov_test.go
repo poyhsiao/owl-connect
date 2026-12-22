@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const clinicalTrialsStudyJSON = `{
@@ -94,7 +96,7 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 	ctx := context.Background()
 	execute := func(t *testing.T, action string, input map[string]any) any {
 		t.Helper()
-		out, err := executor.Execute(ctx, ExecuteRequest{ActionID: action, Input: input})
+		out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: action, Input: input})
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -294,7 +296,7 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v2"
 	ctx := context.Background()
 	run := func(action string, input map[string]any) (any, error) {
-		return executor.Execute(ctx, ExecuteRequest{ActionID: action, Input: input})
+		return executor.Execute(ctx, contract.ExecuteRequest{ActionID: action, Input: input})
 	}
 
 	_, err := run("clinicaltrials_gov.missing", nil)

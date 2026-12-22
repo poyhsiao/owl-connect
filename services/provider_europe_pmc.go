@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -44,7 +46,7 @@ func newEuropePMCExecutor() *europePMCExecutor {
 	}
 }
 
-func (e *europePMCExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *europePMCExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "europe_pmc.search_publications":
 		return e.searchPublications(ctx, req.Input)
@@ -75,7 +77,7 @@ func (e *europePMCExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	case "europe_pmc.search_grants":
 		return e.searchGrants(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -115,7 +117,7 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 	}
 	endpoint, err := url.Parse(strings.TrimRight(baseURL, "/") + "/" + strings.TrimPrefix(request.Path, "/"))
 	if err != nil {
-		return europePmcResponse{}, runtimeErr(ErrInvalidInput, "The provider request URL is invalid.")
+		return europePmcResponse{}, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	if len(request.Query) > 0 {
 		query := endpoint.Query()
@@ -131,7 +133,7 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 	if request.Body != nil {
 		raw, err := json.Marshal(request.Body)
 		if err != nil {
-			return europePmcResponse{}, runtimeErr(ErrInvalidInput, "The request body is not JSON serializable.")
+			return europePmcResponse{}, contract.Errorf(contract.ErrInvalidInput, "The request body is not JSON serializable.")
 		}
 		body = bytes.NewReader(raw)
 	}
@@ -142,7 +144,7 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 	}
 	httpRequest, err := http.NewRequestWithContext(ctx, method, endpoint.String(), body)
 	if err != nil {
-		return europePmcResponse{}, runtimeErr(ErrInvalidInput, "The provider request URL is invalid.")
+		return europePmcResponse{}, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	accept := request.Accept
 	if accept == "" {
@@ -156,16 +158,16 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 
 	response, err := client.Do(httpRequest)
 	if err != nil {
-		return europePmcResponse{}, runtimeErr(ErrProviderRequest, "Provider request failed: %s.", err)
+		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
-		return europePmcResponse{}, runtimeErr(ErrProviderRequest, "Reading the provider response failed: %s.", err)
+		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
 	if int64(len(raw)) > providerMaxResponseBytes {
-		return europePmcResponse{}, runtimeErr(ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
+		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return europePmcResponse{}, europePmcStatusError(response.StatusCode, raw)
@@ -209,7 +211,7 @@ func europePmcErrorMessage(body []byte) string {
 func europePmcJSON(response europePmcResponse) (any, error) {
 	var value any
 	if err := json.Unmarshal(response.Body, &value); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Europe PMC returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Europe PMC returned invalid JSON")
 	}
 
 	return value, nil
@@ -222,7 +224,7 @@ func europePmcObject(response europePmcResponse) (map[string]any, error) {
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Europe PMC returned an invalid payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Europe PMC returned an invalid payload")
 	}
 
 	return record, nil
@@ -242,7 +244,7 @@ func (e *europePMCExecutor) searchPublications(ctx context.Context, input map[st
 		return nil, err
 	}
 	if hasPageSize && (pageSize < 1 || pageSize > 1000) {
-		return nil, runtimeErr(ErrInvalidInput, "pageSize must be between 1 and 1000.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "pageSize must be between 1 and 1000.")
 	}
 
 	params := url.Values{"query": {query}, "resultType": {resultType}, "format": {"json"}}
@@ -351,7 +353,7 @@ func (e *europePMCExecutor) relatedPublications(ctx context.Context, relation st
 		page = 1
 	}
 	if page < 1 {
-		return nil, runtimeErr(ErrInvalidInput, "page must be at least 1.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "page must be at least 1.")
 	}
 	pageSize, hasPageSize, err := providerOptionalInt(input, "pageSize")
 	if err != nil {
@@ -361,7 +363,7 @@ func (e *europePMCExecutor) relatedPublications(ctx context.Context, relation st
 		pageSize = 25
 	}
 	if pageSize < 1 {
-		return nil, runtimeErr(ErrInvalidInput, "pageSize must be at least 1.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "pageSize must be at least 1.")
 	}
 
 	response, err := e.requestText(ctx, europePmcRequest{
@@ -418,7 +420,7 @@ func (e *europePMCExecutor) getDataLinks(ctx context.Context, input map[string]a
 		return nil, err
 	}
 	if hasSectionLimit && sectionLimit < 1 {
-		return nil, runtimeErr(ErrInvalidInput, "sectionLimit must be at least 1.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "sectionLimit must be at least 1.")
 	}
 
 	params := url.Values{"format": {"json"}}
@@ -475,7 +477,7 @@ func (e *europePMCExecutor) getFullTextXML(ctx context.Context, input map[string
 	}
 	body := string(response.Body)
 	if !strings.Contains(body, "<article") {
-		return nil, runtimeErr(ErrProviderRequest, "Europe PMC returned malformed full text XML")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Europe PMC returned malformed full text XML")
 	}
 	var contentType any
 	if response.ContentType != "" {
@@ -635,7 +637,7 @@ func (e *europePMCExecutor) searchAnnotationsBySectionOrType(ctx context.Context
 	annotationType := europePmcInputString(input, "type")
 	section := europePmcInputString(input, "section")
 	if annotationType == "" && section == "" {
-		return nil, runtimeErr(ErrInvalidInput, "type or section is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "type or section is required.")
 	}
 
 	return e.searchAnnotations(ctx, "/annotationsBySectionAndOrType", map[string]string{
@@ -665,7 +667,7 @@ func (e *europePMCExecutor) searchAnnotations(ctx context.Context, path string, 
 		return nil, err
 	}
 	if hasPageSize && (pageSize < 1 || pageSize > 1000) {
-		return nil, runtimeErr(ErrInvalidInput, "pageSize must be between 1 and 1000.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "pageSize must be between 1 and 1000.")
 	}
 	if hasPageSize {
 		params.Set("pageSize", strconv.Itoa(pageSize))
@@ -715,7 +717,7 @@ func (e *europePMCExecutor) searchGrants(ctx context.Context, input map[string]a
 		page = 1
 	}
 	if page < 1 {
-		return nil, runtimeErr(ErrInvalidInput, "page must be at least 1.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "page must be at least 1.")
 	}
 
 	path := "/get/query=" + europePmcEncodeComponent(query) +
@@ -988,7 +990,7 @@ func europePmcRequiredString(input map[string]any, name string) (string, error) 
 	}
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 
 	return value, nil
@@ -997,7 +999,7 @@ func europePmcRequiredString(input map[string]any, name string) (string, error) 
 func europePmcRequiredResponseString(value any, field string) (string, error) {
 	text := europePmcOptionalString(value)
 	if text == "" {
-		return "", runtimeErr(ErrProviderRequest, "Europe PMC returned a missing %s", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Europe PMC returned a missing %s", field)
 	}
 
 	return text, nil
@@ -1064,7 +1066,7 @@ func europePmcNullableInteger(value any) any {
 func europePmcNonNegativeInteger(value any, field string) (int, error) {
 	parsed, ok := europePmcNullableInteger(value).(int)
 	if !ok || parsed < 0 {
-		return 0, runtimeErr(ErrProviderRequest, "Europe PMC returned an invalid %s", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Europe PMC returned an invalid %s", field)
 	}
 
 	return parsed, nil
@@ -1191,7 +1193,7 @@ func europePmcTextLength(value string) int {
 func europePmcArticleIDs(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "ids is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ids is required.")
 	}
 	ids := make([]any, 0, len(items))
 	for _, item := range items {
@@ -1213,7 +1215,7 @@ func europePmcArticleIDs(value any) ([]any, error) {
 func europePmcAnnotationArticleIDs(value any) ([]string, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "articles is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "articles is required.")
 	}
 	ids := make([]string, 0, len(items))
 	for _, item := range items {

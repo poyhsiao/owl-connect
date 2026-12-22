@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCochraneRequests(t *testing.T) {
@@ -19,7 +21,7 @@ func TestCochraneRequests(t *testing.T) {
 	executor := &cochraneExecutor{client: server.Client(), baseURL: server.URL}
 	credentials := `{"authMethod":"basic","username":"user","password":"pass"}`
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cochrane.get_review_metadata",
 		Input:       map[string]any{"reviewId": "CD123"},
 		Credentials: credentials,
@@ -38,7 +40,7 @@ func TestCochraneRequests(t *testing.T) {
 	}
 
 	response = `[{"language":"es"},{"language":"fr"}]`
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cochrane.list_review_translations",
 		Input:       map[string]any{"reviewId": "CD123", "version": "7.0"},
 		Credentials: `{"authMethod":"bearer","bearerToken":"token"}`,
@@ -54,7 +56,7 @@ func TestCochraneRequests(t *testing.T) {
 	}
 
 	response = `{"not":"an array"}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cochrane.list_review_translations",
 		Input:       map[string]any{"reviewId": "CD123"},
 		Credentials: credentials,
@@ -87,7 +89,7 @@ func TestCochraneIdentityAndErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "cochrane.get_review_roles",
 		Input:       map[string]any{"reviewId": "CD123"},
 		Credentials: credentials,
@@ -109,7 +111,7 @@ func TestCochraneValidatesCredential(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "cochrane.get_review_metadata",
 				Input:       map[string]any{"reviewId": "CD123"},
 				Credentials: tt.credentials,

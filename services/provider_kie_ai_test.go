@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestKieAIExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestKieAIExecutor(t *testing.T) {
 	executor := newKieAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kie_ai.get_account_credits",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -42,7 +44,7 @@ func TestKieAIExecutor(t *testing.T) {
 		t.Fatalf("credits = %#v, authorization = %q", credits, authorization)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kie_ai.get_download_url",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com/file"},
@@ -58,18 +60,18 @@ func TestKieAIExecutor(t *testing.T) {
 		t.Fatalf("body = %#v", downloadBody)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "kie_ai.get_account_credits",
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kie_ai.get_download_url",
 		Credentials: `{"apiKey":"secret"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "kie_ai.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kie_ai.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
@@ -91,7 +93,7 @@ func TestKieAIExecutor(t *testing.T) {
 			})
 			executor := newKieAIExecutor()
 			executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kie_ai.get_account_credits",
 				Credentials: `{"apiKey":"secret"}`,
 			})

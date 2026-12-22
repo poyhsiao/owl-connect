@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const quickChartBaseURL = "https://quickchart.io"
@@ -35,7 +37,7 @@ func (e QuickChartExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e QuickChartExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e QuickChartExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	var url string
 	var err error
 	switch req.ActionID {
@@ -46,7 +48,7 @@ func (e QuickChartExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	case "quickchart.create_chart_short_url":
 		return e.createChartShortURL(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	if err != nil {
 		return nil, err
@@ -58,7 +60,7 @@ func (e QuickChartExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 func (e QuickChartExecutor) createChartShortURL(ctx context.Context, input map[string]any) (any, error) {
 	chart, ok := input["chart"].(map[string]any)
 	if !ok || len(chart) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "chart must be a non-empty object")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "chart must be a non-empty object")
 	}
 	body := map[string]any{"chart": chart}
 	for key, value := range quickChartCompact(input, "width", "height", "devicePixelRatio", "backgroundColor", "version", "format", "key") {
@@ -86,7 +88,7 @@ func (e QuickChartExecutor) createChartShortURL(ctx context.Context, input map[s
 			message = http.StatusText(status)
 		}
 		if status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -144,11 +146,11 @@ func quickChartCompact(input map[string]any, keys ...string) map[string]any {
 func quickChartChartURL(baseURL string, input map[string]any) (string, error) {
 	chart, ok := input["chart"].(map[string]any)
 	if !ok || len(chart) == 0 {
-		return "", runtimeErr(ErrInvalidInput, "chart must be a non-empty object")
+		return "", contract.Errorf(contract.ErrInvalidInput, "chart must be a non-empty object")
 	}
 	raw, err := json.Marshal(chart)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, "encode chart: %s", err)
+		return "", contract.Errorf(contract.ErrInvalidInput, "encode chart: %s", err)
 	}
 	params := []string{"chart=" + jsEncode(string(raw))}
 	for _, key := range []string{"width", "height", "devicePixelRatio", "backgroundColor", "version", "format"} {
@@ -166,7 +168,7 @@ func quickChartChartURL(baseURL string, input map[string]any) (string, error) {
 func quickChartQRURL(baseURL string, input map[string]any) (string, error) {
 	text, ok := input["text"].(string)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrInvalidInput, "text is required")
+		return "", contract.Errorf(contract.ErrInvalidInput, "text is required")
 	}
 	params := []string{"text=" + jsEncode(text)}
 	for _, key := range []string{"size", "margin", "dark", "light", "ecLevel", "format"} {
@@ -197,7 +199,7 @@ func quickChartParam(input map[string]any, key string) (string, bool, error) {
 			return "", false, nil
 		}
 		if math.Trunc(v) != v {
-			return "", false, runtimeErr(ErrInvalidInput, "%s must be an integer", key)
+			return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer", key)
 		}
 		return strconv.FormatFloat(v, 'f', -1, 64), true, nil
 	case int:
@@ -206,7 +208,7 @@ func quickChartParam(input map[string]any, key string) (string, bool, error) {
 		}
 		return strconv.Itoa(v), true, nil
 	default:
-		return "", false, runtimeErr(ErrInvalidInput, "%s has unsupported type %T", key, value)
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s has unsupported type %T", key, value)
 	}
 }
 

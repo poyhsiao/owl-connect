@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"app/services/contract"
 )
 
 const (
@@ -28,7 +30,7 @@ func newKeenableExecutor() *keenableExecutor {
 	return &keenableExecutor{client: http.DefaultClient, baseURL: keenableBaseURL}
 }
 
-func (e *keenableExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *keenableExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "Keenable", false)
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func (e *keenableExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	case "keenable.fetch":
 		return e.fetch(ctx, req.Input, apiKey)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -49,17 +51,17 @@ func (e *keenableExecutor) search(ctx context.Context, input map[string]any, api
 		return nil, err
 	}
 	if mode := providerOptionalString(input, "mode"); mode != "" && mode != "pro" && mode != "realtime" {
-		return nil, runtimeErr(ErrInvalidInput, "mode must be pro or realtime.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "mode must be pro or realtime.")
 	}
 	if value, ok, err := providerOptionalInt(input, "max_results"); err != nil {
 		return nil, err
 	} else if ok && (value < 1 || value > 50) {
-		return nil, runtimeErr(ErrInvalidInput, "max_results must be between 1 and 50.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "max_results must be between 1 and 50.")
 	}
 	if value, ok, err := providerOptionalInt(input, "snippet_max_length"); err != nil {
 		return nil, err
 	} else if ok && (value < 180 || value > 10000) {
-		return nil, runtimeErr(ErrInvalidInput, "snippet_max_length must be between 180 and 10000.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "snippet_max_length must be between 180 and 10000.")
 	}
 
 	path := "/v1/search/public"
@@ -77,10 +79,10 @@ func (e *keenableExecutor) fetch(ctx context.Context, input map[string]any, apiK
 	if value, ok, err := providerOptionalInt(input, "max_chars"); err != nil {
 		return nil, err
 	} else if ok && value < 1 {
-		return nil, runtimeErr(ErrInvalidInput, "max_chars must be a positive integer.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "max_chars must be a positive integer.")
 	}
 	if prompt := providerOptionalString(input, "prompt"); utf8.RuneCountInString(prompt) > 2000 {
-		return nil, runtimeErr(ErrInvalidInput, "prompt must be at most 2000 characters.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "prompt must be at most 2000 characters.")
 	}
 	if _, _, err := keenableOptionalBool(input, "live"); err != nil {
 		return nil, err
@@ -153,7 +155,7 @@ func keenableOptionalBool(input map[string]any, name string) (bool, bool, error)
 	case bool:
 		return value, true, nil
 	default:
-		return false, false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const reversecontactAPIBaseURL = "https://api.reversecontact.com"
@@ -18,7 +20,7 @@ func newReversecontactExecutor() *reversecontactExecutor {
 	return &reversecontactExecutor{client: http.DefaultClient, baseURL: reversecontactAPIBaseURL}
 }
 
-func (e *reversecontactExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *reversecontactExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Reverse Contact", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -43,7 +45,7 @@ func (e *reversecontactExecutor) Execute(ctx context.Context, req ExecuteRequest
 			}
 		}
 		if !hasIdentifier {
-			return nil, runtimeErr(ErrInvalidInput, "At least one of email, firstName, lastName, companyDomain, or companyName is required.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "At least one of email, firstName, lastName, companyDomain, or companyName is required.")
 		}
 	case "reversecontact.enrich_company":
 		path = "/v2/enrich/companies"
@@ -51,7 +53,7 @@ func (e *reversecontactExecutor) Execute(ctx context.Context, req ExecuteRequest
 			body["domain"] = strings.TrimSpace(domain)
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{
@@ -71,7 +73,7 @@ func (e *reversecontactExecutor) Execute(ctx context.Context, req ExecuteRequest
 		case status == http.StatusTooManyRequests:
 			return nil, providerStatusError(status, message)
 		case status >= 400 && status < 500:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(status, message)
 		}

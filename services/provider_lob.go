@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // lobBaseURL is the Lob API root.
@@ -37,7 +39,7 @@ func (e *LobExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *LobExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LobExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "lob.verify_us_address",
 		"lob.bulk_verify_us_addresses",
@@ -45,7 +47,7 @@ func (e *LobExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 		"lob.verify_international_address",
 		"lob.bulk_verify_international_addresses":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Lob", apiKeyBasic(":"))
@@ -65,7 +67,7 @@ func (e *LobExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 	case "lob.bulk_verify_us_addresses":
 		addresses, ok := req.Input["addresses"].([]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "addresses must be an array.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "addresses must be an array.")
 		}
 		body = map[string]any{"addresses": addresses}
 		path = "/us_verifications/bulk"
@@ -96,7 +98,7 @@ func (e *LobExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 	case "lob.bulk_verify_international_addresses":
 		addresses, ok := req.Input["addresses"].([]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "addresses must be an array.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "addresses must be an array.")
 		}
 		body = map[string]any{"addresses": addresses}
 		path = "/intl_verifications/bulk"

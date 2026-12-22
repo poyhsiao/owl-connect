@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // identitySpec declares one provider identity query. identityRunner owns the
@@ -71,7 +73,7 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 		parsed.RawQuery = query.Encode()
 		requestURL = parsed.String()
 	case auth.BodyName != "" || auth.PathValue != "":
-		return "", runtimeErr(ErrProviderRequest, "%s identity query does not support this api key injection.", r.spec.Label)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s identity query does not support this api key injection.", r.spec.Label)
 	}
 
 	method := r.spec.Method
@@ -115,7 +117,7 @@ func (r identityRunner) QueryIdentity(ctx context.Context, credential string) (i
 			return "", nil
 		}
 
-		return "", runtimeErr(ErrProviderRequest, "%s", r.spec.MissingIdentity)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s", r.spec.MissingIdentity)
 	}
 
 	return identity, nil
@@ -127,7 +129,7 @@ func (r identityRunner) identityRecord(payload any) (map[string]any, error) {
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", r.spec.InvalidResponse)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", r.spec.InvalidResponse)
 	}
 
 	return record, nil

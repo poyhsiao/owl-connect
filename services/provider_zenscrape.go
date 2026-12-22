@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const zenscrapeBaseURL = "https://app.zenscrape.com/api/v1"
@@ -20,9 +22,9 @@ func newZenscrapeExecutor() *zenscrapeExecutor {
 	return &zenscrapeExecutor{client: http.DefaultClient, baseURL: zenscrapeBaseURL}
 }
 
-func (e *zenscrapeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *zenscrapeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "zenscrape.fetch_url" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Zenscrape", apiKeyQuery("apikey"))
@@ -70,7 +72,7 @@ func (e *zenscrapeExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		case status == http.StatusTooManyRequests:
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		case status == http.StatusBadRequest:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(status, message)
 		}
@@ -101,7 +103,7 @@ func zenscrapeFetchQuery(input map[string]any, forwardHeaders map[string]string)
 	query := map[string]string{}
 	target, _ := input["url"].(string)
 	if target == "" {
-		return nil, runtimeErr(ErrInvalidInput, "url is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "url is required.")
 	}
 	query["url"] = target
 
@@ -112,11 +114,11 @@ func zenscrapeFetchQuery(input map[string]any, forwardHeaders map[string]string)
 	waitForCss, _ := input["waitForCss"].(string)
 	javascriptSnippet, _ := input["javascriptSnippet"].(string)
 	if (waitForCss != "" || javascriptSnippet != "") && (!hasRender || !render) {
-		return nil, runtimeErr(ErrInvalidInput, "waitForCss and javascriptSnippet require render to be true.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "waitForCss and javascriptSnippet require render to be true.")
 	}
 	if len(forwardHeaders) > 0 {
 		if keepHeaders, ok := input["keepHeaders"].(bool); ok && !keepHeaders {
-			return nil, runtimeErr(ErrInvalidInput, "customHeaders and cookies require keepHeaders to be true or omitted.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "customHeaders and cookies require keepHeaders to be true or omitted.")
 		}
 	}
 	if value, ok := input["premium"].(bool); ok {
@@ -161,7 +163,7 @@ func zenscrapeForwardHeaders(input map[string]any) (map[string]string, error) {
 	if value, exists := input["customHeaders"]; exists {
 		record, ok := value.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "customHeaders must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "customHeaders must be an object.")
 		}
 		for name, child := range record {
 			headers[name] = providerStringValue(child)

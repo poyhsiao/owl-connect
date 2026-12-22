@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 var bitwardenRegions = map[string]struct{ api, identity string }{
@@ -48,7 +50,7 @@ func (e *bitwardenExecutor) regionIdentity(region string) string {
 	return bitwardenRegions[region].identity
 }
 
-func (e *bitwardenExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *bitwardenExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readBitwardenCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -137,7 +139,7 @@ func (e *bitwardenExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		rawType := req.Input["type"]
 		number, ok := rawType.(float64)
 		if !ok || number != float64(int(number)) {
-			return nil, runtimeErr(ErrInvalidInput, "type is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "type is required")
 		}
 		payload, err := e.request(ctx, credential, "/public/policies/"+strconv.Itoa(int(number)), "get policy", nil)
 		if err != nil {
@@ -154,7 +156,7 @@ func (e *bitwardenExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 
 		return bitwardenRecord(payload, "Bitwarden subscription")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -173,22 +175,22 @@ func (e *bitwardenExecutor) QueryIdentity(ctx context.Context, credential string
 
 func readBitwardenCredential(credentials string) (bitwardenCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return bitwardenCredential{}, runtimeErr(ErrCredentialInvalid, "The Bitwarden Connection credential is required.")
+		return bitwardenCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Bitwarden Connection credential is required.")
 	}
 	var credential bitwardenCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return bitwardenCredential{}, runtimeErr(ErrCredentialInvalid, "The Bitwarden Connection credential must be a JSON object.")
+		return bitwardenCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Bitwarden Connection credential must be a JSON object.")
 	}
 	credential.Region = strings.ToLower(strings.TrimSpace(credential.Region))
 	if credential.Region != "us" && credential.Region != "eu" {
-		return bitwardenCredential{}, runtimeErr(ErrCredentialInvalid, "region must be us or eu")
+		return bitwardenCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "region must be us or eu")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	if credential.ClientID == "" {
-		return bitwardenCredential{}, runtimeErr(ErrCredentialInvalid, "clientId is required")
+		return bitwardenCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientId is required")
 	}
 	if credential.ClientSecret == "" {
-		return bitwardenCredential{}, runtimeErr(ErrCredentialInvalid, "clientSecret is required")
+		return bitwardenCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientSecret is required")
 	}
 
 	return credential, nil
@@ -212,7 +214,7 @@ func (e *bitwardenExecutor) token(ctx context.Context, credential bitwardenCrede
 	var payload map[string]any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return "", runtimeErr(ErrProviderRequest, "Bitwarden token exchange returned invalid JSON")
+			return "", contract.Errorf(contract.ErrProviderRequest, "Bitwarden token exchange returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -221,7 +223,7 @@ func (e *bitwardenExecutor) token(ctx context.Context, credential bitwardenCrede
 	accessToken, _ := payload["access_token"].(string)
 	accessToken = strings.TrimSpace(accessToken)
 	if accessToken == "" {
-		return "", runtimeErr(ErrProviderRequest, "Bitwarden access token is missing")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Bitwarden access token is missing")
 	}
 
 	return accessToken, nil
@@ -247,14 +249,14 @@ func (e *bitwardenExecutor) request(ctx context.Context, credential bitwardenCre
 	var payload any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Bitwarden %s returned invalid JSON", operation)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Bitwarden %s returned invalid JSON", operation)
 		}
 	}
 	if status < 200 || status >= 300 {
 		return nil, bitwardenError(status, payload, false)
 	}
 	if payload == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Bitwarden %s returned an empty response", operation)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Bitwarden %s returned an empty response", operation)
 	}
 
 	return payload, nil
@@ -271,16 +273,16 @@ func bitwardenError(status int, payload any, validating bool) error {
 		message = "Bitwarden request failed with " + strconv.Itoa(status)
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if code == "invalid_client" {
 		if validating {
-			return runtimeErr(ErrCredentialInvalid, "%s", message)
+			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return providerStatusError(http.StatusConflict, message)
 	}
 	if status == http.StatusBadRequest {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -289,7 +291,7 @@ func bitwardenError(status int, payload any, validating bool) error {
 func bitwardenRecord(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s response is invalid.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s response is invalid.", label)
 	}
 
 	return record, nil

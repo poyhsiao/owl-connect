@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const aivoovTestCredentials = `{"apiKey":"test-key"}`
@@ -33,7 +35,7 @@ func TestAivoovListVoices(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"voice_id":"v1","name":"Ada","language":"en-US"}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "aivoov.list_voices",
 		Input:       map[string]any{"languageCode": "en-US"},
 		Credentials: aivoovTestCredentials,
@@ -65,7 +67,7 @@ func TestAivoovCreateAudio(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":true,"message":"ok","audio":"AAAA"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "aivoov.create_audio",
 		Input: map[string]any{"segments": []any{
 			map[string]any{"voiceId": "v1", "text": "hello", "pitchRate": "default", "speakingRate": float64(120), "volume": float64(-5)},
@@ -114,7 +116,7 @@ func TestAivoovInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "aivoov.create_audio", Input: test.input, Credentials: aivoovTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -140,7 +142,7 @@ func TestAivoovMalformedResponses(t *testing.T) {
 			executor := newAivoovTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: aivoovTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -170,7 +172,7 @@ func TestAivoovUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "aivoov.list_voices", Credentials: aivoovTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -186,7 +188,7 @@ func TestAivoovCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "aivoov.list_voices", Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -197,6 +199,6 @@ func TestAivoovUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newAivoovExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "aivoov.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "aivoov.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

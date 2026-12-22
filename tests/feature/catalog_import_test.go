@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/contract"
 )
 
 func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
@@ -189,7 +190,7 @@ func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := executor.Execute(context.Background(), services.ExecuteRequest{ActionID: tt.action, Input: tt.input})
+			got, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input})
 			if err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}

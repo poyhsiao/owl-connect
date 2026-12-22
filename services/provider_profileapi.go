@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,7 +45,7 @@ func (e *ProfileAPIExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *ProfileAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ProfileAPIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	var path, field string
 	switch req.ActionID {
 	case "profileapi.reverse_lookup_email":
@@ -51,7 +53,7 @@ func (e *ProfileAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "profileapi.reverse_lookup_phone":
 		path, field = profileapiPhonePath, "phone"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "profileAPI", apiKeyHeader("Authorization", "ApiKey "))
@@ -64,7 +66,7 @@ func (e *ProfileAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	}
 	value = strings.TrimSpace(value)
 	if field == "phone" && !profileapiPhonePattern.MatchString(value) {
-		return nil, runtimeErr(ErrInvalidInput, "phone must be an E.164 number including the leading plus sign.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "phone must be an E.164 number including the leading plus sign.")
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client(), providerCall{
@@ -96,7 +98,7 @@ func profileapiPayload(raw []byte, status int) (any, error) {
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "profileAPI returned malformed JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "profileAPI returned malformed JSON")
 		}
 
 		return map[string]any{"message": string(raw)}, nil

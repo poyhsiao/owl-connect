@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -51,11 +53,11 @@ func (e *BigPictureIOExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *BigPictureIOExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *BigPictureIOExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "bigpicture_io.find_company_by_domain", "bigpicture_io.find_company_by_ip":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "BigPicture.io", apiKeyHeader("Authorization", ""))
@@ -75,7 +77,7 @@ func (e *BigPictureIOExecutor) Execute(ctx context.Context, req ExecuteRequest) 
 		}
 		company, ok := payload.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "BigPicture.io company lookup response must be an object")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "BigPicture.io company lookup response must be an object")
 		}
 
 		return map[string]any{"company": company}, nil
@@ -90,12 +92,12 @@ func (e *BigPictureIOExecutor) Execute(ctx context.Context, req ExecuteRequest) 
 		}
 		lookup, ok := payload.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "BigPicture.io IP lookup response must be an object")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "BigPicture.io IP lookup response must be an object")
 		}
 
 		return lookup, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 

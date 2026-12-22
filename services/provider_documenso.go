@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const documensoBaseURL = "https://app.documenso.com/api/v2"
@@ -39,11 +41,11 @@ func (e *DocumensoExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *DocumensoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *DocumensoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "documenso.list_envelopes", "documenso.get_envelope", "documenso.list_templates", "documenso.get_template":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Documenso", apiKeyHeader("Authorization", ""))
@@ -121,7 +123,7 @@ func (e *DocumensoExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 			return nil, err
 		}
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "templateId is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "templateId is required")
 		}
 		payload, err := e.request(ctx, auth, "/template/"+strconv.Itoa(templateID), nil)
 		if err != nil {
@@ -158,7 +160,7 @@ func (e *DocumensoExecutor) request(ctx context.Context, auth apiKeyAuth, path s
 	payload := any(map[string]any{})
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Documenso returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Documenso returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -223,7 +225,7 @@ func documensoQuery(input map[string]any, mappings [][2]string) url.Values {
 func documensoObject(value any, message string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return record, nil
@@ -354,7 +356,7 @@ func documensoPagination(record map[string]any) (map[string]any, error) {
 func documensoRequiredString(record map[string]any, key string) (string, error) {
 	value, ok := record[key].(string)
 	if !ok || strings.TrimSpace(value) == "" {
-		return "", runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 	}
 
 	return strings.TrimSpace(value), nil
@@ -363,7 +365,7 @@ func documensoRequiredString(record map[string]any, key string) (string, error) 
 func documensoNullableString(record map[string]any, key string) (any, error) {
 	value, ok := record[key]
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 	}
 	if value == nil {
 		return nil, nil
@@ -372,13 +374,13 @@ func documensoNullableString(record map[string]any, key string) (any, error) {
 		return strings.TrimSpace(text), nil
 	}
 
-	return nil, runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+	return nil, contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 }
 
 func documensoRequiredInteger(record map[string]any, key string) (int, error) {
 	value, ok := documensoInteger(record[key])
 	if !ok {
-		return 0, runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 	}
 
 	return value, nil
@@ -387,14 +389,14 @@ func documensoRequiredInteger(record map[string]any, key string) (int, error) {
 func documensoNullableInteger(record map[string]any, key string) (any, error) {
 	value, ok := record[key]
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 	}
 	if value == nil {
 		return nil, nil
 	}
 	number, ok := documensoInteger(value)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Documenso response missing %s", key)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Documenso response missing %s", key)
 	}
 
 	return number, nil

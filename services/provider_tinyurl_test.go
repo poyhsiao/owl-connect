@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTinyurlExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestTinyurlExecutor(t *testing.T) {
 	executor := newTinyurlExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tinyurl.create_short_url",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com", "tags": []any{"x", 1}},
@@ -50,7 +52,7 @@ func TestTinyurlExecutor(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tinyurl.list_urls",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"type": "available", "page": float64(1), "limit": float64(1)},
@@ -66,16 +68,16 @@ func TestTinyurlExecutor(t *testing.T) {
 		t.Fatalf("items = %#v", items)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tinyurl.list_urls",
 		Credentials: `{"apiKey":"secret"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "tinyurl.create_short_url"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tinyurl.create_short_url"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "tinyurl.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tinyurl.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +85,7 @@ func TestTinyurlExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"errors":[{"message":"alias taken"}]}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tinyurl.create_short_url",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com"},
@@ -94,7 +96,7 @@ func TestTinyurlExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"data":"nope"}}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tinyurl.list_urls",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"type": "available"},

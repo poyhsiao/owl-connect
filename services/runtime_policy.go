@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // Deployment policy environment variables. ADR-0003 requires configuration to
@@ -105,10 +106,10 @@ func (s *runtimeScope) policyLayers() [2]scopeLayer {
 func (s *runtimeScope) checkAction(id string) error {
 	for _, l := range s.allLayers() {
 		if matchesRule(l.blockedActions, id) {
-			return runtimeErr(ErrPolicyDenied, "Action %s is blocked by %s.", id, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Action %s is blocked by %s.", id, l.source)
 		}
 		if !allowedPass(l.allowedActions, id) {
-			return runtimeErr(ErrPolicyDenied, "Action %s is not allowed by %s.", id, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Action %s is not allowed by %s.", id, l.source)
 		}
 	}
 
@@ -118,15 +119,15 @@ func (s *runtimeScope) checkAction(id string) error {
 func (s *runtimeScope) checkProxy(service string) error {
 	for _, l := range s.policyLayers() {
 		if matchesRule(l.blockedProxies, service) {
-			return runtimeErr(ErrPolicyDenied, "Proxy to %s is blocked by %s.", service, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is blocked by %s.", service, l.source)
 		}
 		if !allowedPass(l.allowedProxies, service) {
-			return runtimeErr(ErrPolicyDenied, "Proxy to %s is not allowed by %s.", service, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is not allowed by %s.", service, l.source)
 		}
 	}
 	// A token without proxy grants cannot proxy anything (runtime-access BDD).
 	if len(s.token.allowedProxies) == 0 || !matchesRule(s.token.allowedProxies, service) {
-		return runtimeErr(ErrPolicyDenied, "Proxy to %s is not allowed for this token.", service)
+		return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is not allowed for this token.", service)
 	}
 
 	return nil
@@ -135,17 +136,17 @@ func (s *runtimeScope) checkProxy(service string) error {
 func (s *runtimeScope) checkTrigger(id string) error {
 	for _, l := range s.policyLayers() {
 		if matchesRule(l.blockedTriggers, id) {
-			return runtimeErr(ErrPolicyDenied, "Trigger %s is blocked by %s.", id, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Trigger %s is blocked by %s.", id, l.source)
 		}
 		if !allowedPass(l.allowedTriggers, id) {
-			return runtimeErr(ErrPolicyDenied, "Trigger %s is not allowed by %s.", id, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Trigger %s is not allowed by %s.", id, l.source)
 		}
 	}
 	if len(s.token.allowedTriggers) == 0 {
-		return runtimeErr(ErrPolicyDenied, "Token is not allowed to manage any trigger.")
+		return contract.Errorf(contract.ErrPolicyDenied, "Token is not allowed to manage any trigger.")
 	}
 	if !matchesRule(s.token.allowedTriggers, id) {
-		return runtimeErr(ErrPolicyDenied, "Trigger %s is not allowed for this token.", id)
+		return contract.Errorf(contract.ErrPolicyDenied, "Trigger %s is not allowed for this token.", id)
 	}
 
 	return nil
@@ -154,10 +155,10 @@ func (s *runtimeScope) checkTrigger(id string) error {
 func (s *runtimeScope) checkConnection(name string) error {
 	for _, l := range s.allLayers() {
 		if matchesRule(l.blockedConnections, name) {
-			return runtimeErr(ErrPolicyDenied, "Connection %q is blocked by %s.", name, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Connection %q is blocked by %s.", name, l.source)
 		}
 		if !allowedPass(l.allowedConnections, name) {
-			return runtimeErr(ErrPolicyDenied, "Connection %q is not allowed by %s.", name, l.source)
+			return contract.Errorf(contract.ErrPolicyDenied, "Connection %q is not allowed by %s.", name, l.source)
 		}
 	}
 

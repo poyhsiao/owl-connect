@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const cloudflareWorkersAPIBaseURL = "https://api.cloudflare.com/client/v4"
@@ -32,7 +34,7 @@ func newCloudflareWorkerExecutor() *cloudflareWorkerExecutor {
 	return &cloudflareWorkerExecutor{client: http.DefaultClient, apiURL: cloudflareWorkersAPIBaseURL}
 }
 
-func (e *cloudflareWorkerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cloudflareWorkerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readCloudflareWorkerCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -117,7 +119,7 @@ func (e *cloudflareWorkerExecutor) Execute(ctx context.Context, req ExecuteReque
 		id, hasID := cloudflareOptionalString(req.Input["id"])
 		name, hasName := cloudflareOptionalString(req.Input["name"])
 		if !hasID && !hasName {
-			return nil, runtimeErr(ErrInvalidInput, "id or name is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "id or name is required")
 		}
 		query := url.Values{}
 		if hasID {
@@ -141,11 +143,11 @@ func (e *cloudflareWorkerExecutor) Execute(ctx context.Context, req ExecuteReque
 
 		return map[string]any{"scripts": scripts, "resultInfo": cloudflareResultInfo(envelope["result_info"])}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *cloudflareWorkerExecutor) mutateWorker(ctx context.Context, credential cloudflareWorkerCredential, req ExecuteRequest) (any, error) {
+func (e *cloudflareWorkerExecutor) mutateWorker(ctx context.Context, credential cloudflareWorkerCredential, req contract.ExecuteRequest) (any, error) {
 	accountID, err := resolveCloudflareWorkerAccountID(req.Input, credential)
 	if err != nil {
 		return nil, err
@@ -169,7 +171,7 @@ func (e *cloudflareWorkerExecutor) mutateWorker(ctx context.Context, credential 
 			}
 		}
 		if !provided {
-			return nil, runtimeErr(ErrInvalidInput, "at least one Worker field must be provided")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "at least one Worker field must be provided")
 		}
 	}
 	path := "/accounts/" + url.PathEscape(accountID) + "/workers/workers"
@@ -204,7 +206,7 @@ func (e *cloudflareWorkerExecutor) QueryIdentity(ctx context.Context, credential
 		return "", err
 	}
 	if strings.TrimSpace(parsed.AccountID) == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "accountId is required")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "accountId is required")
 	}
 	envelope, status, err := e.requestEnvelopeStatus(ctx, parsed, http.MethodGet, "/user/tokens/verify", nil, nil, true)
 	if err != nil {
@@ -225,16 +227,16 @@ func (e *cloudflareWorkerExecutor) QueryIdentity(ctx context.Context, credential
 
 func readCloudflareWorkerCredential(credentials string) (cloudflareWorkerCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return cloudflareWorkerCredential{}, runtimeErr(ErrCredentialInvalid, "The Cloudflare Worker Connection credential is required.")
+		return cloudflareWorkerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Worker Connection credential is required.")
 	}
 	var credential cloudflareWorkerCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return cloudflareWorkerCredential{}, runtimeErr(ErrCredentialInvalid, "The Cloudflare Worker Connection credential must be a JSON object.")
+		return cloudflareWorkerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Worker Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.AccountID = strings.TrimSpace(credential.AccountID)
 	if credential.APIKey == "" {
-		return cloudflareWorkerCredential{}, runtimeErr(ErrCredentialInvalid, "apiKey is required")
+		return cloudflareWorkerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiKey is required")
 	}
 
 	return credential, nil
@@ -247,10 +249,10 @@ func resolveCloudflareWorkerAccountID(input map[string]any, credential cloudflar
 		accountID = inputAccountID
 	}
 	if accountID == "" {
-		return "", runtimeErr(ErrInvalidInput, "accountId is required in the connected credential")
+		return "", contract.Errorf(contract.ErrInvalidInput, "accountId is required in the connected credential")
 	}
 	if inputAccountID != "" && inputAccountID != accountID {
-		return "", runtimeErr(ErrInvalidInput, "accountId must match the connected credential")
+		return "", contract.Errorf(contract.ErrInvalidInput, "accountId must match the connected credential")
 	}
 
 	return accountID, nil
@@ -297,7 +299,7 @@ func cloudflarePagination(query url.Values, input map[string]any) {
 func cloudflareRequiredString(record map[string]any, field string) (string, error) {
 	value, ok := cloudflareOptionalString(record[field])
 	if !ok || value == "" {
-		return "", runtimeErr(ErrProviderRequest, "malformed cloudflare response: missing %s", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare response: missing %s", field)
 	}
 
 	return value, nil
@@ -347,7 +349,7 @@ func cloudflareCompact(fields map[string]any) map[string]any {
 func cloudflareAccountList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare accounts response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare accounts response")
 	}
 	accounts := make([]any, 0, len(array))
 	for _, item := range array {
@@ -375,7 +377,7 @@ func cloudflareAccountList(value any) ([]any, error) {
 func cloudflareWorkerList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker list response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker list response")
 	}
 	workers := make([]any, 0, len(array))
 	for _, item := range array {
@@ -428,7 +430,7 @@ func cloudflareWorker(value any) (map[string]any, error) {
 func cloudflareWorkerScriptList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker script list response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker script list response")
 	}
 	scripts := make([]any, 0, len(array))
 	for _, item := range array {
@@ -567,7 +569,7 @@ func (e *cloudflareWorkerExecutor) requestText(ctx context.Context, credential c
 	return cloudflareTextResponse(raw, header.Get("content-type")), nil
 }
 
-func (e *cloudflareWorkerExecutor) scriptActions(ctx context.Context, credential cloudflareWorkerCredential, req ExecuteRequest) (any, bool, error) {
+func (e *cloudflareWorkerExecutor) scriptActions(ctx context.Context, credential cloudflareWorkerCredential, req contract.ExecuteRequest) (any, bool, error) {
 	switch req.ActionID {
 	case "cloudflare_worker.upload_worker_script":
 		accountID, err := resolveCloudflareWorkerAccountID(req.Input, credential)
@@ -650,7 +652,7 @@ func (e *cloudflareWorkerExecutor) scriptActions(ctx context.Context, credential
 			}
 		}
 		if !provided {
-			return nil, true, runtimeErr(ErrInvalidInput, "at least one Worker settings field must be provided")
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "at least one Worker settings field must be provided")
 		}
 		accountID, err := resolveCloudflareWorkerAccountID(req.Input, credential)
 		if err != nil {
@@ -662,7 +664,7 @@ func (e *cloudflareWorkerExecutor) scriptActions(ctx context.Context, credential
 		}
 		settings, err := json.Marshal(buildCloudflareWorkerScriptSettingsBody(req.Input))
 		if err != nil {
-			return nil, true, runtimeErr(ErrInvalidInput, "The Worker settings are not JSON serializable.")
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "The Worker settings are not JSON serializable.")
 		}
 		multipartBody := &MultipartBody{Parts: []MultipartPart{{
 			Name: "settings", FileName: "settings.json", ContentType: "application/json", Content: settings,
@@ -697,7 +699,7 @@ func buildCloudflareWorkerScriptUpload(input map[string]any) (*MultipartBody, er
 		for _, raw := range modules {
 			module, ok := raw.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "modules must contain objects.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "modules must contain objects.")
 			}
 			moduleName, err := providerInputString(module, "name")
 			if err != nil {
@@ -715,7 +717,7 @@ func buildCloudflareWorkerScriptUpload(input map[string]any) (*MultipartBody, er
 	}
 	metadata, err := json.Marshal(buildCloudflareWorkerScriptUploadMetadata(input, mainModuleName))
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The Worker script metadata is not JSON serializable.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Worker script metadata is not JSON serializable.")
 	}
 	parts = append(parts, MultipartPart{Name: "metadata", FileName: "metadata.json", ContentType: "application/json", Content: metadata})
 
@@ -758,7 +760,7 @@ func buildCloudflareWorkerScriptContent(input map[string]any, contentType string
 	}
 	metadata, err := json.Marshal(map[string]any{"main_module": mainModuleName})
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The Worker script metadata is not JSON serializable.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Worker script metadata is not JSON serializable.")
 	}
 
 	return &MultipartBody{Parts: []MultipartPart{
@@ -885,7 +887,7 @@ func cloudflareTextResponse(raw []byte, contentType string) map[string]any {
 	return map[string]any{"content": string(raw), "contentType": contentType}
 }
 
-func (e *cloudflareWorkerExecutor) buildAndSecretActions(ctx context.Context, credential cloudflareWorkerCredential, req ExecuteRequest) (any, bool, error) {
+func (e *cloudflareWorkerExecutor) buildAndSecretActions(ctx context.Context, credential cloudflareWorkerCredential, req contract.ExecuteRequest) (any, bool, error) {
 	accountID, err := resolveCloudflareWorkerAccountID(req.Input, credential)
 	if err != nil {
 		return nil, true, err
@@ -989,7 +991,7 @@ func (e *cloudflareWorkerExecutor) buildAndSecretActions(ctx context.Context, cr
 		branch, hasBranch := cloudflareOptionalString(req.Input["branch"])
 		commitHash, hasCommit := cloudflareOptionalString(req.Input["commitHash"])
 		if !hasBranch && !hasCommit {
-			return nil, true, runtimeErr(ErrInvalidInput, "branch or commitHash is required")
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "branch or commitHash is required")
 		}
 		body := map[string]any{}
 		if hasBranch {
@@ -1109,7 +1111,7 @@ func (e *cloudflareWorkerExecutor) buildAndSecretActions(ctx context.Context, cr
 func cloudflareWorkerSecretList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker secret list response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker secret list response")
 	}
 	secrets := make([]any, 0, len(array))
 	for _, item := range array {
@@ -1148,7 +1150,7 @@ func cloudflareWorkerSecret(value any) (map[string]any, error) {
 func cloudflareBuildTriggerList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare build trigger list response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare build trigger list response")
 	}
 	triggers := make([]any, 0, len(array))
 	for _, item := range array {
@@ -1217,7 +1219,7 @@ func cloudflareBuildRepoConnection(value any) any {
 func cloudflareBuildList(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker build list response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker build list response")
 	}
 	builds := make([]any, 0, len(array))
 	for _, item := range array {
@@ -1333,21 +1335,21 @@ func cloudflareBuildPullRequest(value any) any {
 func cloudflareBuildLogLines(value any) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker build logs response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker build logs response")
 	}
 	lines := make([]any, 0, len(array))
 	for _, line := range array {
 		pair, ok := line.([]any)
 		if !ok || len(pair) < 2 {
-			return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker build log line")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker build log line")
 		}
 		timestamp, ok := pair[0].(float64)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker build log line")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker build log line")
 		}
 		message, ok := pair[1].(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare worker build log line")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare worker build log line")
 		}
 		lines = append(lines, map[string]any{"timestamp": timestamp, "message": message})
 	}
@@ -1365,20 +1367,20 @@ func newCloudflareWorkerProxy() *cloudflareWorkerProxy {
 	return &cloudflareWorkerProxy{executor: newCloudflareWorkerExecutor()}
 }
 
-func (p *cloudflareWorkerProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *cloudflareWorkerProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readCloudflareWorkerCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forward := &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Headers: func(string) map[string]string {
 			return map[string]string{"authorization": "Bearer " + credential.APIKey, "accept": "application/json"}
 		},
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": credential.APIKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Cloudflare Worker Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Worker Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const ntfyAPIBaseURL = "https://ntfy.sh"
@@ -17,7 +19,7 @@ func newNtfyExecutor() *ntfyExecutor {
 	return &ntfyExecutor{client: http.DefaultClient, baseURL: ntfyAPIBaseURL}
 }
 
-func (e *ntfyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ntfyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "ntfy", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -31,7 +33,7 @@ func (e *ntfyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		call.URL = e.baseURL + "/"
 		call.Body = ntfyPublishBody(req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	call.Headers = map[string]string{auth.HeaderName: auth.HeaderValue}
 
@@ -46,7 +48,7 @@ func (e *ntfyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 			return nil, providerStatusError(status, "ntfy returned invalid JSON.")
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "ntfy returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ntfy returned invalid JSON.")
 	}
 	if status < 200 || status >= 300 {
 		return nil, providerStatusError(status, ntfyErrorMessage(payload, raw, status))
@@ -72,7 +74,7 @@ var ntfyIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the ntfy account of an access token. A token ntfy
-// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+// rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *ntfyExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client, baseURL: e.baseURL, spec: ntfyIdentitySpec}.QueryIdentity(ctx, credential)
 }
@@ -103,7 +105,7 @@ func ntfyPublishBody(input map[string]any) map[string]any {
 func ntfyAccount(payload any) (map[string]any, error) {
 	account, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ntfy account response was not a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ntfy account response was not a JSON object.")
 	}
 
 	out := map[string]any{"raw": account}
@@ -126,7 +128,7 @@ func ntfyAccount(payload any) (map[string]any, error) {
 func ntfyMessage(payload any) (map[string]any, error) {
 	message, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ntfy publish response was not a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ntfy publish response was not a JSON object.")
 	}
 
 	out := map[string]any{"raw": message}

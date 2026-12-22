@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const bitriseTestCredentials = `{"apiKey":"secret"}`
@@ -99,7 +101,7 @@ func TestBitriseReads(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: bitriseTestCredentials,
 				Input:       test.input,
@@ -128,7 +130,7 @@ func TestBitriseTriggerBuild(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"ok","build_slug":"b1"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bitrise.trigger_build",
 		Credentials: bitriseTestCredentials,
 		Input: map[string]any{
@@ -178,7 +180,7 @@ func TestBitriseInputErrors(t *testing.T) {
 		{"bitrise.trigger_build", map[string]any{"appSlug": "a", "branch": "main", "environments": "nope"}},
 		{"bitrise.trigger_build", map[string]any{"appSlug": "a", "branch": "main", "environments": []any{map[string]any{"key": "FOO"}}}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: bitriseTestCredentials,
 			Input:       test.input,
@@ -211,7 +213,7 @@ func TestBitriseErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "bitrise.list_apps",
 				Credentials: bitriseTestCredentials,
 			})
@@ -228,7 +230,7 @@ func TestBitriseCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "bitrise.list_apps",
 			Credentials: credentials,
 		})
@@ -242,6 +244,6 @@ func TestBitriseUnknownAction(t *testing.T) {
 	executor := newBitriseTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "bitrise.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bitrise.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

@@ -7,15 +7,16 @@ import (
 	"go.laravel.com/db"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // BDD runtime-access.feature scenario 4 (proxy): the scope unit test. The
 // HTTP execution path is bound in tests/feature/proxy_files_test.go.
 
 func policyDenied(err error) bool {
-	var re *RuntimeError
+	var re *contract.RuntimeError
 
-	return errors.As(err, &re) && re.Code == ErrPolicyDenied.Code
+	return errors.As(err, &re) && re.Code == contract.ErrPolicyDenied.Code
 }
 
 func TestRuntimeProxyScopeRequiresTokenGrant(t *testing.T) {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 // dealroomBaseURL is the Dealroom premium API root.
@@ -41,10 +43,10 @@ var dealroomFamilies = map[string]string{
 	"dealroom.search_transactions": "transactions",
 }
 
-func (e *DealroomExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *DealroomExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	family, ok := dealroomFamilies[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Dealroom", apiKeyBasic(":"))
@@ -79,10 +81,10 @@ func dealroomSearchBody(family string, input map[string]any) (map[string]any, er
 	keywordType := providerOptionalString(input, "keywordType")
 	keywordMatchType := providerOptionalString(input, "keywordMatchType")
 	if _, ok := input["keyword"].([]any); ok && keywordType != "default_next" {
-		return nil, runtimeErr(ErrInvalidInput, "dealroom keyword arrays require keywordType default_next.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "dealroom keyword arrays require keywordType default_next.")
 	}
 	if (keywordMatchType == "all" || keywordMatchType == "any") && keywordType != "default_next" {
-		return nil, runtimeErr(ErrInvalidInput, "dealroom keywordMatchType %s requires keywordType default_next.", keywordMatchType)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "dealroom keywordMatchType %s requires keywordType default_next.", keywordMatchType)
 	}
 
 	limit, hasLimit, err := providerOptionalInt(input, "limit")
@@ -102,7 +104,7 @@ func dealroomSearchBody(family string, input map[string]any) (map[string]any, er
 			effectiveOffset = offset
 		}
 		if effectiveLimit+effectiveOffset > 100 {
-			return nil, runtimeErr(ErrInvalidInput, "dealroom transactions limit plus offset cannot exceed 100.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "dealroom transactions limit plus offset cannot exceed 100.")
 		}
 	}
 

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const htmlToImageTestCredentials = `{"apiKey":"test-key"}`
@@ -35,7 +37,7 @@ func TestHtmlToImageConvert(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"credits_remaining":9,"id":"img-1","url":"https://cdn.example.com/img-1.png"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "html_to_image.convert_html_to_image",
 		Input: map[string]any{
 			"html": "<h1>Hi</h1>", "css": "h1{color:red}", "width": float64(800), "height": float64(600),
@@ -74,7 +76,7 @@ func TestHtmlToImageScreenshot(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"id":"img-2","url":"https://cdn.example.com/img-2.png"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "html_to_image.capture_website_screenshot",
 		Input: map[string]any{
 			"url": "https://example.com", "selector": "#main", "dpi": float64(3), "fullpage": false,
@@ -109,14 +111,14 @@ func TestHtmlToImageInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "html_to_image.convert_html_to_image", Input: test.input, Credentials: htmlToImageTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "html_to_image.capture_website_screenshot", Input: map[string]any{}, Credentials: htmlToImageTestCredentials,
 	})
 	requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -140,7 +142,7 @@ func TestHtmlToImageMalformedResponses(t *testing.T) {
 			executor := newHtmlToImageTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 				Credentials: htmlToImageTestCredentials,
 			})
@@ -171,7 +173,7 @@ func TestHtmlToImageUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 				Credentials: htmlToImageTestCredentials,
 			})
@@ -188,7 +190,7 @@ func TestHtmlToImageCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "html_to_image.convert_html_to_image", Input: map[string]any{"html": "<p>x</p>"},
 			Credentials: credentials,
 		})
@@ -200,6 +202,6 @@ func TestHtmlToImageUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newHtmlToImageExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "html_to_image.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "html_to_image.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

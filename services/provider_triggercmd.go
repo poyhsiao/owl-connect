@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const triggercmdAPIBaseURL = "https://www.triggercmd.com"
@@ -18,7 +20,7 @@ func newTriggercmdExecutor() *triggercmdExecutor {
 	return &triggercmdExecutor{client: http.DefaultClient, baseURL: triggercmdAPIBaseURL}
 }
 
-func (e *triggercmdExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *triggercmdExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "TRIGGERcmd", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func (e *triggercmdExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		call.URL = e.baseURL + "/api/run/trigger"
 		call.Body = body
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	var responseHeaders http.Header
@@ -62,10 +64,10 @@ func (e *triggercmdExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	record, ok := payload.(map[string]any)
 	if req.ActionID == "triggercmd.list_commands" {
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TRIGGERcmd returned an invalid response.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TRIGGERcmd returned an invalid response.")
 		}
 		if _, ok := record["records"].([]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TRIGGERcmd returned an invalid command list.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TRIGGERcmd returned an invalid command list.")
 		}
 
 		return record, nil
@@ -77,17 +79,17 @@ func (e *triggercmdExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		return map[string]any{"message": strings.TrimSpace(text)}, nil
 	}
 
-	return nil, runtimeErr(ErrProviderRequest, "TRIGGERcmd returned an invalid trigger response.")
+	return nil, contract.Errorf(contract.ErrProviderRequest, "TRIGGERcmd returned an invalid trigger response.")
 }
 
 func triggercmdPayload(raw []byte, contentType string) (any, error) {
 	if strings.Contains(contentType, "application/json") {
 		value, err := providerJSONValue(raw)
 		if err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "TRIGGERcmd returned an invalid JSON response.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TRIGGERcmd returned an invalid JSON response.")
 		}
 		if value == nil {
-			return nil, runtimeErr(ErrProviderRequest, "TRIGGERcmd returned an invalid JSON response.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TRIGGERcmd returned an invalid JSON response.")
 		}
 
 		return value, nil

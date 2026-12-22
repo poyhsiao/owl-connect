@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const mailboxlayerBaseURL = "https://apilayer.net/api"
@@ -19,9 +21,9 @@ func newMailboxlayerExecutor() *mailboxlayerExecutor {
 	return &mailboxlayerExecutor{client: http.DefaultClient, baseURL: mailboxlayerBaseURL}
 }
 
-func (e *mailboxlayerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mailboxlayerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "mailboxlayer.check_email" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Mailboxlayer", apiKeyQuery("access_key"))
@@ -83,7 +85,7 @@ func (e *mailboxlayerExecutor) Execute(ctx context.Context, req ExecuteRequest) 
 			message = providerRedactKey(message, auth.QueryValue)
 			switch int(code) {
 			case 101, 210, 211:
-				return nil, runtimeErr(ErrInvalidInput, "%s", message)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 			case 104, 106:
 				return nil, providerStatusError(http.StatusTooManyRequests, message)
 			default:

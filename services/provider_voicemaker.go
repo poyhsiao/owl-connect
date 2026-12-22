@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const voicemakerAPIBaseURL = "https://developer.voicemaker.in"
@@ -17,7 +19,7 @@ func newVoicemakerExecutor() *voicemakerExecutor {
 	return &voicemakerExecutor{client: http.DefaultClient, baseURL: voicemakerAPIBaseURL}
 }
 
-func (e *voicemakerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *voicemakerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Voicemaker", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -30,7 +32,7 @@ func (e *voicemakerExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "voicemaker.generate_tts":
 		path = "/api/v1/voice/convert"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{
@@ -49,7 +51,7 @@ func (e *voicemakerExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			return nil, providerStatusError(status, "Voicemaker request failed.")
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "Voicemaker request failed.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Voicemaker request failed.")
 	}
 
 	if req.ActionID == "voicemaker.list_voices" {

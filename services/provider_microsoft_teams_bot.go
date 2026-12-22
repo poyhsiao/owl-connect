@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -80,7 +82,7 @@ func newTeamsBotExecutor() *teamsBotExecutor {
 	}
 }
 
-func (e *teamsBotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *teamsBotExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -176,7 +178,7 @@ func (e *teamsBotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		}
 		return teamsBotMembersPage(payload)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -197,11 +199,11 @@ func (e *teamsBotExecutor) QueryIdentity(ctx context.Context, credential string)
 // default service URL outside the Bot Connector allow-list.
 func (e *teamsBotExecutor) readCredential(credentials string) (teamsBotCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return teamsBotCredential{}, runtimeErr(ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential is required.")
+		return teamsBotCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential is required.")
 	}
 	var credential teamsBotCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return teamsBotCredential{}, runtimeErr(ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential must be a JSON object.")
+		return teamsBotCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential must be a JSON object.")
 	}
 	credential.AppID = strings.TrimSpace(credential.AppID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
@@ -212,13 +214,13 @@ func (e *teamsBotExecutor) readCredential(credentials string) (teamsBotCredentia
 		{"tenantId", credential.TenantID},
 	} {
 		if field.value == "" {
-			return teamsBotCredential{}, runtimeErr(ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential needs %s.", field.name)
+			return teamsBotCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Microsoft Teams Bot Connection credential needs %s.", field.name)
 		}
 	}
 	if serviceURL := strings.TrimSpace(credential.ServiceURL); serviceURL != "" {
 		normalized, err := e.normalizeServiceURL(serviceURL)
 		if err != nil {
-			return teamsBotCredential{}, runtimeErr(ErrCredentialInvalid, "The Microsoft Teams Bot Connection serviceUrl %s.", err)
+			return teamsBotCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Microsoft Teams Bot Connection serviceUrl %s.", err)
 		}
 		credential.ServiceURL = normalized
 	} else {
@@ -260,12 +262,12 @@ func (e *teamsBotExecutor) resolveServiceURL(input map[string]any, credential te
 	if requested := strings.TrimSpace(providerOptionalString(input, "serviceUrl")); requested != "" {
 		normalized, err := e.normalizeServiceURL(requested)
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "serviceUrl %s.", err)
+			return "", contract.Errorf(contract.ErrInvalidInput, "serviceUrl %s.", err)
 		}
 		return normalized, nil
 	}
 	if credential.ServiceURL == "" {
-		return "", runtimeErr(ErrInvalidInput, "serviceUrl is required when the credential has no default service URL.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "serviceUrl is required when the credential has no default service URL.")
 	}
 
 	return credential.ServiceURL, nil
@@ -317,7 +319,7 @@ func teamsBotConversationPath(input map[string]any) (string, error) {
 	// Teams routes a channel-thread message by the root message id appended to
 	// the conversation id; any existing suffix is replaced.
 	if !teamsBotThreadID.MatchString(threadID) {
-		return "", runtimeErr(ErrInvalidInput, "threadId must be the numeric ID of the thread's root message.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "threadId must be the numeric ID of the thread's root message.")
 	}
 	baseID := strings.SplitN(conversationID, ";", 2)[0]
 
@@ -354,7 +356,7 @@ func teamsBotCreateConversationBody(input map[string]any, credential teamsBotCre
 	memberID := strings.TrimSpace(providerOptionalString(input, "memberId"))
 	teamID := strings.TrimSpace(providerOptionalString(input, "teamId"))
 	if (memberID == "") == (teamID == "") {
-		return nil, runtimeErr(ErrInvalidInput, "Provide exactly one of memberId or teamId.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Provide exactly one of memberId or teamId.")
 	}
 	tenantID := strings.TrimSpace(providerOptionalString(input, "tenantId"))
 	if tenantID == "" {
@@ -426,7 +428,7 @@ func teamsBotCreatedConversation(payload any) (map[string]any, error) {
 	}
 	id, ok := record["id"].(string)
 	if !ok || strings.TrimSpace(id) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Microsoft Teams Bot response did not include conversation id.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Microsoft Teams Bot response did not include conversation id.")
 	}
 	out["id"] = id
 	for _, field := range []string{"activityId", "serviceUrl"} {
@@ -444,7 +446,7 @@ func teamsBotMembersPage(payload any) (map[string]any, error) {
 	record, _ := payload.(map[string]any)
 	members, ok := record["members"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Microsoft Teams Bot members response did not include a member list.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Microsoft Teams Bot members response did not include a member list.")
 	}
 	out := map[string]any{"members": members}
 	if token, ok := record["continuationToken"].(string); ok {
@@ -478,7 +480,7 @@ func (e *teamsBotExecutor) connector(ctx context.Context, credential teamsBotCre
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Microsoft Teams Bot response was not JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Microsoft Teams Bot response was not JSON.")
 	}
 
 	return payload, nil
@@ -517,7 +519,7 @@ func (e *teamsBotExecutor) connectorToken(ctx context.Context, credential teamsB
 			message = fmt.Sprintf("Microsoft token request failed with HTTP %d.", status)
 		}
 		if teamsBotInvalidClient(raw) {
-			return "", runtimeErr(ErrCredentialInvalid, "%s", message)
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return "", providerStatusError(status, message)
 	}
@@ -527,7 +529,7 @@ func (e *teamsBotExecutor) connectorToken(ctx context.Context, credential teamsB
 	}
 	token, _ := record["access_token"].(string)
 	if strings.TrimSpace(token) == "" {
-		return "", runtimeErr(ErrProviderRequest, "Microsoft Teams Bot token response did not include an access token.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Microsoft Teams Bot token response did not include an access token.")
 	}
 	if expiresIn, ok := record["expires_in"].(float64); ok && expiresIn > 0 {
 		expiresAt := e.currentTime().Add(time.Duration(expiresIn)*time.Second - teamsBotTokenRefreshSkew)

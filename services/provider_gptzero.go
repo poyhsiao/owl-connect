@@ -6,6 +6,8 @@ import (
 	"math"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const gptzeroBaseURL = "https://api.gptzero.me"
@@ -20,9 +22,9 @@ func newGptzeroExecutor() *gptzeroExecutor {
 	return &gptzeroExecutor{client: http.DefaultClient, baseURL: gptzeroBaseURL}
 }
 
-func (e *gptzeroExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *gptzeroExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "gptzero.detect_text" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "GPTZero", apiKeyHeader("x-api-key", ""))
@@ -53,7 +55,7 @@ func (e *gptzeroExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "GPTZero returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero returned invalid JSON.")
 	}
 
 	return gptzeroNormalizePrediction(payload)
@@ -62,7 +64,7 @@ func (e *gptzeroExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 func gptzeroNormalizePrediction(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "GPTZero response did not include documents.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero response did not include documents.")
 	}
 	rawDocuments, _ := record["documents"].([]any)
 	documents := make([]any, 0, len(rawDocuments))
@@ -74,7 +76,7 @@ func gptzeroNormalizePrediction(payload any) (map[string]any, error) {
 		documents = append(documents, document)
 	}
 	if len(documents) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "GPTZero response did not include documents.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero response did not include documents.")
 	}
 
 	return map[string]any{
@@ -88,7 +90,7 @@ func gptzeroNormalizePrediction(payload any) (map[string]any, error) {
 func gptzeroNormalizeDocument(value any) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "GPTZero document result must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero document result must be an object.")
 	}
 	if err := gptzeroValidateProbabilities(record); err != nil {
 		return nil, err
@@ -134,7 +136,7 @@ func gptzeroParagraphs(value any) ([]any, error) {
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "GPTZero paragraph result must be an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero paragraph result must be an object.")
 		}
 		paragraphs = append(paragraphs, map[string]any{
 			"completelyGeneratedProbability": gptzeroProbability(record["completely_generated_prob"]),
@@ -156,7 +158,7 @@ func gptzeroSentences(value any) ([]any, error) {
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "GPTZero sentence result must be an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "GPTZero sentence result must be an object.")
 		}
 		highlighted := any(nil)
 		if flag, ok := record["highlight_sentence_for_ai"].(bool); ok {
@@ -222,7 +224,7 @@ func gptzeroValidateProbabilities(document map[string]any) error {
 	check := func(record map[string]any, name string) error {
 		number, ok := record[name].(float64)
 		if ok && (number < 0 || number > 1) {
-			return runtimeErr(ErrProviderRequest, "GPTZero returned a probability outside the range from 0 to 1.")
+			return contract.Errorf(contract.ErrProviderRequest, "GPTZero returned a probability outside the range from 0 to 1.")
 		}
 
 		return nil

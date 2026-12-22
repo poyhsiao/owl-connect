@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"app/models"
+	"app/services/contract"
 )
 
 func TestRunOutcomeNormalizesIntoRun(t *testing.T) {
@@ -52,7 +53,7 @@ func TestRunOutcomeNormalizesIntoRun(t *testing.T) {
 func TestRunOutcomeKeepsFailureAuditWithoutErrorText(t *testing.T) {
 	outcome := RunOutcome{
 		Action: "example.echo",
-		Err:    &RuntimeError{Code: "policy_denied", Status: 403, Message: "token hunter2 was denied"},
+		Err:    &contract.RuntimeError{Code: "policy_denied", Status: 403, Message: "token hunter2 was denied"},
 	}
 
 	run := outcome.run()
@@ -80,7 +81,7 @@ func TestRunOutcomeHTTPStatus(t *testing.T) {
 	}{
 		{name: "success", status: 200, want: 200},
 		{name: "success without a status", want: 200},
-		{name: "runtime error", status: 200, err: &RuntimeError{Code: "policy_denied", Status: 403}, want: 403},
+		{name: "runtime error", status: 200, err: &contract.RuntimeError{Code: "policy_denied", Status: 403}, want: 403},
 		{name: "executor error", err: errString("boom"), want: 502},
 	}
 	for _, tt := range tests {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"app/models"
+	"app/services/contract"
 )
 
 const latchshotTestCredentials = `{"apiKey":"test-key"}`
@@ -60,7 +61,7 @@ func TestLatchshotCapturePage(t *testing.T) {
 	}, upload)
 
 	token := &models.RuntimeToken{}
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "latchshot.capture_page",
 		Input: map[string]any{
 			"url":      "https://example.com",
@@ -121,7 +122,7 @@ func TestLatchshotCapturePagePDF(t *testing.T) {
 		_, _ = w.Write([]byte("%PDF-1.4"))
 	}, upload)
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "latchshot.capture_page",
 		Input:       map[string]any{"url": "https://example.com", "kind": "pdf"},
 		Credentials: latchshotTestCredentials,
@@ -152,7 +153,7 @@ func TestLatchshotCapturePageArtifactErrors(t *testing.T) {
 				_, _ = w.Write(latchshotTestPNG)
 			}, &latchshotUpload{})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "latchshot.capture_page",
 				Input:       map[string]any{"url": "https://example.com", "format": test.format},
 				Credentials: latchshotTestCredentials,
@@ -171,7 +172,7 @@ func TestLatchshotCapturePageRequiresTransitStorage(t *testing.T) {
 		_, _ = w.Write(latchshotTestPNG)
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "latchshot.capture_page",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: latchshotTestCredentials,
@@ -208,7 +209,7 @@ func TestLatchshotGetUsage(t *testing.T) {
 		_, _ = io.WriteString(w, usage)
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "latchshot.get_usage",
 		Credentials: latchshotTestCredentials,
 	})
@@ -244,16 +245,16 @@ func TestLatchshotErrors(t *testing.T) {
 	}, nil)
 
 	status = http.StatusTooManyRequests
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage", Credentials: latchshotTestCredentials})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "latchshot.get_usage"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.get_usage"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "latchshot.unknown", Credentials: latchshotTestCredentials})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "latchshot.unknown", Credentials: latchshotTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

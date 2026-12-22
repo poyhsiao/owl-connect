@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,18 +45,18 @@ func (e *LinguapopExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *LinguapopExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LinguapopExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "linguapop.list_available_languages":
 		return e.listAvailableLanguages(ctx, req)
 	case "linguapop.send_invitation":
 		return e.sendInvitation(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *LinguapopExecutor) listAvailableLanguages(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LinguapopExecutor) listAvailableLanguages(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if _, err := resolveAPIKey(req.Credentials, "Linguapop", apiKeyJSONBody("apiKey")); err != nil {
 		return nil, err
 	}
@@ -77,18 +79,18 @@ func (e *LinguapopExecutor) listAvailableLanguages(ctx context.Context, req Exec
 
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Linguapop languages response must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop languages response must be an array.")
 	}
 	languages := make([]map[string]any, 0, len(items))
 	for index, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Linguapop language at index %d must be an object.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop language at index %d must be an object.", index)
 		}
 		name := linguapopString(record["name"])
 		code := linguapopString(record["code"])
 		if name == "" || code == "" {
-			return nil, runtimeErr(ErrProviderRequest, "Linguapop language at index %d needs a name and code.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop language at index %d needs a name and code.", index)
 		}
 		languages = append(languages, map[string]any{"name": name, "code": code})
 	}
@@ -96,7 +98,7 @@ func (e *LinguapopExecutor) listAvailableLanguages(ctx context.Context, req Exec
 	return map[string]any{"languages": languages}, nil
 }
 
-func (e *LinguapopExecutor) sendInvitation(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LinguapopExecutor) sendInvitation(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Linguapop", apiKeyJSONBody("apiKey"))
 	if err != nil {
 		return nil, err
@@ -165,7 +167,7 @@ func linguapopPayload(raw []byte, status int) (any, error) {
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "Linguapop returned malformed JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop returned malformed JSON.")
 		}
 
 		return map[string]any{"message": text}, nil
@@ -199,20 +201,20 @@ func linguapopErrorMessage(payload any, status int) string {
 func linguapopNormalizeInvitation(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Linguapop invitation response must be a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop invitation response must be a JSON object.")
 	}
 
 	invitationID, ok := linguapopInteger(record["invitationId"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Linguapop invitation response field invitationId must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop invitation response field invitationId must be an integer.")
 	}
 	invitationURL := linguapopString(record["url"])
 	if invitationURL == "" {
-		return nil, runtimeErr(ErrProviderRequest, linguapopInvitationURLFormat, "url")
+		return nil, contract.Errorf(contract.ErrProviderRequest, linguapopInvitationURLFormat, "url")
 	}
 	emailSent, ok := record["emailSent"].(bool)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Linguapop invitation response field emailSent must be a boolean.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Linguapop invitation response field emailSent must be a boolean.")
 	}
 
 	return map[string]any{
@@ -254,7 +256,7 @@ func linguapopInteger(value any) (int, bool) {
 func linguapopRequiredBool(input map[string]any, name string) (bool, error) {
 	value, ok := input[name].(bool)
 	if !ok {
-		return false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 
 	return value, nil
@@ -267,7 +269,7 @@ func linguapopOptionalBool(input map[string]any, name string) (bool, bool, error
 	}
 	flag, ok := value.(bool)
 	if !ok {
-		return false, false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 
 	return flag, true, nil

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTriggercmdExecutor(t *testing.T) {
@@ -31,7 +33,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 	executor := newTriggercmdExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "triggercmd.list_commands",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -42,7 +44,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 		t.Fatalf("authorization = %q, out = %#v", authorization, out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "triggercmd.trigger_command",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"computer": "desk", "trigger": "lamp", "params": "on"},
@@ -59,7 +61,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, "triggered")
 	})
 	executor.client, executor.baseURL = textServer.Client(), textServer.URL
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "triggercmd.trigger_command",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"computer": "desk", "trigger": "lamp"},
@@ -68,10 +70,10 @@ func TestTriggercmdExecutor(t *testing.T) {
 		t.Fatalf("text trigger: %#v %v", out, err)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "triggercmd.list_commands"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "triggercmd.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +82,7 @@ func TestTriggercmdExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"bad token"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "provider_error")
 
 	invalidServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +90,6 @@ func TestTriggercmdExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"records":"nope"}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "triggercmd.list_commands", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "provider_error")
 }

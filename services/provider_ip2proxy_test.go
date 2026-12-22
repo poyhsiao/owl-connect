@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func ip2proxyTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2proxyExecutor {
@@ -20,7 +22,7 @@ func ip2proxyTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2proxyExecu
 }
 
 func ip2proxyExecute(executor *ip2proxyExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ip2proxy.lookup_ip",
 		Input:       input,
 		Credentials: credentials,
@@ -65,7 +67,7 @@ func TestIp2proxyExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "ip2proxy.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ip2proxy.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -124,7 +126,7 @@ func TestIp2proxyExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := ip2proxyExecute(executor, map[string]any{"ip": "8.8.8.8", "package": "PX1"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

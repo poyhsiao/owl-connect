@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -39,9 +41,9 @@ func (e *WhatsableExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *WhatsableExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *WhatsableExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "whatsable.send_message" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "WhatsAble", apiKeyHeader("Authorization", ""))
@@ -87,10 +89,10 @@ func (e *WhatsableExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		return nil, whatsableStatusError(status, message)
 	}
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "WhatsAble returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "WhatsAble returned invalid JSON")
 	}
 	if _, ok := payload.(map[string]any); !ok {
-		return nil, runtimeErr(ErrProviderRequest, "WhatsAble returned an invalid response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "WhatsAble returned an invalid response")
 	}
 
 	return payload, nil

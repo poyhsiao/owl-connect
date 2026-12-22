@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const openPageRankBaseURL = "https://openpagerank.com/api/v1.0"
@@ -22,9 +24,9 @@ func newOpenPageRankExecutor() *openPageRankExecutor {
 	return &openPageRankExecutor{client: http.DefaultClient, baseURL: openPageRankBaseURL}
 }
 
-func (e *openPageRankExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *openPageRankExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "openpagerank.get_page_rank" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "OpenPageRank", apiKeyHeader("API-OPR", ""))
@@ -73,13 +75,13 @@ func (e *openPageRankExecutor) Execute(ctx context.Context, req ExecuteRequest) 
 func openPageRankDomains(value any) ([]string, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "domains must be an array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "domains must be an array.")
 	}
 	domains := make([]string, 0, len(items))
 	for _, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "domains must contain non-empty strings.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "domains must contain non-empty strings.")
 		}
 		domains = append(domains, strings.TrimSpace(text))
 	}
@@ -93,7 +95,7 @@ func openPageRankPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "OpenPageRank returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -147,11 +149,11 @@ func openPageRankErrorMessage(payload any) string {
 func openPageRankNormalize(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "OpenPageRank returned empty or non-object payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank returned empty or non-object payload.")
 	}
 	response, ok := record["response"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "OpenPageRank response missing response array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing response array.")
 	}
 	statusCode, err := openPageRankRequiredInteger(record["status_code"], "status_code")
 	if err != nil {
@@ -161,7 +163,7 @@ func openPageRankNormalize(payload any) (map[string]any, error) {
 	for _, item := range response {
 		result, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "OpenPageRank response missing object field: response item.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing object field: response item.")
 		}
 		normalized, err := openPageRankNormalizeResult(result)
 		if err != nil {
@@ -193,7 +195,7 @@ func openPageRankNormalizeResult(record map[string]any) (map[string]any, error) 
 	var rank any
 	rankValue, hasRank := record["rank"]
 	if !hasRank {
-		return nil, runtimeErr(ErrProviderRequest, "OpenPageRank response missing string field: rank.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing string field: rank.")
 	}
 	if rankValue != nil {
 		value, err := openPageRankRequiredString(rankValue, "rank")
@@ -220,7 +222,7 @@ func openPageRankNormalizeResult(record map[string]any) (map[string]any, error) 
 func openPageRankRequiredString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrProviderRequest, "OpenPageRank response missing string field: %s.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing string field: %s.", field)
 	}
 
 	return text, nil
@@ -229,7 +231,7 @@ func openPageRankRequiredString(value any, field string) (string, error) {
 func openPageRankRequiredNumber(value any, field string) (float64, error) {
 	number, ok := value.(float64)
 	if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
-		return 0, runtimeErr(ErrProviderRequest, "OpenPageRank response missing numeric field: %s.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing numeric field: %s.", field)
 	}
 
 	return number, nil
@@ -241,7 +243,7 @@ func openPageRankRequiredInteger(value any, field string) (int, error) {
 		return 0, err
 	}
 	if number != math.Trunc(number) {
-		return 0, runtimeErr(ErrProviderRequest, "OpenPageRank response missing integer field: %s.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "OpenPageRank response missing integer field: %s.", field)
 	}
 
 	return int(number), nil

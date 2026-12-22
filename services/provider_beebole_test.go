@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const beeboleTestCredentials = `{"apiKey":"test-key"}`
@@ -37,7 +39,7 @@ func TestBeeboleExecuteGraphql(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"viewer":{"name":"Ada"}},"extensions":{"cost":1}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "beebole.execute_graphql",
 		Input: map[string]any{
 			"query":         "query Viewer { viewer { name } }",
@@ -92,7 +94,7 @@ func TestBeeboleInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "beebole.execute_graphql",
 				Input:       test.input,
 				Credentials: beeboleTestCredentials,
@@ -110,7 +112,7 @@ func TestBeeboleCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "  ", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "beebole.execute_graphql",
 			Input:       map[string]any{"query": "{}"},
 			Credentials: credentials,
@@ -132,7 +134,7 @@ func TestBeeboleUpstreamErrors(t *testing.T) {
 	}{
 		{"rate limited", http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited", 429, "slow down"},
 		{"unauthorized", http.StatusUnauthorized, `{"message":"bad key"}`, "provider_error", 502, "bad key"},
-		{"forbidden", http.StatusForbidden, ``, "provider_error", 502, "Provider request failed with HTTP 403."},
+		{"forbidden", http.StatusForbidden, ``, "provider_error", 502, "contract.Provider request failed with HTTP 403."},
 		{"bad request", http.StatusBadRequest, `{"errors":[{"message":"syntax error"}]}`, "provider_error", 400, "syntax error"},
 		{"server error", http.StatusInternalServerError, `oops`, "provider_error", 502, "oops"},
 	} {
@@ -142,7 +144,7 @@ func TestBeeboleUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "beebole.execute_graphql",
 				Input:       map[string]any{"query": "{}"},
 				Credentials: beeboleTestCredentials,
@@ -177,7 +179,7 @@ func TestBeeboleMalformedResponses(t *testing.T) {
 			executor := newBeeboleTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "beebole.execute_graphql",
 				Input:       map[string]any{"query": "{}"},
 				Credentials: beeboleTestCredentials,
@@ -191,6 +193,6 @@ func TestBeeboleUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newBeeboleExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "beebole.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "beebole.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

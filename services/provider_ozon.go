@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+
+	"app/services/contract"
 )
 
 const ozonAPIBaseURL = "https://api-seller.ozon.ru"
@@ -35,14 +37,14 @@ func newOzonExecutor() *ozonExecutor {
 	return &ozonExecutor{client: http.DefaultClient, apiURL: ozonAPIBaseURL}
 }
 
-func (e *ozonExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ozonExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readOzonCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	path, ok := ozonActionPaths[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	if req.ActionID == "ozon.get_product_info" {
 		if err := ozonValidateIdentifierCount(req.Input); err != nil {
@@ -68,17 +70,17 @@ func (e *ozonExecutor) QueryIdentity(ctx context.Context, credential string) (st
 
 func readOzonCredential(credentials string) (ozonCredential, error) {
 	if len(credentials) == 0 {
-		return ozonCredential{}, runtimeErr(ErrCredentialInvalid, "The Ozon Connection credential is required.")
+		return ozonCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Ozon Connection credential is required.")
 	}
 	var credential ozonCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return ozonCredential{}, runtimeErr(ErrCredentialInvalid, "The Ozon Connection credential must be a JSON object.")
+		return ozonCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Ozon Connection credential must be a JSON object.")
 	}
 	if credential.APIKey == "" {
-		return ozonCredential{}, runtimeErr(ErrCredentialInvalid, "apiKey is required")
+		return ozonCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiKey is required")
 	}
 	if credential.ClientID == "" {
-		return ozonCredential{}, runtimeErr(ErrCredentialInvalid, "clientId is required")
+		return ozonCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientId is required")
 	}
 
 	return credential, nil
@@ -102,7 +104,7 @@ func (e *ozonExecutor) request(ctx context.Context, credential ozonCredential, p
 	var payload any
 	if text := string(raw); text != "" {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Ozon returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Ozon returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -118,10 +120,10 @@ func (e *ozonExecutor) request(ctx context.Context, credential ozonCredential, p
 			message = "Ozon request failed with status " + strconv.Itoa(status)
 		}
 		if status == http.StatusTooManyRequests {
-			return nil, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+			return nil, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 		}
 		if validate {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
@@ -137,10 +139,10 @@ func ozonValidateIdentifierCount(input map[string]any) error {
 		}
 	}
 	if count < 1 {
-		return runtimeErr(ErrInvalidInput, "at least one of offer_id, product_id, or sku is required")
+		return contract.Errorf(contract.ErrInvalidInput, "at least one of offer_id, product_id, or sku is required")
 	}
 	if count > 1000 {
-		return runtimeErr(ErrInvalidInput, "offer_id, product_id, and sku may contain at most 1000 identifiers in total")
+		return contract.Errorf(contract.ErrInvalidInput, "offer_id, product_id, and sku may contain at most 1000 identifiers in total")
 	}
 
 	return nil
@@ -156,13 +158,13 @@ func newOzonProxy() *ozonProxy {
 	return &ozonProxy{executor: newOzonExecutor()}
 }
 
-func (p *ozonProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *ozonProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readOzonCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forward := &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Headers: func(string) map[string]string {
 			return map[string]string{
 				"Api-Key":   credential.APIKey,
@@ -172,7 +174,7 @@ func (p *ozonProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": credential.APIKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Ozon Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Ozon Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

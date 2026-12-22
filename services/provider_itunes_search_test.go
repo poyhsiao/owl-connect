@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
@@ -23,7 +25,7 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 	executor := newITunesSearchExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "itunes_search.search_store",
 		Input:    map[string]any{"term": "owl", "limit": 5, "explicit": false},
 	})
@@ -35,7 +37,7 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 		t.Fatalf("search out=%#v query=%v", out, queries[0])
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "itunes_search.lookup_store",
 		Input:    map[string]any{"bundleId": []any{"com.a", "com.b"}, "entity": "software"},
 	}); err != nil {
@@ -45,7 +47,7 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 		t.Fatalf("lookup query = %v", queries[1])
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "itunes_search.lookup_store",
 		Input:    map[string]any{"id": "1", "upc": "2"},
 	})
@@ -53,7 +55,7 @@ func TestITunesSearchExecutorSearchAndLookup(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "itunes_search.lookup_store", Input: map[string]any{"id": "broken"}},
+		contract.ExecuteRequest{ActionID: "itunes_search.lookup_store", Input: map[string]any{"id": "broken"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"app/services/contract"
 )
 
 const tinyurlAPIBaseURL = "https://api.tinyurl.com"
@@ -19,7 +21,7 @@ func newTinyurlExecutor() *tinyurlExecutor {
 	return &tinyurlExecutor{client: http.DefaultClient, baseURL: tinyurlAPIBaseURL}
 }
 
-func (e *tinyurlExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *tinyurlExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "TinyURL", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -65,7 +67,7 @@ func (e *tinyurlExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		}
 		call.Method, call.URL = http.MethodGet, requestURL
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, call)
@@ -83,7 +85,7 @@ func (e *tinyurlExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "tinyurl response is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "tinyurl response is invalid.")
 	}
 	if req.ActionID == "tinyurl.create_short_url" {
 		return tinyurlCreateResult(record)
@@ -164,13 +166,13 @@ func tinyurlListResult(record map[string]any) (map[string]any, error) {
 	}
 	items, ok := envelope["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "tinyurl list response is missing data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "tinyurl list response is missing data.")
 	}
 	parsed := make([]any, 0, len(items))
 	for index, item := range items {
 		entry, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "tinyurl list item %d is invalid.", index+1)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "tinyurl list item %d is invalid.", index+1)
 		}
 		tinyURL, err := tinyurlRequired(entry, "tiny_url", "list item "+strconv.Itoa(index+1))
 		if err != nil {
@@ -219,7 +221,7 @@ func tinyurlListResult(record map[string]any) (map[string]any, error) {
 func tinyurlRequired(record map[string]any, field, label string) (string, error) {
 	value, ok := record[field].(string)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "tinyurl %s response %s is invalid.", label, field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "tinyurl %s response %s is invalid.", label, field)
 	}
 
 	return value, nil

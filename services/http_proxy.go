@@ -12,20 +12,12 @@ import (
 	"strings"
 
 	"go.laravel.com/httpclient"
-)
 
-// DefaultProxyMaxResponseBytes is the shared proxy response cap (20 MiB).
-const DefaultProxyMaxResponseBytes int64 = 20 << 20
-
-var (
-	ErrProxyNotSupported     = &RuntimeError{Code: "proxy_not_supported", Status: 502}
-	ErrProxyResponseTooLarge = &RuntimeError{Code: "proxy_response_too_large", Status: 502}
-	ErrProxyTargetBlocked    = &RuntimeError{Code: "proxy_target_blocked", Status: 403}
-	ErrProviderRequest       = &RuntimeError{Code: "provider_error", Status: 502}
+	"app/services/contract"
 )
 
 // errProxyTargetBlocked is returned by the address check and the redirect
-// policy; Proxy maps it to ErrProxyTargetBlocked.
+// policy; Proxy maps it to contract.ErrProxyTargetBlocked.
 var errProxyTargetBlocked = errors.New("proxy: target address is not allowed")
 
 // blockedProxyHeaders are hop-by-hop or credential-bearing request headers a
@@ -60,7 +52,7 @@ type HTTPProxyExecutor struct {
 
 // NewHTTPProxyExecutor returns the default bounded executor.
 func NewHTTPProxyExecutor() *HTTPProxyExecutor {
-	return &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes}
+	return &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes}
 }
 
 type httpProxyCredential struct {
@@ -68,14 +60,14 @@ type httpProxyCredential struct {
 	APIKey  string `json:"apiKey"`
 }
 
-func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	var credential httpProxyCredential
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Connection credential must be JSON with baseUrl and apiKey.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Connection credential must be JSON with baseUrl and apiKey.")
 	}
 	base, err := url.Parse(strings.TrimRight(credential.BaseURL, "/"))
 	if err != nil || base.Scheme == "" || base.Host == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Connection credential needs a valid baseUrl.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Connection credential needs a valid baseUrl.")
 	}
 	if err := e.checkProxyTarget(base.Hostname()); err != nil {
 		return nil, proxyTargetError(err)
@@ -88,7 +80,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 	target := base.String() + endpoint
 	u, err := url.Parse(target)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The proxy endpoint is invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy endpoint is invalid.")
 	}
 	query := u.Query()
 	for name, values := range req.Query {
@@ -131,20 +123,20 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 		if errors.Is(err, errProxyTargetBlocked) {
 			return nil, proxyTargetError(err)
 		}
-		return nil, runtimeErr(ErrProviderRequest, "Provider request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s", err)
 	}
 	defer res.Body.Close()
 
 	limit := e.MaxResponseBytes
 	if limit <= 0 {
-		limit = DefaultProxyMaxResponseBytes
+		limit = contract.DefaultProxyMaxResponseBytes
 	}
 	body, err = io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Reading the provider response failed.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed.")
 	}
 	if int64(len(body)) > limit {
-		return nil, runtimeErr(ErrProxyResponseTooLarge, "Provider response exceeded the %d byte limit.", limit)
+		return nil, contract.Errorf(contract.ErrProxyResponseTooLarge, "contract.Provider response exceeded the %d byte limit.", limit)
 	}
 	// The credential is ours to send, never to return: redact it even if the
 	// provider echoes it back.
@@ -155,7 +147,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 		body = bytes.ReplaceAll(body, []byte(credential.APIKey), []byte("[redacted]"))
 	}
 
-	return &ProxyResponse{
+	return &contract.ProxyResponse{
 		Status:      res.StatusCode,
 		ContentType: res.Header.Get("Content-Type"),
 		Body:        body,
@@ -219,20 +211,20 @@ func blockedProxyIP(ip net.IP) bool {
 
 func proxyTargetError(err error) error {
 	if errors.Is(err, errProxyTargetBlocked) {
-		return runtimeErr(ErrProxyTargetBlocked, "The provider address is not allowed.")
+		return contract.Errorf(contract.ErrProxyTargetBlocked, "The provider address is not allowed.")
 	}
 
-	return runtimeErr(ErrProviderRequest, "Provider host could not be resolved.")
+	return contract.Errorf(contract.ErrProviderRequest, "contract.Provider host could not be resolved.")
 }
 
 // normalizeProxyEndpoint accepts only a relative path: no absolute URL, no
 // backslashes, and no path traversal segments.
 func normalizeProxyEndpoint(endpoint string) (string, error) {
 	if !strings.HasPrefix(endpoint, "/") || strings.HasPrefix(endpoint, "//") {
-		return "", runtimeErr(ErrInvalidInput, "endpoint must be a relative path starting with /.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must be a relative path starting with /.")
 	}
 	if strings.Contains(endpoint, "\\") {
-		return "", runtimeErr(ErrInvalidInput, "endpoint must not contain backslashes.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must not contain backslashes.")
 	}
 	path := endpoint
 	if i := strings.IndexAny(path, "?#"); i >= 0 {
@@ -241,7 +233,7 @@ func normalizeProxyEndpoint(endpoint string) (string, error) {
 	for _, segment := range strings.Split(path, "/") {
 		decoded, err := url.PathUnescape(segment)
 		if err != nil || decoded == ".." {
-			return "", runtimeErr(ErrInvalidInput, "endpoint must not contain path traversal segments.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must not contain path traversal segments.")
 		}
 	}
 

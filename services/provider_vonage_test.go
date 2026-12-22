@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func vonageTestExecutor(server *httptest.Server) *vonageExecutor {
@@ -28,7 +30,7 @@ func TestVonageBalanceAndIdentity(t *testing.T) {
 	executor := vonageTestExecutor(server)
 	credentials := `{"apiKey":"key","apiSecret":"secret"}`
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "vonage.get_balance",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -67,7 +69,7 @@ func TestVonageSendSMS(t *testing.T) {
 	})
 	executor := vonageTestExecutor(server)
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "vonage.send_sms",
 		Input: map[string]any{
 			"from":                 "Acme",
@@ -102,7 +104,7 @@ func TestVonageSendSMS(t *testing.T) {
 		"99": "provider_error",
 	} {
 		response = `{"messages":[{"status":"` + status + `","error-text":"failed"}]}`
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "vonage.send_sms",
 			Input:       map[string]any{"from": "Acme", "to": "15551234567", "text": "hello"},
 			Credentials: `{"apiKey":"key","apiSecret":"secret"}`,
@@ -123,7 +125,7 @@ func TestVonageSMSRecords(t *testing.T) {
 	})
 	executor := vonageTestExecutor(server)
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "vonage.list_sms_records",
 		Input: map[string]any{
 			"direction":        "outbound",
@@ -154,7 +156,7 @@ func TestVonageSMSRecords(t *testing.T) {
 		t.Fatalf("record = %#v", first)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "vonage.list_sms_records",
 		Input:       map[string]any{"direction": "inbound", "showConcatenated": true},
 		Credentials: `{"apiKey":"key","apiSecret":"secret"}`,

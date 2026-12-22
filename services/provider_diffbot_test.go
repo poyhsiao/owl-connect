@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func diffbotTestExecutor(t *testing.T, handler http.HandlerFunc) *diffbotExecutor {
@@ -24,7 +26,7 @@ func diffbotTestExecutor(t *testing.T, handler http.HandlerFunc) *diffbotExecuto
 }
 
 func diffbotExecute(executor *diffbotExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "diffbot.extract_article",
 		Input:       input,
 		Credentials: credentials,
@@ -149,7 +151,7 @@ func TestDiffbotExecutorInputValidation(t *testing.T) {
 	_, err := diffbotExecute(privateHost, map[string]any{"url": "https://internal.example"}, `{"apiKey":"secret"}`)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "diffbot.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "diffbot.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -199,7 +201,7 @@ func TestDiffbotExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := diffbotExecute(executor, map[string]any{"url": "https://example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func newAccuweatherTestExecutor(t *testing.T, handler http.HandlerFunc) *accuweatherExecutor {
@@ -38,7 +40,7 @@ func TestAccuweatherSearchLocations(t *testing.T) {
 		}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.search_locations",
 		Credentials: `{"apiKey":"secret"}`,
 		Input: map[string]any{
@@ -87,7 +89,7 @@ func TestAccuweatherGetLocationByGeoposition(t *testing.T) {
 		}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.get_location_by_geoposition",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"latitude": 25.03, "longitude": 121.56, "topLevel": true, "details": false},
@@ -124,7 +126,7 @@ func TestAccuweatherGetCurrentConditions(t *testing.T) {
 		}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.get_current_conditions",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"locationKey": "123 456", "details": true},
@@ -162,7 +164,7 @@ func TestAccuweatherGetDailyForecast(t *testing.T) {
 		}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.get_daily_forecast",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"locationKey": "123", "duration": "5day", "metric": true},
@@ -193,7 +195,7 @@ func TestAccuweatherGetHourlyForecast(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"DateTime":"2026-12-20T10:00:00+08:00","Temperature":{"Value":21}}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.get_hourly_forecast",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"locationKey": "123", "duration": "12hour"},
@@ -242,7 +244,7 @@ func TestAccuweatherInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: credentials,
 				Input:       test.input,
@@ -260,14 +262,14 @@ func TestAccuweatherCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not-json", `{"apiKey":"  "}`, `{"baseUrl":"https://example.test"}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "accuweather.search_locations",
 			Credentials: credentials,
 			Input:       map[string]any{"query": "x"},
 		})
 		assertRuntimeCode(t, err, "connection_credential_invalid")
 
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: status = %v", credentials, err)
 		}
@@ -283,7 +285,7 @@ func TestAccuweatherUpstreamErrors(t *testing.T) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
-	request := ExecuteRequest{
+	request := contract.ExecuteRequest{
 		ActionID:    "accuweather.search_locations",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"query": "x"},
@@ -312,7 +314,7 @@ func TestAccuweatherUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), request)
 			assertRuntimeCode(t, err, test.code)
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) || runtimeError.Status != test.wantStatus ||
 				runtimeError.Message != test.message {
 				t.Fatalf("error = %#v", err)
@@ -350,7 +352,7 @@ func TestAccuweatherOutputNormalizationErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			body = test.body
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       test.input,
@@ -367,7 +369,7 @@ func TestAccuweatherUnknownAction(t *testing.T) {
 		_, _ = io.WriteString(w, `[]`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "accuweather.missing",
 		Credentials: `{"apiKey":"secret"}`,
 	})

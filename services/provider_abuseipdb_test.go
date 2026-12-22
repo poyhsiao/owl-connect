@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const abuseipdbTestCredentials = `{"apiKey":"test-key"}`
@@ -23,7 +25,7 @@ func newAbuseipdbTestExecutor(t *testing.T, handler http.HandlerFunc) *abuseipdb
 func assertAbuseipdbError(t *testing.T, err error, code string, status int) {
 	t.Helper()
 
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Code != code || runtimeError.Status != status {
 		t.Fatalf("error = %v, want runtime code %q with status %d", err, code, status)
 	}
@@ -48,7 +50,7 @@ func TestAbuseipdbCheckIP(t *testing.T) {
 		}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "abuseipdb.check_ip",
 		Input:       map[string]any{"ipAddress": "8.8.8.8", "maxAgeInDays": 30, "verbose": true},
 		Credentials: abuseipdbTestCredentials,
@@ -98,7 +100,7 @@ func TestAbuseipdbCheckIPWithoutVerboseHasNoReports(t *testing.T) {
 		}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "abuseipdb.check_ip",
 		Input:       map[string]any{"ipAddress": "8.8.8.8"},
 		Credentials: abuseipdbTestCredentials,
@@ -137,7 +139,7 @@ func TestAbuseipdbGetReports(t *testing.T) {
 		}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "abuseipdb.get_reports",
 		Input:       map[string]any{"ipAddress": "2001:4860:4860::8888", "maxAgeInDays": 7, "page": 2, "perPage": 25},
 		Credentials: abuseipdbTestCredentials,
@@ -184,7 +186,7 @@ func TestAbuseipdbCheckBlock(t *testing.T) {
 		}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "abuseipdb.check_block",
 		Input:       map[string]any{"network": "1.2.3.0/24", "maxAgeInDays": 90},
 		Credentials: abuseipdbTestCredentials,
@@ -224,7 +226,7 @@ func TestAbuseipdbBlacklist(t *testing.T) {
 			"data":[{"ipAddress":"9.9.9.9","countryCode":"US","abuseConfidenceScore":100,"extra":true}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "abuseipdb.blacklist",
 		Input: map[string]any{
 			"limit": 5, "ipVersion": 4, "confidenceMinimum": 90,
@@ -280,12 +282,12 @@ func TestAbuseipdbInputValidation(t *testing.T) {
 			executor := newAbuseipdbTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("unexpected request %s %s", r.Method, r.URL)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Input:       test.input,
 				Credentials: abuseipdbTestCredentials,
 			})
-			assertRuntimeCode(t, err, ErrInvalidInput.Code)
+			assertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 		})
 	}
 }
@@ -311,12 +313,12 @@ func TestAbuseipdbCredentialErrors(t *testing.T) {
 			executor := newAbuseipdbTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("unexpected request %s %s", r.Method, r.URL)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "abuseipdb.check_ip",
 				Input:       map[string]any{"ipAddress": "8.8.8.8"},
 				Credentials: test.credentials,
 			})
-			assertAbuseipdbError(t, err, ErrCredentialInvalid.Code, http.StatusUnprocessableEntity)
+			assertAbuseipdbError(t, err, contract.ErrCredentialInvalid.Code, http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -372,13 +374,13 @@ func TestAbuseipdbUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "abuseipdb.check_ip",
 				Input:       map[string]any{"ipAddress": "8.8.8.8"},
 				Credentials: abuseipdbTestCredentials,
 			})
 			assertAbuseipdbError(t, err, test.code, test.http)
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Message != test.message {
 				t.Fatalf("message = %q, want %q", runtimeError.Message, test.message)
 			}
@@ -446,12 +448,12 @@ func TestAbuseipdbMalformedResponses(t *testing.T) {
 			executor := newAbuseipdbTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Input:       test.input,
 				Credentials: abuseipdbTestCredentials,
 			})
-			assertRuntimeCode(t, err, ErrProviderRequest.Code)
+			assertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
 		})
 	}
 }

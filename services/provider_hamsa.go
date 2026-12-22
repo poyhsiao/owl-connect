@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const hamsaBaseURL = "https://api.tryhamsa.com"
@@ -38,11 +40,11 @@ func (e *HamsaExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *HamsaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *HamsaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "hamsa.get_project", "hamsa.list_voice_agents", "hamsa.get_voice_agent", "hamsa.list_tts_voices":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Hamsa", apiKeyHeader("Authorization", "Token "))
@@ -178,7 +180,7 @@ func (e *HamsaExecutor) request(ctx context.Context, auth apiKeyAuth, path strin
 	if strings.TrimSpace(string(raw)) != "" {
 		if err := json.Unmarshal(raw, &payload); err != nil {
 			if status >= 200 && status < 300 {
-				return nil, runtimeErr(ErrProviderRequest, "Hamsa returned invalid JSON")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Hamsa returned invalid JSON")
 			}
 			payload = nil
 		}
@@ -212,7 +214,7 @@ func hamsaData(payload any, label string) (map[string]any, error) {
 	record, _ := payload.(map[string]any)
 	data, ok := record["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s did not include data", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s did not include data", label)
 	}
 
 	return data, nil

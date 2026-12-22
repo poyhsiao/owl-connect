@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const bigpictureTestCredentials = `{"apiKey":"secret"}`
@@ -31,7 +33,7 @@ func TestBigPictureFindCompanyByDomain(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"c1","name":"Example"}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bigpicture_io.find_company_by_domain",
 		Credentials: bigpictureTestCredentials,
 		Input:       map[string]any{"domain": "  example.com  "},
@@ -58,7 +60,7 @@ func TestBigPictureFindCompanyByIP(t *testing.T) {
 		_, _ = w.Write([]byte(`{"ip":"204.4.143.118","confidence":0.9,"company":{"name":"BigPicture"}}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bigpicture_io.find_company_by_ip",
 		Credentials: bigpictureTestCredentials,
 		Input:       map[string]any{"ip": "204.4.143.118"},
@@ -100,7 +102,7 @@ func TestBigPictureErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "bigpicture_io.find_company_by_domain",
 				Credentials: bigpictureTestCredentials,
 				Input:       map[string]any{"domain": "example.com"},
@@ -124,7 +126,7 @@ func TestBigPictureInputAndCredentialErrors(t *testing.T) {
 		{"bigpicture_io.find_company_by_domain", map[string]any{"domain": "  "}},
 		{"bigpicture_io.find_company_by_ip", map[string]any{}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: bigpictureTestCredentials,
 			Input:       test.input,
@@ -133,7 +135,7 @@ func TestBigPictureInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "bigpicture_io.find_company_by_domain",
 			Credentials: credentials,
 			Input:       map[string]any{"domain": "example.com"},
@@ -148,6 +150,6 @@ func TestBigPictureUnknownAction(t *testing.T) {
 	executor := newBigPictureTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "bigpicture_io.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bigpicture_io.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

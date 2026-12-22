@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const stackAiInferenceBaseURL = "https://stack-inference.com"
@@ -28,7 +30,7 @@ func newStackAiExecutor() *stackAiExecutor {
 	return &stackAiExecutor{client: http.DefaultClient, baseURL: stackAiInferenceBaseURL}
 }
 
-func (e *stackAiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *stackAiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readStackAiCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func (e *stackAiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	case "stack_ai.get_run_metadata":
 		return e.getRunMetadata(ctx, credential, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -126,7 +128,7 @@ func stackAiPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "StackAI returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "StackAI returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -141,7 +143,7 @@ func stackAiStatusError(status int, payload any, validate bool) error {
 		switch status {
 		case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity:
-			return runtimeErr(ErrCredentialInvalid, "%s", message)
+			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 	}
 	switch status {
@@ -237,23 +239,23 @@ func stackAiRunMetadataPath(credential stackAiCredential) string {
 
 func readStackAiCredential(credentials string) (stackAiCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return stackAiCredential{}, runtimeErr(ErrCredentialInvalid, "The StackAI Connection credential is required.")
+		return stackAiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The StackAI Connection credential is required.")
 	}
 	var credential stackAiCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return stackAiCredential{}, runtimeErr(ErrCredentialInvalid, "The StackAI Connection credential must be a JSON object.")
+		return stackAiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The StackAI Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.OrganizationID = strings.TrimSpace(credential.OrganizationID)
 	credential.FlowID = strings.TrimSpace(credential.FlowID)
 	if credential.APIKey == "" {
-		return stackAiCredential{}, runtimeErr(ErrCredentialInvalid, "apiKey is required")
+		return stackAiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiKey is required")
 	}
 	if credential.OrganizationID == "" {
-		return stackAiCredential{}, runtimeErr(ErrCredentialInvalid, "organizationId is required")
+		return stackAiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "organizationId is required")
 	}
 	if credential.FlowID == "" {
-		return stackAiCredential{}, runtimeErr(ErrCredentialInvalid, "flowId is required")
+		return stackAiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "flowId is required")
 	}
 
 	return credential, nil
@@ -301,7 +303,7 @@ type stackAiProxy struct {
 func newStackAiProxy() *stackAiProxy {
 	return &stackAiProxy{
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "authorization", "Bearer " + apiKey
 			},
@@ -313,7 +315,7 @@ func newStackAiProxy() *stackAiProxy {
 	}
 }
 
-func (p *stackAiProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *stackAiProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readStackAiCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -323,7 +325,7 @@ func (p *stackAiProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespo
 		"apiKey":  credential.APIKey,
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The StackAI Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The StackAI Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

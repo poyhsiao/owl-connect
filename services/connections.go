@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // Connection lifecycle errors, mapped to HTTP statuses by handlers.
@@ -28,7 +29,7 @@ var (
 type ConnectionService struct {
 	// Validator verifies a credential before it is stored or rotated. A nil
 	// validator validates against the default catalog.
-	Validator CredentialValidator
+	Validator contract.CredentialValidator
 }
 
 // NewConnectionService returns a ConnectionService.
@@ -39,7 +40,7 @@ func NewConnectionService() *ConnectionService {
 // validateCredential runs the configured validator. The error is returned
 // unchanged so callers can tell a rejected credential from a transient
 // provider failure.
-func (s *ConnectionService) validateCredential(ctx context.Context, provider, credential string) (CredentialIdentity, error) {
+func (s *ConnectionService) validateCredential(ctx context.Context, provider, credential string) (contract.CredentialIdentity, error) {
 	validator := s.Validator
 	if validator == nil {
 		validator = NewCatalogCredentialValidator(DefaultCatalog())

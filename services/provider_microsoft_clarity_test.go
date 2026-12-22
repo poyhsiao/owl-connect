@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const microsoftClarityTestCredentials = `{"apiKey":"secret"}`
@@ -38,7 +40,7 @@ func TestMicrosoftClarityExportLiveInsights(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"metricName":"Traffic","information":[{"sessions":10}]}]`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_clarity.export_live_insights",
 		Credentials: microsoftClarityTestCredentials,
 		Input: map[string]any{
@@ -82,7 +84,7 @@ func TestMicrosoftClarityInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "microsoft_clarity.export_live_insights",
 				Credentials: microsoftClarityTestCredentials,
 				Input:       tc.input,
@@ -100,7 +102,7 @@ func TestMicrosoftClarityCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "microsoft_clarity.export_live_insights",
 			Credentials: credentials,
 			Input:       map[string]any{"numOfDays": float64(1)},
@@ -133,7 +135,7 @@ func TestMicrosoftClarityUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "microsoft_clarity.export_live_insights",
 				Credentials: microsoftClarityTestCredentials,
 				Input:       map[string]any{"numOfDays": float64(1)},
@@ -158,7 +160,7 @@ func TestMicrosoftClarityInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "microsoft_clarity.export_live_insights",
 				Credentials: microsoftClarityTestCredentials,
 				Input:       map[string]any{"numOfDays": float64(1)},
@@ -175,6 +177,6 @@ func TestMicrosoftClarityUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "microsoft_clarity.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "microsoft_clarity.other"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

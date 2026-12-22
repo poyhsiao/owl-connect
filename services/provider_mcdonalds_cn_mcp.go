@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/contract"
 )
 
 const mcdonaldsCnMcpEndpoint = "https://mcp.mcd.cn"
@@ -19,7 +21,7 @@ func newMcdonaldsCnMcpExecutor() *mcdonaldsCnMcpExecutor {
 	return &mcdonaldsCnMcpExecutor{client: http.DefaultClient, baseURL: mcdonaldsCnMcpEndpoint}
 }
 
-func (e *mcdonaldsCnMcpExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mcdonaldsCnMcpExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "McDonald's China MCP", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -56,7 +58,7 @@ func (e *mcdonaldsCnMcpExecutor) Execute(ctx context.Context, req ExecuteRequest
 		if value, exists := req.Input["arguments"]; exists && value != nil {
 			record, ok := value.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "arguments must be a JSON object.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "arguments must be a JSON object.")
 			}
 			arguments = record
 		}
@@ -75,7 +77,7 @@ func (e *mcdonaldsCnMcpExecutor) Execute(ctx context.Context, req ExecuteRequest
 			return map[string]any{"result": result}, nil
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	return e.withSession(ctx, auth, run)

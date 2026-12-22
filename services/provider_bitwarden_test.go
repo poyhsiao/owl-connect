@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestBitwardenActions(t *testing.T) {
@@ -56,7 +58,7 @@ func TestBitwardenActions(t *testing.T) {
 	credentials := `{"clientId":"cid","clientSecret":"secret","region":"eu"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{"continuationToken": "cursor"}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{"continuationToken": "cursor"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list collections: %v", err)
 	}
@@ -70,32 +72,32 @@ func TestBitwardenActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.get_collection", Input: map[string]any{"id": "c1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_collection", Input: map[string]any{"id": "c1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("get collection: %v", err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.get_group_member_ids", Input: map[string]any{"id": "g1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_group_member_ids", Input: map[string]any{"id": "g1"}, Credentials: credentials})
 	if err != nil || len(out.(map[string]any)["memberIds"].([]any)) != 2 {
 		t.Fatalf("ids = %#v, %v", out, err)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.get_subscription", Input: map[string]any{}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_subscription", Input: map[string]any{}, Credentials: credentials}); err != nil {
 		t.Fatalf("subscription: %v", err)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.get_policy", Input: map[string]any{"type": float64(1)}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_policy", Input: map[string]any{"type": float64(1)}, Credentials: credentials}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.get_policy", Input: map[string]any{"type": "1"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.get_policy", Input: map[string]any{"type": "1"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	clientError = true
 	_, err = executor.QueryIdentity(ctx, credentials)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: `{"clientId":"cid","clientSecret":"secret","region":"mars"}`})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "bitwarden.list_collections", Input: map[string]any{}, Credentials: `{"clientId":"cid","clientSecret":"secret","region":"mars"}`})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const blocknativeTestCredentials = `{"apiKey":"secret"}`
@@ -71,7 +73,7 @@ func TestBlocknativeChainsAndOracles(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: blocknativeTestCredentials,
 			})
@@ -100,7 +102,7 @@ func TestBlocknativeGasPrices(t *testing.T) {
 		_, _ = w.Write([]byte(`{"system":"ethereum","network":"main","unit":"gwei","maxPrice":10.5,"currentBlockNumber":100,"msSinceLastBlock":500,"blockPrices":[{"blockNumber":101,"estimatedTransactionCount":3,"baseFeePerGas":1.2,"blobBaseFeePerGas":0.1,"estimatedPrices":[{"confidence":99,"price":2.5,"maxPriorityFeePerGas":1.0,"maxFeePerGas":3.5}]}]}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "blocknative.get_gas_prices",
 		Credentials: blocknativeTestCredentials,
 		Input:       map[string]any{"system": "ethereum", "network": "main", "confidenceLevels": []any{90, 99}},
@@ -137,7 +139,7 @@ func TestBlocknativeDistribution(t *testing.T) {
 		_, _ = w.Write([]byte(`{"system":"ethereum","network":"main","unit":"gwei","maxPrice":10,"currentBlockNumber":100,"msSinceLastBlock":500,"topNDistribution":{"distribution":[[1.5,3],[2,4]],"n":7}}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "blocknative.get_gas_price_distribution",
 		Credentials: blocknativeTestCredentials,
 		Input:       map[string]any{"chainId": 1},
@@ -173,7 +175,7 @@ func TestBlocknativeInputErrors(t *testing.T) {
 		{"blocknative.get_gas_prices", map[string]any{"chainId": 1, "system": "ethereum", "network": "main"}},
 		{"blocknative.get_gas_price_distribution", map[string]any{"chainId": 2}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: blocknativeTestCredentials,
 			Input:       test.input,
@@ -209,7 +211,7 @@ func TestBlocknativeErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "blocknative.list_supported_chains",
 				Credentials: blocknativeTestCredentials,
 			})
@@ -226,7 +228,7 @@ func TestBlocknativeCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "blocknative.list_supported_chains",
 			Credentials: credentials,
 		})
@@ -240,6 +242,6 @@ func TestBlocknativeUnknownAction(t *testing.T) {
 	executor := newBlocknativeTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "blocknative.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "blocknative.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

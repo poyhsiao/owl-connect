@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func ip2whoisTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2whoisExecutor {
@@ -21,7 +23,7 @@ func ip2whoisTestExecutor(t *testing.T, handler http.HandlerFunc) *ip2whoisExecu
 }
 
 func ip2whoisExecute(executor *ip2whoisExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -86,7 +88,7 @@ func TestIp2whoisExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "ip2whois.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ip2whois.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -141,7 +143,7 @@ func TestIp2whoisExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := ip2whoisExecute(executor, "ip2whois.lookup_domain", map[string]any{"domain": "example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

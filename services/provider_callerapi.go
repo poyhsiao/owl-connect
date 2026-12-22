@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const callerapiBaseURL = "https://api.callerapi.com"
@@ -20,7 +22,7 @@ func newCallerapiExecutor() *callerapiExecutor {
 	return &callerapiExecutor{client: http.DefaultClient, baseURL: callerapiBaseURL}
 }
 
-func (e *callerapiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *callerapiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "callerapi.get_user_information":
 		return e.request(ctx, req, "/api/me", nil)
@@ -33,11 +35,11 @@ func (e *callerapiExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 
 		return e.request(ctx, req, "/api/lookup/"+callerapiEncodeComponent(phone), url.Values{"hlr": {hlr}})
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *callerapiExecutor) request(ctx context.Context, req ExecuteRequest, path string, query url.Values) (any, error) {
+func (e *callerapiExecutor) request(ctx context.Context, req contract.ExecuteRequest, path string, query url.Values) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "CallerAPI", apiKeyHeader("x-auth", ""))
 	if err != nil {
 		return nil, err
@@ -65,7 +67,7 @@ func (e *callerapiExecutor) request(ctx context.Context, req ExecuteRequest, pat
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "CallerAPI %s response must be an object.", path)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "CallerAPI %s response must be an object.", path)
 	}
 
 	return record, nil
@@ -85,7 +87,7 @@ var callerapiIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the CallerAPI account of an API key. A key CallerAPI
-// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+// rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *callerapiExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client, baseURL: e.baseURL, spec: callerapiIdentitySpec}.QueryIdentity(ctx, credential)
 }

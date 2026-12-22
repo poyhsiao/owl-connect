@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/contract"
 )
 
 func TestMcdonaldsCnMcpExecutor(t *testing.T) {
@@ -35,7 +37,7 @@ func TestMcdonaldsCnMcpExecutor(t *testing.T) {
 	executor := newMcdonaldsCnMcpExecutor()
 	executor.client, executor.baseURL = httpServer.Client(), httpServer.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mcdonalds_cn_mcp.list_tools",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -47,7 +49,7 @@ func TestMcdonaldsCnMcpExecutor(t *testing.T) {
 		t.Fatalf("tools = %#v", tools)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mcdonalds_cn_mcp.call_tool",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"toolName": "echo", "arguments": map[string]any{"value": "hello"}},
@@ -60,29 +62,29 @@ func TestMcdonaldsCnMcpExecutor(t *testing.T) {
 		t.Fatalf("result = %#v", result)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mcdonalds_cn_mcp.call_tool",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"toolName": "fail"},
 	})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mcdonalds_cn_mcp.call_tool",
 		Credentials: `{"apiKey":"secret"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "mcdonalds_cn_mcp.call_tool",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"toolName": "echo", "arguments": "nope"},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "mcdonalds_cn_mcp.list_tools"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mcdonalds_cn_mcp.list_tools"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "mcdonalds_cn_mcp.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mcdonalds_cn_mcp.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 }

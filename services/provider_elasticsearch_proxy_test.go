@@ -9,6 +9,7 @@ import (
 
 	"app/bootstrap"
 	"app/services"
+	"app/services/contract"
 )
 
 // The Elasticsearch proxy forwards with the credential's own authorization
@@ -22,7 +23,7 @@ func TestElasticsearchProxyForwardsCredential(t *testing.T) {
 	if !ok || provider.Proxy == nil {
 		t.Fatalf("elasticsearch proxy is not registered")
 	}
-	response, err := provider.Proxy.Proxy(client.Context(), services.ProxyRequest{
+	response, err := provider.Proxy.Proxy(client.Context(), contract.ProxyRequest{
 		Service:     "elasticsearch",
 		Method:      "POST",
 		Path:        "/_search",

@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const fairingTestCredentials = `{"apiKey":"secret"}`
@@ -34,7 +36,7 @@ func TestFairingListResponses(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"id":"resp_1","email":"a@example.com"},{"id":"resp_2","email":null}],"next":"https://app.fairing.co/api/responses?page=2","prev":null}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "fairing.list_responses",
 		Credentials: fairingTestCredentials,
 		Input: map[string]any{
@@ -86,7 +88,7 @@ func TestFairingRejectsConflictingCursors(t *testing.T) {
 		t.Error("conflicting cursors must not reach the upstream")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "fairing.list_responses",
 		Credentials: fairingTestCredentials,
 		Input:       map[string]any{"starting_after": "a", "ending_before": "b"},
@@ -116,7 +118,7 @@ func TestFairingUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream said no"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "fairing.list_responses",
 				Credentials: fairingTestCredentials,
 			})
@@ -131,7 +133,7 @@ func TestFairingInvalidPayload(t *testing.T) {
 	executor := newFairingTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"data":"not an array"}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "fairing.list_responses",
 		Credentials: fairingTestCredentials,
 	})
@@ -146,7 +148,7 @@ func TestFairingCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "fairing.list_responses",
 			Credentials: credentials,
 		})
@@ -160,6 +162,6 @@ func TestFairingUnknownAction(t *testing.T) {
 	executor := newFairingTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "fairing.other", Credentials: fairingTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fairing.other", Credentials: fairingTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

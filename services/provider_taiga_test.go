@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func taigaTestExecutor(server *httptest.Server) *taigaExecutor {
@@ -78,7 +80,7 @@ func TestTaigaActions(t *testing.T) {
 
 	response = `[{"id":1},{"id":2}]`
 	header = http.Header{"X-Paginated-By": {"50"}, "X-Pagination-Count": {"51"}, "X-Pagination-Current": {"2"}}
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "taiga.list_projects",
 		Input:       map[string]any{"page": float64(2), "pageSize": float64(50), "member": float64(7)},
 		Credentials: credentials,
@@ -97,7 +99,7 @@ func TestTaigaActions(t *testing.T) {
 
 	response = `{"id":7,"name":"project"}`
 	header = http.Header{}
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "taiga.update_project",
 		Input:       map[string]any{"projectId": float64(7), "name": "renamed"},
 		Credentials: credentials,
@@ -119,7 +121,7 @@ func TestTaigaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "taiga.get_project",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -158,7 +160,7 @@ func TestTaigaIdentityAndErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusNotFound
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "taiga.get_project",
 		Input:       map[string]any{"projectId": float64(7)},
 		Credentials: credentials,

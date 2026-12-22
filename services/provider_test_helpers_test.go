@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func assertRuntimeCode(t *testing.T, err error, code string) {
 	t.Helper()
 
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Code != code {
 		t.Fatalf("error = %v, want runtime code %q", err, code)
 	}

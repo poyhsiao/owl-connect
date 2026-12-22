@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestAvochatoActions(t *testing.T) {
@@ -48,7 +50,7 @@ func TestAvochatoActions(t *testing.T) {
 	credentials := `{"authId":"id","authSecret":"secret"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "avochato.get_current_identity", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.get_current_identity", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("get current identity: %v", err)
 	}
@@ -64,7 +66,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("identity = %#v", identity)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "avochato.list_contacts",
 		Input:       map[string]any{"afterPage": "cursor 1", "limit": float64(25)},
 		Credentials: credentials,
@@ -80,7 +82,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("list contacts = %#v", contacts)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "avochato.get_contacts",
 		Input:       map[string]any{"ids": []any{"a b", "c,d"}, "page": float64(2)},
 		Credentials: credentials,
@@ -98,7 +100,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("get contacts = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "avochato.upsert_contact",
 		Input: map[string]any{
 			"phone": "+1555", "name": "Kim", "optedOut": true, "priority": float64(2), "allowEmptyFields": false,
@@ -126,7 +128,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("upsert output = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "avochato.list_messages",
 		Input: map[string]any{
 			"query": "hello", "page": float64(2), "direction": "in", "status": "delivered",
@@ -156,7 +158,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("list messages = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "avochato.get_message",
 		Input:       map[string]any{"eventId": "ev/1"},
 		Credentials: credentials,
@@ -171,7 +173,7 @@ func TestAvochatoActions(t *testing.T) {
 		t.Fatalf("get message = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "avochato.send_message",
 		Input: map[string]any{
 			"phone": "+1", "message": "hi", "markAddressed": true,
@@ -196,14 +198,14 @@ func TestAvochatoActions(t *testing.T) {
 
 	for _, test := range []struct {
 		name string
-		req  ExecuteRequest
+		req  contract.ExecuteRequest
 	}{
-		{"get contacts without ids", ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{}}},
-		{"get contacts empty ids", ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{"ids": []any{}}}},
-		{"get contacts non-string id", ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{"ids": []any{float64(1)}}}},
-		{"get message without event id", ExecuteRequest{ActionID: "avochato.get_message", Input: map[string]any{}}},
-		{"upsert without phone", ExecuteRequest{ActionID: "avochato.upsert_contact", Input: map[string]any{"name": "Kim"}}},
-		{"send without message", ExecuteRequest{ActionID: "avochato.send_message", Input: map[string]any{"phone": "+1"}}},
+		{"get contacts without ids", contract.ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{}}},
+		{"get contacts empty ids", contract.ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{"ids": []any{}}}},
+		{"get contacts non-string id", contract.ExecuteRequest{ActionID: "avochato.get_contacts", Input: map[string]any{"ids": []any{float64(1)}}}},
+		{"get message without event id", contract.ExecuteRequest{ActionID: "avochato.get_message", Input: map[string]any{}}},
+		{"upsert without phone", contract.ExecuteRequest{ActionID: "avochato.upsert_contact", Input: map[string]any{"name": "Kim"}}},
+		{"send without message", contract.ExecuteRequest{ActionID: "avochato.send_message", Input: map[string]any{"phone": "+1"}}},
 	} {
 		test.req.Credentials = credentials
 		_, err := executor.Execute(ctx, test.req)
@@ -211,11 +213,11 @@ func TestAvochatoActions(t *testing.T) {
 	}
 
 	for _, credential := range []string{"", "not-json", `{"authId":"id"}`, `{"authSecret":"secret"}`} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credential})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credential})
 		assertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "avochato.unknown", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.unknown", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for _, test := range []struct {
@@ -228,7 +230,7 @@ func TestAvochatoActions(t *testing.T) {
 		{http.StatusTooManyRequests, "rate_limited"},
 	} {
 		apiStatus = test.status
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credentials})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credentials})
 		assertRuntimeCode(t, err, test.code)
 	}
 }
@@ -302,7 +304,7 @@ func TestAvochatoIdentityAndProxy(t *testing.T) {
 	apiStatus = http.StatusOK
 
 	proxy := &avochatoProxy{executor: executor}
-	response, err := proxy.Proxy(context.Background(), ProxyRequest{
+	response, err := proxy.Proxy(context.Background(), contract.ProxyRequest{
 		Service:     "avochato",
 		Method:      http.MethodGet,
 		Path:        "/v1/contacts",
@@ -319,7 +321,7 @@ func TestAvochatoIdentityAndProxy(t *testing.T) {
 		t.Fatalf("proxy get response = %d %s", response.Status, response.Body)
 	}
 
-	response, err = proxy.Proxy(context.Background(), ProxyRequest{
+	response, err = proxy.Proxy(context.Background(), contract.ProxyRequest{
 		Service:     "avochato",
 		Method:      http.MethodPost,
 		Path:        "/v1/messages",
@@ -341,10 +343,10 @@ func TestAvochatoIdentityAndProxy(t *testing.T) {
 		t.Fatalf("proxy post response = %d", response.Status)
 	}
 
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "avochato", Method: http.MethodPost, Path: "/v1/messages", Body: []byte(`[1]`), Credentials: credentials})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodPost, Path: "/v1/messages", Body: []byte(`[1]`), Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "v1/contacts", Credentials: credentials})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "v1/contacts", Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "/v1/contacts", Credentials: "bad"})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "/v1/contacts", Credentials: "bad"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -38,9 +40,9 @@ func (e *NightfallAIExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *NightfallAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *NightfallAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "nightfall_ai.scan_text" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Nightfall AI", apiKeyHeader("Authorization", "Bearer "))
@@ -69,7 +71,7 @@ func (e *NightfallAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Nightfall AI returned a non-object scan response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Nightfall AI returned a non-object scan response.")
 	}
 
 	return record, nil

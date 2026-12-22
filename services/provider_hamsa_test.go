@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const hamsaTestCredentials = `{"apiKey":"secret"}`
@@ -109,7 +111,7 @@ func TestHamsaActions(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: hamsaTestCredentials,
 				Input:       test.input,
@@ -159,7 +161,7 @@ func TestHamsaErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "hamsa.get_project",
 				Credentials: hamsaTestCredentials,
 			})
@@ -176,7 +178,7 @@ func TestHamsaCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "hamsa.get_project",
 			Credentials: credentials,
 		})
@@ -190,6 +192,6 @@ func TestHamsaUnknownAction(t *testing.T) {
 	executor := newHamsaTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hamsa.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hamsa.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

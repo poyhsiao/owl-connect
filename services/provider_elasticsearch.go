@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -58,7 +60,7 @@ func newElasticsearchExecutor() *elasticsearchExecutor {
 	return &elasticsearchExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *elasticsearchExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *elasticsearchExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -108,7 +110,7 @@ func (e *elasticsearchExecutor) Execute(ctx context.Context, req ExecuteRequest)
 	case "get_task":
 		return e.getTask(ctx, credential, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -155,11 +157,11 @@ func (e *elasticsearchExecutor) QueryIdentity(ctx context.Context, credentials s
 
 func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearchContext, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return elasticsearchContext{}, runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection credential is required.")
+		return elasticsearchContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential is required.")
 	}
 	var credential elasticsearchCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return elasticsearchContext{}, runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection credential must be a JSON object.")
+		return elasticsearchContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential must be a JSON object.")
 	}
 	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -171,7 +173,7 @@ func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearc
 	username := strings.TrimSpace(credential.Username)
 	password := credential.Password
 	if username == "" || password == "" {
-		return elasticsearchContext{}, runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection credential needs an apiKey or username and password.")
+		return elasticsearchContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential needs an apiKey or username and password.")
 	}
 
 	return elasticsearchContext{
@@ -187,24 +189,24 @@ func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearc
 func (e *elasticsearchExecutor) normalizeBaseURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection credential needs baseUrl.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential needs baseUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must be an absolute URL.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must be an absolute URL.")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use http or https.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use http or https.")
 	}
 	if parsed.Scheme != "https" && !e.allowPrivateNetwork {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use HTTPS.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use HTTPS.")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not include credentials.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not include credentials.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not target a private address.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not target a private address.")
 		}
 	}
 
@@ -227,7 +229,7 @@ func (e *elasticsearchExecutor) request(ctx context.Context, credential elastics
 	if len(call.Query) > 0 {
 		parsed, err := url.Parse(target)
 		if err != nil {
-			return nil, 0, runtimeErr(ErrInvalidInput, "The Elasticsearch request URL is invalid.")
+			return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The Elasticsearch request URL is invalid.")
 		}
 		query := parsed.Query()
 		for key, values := range call.Query {
@@ -264,13 +266,13 @@ func (e *elasticsearchExecutor) request(ctx context.Context, credential elastics
 func elasticsearchError(status int, raw []byte, validate bool) error {
 	message := elasticsearchErrorMessage(raw, status)
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == http.StatusBadRequest || status == http.StatusNotFound {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -402,7 +404,7 @@ func (e *elasticsearchExecutor) getIndexSchema(ctx context.Context, credential e
 		indexPayload = elasticsearchFirstObject(payload)
 	}
 	if indexPayload == nil {
-		return nil, runtimeErr(ErrProviderRequest, "elasticsearch index schema response is empty")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "elasticsearch index schema response is empty")
 	}
 	aliases, _ := indexPayload["aliases"].(map[string]any)
 	if aliases == nil {
@@ -492,16 +494,16 @@ func (e *elasticsearchExecutor) createIndex(ctx context.Context, credential elas
 func (e *elasticsearchExecutor) deleteIndices(ctx context.Context, credential elasticsearchContext, input map[string]any) (any, error) {
 	indices := elasticsearchStringArray(input["indices"])
 	if len(indices) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "indices is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "indices is required")
 	}
 	expectedCount, ok := elasticsearchOptionalInt(input["expectedCount"])
 	if !ok || expectedCount != len(indices) {
-		return nil, runtimeErr(ErrInvalidInput, "expectedCount must equal the number of indices supplied")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "expectedCount must equal the number of indices supplied")
 	}
 	seen := map[string]bool{}
 	for _, index := range indices {
 		if seen[index] || index == "_all" || strings.ContainsAny(index, "*?,") {
-			return nil, runtimeErr(ErrInvalidInput, "indices must contain unique exact index names and must not target _all")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "indices must contain unique exact index names and must not target _all")
 		}
 		seen[index] = true
 	}
@@ -537,11 +539,11 @@ func (e *elasticsearchExecutor) updateIndexMappings(ctx context.Context, credent
 		return nil, err
 	}
 	if indexName == "_all" {
-		return nil, runtimeErr(ErrInvalidInput, "indexName must not target _all")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "indexName must not target _all")
 	}
 	properties, ok := input["properties"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "properties is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "properties is required")
 	}
 	body := map[string]any{"properties": properties}
 	if dynamic := elasticsearchTrimmedString(input["dynamic"]); dynamic != "" {
@@ -689,7 +691,7 @@ func (e *elasticsearchExecutor) updateAliases(ctx context.Context, credential el
 		actions = append(actions, built)
 	}
 	if len(actions) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "actions is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "actions is required")
 	}
 	raw, _, err := e.request(ctx, credential, elasticsearchCall{
 		Method: http.MethodPost,
@@ -897,7 +899,7 @@ func (e *elasticsearchExecutor) indexDocument(ctx context.Context, credential el
 	}
 	document, ok := input["document"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "document is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "document is required")
 	}
 	documentID := elasticsearchTrimmedString(input["documentId"])
 	opType := elasticsearchTrimmedString(input["opType"])
@@ -996,7 +998,7 @@ func (e *elasticsearchExecutor) deleteDocument(ctx context.Context, credential e
 func (e *elasticsearchExecutor) bulkIndexDocuments(ctx context.Context, credential elasticsearchContext, input map[string]any) (any, error) {
 	operations := elasticsearchObjectArray(input["operations"])
 	if len(operations) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "operations is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "operations is required")
 	}
 	ndjson, err := elasticsearchBulkNDJSON(operations)
 	if err != nil {
@@ -1091,14 +1093,14 @@ func (e *elasticsearchExecutor) deleteByQuery(ctx context.Context, credential el
 		return nil, err
 	}
 	if indexName == "_all" || strings.ContainsAny(indexName, "*?,") {
-		return nil, runtimeErr(ErrInvalidInput, "indexName must be one exact index name and must not target _all")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "indexName must be one exact index name and must not target _all")
 	}
 	query, err := elasticsearchFilteredQuery(input)
 	if err != nil {
 		return nil, err
 	}
 	if elasticsearchIsMatchAll(query) {
-		return nil, runtimeErr(ErrInvalidInput, "delete_by_query requires at least one of query, termFilters, rangeFilters, or timeFilter.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "delete_by_query requires at least one of query, termFilters, rangeFilters, or timeFilter.")
 	}
 	queryParams := url.Values{}
 	if maxDocs, ok := elasticsearchOptionalInt(input["maxDocs"]); ok {
@@ -1187,7 +1189,7 @@ func (e *elasticsearchExecutor) startReindex(ctx context.Context, credential ela
 	}
 	taskID := elasticsearchTrimmedString(payload["task"])
 	if taskID == "" {
-		return nil, runtimeErr(ErrProviderRequest, "elasticsearch reindex response did not include a task id")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "elasticsearch reindex response did not include a task id")
 	}
 
 	return map[string]any{"taskId": taskID, "sourceIndex": sourceIndex, "destIndex": destIndex}, nil
@@ -1270,7 +1272,7 @@ func newElasticsearchProxy() *elasticsearchProxy {
 	return &elasticsearchProxy{
 		executor: newElasticsearchExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Headers: func(authorization string) map[string]string {
 				return map[string]string{"authorization": authorization}
 			},
@@ -1278,14 +1280,14 @@ func newElasticsearchProxy() *elasticsearchProxy {
 	}
 }
 
-func (p *elasticsearchProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *elasticsearchProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := p.executor.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": credential.baseURL, "apiKey": credential.authorization})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 
@@ -1380,7 +1382,7 @@ func elasticsearchTermFilters(value any) ([]any, error) {
 	for _, item := range elasticsearchObjectArray(value) {
 		field := elasticsearchTrimmedString(item["field"])
 		if field == "" {
-			return nil, runtimeErr(ErrInvalidInput, "termFilters.field is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "termFilters.field is required")
 		}
 		filters = append(filters, map[string]any{"term": map[string]any{field: item["value"]}})
 	}
@@ -1404,7 +1406,7 @@ func elasticsearchRangeFilters(value any) ([]any, error) {
 func elasticsearchRangeFilter(filter map[string]any, fieldName string) (map[string]any, error) {
 	field := elasticsearchTrimmedString(filter["field"])
 	if field == "" {
-		return nil, runtimeErr(ErrInvalidInput, "%s is required", fieldName)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", fieldName)
 	}
 	rangeValues := map[string]any{}
 	for _, key := range []string{"gt", "gte", "lt", "lte"} {
@@ -1413,7 +1415,7 @@ func elasticsearchRangeFilter(filter map[string]any, fieldName string) (map[stri
 		}
 	}
 	if len(rangeValues) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s requires at least one range bound", fieldName)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s requires at least one range bound", fieldName)
 	}
 
 	return map[string]any{"range": map[string]any{field: rangeValues}}, nil
@@ -1428,7 +1430,7 @@ func elasticsearchSortFields(value any) ([]any, error) {
 	for _, item := range items {
 		field := elasticsearchTrimmedString(item["field"])
 		if field == "" {
-			return nil, runtimeErr(ErrInvalidInput, "sort.field is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "sort.field is required")
 		}
 		order := elasticsearchTrimmedString(item["order"])
 		if order == "" {
@@ -1449,7 +1451,7 @@ func elasticsearchAggregations(value any) (map[string]any, error) {
 	for _, request := range requests {
 		name := elasticsearchTrimmedString(request["name"])
 		if name == "" {
-			return nil, runtimeErr(ErrInvalidInput, "aggregations.name is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "aggregations.name is required")
 		}
 		aggregation, err := elasticsearchAggregation(request)
 		if err != nil {
@@ -1465,10 +1467,10 @@ func elasticsearchAggregation(request map[string]any) (map[string]any, error) {
 	aggregationType := elasticsearchTrimmedString(request["type"])
 	field := elasticsearchTrimmedString(request["field"])
 	if aggregationType == "" {
-		return nil, runtimeErr(ErrInvalidInput, "aggregations.type is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "aggregations.type is required")
 	}
 	if field == "" {
-		return nil, runtimeErr(ErrInvalidInput, "aggregations.field is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "aggregations.field is required")
 	}
 	switch aggregationType {
 	case "terms":
@@ -1486,7 +1488,7 @@ func elasticsearchAggregation(request map[string]any) (map[string]any, error) {
 	case "date_histogram":
 		interval := elasticsearchTrimmedString(request["interval"])
 		if interval == "" {
-			return nil, runtimeErr(ErrInvalidInput, "aggregations.interval is required when type is date_histogram")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "aggregations.interval is required when type is date_histogram")
 		}
 		intervalKey := "calendar_interval"
 		if elasticsearchTrimmedString(request["intervalType"]) == "fixed" {
@@ -1744,15 +1746,15 @@ func elasticsearchAliasEntry(alias, index string, payload map[string]any) map[st
 func elasticsearchAliasAction(action map[string]any) (any, error) {
 	actionType, err := elasticsearchRequiredString(action, "type")
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "actions.type is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "actions.type is required")
 	}
 	index, err := elasticsearchRequiredString(action, "index")
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "actions.index is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "actions.index is required")
 	}
 	alias, err := elasticsearchRequiredString(action, "alias")
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "actions.alias is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "actions.alias is required")
 	}
 	if actionType == "remove" {
 		return map[string]any{"remove": map[string]any{"index": index, "alias": alias}}, nil
@@ -1791,19 +1793,19 @@ func elasticsearchBulkNDJSON(operations []map[string]any) (string, error) {
 	for _, operation := range operations {
 		action, err := elasticsearchRequiredString(operation, "action")
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "operations.action is required")
+			return "", contract.Errorf(contract.ErrInvalidInput, "operations.action is required")
 		}
 		indexName, err := elasticsearchRequiredString(operation, "indexName")
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "operations.indexName is required")
+			return "", contract.Errorf(contract.ErrInvalidInput, "operations.indexName is required")
 		}
 		documentID := elasticsearchTrimmedString(operation["documentId"])
 		document, hasDocument := operation["document"].(map[string]any)
 		if action == "delete" && documentID == "" {
-			return "", runtimeErr(ErrInvalidInput, "documentId is required for delete operations")
+			return "", contract.Errorf(contract.ErrInvalidInput, "documentId is required for delete operations")
 		}
 		if action != "delete" && !hasDocument {
-			return "", runtimeErr(ErrInvalidInput, "document is required for index, create, and update operations")
+			return "", contract.Errorf(contract.ErrInvalidInput, "document is required for index, create, and update operations")
 		}
 		meta, err := json.Marshal(map[string]any{
 			action: struct {
@@ -1812,7 +1814,7 @@ func elasticsearchBulkNDJSON(operations []map[string]any) (string, error) {
 			}{Index: indexName, ID: documentID},
 		})
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "The bulk operation is not JSON serializable.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "The bulk operation is not JSON serializable.")
 		}
 		lines = append(lines, string(meta))
 		if action == "delete" {
@@ -1825,7 +1827,7 @@ func elasticsearchBulkNDJSON(operations []map[string]any) (string, error) {
 			documentLine, err = json.Marshal(document)
 		}
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "The bulk document is not JSON serializable.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "The bulk document is not JSON serializable.")
 		}
 		lines = append(lines, string(documentLine))
 	}
@@ -2062,7 +2064,7 @@ func elasticsearchInstanceKey(baseURL string) string {
 func elasticsearchRequiredString(input map[string]any, name string) (string, error) {
 	value := elasticsearchTrimmedString(input[name])
 	if value == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", name)
 	}
 
 	return value, nil

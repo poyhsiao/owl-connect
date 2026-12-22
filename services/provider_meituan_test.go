@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const meituanTestCredentials = `{"apiKey":"secret"}`
@@ -33,7 +35,7 @@ func TestMeituanQueryTravel(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":0,"data":"## 北京到上海高铁\n- G1 次列车"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "meituan.query_travel",
 		Credentials: meituanTestCredentials,
 		Input:       map[string]any{"query": "北京到上海的高铁"},
@@ -67,7 +69,7 @@ func TestMeituanQueryTravelExplicitContext(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":0,"data":"ok"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "meituan.query_travel",
 		Credentials: meituanTestCredentials,
 		Input:       map[string]any{"query": "hotel", "city": "上海", "originQuery": "find a hotel"},
@@ -109,7 +111,7 @@ func TestMeituanErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "meituan.query_travel",
 				Credentials: meituanTestCredentials,
 				Input:       map[string]any{"query": "hello"},
@@ -126,7 +128,7 @@ func TestMeituanInputAndCredentialErrors(t *testing.T) {
 		t.Error("invalid requests must not reach the upstream")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "meituan.query_travel",
 		Credentials: meituanTestCredentials,
 		Input:       map[string]any{"query": "  "},
@@ -134,7 +136,7 @@ func TestMeituanInputAndCredentialErrors(t *testing.T) {
 	requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "meituan.query_travel",
 			Credentials: credentials,
 			Input:       map[string]any{"query": "hello"},
@@ -149,6 +151,6 @@ func TestMeituanUnknownAction(t *testing.T) {
 	executor := newMeituanTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "meituan.other", Credentials: meituanTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "meituan.other", Credentials: meituanTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const ipqualityscoreTestCredentials = `{"apiKey":"secret"}`
@@ -38,7 +40,7 @@ func TestIPQualityScoreCheckIPReputation(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"message":"ok","fraud_score":10,"request_id":"r1"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ipqualityscore.check_ip_reputation",
 		Credentials: ipqualityscoreTestCredentials,
 		Input: map[string]any{
@@ -76,7 +78,7 @@ func TestIPQualityScoreValidatePhone(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"message":"ok","valid":true}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ipqualityscore.validate_phone",
 		Credentials: ipqualityscoreTestCredentials,
 		Input: map[string]any{
@@ -104,7 +106,7 @@ func TestIPQualityScoreScanURL(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"message":"ok"}`)
 	})
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ipqualityscore.scan_url",
 		Credentials: ipqualityscoreTestCredentials,
 		Input:       map[string]any{"url": "https://example.test/a"},
@@ -134,12 +136,12 @@ func TestIPQualityScoreInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: ipqualityscoreTestCredentials,
 				Input:       test.input,
 			})
-			requireRuntimeStatus(t, err, ErrInvalidInput.Code, ErrInvalidInput.Status)
+			requireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 		})
 	}
 }
@@ -150,7 +152,7 @@ func TestIPQualityScoreRedactsAPIKeyFromTransportError(t *testing.T) {
 	const apiKey = "super-secret-key"
 	executor := &IPQualityScoreExecutor{BaseURL: "http://127.0.0.1:1"}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ipqualityscore.check_ip_reputation",
 		Credentials: `{"apiKey":"` + apiKey + `"}`,
 		Input:       map[string]any{"ipAddress": "8.8.8.8"},
@@ -174,7 +176,7 @@ func TestIPQualityScoreCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "ipqualityscore.check_ip_reputation",
 			Credentials: credentials,
 			Input:       map[string]any{"ipAddress": "8.8.8.8"},
@@ -208,7 +210,7 @@ func TestIPQualityScoreUpstreamErrors(t *testing.T) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "ipqualityscore.check_ip_reputation",
 				Credentials: ipqualityscoreTestCredentials,
 				Input:       map[string]any{"ipAddress": "8.8.8.8"},
@@ -225,12 +227,12 @@ func TestIPQualityScoreMalformedResponse(t *testing.T) {
 		_, _ = io.WriteString(w, `[]`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ipqualityscore.check_ip_reputation",
 		Credentials: ipqualityscoreTestCredentials,
 		Input:       map[string]any{"ipAddress": "8.8.8.8"},
 	})
-	requireRuntimeStatus(t, err, ErrProviderRequest.Code, ErrProviderRequest.Status)
+	requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 }
 
 func TestIPQualityScoreUnknownAction(t *testing.T) {
@@ -238,6 +240,6 @@ func TestIPQualityScoreUnknownAction(t *testing.T) {
 
 	executor := newIPQualityScoreTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "ipqualityscore.nope"})
-	requireRuntimeStatus(t, err, ErrActionNotFound.Code, ErrActionNotFound.Status)
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ipqualityscore.nope"})
+	requireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

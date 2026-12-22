@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/contract"
 )
 
 // mcpClient is the shared low-level streamable-HTTP MCP client. Providers keep
@@ -28,7 +30,7 @@ type mcpClient struct {
 }
 
 // withSession connects to the endpoint, runs one tool interaction, and closes
-// the session. RuntimeError values from run pass through unchanged.
+// the session. contract.RuntimeError values from run pass through unchanged.
 func (c mcpClient) withSession(ctx context.Context, run func(*mcp.ClientSession) (any, error)) (any, error) {
 	timeout := c.Timeout
 	if timeout <= 0 {
@@ -63,7 +65,7 @@ func (c mcpClient) withSession(ctx context.Context, run func(*mcp.ClientSession)
 
 	out, err := run(session)
 	if err != nil {
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if errors.As(err, &runtimeError) {
 			return nil, err
 		}
@@ -110,7 +112,7 @@ func (b *mcpLimitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	b.read += int64(n)
 	if b.read > b.max {
-		return n, runtimeErr(ErrProviderRequest, "The MCP response exceeded %d bytes.", b.max)
+		return n, contract.Errorf(contract.ErrProviderRequest, "The MCP response exceeded %d bytes.", b.max)
 	}
 
 	return n, err
@@ -160,13 +162,13 @@ func truncateRunes(value string, limit int) string {
 
 // mcpToolError maps a tool's isError result onto a provider error.
 func mcpToolError(label, toolName string, result *mcp.CallToolResult) error {
-	return runtimeErr(ErrProviderRequest, "%s tool %s returned an error: %s", label, toolName, mcpContentText(result))
+	return contract.Errorf(contract.ErrProviderRequest, "%s tool %s returned an error: %s", label, toolName, mcpContentText(result))
 }
 
 func mcpRequestError(label string, err error) error {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		return &RuntimeError{Code: "provider_error", Status: http.StatusGatewayTimeout, Message: label + " request timed out."}
+		return &contract.RuntimeError{Code: "provider_error", Status: http.StatusGatewayTimeout, Message: label + " request timed out."}
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s request failed: %s.", label, err)
+	return contract.Errorf(contract.ErrProviderRequest, "%s request failed: %s.", label, err)
 }

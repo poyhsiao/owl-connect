@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // whoGhoExecutor implements the WHO Global Health Observatory OData API.
@@ -18,7 +20,7 @@ func newWhoGhoExecutor() *whoGhoExecutor {
 	return &whoGhoExecutor{client: http.DefaultClient, baseURL: "https://ghoapi.azureedge.net/api"}
 }
 
-func (e *whoGhoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *whoGhoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	path, filter, err := whoGhoQuery(req.ActionID, req.Input)
 	if err != nil {
 		return nil, err
@@ -29,7 +31,7 @@ func (e *whoGhoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		return nil, err
 	} else if ok {
 		if value < 1 || value > 1000 {
-			return nil, runtimeErr(ErrInvalidInput, "top must be between 1 and 1000.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "top must be between 1 and 1000.")
 		}
 		top = value
 	}
@@ -38,7 +40,7 @@ func (e *whoGhoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		return nil, err
 	} else if ok {
 		if skip < 0 {
-			return nil, runtimeErr(ErrInvalidInput, "skip must not be negative.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "skip must not be negative.")
 		}
 		query.Set("$skip", strconv.Itoa(skip))
 	}
@@ -57,7 +59,7 @@ func (e *whoGhoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		message := whoGhoErrorMessage(raw, status)
 		userSelected := req.ActionID == "who_gho.list_dimension_values" || req.ActionID == "who_gho.get_indicator_data"
 		if status == http.StatusBadRequest || (status == http.StatusNotFound && userSelected) {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -69,7 +71,7 @@ func (e *whoGhoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 	items, ok := payload["value"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "WHO GHO response is missing the OData value array")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "WHO GHO response is missing the OData value array")
 	}
 
 	return map[string]any{"items": items, "count": len(items)}, nil
@@ -106,7 +108,7 @@ func whoGhoQuery(actionID string, input map[string]any) (string, string, error) 
 
 		return code, filter, err
 	default:
-		return "", "", runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return "", "", contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 }
 
@@ -131,11 +133,11 @@ func whoGhoIndicatorFilter(input map[string]any) (string, error) {
 			}
 			field, _ := filter["field"].(string)
 			if !whoGhoFilterFields[field] {
-				return "", runtimeErr(ErrInvalidInput, "filters[].field must be a known dimension field.")
+				return "", contract.Errorf(contract.ErrInvalidInput, "filters[].field must be a known dimension field.")
 			}
 			operator, _ := filter["operator"].(string)
 			if operator != "eq" && operator != "ne" {
-				return "", runtimeErr(ErrInvalidInput, "filters[].operator must be eq or ne.")
+				return "", contract.Errorf(contract.ErrInvalidInput, "filters[].operator must be eq or ne.")
 			}
 			value := "null"
 			if text, ok := filter["value"].(string); ok {
@@ -154,7 +156,7 @@ func whoGhoIndicatorFilter(input map[string]any) (string, error) {
 		return "", err
 	}
 	if hasStart && hasEnd && startYear > endYear {
-		return "", runtimeErr(ErrInvalidInput, "startYear must be less than or equal to endYear")
+		return "", contract.Errorf(contract.ErrInvalidInput, "startYear must be less than or equal to endYear")
 	}
 	if hasStart {
 		clauses = append(clauses, "TimeDim ge "+strconv.Itoa(startYear))
@@ -169,7 +171,7 @@ func whoGhoIndicatorFilter(input map[string]any) (string, error) {
 func whoGhoCode(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 	for _, character := range text {
 		allowed := character == '_' ||
@@ -177,7 +179,7 @@ func whoGhoCode(value any, field string) (string, error) {
 			(character >= 'A' && character <= 'Z') ||
 			(character >= 'a' && character <= 'z')
 		if !allowed {
-			return "", runtimeErr(ErrInvalidInput, "%s may contain only letters, numbers, and underscores", field)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s may contain only letters, numbers, and underscores", field)
 		}
 	}
 

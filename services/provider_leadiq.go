@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 // leadiqBaseURL is the LeadIQ GraphQL API root.
@@ -106,7 +108,7 @@ func (e *LeadiqExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *LeadiqExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LeadiqExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	queries := map[string]string{
 		"leadiq.get_account":             leadiqAccountQuery,
 		"leadiq.search_people":           leadiqSearchPeopleQuery,
@@ -116,7 +118,7 @@ func (e *LeadiqExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 	query, ok := queries[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "LeadIQ", apiKeyHeader("Authorization", "Basic "))
@@ -134,7 +136,7 @@ func (e *LeadiqExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 	value, ok := data[dataField].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.%s.", dataField)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LeadIQ response is missing data.%s.", dataField)
 	}
 
 	return value, nil
@@ -146,7 +148,7 @@ func leadiqVariables(actionID string, input map[string]any) (map[string]any, str
 		return nil, "account", nil
 	case "leadiq.search_people":
 		if !leadiqAnyString(input, "id", "linkedinUrl", "email", "firstName", "lastName") {
-			return nil, "", runtimeErr(ErrInvalidInput, "provide at least one person identifier.")
+			return nil, "", contract.Errorf(contract.ErrInvalidInput, "provide at least one person identifier.")
 		}
 		searchInput := leadiqTrimFields(input, "id", "firstName", "lastName")
 		if company, ok := searchInput["company"].(map[string]any); ok {
@@ -155,12 +157,12 @@ func leadiqVariables(actionID string, input map[string]any) (map[string]any, str
 		return map[string]any{"input": searchInput}, "searchPeople", nil
 	case "leadiq.search_company":
 		if !leadiqAnyString(input, "id", "name", "domain", "linkedinId") {
-			return nil, "", runtimeErr(ErrInvalidInput, "provide at least one company identifier.")
+			return nil, "", contract.Errorf(contract.ErrInvalidInput, "provide at least one company identifier.")
 		}
 		return map[string]any{"input": leadiqTrimFields(input, "id", "name", "domain", "linkedinId")}, "searchCompany", nil
 	default:
 		if !leadiqAnyArray(input, "roles", "seniorities", "locations") {
-			return nil, "", runtimeErr(ErrInvalidInput, "provide at least one advanced search filter.")
+			return nil, "", contract.Errorf(contract.ErrInvalidInput, "provide at least one advanced search filter.")
 		}
 		field := "flatAdvancedSearch"
 		if actionID == "leadiq.grouped_advanced_search" {
@@ -269,7 +271,7 @@ var leadiqIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the LeadIQ account of an API key. A key LeadIQ
-// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+// rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client(), baseURL: e.baseURL(), spec: leadiqIdentitySpec}.QueryIdentity(ctx, credential)
 }
@@ -282,7 +284,7 @@ func leadiqIdentityErrorMessage(raw []byte) string {
 }
 
 // leadiqIdentityPayloadError maps a GraphQL error payload onto the identity
-// error codes: a rejected credential stays ErrCredentialInvalid, anything else
+// error codes: a rejected credential stays contract.ErrCredentialInvalid, anything else
 // is a provider error.
 func leadiqIdentityPayloadError(payload any) error {
 	record, _ := payload.(map[string]any)
@@ -294,7 +296,7 @@ func leadiqIdentityPayloadError(payload any) error {
 		return err
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", message)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
 // leadiqIdentityRecord selects data.account. The Account type exposes only
@@ -303,15 +305,15 @@ func leadiqIdentityPayloadError(payload any) error {
 func leadiqIdentityRecord(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LeadIQ response is missing data.")
 	}
 	data, ok := record["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LeadIQ response is missing data.")
 	}
 	account, ok := data["account"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.account.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LeadIQ response is missing data.account.")
 	}
 
 	return account, nil
@@ -331,7 +333,7 @@ func (e *LeadiqExecutor) graphql(ctx context.Context, auth apiKeyAuth, query str
 
 	data, ok := payload["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LeadIQ response is missing data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LeadIQ response is missing data.")
 	}
 
 	return data, nil
@@ -397,7 +399,7 @@ func leadiqStatusError(status int, message string) error {
 		return providerStatusError(status, message)
 	}
 	if status >= 400 && status < 500 && status != http.StatusTooManyRequests && status != http.StatusPaymentRequired {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)

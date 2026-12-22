@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // zyteAPIBaseURL is the Zyte API root.
@@ -39,7 +41,7 @@ func (e *ZyteAPIExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *ZyteAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ZyteAPIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	fields := map[string]string{
 		"zyte_api.fetch_browser_html":   "browserHtml",
 		"zyte_api.extract_product":      "product",
@@ -48,7 +50,7 @@ func (e *ZyteAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	}
 	field, ok := fields[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Zyte API", apiKeyBasic(":"))
@@ -94,7 +96,7 @@ func (e *ZyteAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	}
 	resultURL, ok := payload["url"].(string)
 	if !ok || strings.TrimSpace(resultURL) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Zyte API extract response did not include url.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Zyte API extract response did not include url.")
 	}
 
 	result := map[string]any{"url": resultURL}
@@ -105,13 +107,13 @@ func (e *ZyteAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	case "browserHtml":
 		html, ok := payload[field].(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Zyte API extract response did not include browserHtml.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Zyte API extract response did not include browserHtml.")
 		}
 		result[field] = html
 	default:
 		value, ok := payload[field].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Zyte API extract response did not include %s.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Zyte API extract response did not include %s.", field)
 		}
 		result[field] = value
 	}
@@ -122,10 +124,10 @@ func (e *ZyteAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 func zyteAPIPublicURL(value string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", runtimeErr(ErrInvalidInput, "url must be an absolute public HTTP or HTTPS URL.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must be an absolute public HTTP or HTTPS URL.")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrInvalidInput, "url must not include credentials.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must not include credentials.")
 	}
 
 	return parsed.String(), nil

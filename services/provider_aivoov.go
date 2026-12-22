@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const aivoovBaseURL = "https://aivoov.com/api/v8"
@@ -21,18 +23,18 @@ func newAivoovExecutor() *aivoovExecutor {
 	return &aivoovExecutor{client: http.DefaultClient, baseURL: aivoovBaseURL}
 }
 
-func (e *aivoovExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *aivoovExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "aivoov.list_voices":
 		return e.listVoices(ctx, req)
 	case "aivoov.create_audio":
 		return e.createAudio(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *aivoovExecutor) listVoices(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *aivoovExecutor) listVoices(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "AiVOOV", apiKeyHeader("x-api-key", ""))
 	if err != nil {
 		return nil, err
@@ -57,7 +59,7 @@ func (e *aivoovExecutor) listVoices(ctx context.Context, req ExecuteRequest) (an
 	return aivoovJSON(raw)
 }
 
-func (e *aivoovExecutor) createAudio(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *aivoovExecutor) createAudio(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "AiVOOV", apiKeyHeader("x-api-key", ""))
 	if err != nil {
 		return nil, err
@@ -81,18 +83,18 @@ func (e *aivoovExecutor) createAudio(ctx context.Context, req ExecuteRequest) (a
 func aivoovSegmentsForm(value any) (url.Values, error) {
 	segments, ok := value.([]any)
 	if !ok || len(segments) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "segments must be a non-empty array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "segments must be a non-empty array.")
 	}
 	form := url.Values{}
 	for _, item := range segments {
 		segment, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "segment must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "segment must be an object.")
 		}
 		voiceID := providerOptionalString(segment, "voiceId")
 		text := providerOptionalString(segment, "text")
 		if voiceID == "" || text == "" {
-			return nil, runtimeErr(ErrInvalidInput, "segment.voiceId and segment.text are required.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "segment.voiceId and segment.text are required.")
 		}
 		form.Add("voice_id[]", voiceID)
 		form.Add("transcribe_text[]", text)
@@ -123,7 +125,7 @@ func aivoovSSMLControl(value any) (string, error) {
 		return fmt.Sprintf("%d", int(number)), nil
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "ssml controls must be integer or default.")
+	return "", contract.Errorf(contract.ErrInvalidInput, "ssml controls must be integer or default.")
 }
 
 // postForm sends the form-encoded AiVOOV request; doProviderCall only speaks
@@ -134,7 +136,7 @@ func (e *aivoovExecutor) postForm(ctx context.Context, endpoint, apiKey string, 
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return nil, 0, runtimeErr(ErrInvalidInput, "The provider request URL is invalid.")
+		return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	request.Header.Set("accept", "application/json")
 	request.Header.Set("user-agent", providerUserAgent)
@@ -143,16 +145,16 @@ func (e *aivoovExecutor) postForm(ctx context.Context, endpoint, apiKey string, 
 
 	response, err := e.client.Do(request)
 	if err != nil {
-		return nil, 0, runtimeErr(ErrProviderRequest, "Provider request failed: %s.", err)
+		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "Reading the provider response failed: %s.", err)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
 	if int64(len(raw)) > providerMaxResponseBytes {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
 	}
 
 	return raw, response.StatusCode, nil
@@ -160,11 +162,11 @@ func (e *aivoovExecutor) postForm(ctx context.Context, endpoint, apiKey string, 
 
 func aivoovJSON(raw []byte) (any, error) {
 	if strings.TrimSpace(string(raw)) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "aivoov returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "aivoov returned invalid JSON.")
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "aivoov returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "aivoov returned invalid JSON.")
 	}
 
 	return payload, nil

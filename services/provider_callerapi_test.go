@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const callerapiTestCredentials = `{"apiKey":"test-key"}`
@@ -47,7 +49,7 @@ func TestCallerapiGetUserInformation(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"success","email":"a@example.com","credits_left":5}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "callerapi.get_user_information", Credentials: callerapiTestCredentials,
 	})
 	if err != nil {
@@ -72,7 +74,7 @@ func TestCallerapiGetPhoneNumberInformation(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"success","data":{"phone":"+1 202 555 0100","is_spam":true}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "callerapi.get_phone_number_information",
 		Input:       map[string]any{"phone": "+1 202 555 0100", "hlr": true},
 		Credentials: callerapiTestCredentials,
@@ -101,7 +103,7 @@ func TestCallerapiHLRDefaultsFalse(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"success"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "callerapi.get_phone_number_information", Input: map[string]any{"phone": "1"}, Credentials: callerapiTestCredentials,
 	})
 	if err != nil {
@@ -136,7 +138,7 @@ func TestCallerapiUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "callerapi.get_user_information", Credentials: callerapiTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -151,7 +153,7 @@ func TestCallerapiMalformedResponses(t *testing.T) {
 		executor := newCallerapiTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, body)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "callerapi.get_user_information", Credentials: callerapiTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -166,7 +168,7 @@ func TestCallerapiCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "callerapi.get_user_information", Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -177,6 +179,6 @@ func TestCallerapiUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newCallerapiExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "callerapi.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "callerapi.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

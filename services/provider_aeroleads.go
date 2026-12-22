@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const aeroleadsBaseURL = "https://aeroleads.com"
@@ -19,9 +21,9 @@ func newAeroleadsExecutor() *aeroleadsExecutor {
 	return &aeroleadsExecutor{client: http.DefaultClient, baseURL: aeroleadsBaseURL}
 }
 
-func (e *aeroleadsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *aeroleadsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "aeroleads.get_details_from_linkedin_url" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "AeroLeads", apiKeyQuery("api_key"))
@@ -49,7 +51,7 @@ func (e *aeroleadsExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
 			if status >= 200 && status < 300 {
-				return nil, runtimeErr(ErrProviderRequest, "AeroLeads returned malformed JSON.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "AeroLeads returned malformed JSON.")
 			}
 			payload = map[string]any{"message": string(raw)}
 		}
@@ -123,7 +125,7 @@ func aeroleadsError(status int, message string) error {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return providerStatusError(status, message)
 	case status >= 400 && status < 500:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		return providerStatusError(status, message)
 	}

@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
@@ -24,7 +26,7 @@ func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
 
 	out, err := executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "8.8.8.8"}},
+		contract.ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "8.8.8.8"}},
 	)
 	if err != nil {
 		t.Fatalf("lookup: %v", err)
@@ -36,7 +38,7 @@ func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
 	status, body = http.StatusNotFound, `{"ip":"8.8.8.8","noise":false,"riot":false}`
 	out, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "8.8.8.8"}},
+		contract.ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "8.8.8.8"}},
 	)
 	if err != nil {
 		t.Fatalf("benign 404: %v", err)
@@ -47,7 +49,7 @@ func TestGreyNoiseExecutorLookupAndBenign404(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "example.com"}},
+		contract.ExecuteRequest{ActionID: "greynoise.lookup_ip", Input: map[string]any{"ip": "example.com"}},
 	)
 	assertRuntimeCode(t, err, "invalid_input")
 }

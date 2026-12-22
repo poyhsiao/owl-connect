@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestVoicemakerExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestVoicemakerExecutor(t *testing.T) {
 	executor := newVoicemakerExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "voicemaker.list_voices",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"language": "en-US"},
@@ -45,7 +47,7 @@ func TestVoicemakerExecutor(t *testing.T) {
 		t.Fatalf("voices = %#v", voices)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "voicemaker.generate_tts",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"text": "hello"},
@@ -58,10 +60,10 @@ func TestVoicemakerExecutor(t *testing.T) {
 		t.Fatalf("audio = %#v", audio)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "voicemaker.list_voices"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "voicemaker.list_voices"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "voicemaker.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "voicemaker.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +71,7 @@ func TestVoicemakerExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"bad key"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "voicemaker.list_voices",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"language": "en-US"},

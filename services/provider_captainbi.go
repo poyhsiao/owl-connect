@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -56,7 +58,7 @@ func newCaptainBiExecutor() *captainBiExecutor {
 	return &captainBiExecutor{client: http.DefaultClient, apiURL: captainBiAPIBaseURL}
 }
 
-func (e *captainBiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *captainBiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readCaptainBiCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -164,7 +166,7 @@ func (e *captainBiExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		captainBiSetQuery(query, "end_modified_time", req.Input["endModifiedTime"])
 		captainBiSetQuery(query, "report_date", req.Input["reportDate"])
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	response, err := e.requestPage(ctx, token, path, operation, page, rows, openChannelID, query)
@@ -226,19 +228,19 @@ func (e *captainBiExecutor) QueryIdentity(ctx context.Context, credential string
 
 func readCaptainBiCredential(credentials string) (captainBiCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return captainBiCredential{}, runtimeErr(ErrCredentialInvalid, "The CaptainBI Connection credential is required.")
+		return captainBiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The CaptainBI Connection credential is required.")
 	}
 	var credential captainBiCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return captainBiCredential{}, runtimeErr(ErrCredentialInvalid, "The CaptainBI Connection credential must be a JSON object.")
+		return captainBiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The CaptainBI Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	if credential.ClientID == "" {
-		return captainBiCredential{}, runtimeErr(ErrCredentialInvalid, "clientId is required")
+		return captainBiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientId is required")
 	}
 	if credential.ClientSecret == "" {
-		return captainBiCredential{}, runtimeErr(ErrCredentialInvalid, "clientSecret is required")
+		return captainBiCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientSecret is required")
 	}
 
 	return credential, nil
@@ -273,7 +275,7 @@ func (e *captainBiExecutor) accessToken(ctx context.Context, credential captainB
 	token, _ := captainBiReadString(record, "access_token")
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "CaptainBI access token is missing")
+		return "", contract.Errorf(contract.ErrProviderRequest, "CaptainBI access token is missing")
 	}
 
 	return token, nil
@@ -282,7 +284,7 @@ func (e *captainBiExecutor) accessToken(ctx context.Context, credential captainB
 func (e *captainBiExecutor) requestPage(ctx context.Context, token, path, operation string, page, rows int, openChannelID string, query url.Values) (captainBiPageResult, error) {
 	target, err := url.Parse(e.apiURL + path)
 	if err != nil {
-		return captainBiPageResult{}, runtimeErr(ErrProviderRequest, "CaptainBI API URL is invalid")
+		return captainBiPageResult{}, contract.Errorf(contract.ErrProviderRequest, "CaptainBI API URL is invalid")
 	}
 	values := target.Query()
 	values.Set("page", strconv.Itoa(page))
@@ -313,7 +315,7 @@ func (e *captainBiExecutor) requestPage(ctx context.Context, token, path, operat
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return captainBiPageResult{}, runtimeErr(ErrProviderRequest, "CaptainBI %s returned an invalid response", operation)
+		return captainBiPageResult{}, contract.Errorf(contract.ErrProviderRequest, "CaptainBI %s returned an invalid response", operation)
 	}
 	code, ok := captainBiReadInteger(record, "code")
 	if !ok || code != 200 {
@@ -321,7 +323,7 @@ func (e *captainBiExecutor) requestPage(ctx context.Context, token, path, operat
 	}
 	items, ok := record["data"].([]any)
 	if !ok {
-		return captainBiPageResult{}, runtimeErr(ErrProviderRequest, "CaptainBI %s response is missing data", operation)
+		return captainBiPageResult{}, contract.Errorf(contract.ErrProviderRequest, "CaptainBI %s response is missing data", operation)
 	}
 	total := any(nil)
 	if value, ok := captainBiReadInteger(record, "max_result"); ok && value >= 0 {
@@ -344,7 +346,7 @@ func captainBiPayload(raw []byte, status int) (any, error) {
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "CaptainBI returned malformed JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "CaptainBI returned malformed JSON")
 		}
 		return text, nil
 	}
@@ -358,10 +360,10 @@ func captainBiHTTPError(status int, payload any, validate bool, operation string
 		message = "CaptainBI " + operation + " failed with status " + strconv.Itoa(status)
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if validate && (status == 400 || status == 401 || status == 403) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == http.StatusUnauthorized || (operation == "access token exchange" && (status == 400 || status == 403)) {
 		return providerStatusError(http.StatusUnauthorized, message)
@@ -370,10 +372,10 @@ func captainBiHTTPError(status int, payload any, validate bool, operation string
 		return providerStatusError(http.StatusForbidden, message)
 	}
 	if status == 400 || status == 404 || status == 409 || status == 422 {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", message)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
 func captainBiBusinessError(code int, payload map[string]any, validate bool, operation string) error {
@@ -386,18 +388,18 @@ func captainBiBusinessError(code int, payload map[string]any, validate bool, ope
 	}
 	switch code {
 	case 100903:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	case 100904, 100910:
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	case 100902, 100906, 100907:
 		if validate {
-			return runtimeErr(ErrCredentialInvalid, "%s", message)
+			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return providerStatusError(http.StatusUnauthorized, message)
 	case 100901, 100905, 100908, 100909, 100911, 100912, 100913, 100914:
 		return providerStatusError(http.StatusForbidden, message)
 	default:
-		return runtimeErr(ErrProviderRequest, "%s", message)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 }
 
@@ -430,9 +432,9 @@ func captainBiValidateInput(actionID string, input map[string]any) error {
 		}
 		if len(reportDate) != expected {
 			if period == "month" {
-				return runtimeErr(ErrInvalidInput, "reportDate must use YYYYMM format")
+				return contract.Errorf(contract.ErrInvalidInput, "reportDate must use YYYYMM format")
 			}
-			return runtimeErr(ErrInvalidInput, "reportDate must use YYYYMMDD format")
+			return contract.Errorf(contract.ErrInvalidInput, "reportDate must use YYYYMMDD format")
 		}
 		return nil
 	}
@@ -449,7 +451,7 @@ func captainBiValidateTimestampRange(input map[string]any, startField, endField 
 	start, startOK := input[startField]
 	end, endOK := input[endField]
 	if startOK != endOK {
-		return runtimeErr(ErrInvalidInput, "%s and %s must be provided together", startField, endField)
+		return contract.Errorf(contract.ErrInvalidInput, "%s and %s must be provided together", startField, endField)
 	}
 	startNumber, startIsNumber := start.(float64)
 	endNumber, endIsNumber := end.(float64)
@@ -458,10 +460,10 @@ func captainBiValidateTimestampRange(input map[string]any, startField, endField 
 	}
 	milliseconds := startNumber > 10_000_000_000
 	if milliseconds != (endNumber > 10_000_000_000) {
-		return runtimeErr(ErrInvalidInput, "%s and %s must use the same timestamp unit", startField, endField)
+		return contract.Errorf(contract.ErrInvalidInput, "%s and %s must use the same timestamp unit", startField, endField)
 	}
 	if startNumber > endNumber {
-		return runtimeErr(ErrInvalidInput, "%s must not be later than %s", startField, endField)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must not be later than %s", startField, endField)
 	}
 	span := endNumber - startNumber
 	limit := float64(2_678_400)
@@ -469,7 +471,7 @@ func captainBiValidateTimestampRange(input map[string]any, startField, endField 
 		limit = 2_678_400_000
 	}
 	if span > limit {
-		return runtimeErr(ErrInvalidInput, "CaptainBI timestamp ranges cannot exceed 31 days")
+		return contract.Errorf(contract.ErrInvalidInput, "CaptainBI timestamp ranges cannot exceed 31 days")
 	}
 
 	return nil
@@ -479,7 +481,7 @@ func captainBiRequiredString(value any, field string) (string, error) {
 	text, _ := value.(string)
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return text, nil
@@ -495,7 +497,7 @@ func captainBiRequiredEnum(value any, field string, allowed []string) (string, e
 		}
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "%s is invalid", field)
+	return "", contract.Errorf(contract.ErrInvalidInput, "%s is invalid", field)
 }
 
 func captainBiInteger(value any, fallback int, field string) (int, error) {
@@ -504,7 +506,7 @@ func captainBiInteger(value any, fallback int, field string) (int, error) {
 	}
 	number, ok := value.(float64)
 	if !ok || number != float64(int64(number)) {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be an integer", field)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer", field)
 	}
 
 	return int(number), nil
@@ -809,16 +811,16 @@ func newCaptainBiProxy() *captainBiProxy {
 	return &captainBiProxy{executor: newCaptainBiExecutor()}
 }
 
-func (p *captainBiProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *captainBiProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	if strings.ToUpper(req.Method) != http.MethodGet {
-		return nil, runtimeErr(ErrInvalidInput, "captainbi proxy only supports GET")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "captainbi proxy only supports GET")
 	}
 	path := req.Path
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
 	}
 	if !captainBiProxyPaths[path] {
-		return nil, runtimeErr(ErrInvalidInput, "captainbi proxy only supports curated read endpoints")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "captainbi proxy only supports curated read endpoints")
 	}
 	credential, err := readCaptainBiCredential(req.Credentials)
 	if err != nil {
@@ -829,14 +831,14 @@ func (p *captainBiProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRes
 		return nil, err
 	}
 	forward := &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Headers: func(string) map[string]string {
 			return map[string]string{"authorization": "Bearer " + token}
 		},
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The CaptainBI Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The CaptainBI Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

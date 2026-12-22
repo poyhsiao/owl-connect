@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // biorxivMedrxivExecutor implements the bioRxiv and medRxiv API actions.
@@ -21,7 +23,7 @@ func newBiorxivMedrxivExecutor() *biorxivMedrxivExecutor {
 	return &biorxivMedrxivExecutor{client: http.DefaultClient, baseURL: "https://api.biorxiv.org"}
 }
 
-func (e *biorxivMedrxivExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *biorxivMedrxivExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "biorxiv_medrxiv.list_preprints":
 		return e.listPreprints(ctx, req.Input)
@@ -36,7 +38,7 @@ func (e *biorxivMedrxivExecutor) Execute(ctx context.Context, req ExecuteRequest
 	case "biorxiv_medrxiv.get_usage_statistics":
 		return e.getUsageStatistics(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -223,7 +225,7 @@ func biorxivServer(input map[string]any) (string, error) {
 		return "", err
 	}
 	if server != "biorxiv" && server != "medrxiv" {
-		return "", runtimeErr(ErrInvalidInput, "server must be biorxiv or medrxiv.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "server must be biorxiv or medrxiv.")
 	}
 
 	return server, nil
@@ -240,7 +242,7 @@ func biorxivInterval(input map[string]any) (string, error) {
 	case "yearly":
 		return "y", nil
 	default:
-		return "", runtimeErr(ErrInvalidInput, "interval must be monthly or yearly.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "interval must be monthly or yearly.")
 	}
 }
 
@@ -274,7 +276,7 @@ func biorxivCursor(input map[string]any) (int, error) {
 		return 0, nil
 	}
 	if cursor < 0 {
-		return 0, runtimeErr(ErrInvalidInput, "cursor must be zero or greater.")
+		return 0, contract.Errorf(contract.ErrInvalidInput, "cursor must be zero or greater.")
 	}
 
 	return cursor, nil
@@ -287,7 +289,7 @@ func biorxivOptionalNonEmptyString(input map[string]any, name string) (string, e
 	}
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return text, nil
@@ -295,7 +297,7 @@ func biorxivOptionalNonEmptyString(input map[string]any, name string) (string, e
 
 func biorxivPathSegment(value string) (string, error) {
 	if value == "." || value == ".." {
-		return "", runtimeErr(ErrInvalidInput, "path segments cannot be . or ..")
+		return "", contract.Errorf(contract.ErrInvalidInput, "path segments cannot be . or ..")
 	}
 
 	return url.PathEscape(value), nil
@@ -304,12 +306,12 @@ func biorxivPathSegment(value string) (string, error) {
 func biorxivDOI(doi string) (string, error) {
 	segments := strings.Split(doi, "/")
 	if len(segments) < 2 {
-		return "", runtimeErr(ErrInvalidInput, "doi must include a prefix and suffix.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "doi must include a prefix and suffix.")
 	}
 	encoded := make([]string, 0, len(segments))
 	for _, segment := range segments {
 		if segment == "" {
-			return "", runtimeErr(ErrInvalidInput, "doi must include a prefix and suffix.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "doi must include a prefix and suffix.")
 		}
 		encodedSegment, err := biorxivPathSegment(segment)
 		if err != nil {
@@ -343,7 +345,7 @@ func biorxivStatistics(payload map[string]any) ([]any, error) {
 		}
 	}
 
-	return nil, runtimeErr(ErrProviderRequest, "bioRxiv API statistics are missing.")
+	return nil, contract.Errorf(contract.ErrProviderRequest, "bioRxiv API statistics are missing.")
 }
 
 func biorxivPage(payload map[string]any, fallbackCount int) map[string]any {

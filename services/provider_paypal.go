@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -46,7 +48,7 @@ func (e *paypalExecutor) apiBaseURL(environment string) string {
 	return e.sandboxURL
 }
 
-func (e *paypalExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *paypalExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readPaypalCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -271,7 +273,7 @@ func (e *paypalExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		return map[string]any{"orderId": orderID, "trackerId": trackerID, "updated": true}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -291,20 +293,20 @@ func (e *paypalExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func readPaypalCredential(credentials string) (paypalCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return paypalCredential{}, runtimeErr(ErrCredentialInvalid, "The PayPal Connection credential is required.")
+		return paypalCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The PayPal Connection credential is required.")
 	}
 	var credential paypalCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return paypalCredential{}, runtimeErr(ErrCredentialInvalid, "The PayPal Connection credential must be a JSON object.")
+		return paypalCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The PayPal Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	credential.Environment = strings.ToLower(strings.TrimSpace(credential.Environment))
 	if credential.ClientID == "" || credential.ClientSecret == "" {
-		return paypalCredential{}, runtimeErr(ErrCredentialInvalid, "The PayPal Connection credential needs clientId and clientSecret.")
+		return paypalCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The PayPal Connection credential needs clientId and clientSecret.")
 	}
 	if credential.Environment != "sandbox" && credential.Environment != "live" {
-		return paypalCredential{}, runtimeErr(ErrCredentialInvalid, "The PayPal Connection environment must be sandbox or live.")
+		return paypalCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The PayPal Connection environment must be sandbox or live.")
 	}
 
 	return credential, nil
@@ -330,11 +332,11 @@ func (e *paypalExecutor) accessToken(ctx context.Context, credential paypalCrede
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", nil, runtimeErr(ErrProviderRequest, "PayPal access token response must be an object.")
+		return "", nil, contract.Errorf(contract.ErrProviderRequest, "PayPal access token response must be an object.")
 	}
 	token, _ := record["access_token"].(string)
 	if token == "" {
-		return "", nil, runtimeErr(ErrProviderRequest, "PayPal access token is missing.")
+		return "", nil, contract.Errorf(contract.ErrProviderRequest, "PayPal access token is missing.")
 	}
 
 	return token, record, nil
@@ -391,13 +393,13 @@ func paypalPayload(raw []byte, status int) any {
 func paypalError(status int, payload any, phase string) error {
 	message := paypalErrorMessage(payload)
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if phase == "validate" && (status == 400 || status == 401 || status == 403) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if phase == "execute" && (status == 400 || status == 404 || status == 409 || status == 422) {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -435,7 +437,7 @@ func paypalErrorMessage(payload any) string {
 func paypalObject(payload any, resource string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "PayPal %s response is missing.", resource)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PayPal %s response is missing.", resource)
 	}
 
 	return record, nil
@@ -447,11 +449,11 @@ func paypalObjectArray(value any, field string) ([]any, error) {
 	}
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "PayPal %s response is invalid.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PayPal %s response is invalid.", field)
 	}
 	for _, item := range array {
 		if _, ok := item.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "PayPal %s response is invalid.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "PayPal %s response is invalid.", field)
 		}
 	}
 
@@ -518,7 +520,7 @@ func paypalRequestID(input map[string]any) string {
 func paypalMoney(value any) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "amount must be an object.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "amount must be an object.")
 	}
 	currency, err := providerInputString(record, "currencyCode")
 	if err != nil {
@@ -547,13 +549,13 @@ func paypalCreateOrderBody(input map[string]any) (map[string]any, error) {
 	}
 	rawUnits, ok := input["purchaseUnits"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "purchaseUnits must be an array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "purchaseUnits must be an array.")
 	}
 	units := make([]any, 0, len(rawUnits))
 	for _, raw := range rawUnits {
 		unit, ok := raw.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "purchaseUnits must contain objects.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "purchaseUnits must contain objects.")
 		}
 		mapped, err := paypalPurchaseUnit(unit)
 		if err != nil {
@@ -589,7 +591,7 @@ func paypalPurchaseUnit(unit map[string]any) (map[string]any, error) {
 		for _, raw := range rawItems {
 			item, ok := raw.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "items must contain objects.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "items must contain objects.")
 			}
 			mapped, err := paypalItem(item)
 			if err != nil {
@@ -609,7 +611,7 @@ func paypalPurchaseUnit(unit map[string]any) (map[string]any, error) {
 func paypalOrderAmount(value any) (map[string]any, error) {
 	amount, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "amount must be an object.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "amount must be an object.")
 	}
 	money, err := paypalMoney(amount)
 	if err != nil {
@@ -789,7 +791,7 @@ func paypalUpdateTrackingBody(input map[string]any) ([]any, error) {
 		patches = append(patches, map[string]any{"op": "replace", "path": "/status", "value": "CANCELLED"})
 	}
 	if len(patches) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "provide cancel, notifyPayer, or items to update tracking information.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "provide cancel, notifyPayer, or items to update tracking information.")
 	}
 
 	return patches, nil
@@ -800,7 +802,7 @@ func paypalTrackingItems(rawItems []any) ([]any, error) {
 	for _, raw := range rawItems {
 		item, ok := raw.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "items must contain objects.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "items must contain objects.")
 		}
 		mapped := map[string]any{}
 		for field, name := range map[string]string{"name": "name", "sku": "sku", "url": "url", "imageUrl": "image_url"} {
@@ -838,11 +840,11 @@ type paypalProxy struct {
 func newPaypalProxy() *paypalProxy {
 	return &paypalProxy{
 		executor: newPaypalExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *paypalProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *paypalProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readPaypalCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -856,7 +858,7 @@ func (p *paypalProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 		"apiKey":  token,
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The PayPal Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The PayPal Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

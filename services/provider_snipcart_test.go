@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const snipcartTestCredentials = `{"apiKey":"secret"}`
@@ -82,7 +84,7 @@ func TestSnipcartActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: snipcartTestCredentials,
 				Input:       test.input,
@@ -114,7 +116,7 @@ func TestSnipcartInputValidation(t *testing.T) {
 		{"snipcart.get_order", map[string]any{}},
 		{"snipcart.get_customer", map[string]any{}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: snipcartTestCredentials,
 			Input:       test.input,
@@ -144,7 +146,7 @@ func TestSnipcartUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "snipcart.list_orders",
 				Credentials: snipcartTestCredentials,
 			})
@@ -160,7 +162,7 @@ func TestSnipcartCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Snipcart")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "snipcart.list_orders",
 			Credentials: credentials,
 		})
@@ -174,7 +176,7 @@ func TestSnipcartUnknownAction(t *testing.T) {
 	executor := newSnipcartTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Snipcart")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "snipcart.create_order",
 		Credentials: snipcartTestCredentials,
 	})

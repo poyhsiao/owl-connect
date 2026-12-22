@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const profileapiTestCredentials = `{"apiKey":"secret"}`
@@ -46,7 +48,7 @@ func TestProfileAPIReverseLookups(t *testing.T) {
 				_, _ = io.WriteString(w, `{"data":{"id":"abc123","linkedInUrl":"https://linkedin.test/in/person"}}`)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: profileapiTestCredentials,
 				Input:       map[string]any{test.field: "  " + test.value + "  "},
@@ -88,7 +90,7 @@ func TestProfileAPIErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "profileapi.reverse_lookup_email",
 				Credentials: profileapiTestCredentials,
 				Input:       map[string]any{"email": "person@example.com"},
@@ -112,7 +114,7 @@ func TestProfileAPIInputAndCredentialErrors(t *testing.T) {
 		{"profileapi.reverse_lookup_email", map[string]any{}},
 		{"profileapi.reverse_lookup_phone", map[string]any{"phone": "4155551234"}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: profileapiTestCredentials,
 			Input:       test.input,
@@ -121,7 +123,7 @@ func TestProfileAPIInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "profileapi.reverse_lookup_email",
 			Credentials: credentials,
 			Input:       map[string]any{"email": "person@example.com"},
@@ -136,6 +138,6 @@ func TestProfileAPIUnknownAction(t *testing.T) {
 	executor := newProfileAPITestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "profileapi.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "profileapi.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

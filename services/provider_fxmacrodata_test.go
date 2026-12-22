@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
@@ -85,7 +87,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	for i, tc := range cases {
 		out, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: tc.credentials},
+			contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: tc.credentials},
 		)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.action, err)
@@ -120,14 +122,14 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "fxmacrodata.get_announcements", Input: input},
+			contract.ExecuteRequest{ActionID: "fxmacrodata.get_announcements", Input: input},
 		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 	// A key that cannot be an HTTP header value is refused without echoing it.
 	_, err := executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID:    "fxmacrodata.get_forex",
 			Input:       map[string]any{"base": "eur", "quote": "usd"},
 			Credentials: `{"apiKey":"abc\nsecret-value"}`,
@@ -142,7 +144,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	status, body = http.StatusUnauthorized, `{"detail":"This endpoint requires an Individual or Business API key.","code":"api_key_required"}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "fxmacrodata.get_cot", Input: map[string]any{"currency": "eur"}},
+		contract.ExecuteRequest{ActionID: "fxmacrodata.get_cot", Input: map[string]any{"currency": "eur"}},
 	)
 	assertRuntimeCode(t, err, "invalid_input")
 
@@ -150,7 +152,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	status, body = http.StatusUnauthorized, `{"detail":"API key not recognised.","code":"invalid_api_key"}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID:    "fxmacrodata.get_latest_announcements",
 			Input:       map[string]any{"currency": "eur"},
 			Credentials: `{"apiKey":"revoked"}`,
@@ -162,7 +164,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	status, body = http.StatusTooManyRequests, `{"detail":"slow down"}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "fxmacrodata.get_data_catalogue",
 			Input:    map[string]any{"currency": "usd"},
 		},
@@ -173,7 +175,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	status, body = http.StatusNotFound, `{"detail":"Unsupported currency (USD) or indicator (cpi_core)."}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "fxmacrodata.get_announcements",
 			Input:    map[string]any{"currency": "usd", "indicator": "cpi_core"},
 		},
@@ -184,19 +186,19 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	status, body = http.StatusForbidden, `{"detail":"Key test-key is not active."}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID:    "fxmacrodata.get_cot",
 			Input:       map[string]any{"currency": "eur"},
 			Credentials: `{"apiKey":"test-key"}`,
 		},
 	)
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || strings.Contains(runtimeError.Message, "test-key") ||
 		!strings.Contains(runtimeError.Message, "[REDACTED]") {
 		t.Fatalf("error = %v", err)
 	}
 
 	// Unknown actions are indistinguishable from nonexistent ones.
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fxmacrodata.nope"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fxmacrodata.nope"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

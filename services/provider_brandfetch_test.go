@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const brandfetchTestCredentials = `{"apiKey":"secret"}`
@@ -45,7 +47,7 @@ func TestBrandfetchGetBrand(t *testing.T) {
 		}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "brandfetch.get_brand",
 		Credentials: brandfetchTestCredentials,
 		Input:       map[string]any{"identifier": "example.com"},
@@ -88,7 +90,7 @@ func TestBrandfetchOmitsAbsentFields(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"brand-1","name":"  ","logos":[]}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "brandfetch.get_brand",
 		Credentials: brandfetchTestCredentials,
 		Input:       map[string]any{"identifier": "example.com"},
@@ -120,7 +122,7 @@ func TestBrandfetchGetTransactionInfo(t *testing.T) {
 		_, _ = w.Write([]byte(`{"brand":{"id":"brand-2","domain":"merchant.test"}}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "brandfetch.get_transaction_info",
 		Credentials: brandfetchTestCredentials,
 		Input:       map[string]any{"transactionLabel": "MERCHANT", "countryCode": "us"},
@@ -158,7 +160,7 @@ func TestBrandfetchInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.actionID,
 				Credentials: brandfetchTestCredentials,
 				Input:       tc.input,
@@ -176,7 +178,7 @@ func TestBrandfetchCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "brandfetch.get_brand",
 			Credentials: credentials,
 			Input:       map[string]any{"identifier": "example.com"},
@@ -210,7 +212,7 @@ func TestBrandfetchUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "brandfetch.get_brand",
 				Credentials: brandfetchTestCredentials,
 				Input:       map[string]any{"identifier": "example.com"},
@@ -234,7 +236,7 @@ func TestBrandfetchInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "brandfetch.get_brand",
 				Credentials: brandfetchTestCredentials,
 				Input:       map[string]any{"identifier": "example.com"},
@@ -251,7 +253,7 @@ func TestBrandfetchUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "brandfetch.other",
 		Credentials: brandfetchTestCredentials,
 	})

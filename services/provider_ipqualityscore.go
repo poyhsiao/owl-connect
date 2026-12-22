@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const ipqualityscoreBaseURL = "https://www.ipqualityscore.com"
@@ -41,7 +43,7 @@ func (e *IPQualityScoreExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	family := ""
 	value := ""
 	query := url.Values{}
@@ -52,7 +54,7 @@ func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req ExecuteRequest
 			return nil, err
 		}
 		if net.ParseIP(ipAddress) == nil {
-			return nil, runtimeErr(ErrInvalidInput, "ipAddress must be a valid IPv4 or IPv6 address.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "ipAddress must be a valid IPv4 or IPv6 address.")
 		}
 		family, value = "ip", ipAddress
 		if err := ipqualityscoreSetInt(query, "strictness", req.Input, "strictness"); err != nil {
@@ -97,7 +99,7 @@ func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req ExecuteRequest
 			return nil, err
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "IPQualityScore", apiKeyPath())
@@ -128,7 +130,7 @@ func (e *IPQualityScoreExecutor) Execute(ctx context.Context, req ExecuteRequest
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "IPQualityScore returned a non-object JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "IPQualityScore returned a non-object JSON response.")
 	}
 	if success, ok := record["success"].(bool); ok && !success {
 		return nil, ipqualityscoreStatusError(status, payload)
@@ -221,7 +223,7 @@ func ipqualityscoreSetBool(query url.Values, name string, input map[string]any, 
 	}
 	flag, ok := value.(bool)
 	if !ok {
-		return runtimeErr(ErrInvalidInput, "%s must be a boolean.", field)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", field)
 	}
 	query.Set(name, strconv.FormatBool(flag))
 
@@ -241,12 +243,12 @@ func ipqualityscoreSetCountry(query url.Values, input map[string]any) error {
 	}
 	items, ok := value.([]any)
 	if !ok {
-		return runtimeErr(ErrInvalidInput, "country must be an array of country codes.")
+		return contract.Errorf(contract.ErrInvalidInput, "country must be an array of country codes.")
 	}
 	for _, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return runtimeErr(ErrInvalidInput, "country must contain non-empty country code strings.")
+			return contract.Errorf(contract.ErrInvalidInput, "country must contain non-empty country code strings.")
 		}
 		query.Add("country[]", strings.ToUpper(strings.TrimSpace(text)))
 	}

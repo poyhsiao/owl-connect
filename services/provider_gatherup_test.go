@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestGatherupListsBusinesses(t *testing.T) {
@@ -32,7 +34,7 @@ func TestGatherupListsBusinesses(t *testing.T) {
 	})
 	executor := &gatherupExecutor{client: server.Client(), baseURL: server.URL + "/api/v2"}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "gatherup.list_businesses",
 		Input: map[string]any{
 			"agent":                    float64(7),
@@ -66,7 +68,7 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 	executor := &gatherupExecutor{client: server.Client(), baseURL: server.URL + "/api/v2"}
 	credentials := `{"apiKey":"key","clientId":"cid"}`
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -81,7 +83,7 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 
 	status = http.StatusTooManyRequests
 	payload = `{"message":"slow down"}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -90,7 +92,7 @@ func TestGatherupErrorsAndIdentity(t *testing.T) {
 
 	status = http.StatusOK
 	payload = `plain text`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -110,21 +112,21 @@ func TestGatherupValidatesInput(t *testing.T) {
 	executor := newGatherupExecutor()
 	credentials := `{"apiKey":"key","clientId":"cid"}`
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.get_business",
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{"page": float64(0)},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gatherup.list_businesses",
 		Input:       map[string]any{},
 		Credentials: `{"apiKey":"key"}`,

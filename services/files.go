@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/str"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // MaxFileBytes is the ceiling for a single stored file (ADR-0008).
@@ -24,9 +25,9 @@ const MaxFileBytes = 10 << 20
 const DefaultTransitRetention = 24 * time.Hour
 
 var (
-	ErrFileNotFound = &RuntimeError{Code: "file_not_found", Status: 404}
-	ErrFileInvalid  = &RuntimeError{Code: "file_invalid", Status: 422}
-	ErrFileTooLarge = &RuntimeError{Code: "file_too_large", Status: 413}
+	ErrFileNotFound = &contract.RuntimeError{Code: "file_not_found", Status: 404}
+	ErrFileInvalid  = &contract.RuntimeError{Code: "file_invalid", Status: 422}
+	ErrFileTooLarge = &contract.RuntimeError{Code: "file_too_large", Status: 413}
 )
 
 // FileStore holds file content; keys always begin with a workspace prefix.
@@ -100,14 +101,14 @@ func (s *FileService) UploadTransit(ctx context.Context, token *models.RuntimeTo
 
 func (s *FileService) upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType, status string, expiresAt *time.Time) (*models.FileRecord, error) {
 	if token == nil {
-		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required to upload a file.")
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to upload a file.")
 	}
 	name := safeFilename(filename)
 	if name == "" || len(body) == 0 {
-		return nil, runtimeErr(ErrFileInvalid, "A filename and non-empty file content are required.")
+		return nil, contract.Errorf(ErrFileInvalid, "A filename and non-empty file content are required.")
 	}
 	if len(body) > MaxFileBytes {
-		return nil, runtimeErr(ErrFileTooLarge, "Files may not exceed 10 MiB.")
+		return nil, contract.Errorf(ErrFileTooLarge, "Files may not exceed 10 MiB.")
 	}
 	if mimeType == "" {
 		mimeType = http.DetectContentType(body)
@@ -139,7 +140,7 @@ func (s *FileService) Download(ctx context.Context, token *models.RuntimeToken, 
 	}
 	body, mimeType, err := s.store.Get(ctx, record.Path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, runtimeErr(ErrFileNotFound, "File %d does not exist.", fileID)
+		return nil, nil, contract.Errorf(ErrFileNotFound, "File %d does not exist.", fileID)
 	}
 	if err != nil {
 		return nil, nil, err
@@ -199,11 +200,11 @@ func (s *FileService) CleanupExpiredTransit(ctx context.Context, now time.Time) 
 
 func (s *FileService) find(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, error) {
 	if token == nil {
-		return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required.")
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required.")
 	}
 	record, err := model.Query[models.FileRecord]().Scope(models.FileForWorkspace(token.WorkspaceID)).WhereEq("id", fileID).First(ctx)
 	if isNotFound(err) {
-		return nil, runtimeErr(ErrFileNotFound, "File %d does not exist.", fileID)
+		return nil, contract.Errorf(ErrFileNotFound, "File %d does not exist.", fileID)
 	}
 	if err != nil {
 		return nil, err

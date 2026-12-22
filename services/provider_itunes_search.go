@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 var itunesLookupIdentifierFields = []string{
@@ -25,14 +27,14 @@ func newITunesSearchExecutor() *iTunesSearchExecutor {
 	return &iTunesSearchExecutor{client: http.DefaultClient, baseURL: "https://itunes.apple.com"}
 }
 
-func (e *iTunesSearchExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *iTunesSearchExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "itunes_search.search_store":
 		return e.search(ctx, req.Input)
 	case "itunes_search.lookup_store":
 		return e.lookup(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -81,16 +83,16 @@ func (e *iTunesSearchExecutor) lookup(ctx context.Context, input map[string]any)
 			continue
 		}
 		if field != "" {
-			return nil, runtimeErr(ErrInvalidInput, "exactly one lookup identifier field is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "exactly one lookup identifier field is required")
 		}
 		field, values = name, list
 	}
 	if field == "" {
-		return nil, runtimeErr(ErrInvalidInput, "exactly one lookup identifier field is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "exactly one lookup identifier field is required")
 	}
 	for _, value := range values {
 		if strings.Contains(value, ",") {
-			return nil, runtimeErr(ErrInvalidInput, "%s entries must not contain a comma", field)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s entries must not contain a comma", field)
 		}
 	}
 
@@ -120,7 +122,7 @@ func (e *iTunesSearchExecutor) request(ctx context.Context, path string, query u
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "iTunes Search API response is not JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "iTunes Search API response is not JSON.")
 	}
 	record, _ := payload.(map[string]any)
 
@@ -137,7 +139,7 @@ func (e *iTunesSearchExecutor) request(ctx context.Context, path string, query u
 
 	results, ok := record["results"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "iTunes Search API response is missing a results array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "iTunes Search API response is missing a results array.")
 	}
 	count := len(results)
 	if number, ok := record["resultCount"].(float64); ok && number == math.Trunc(number) {
@@ -154,7 +156,7 @@ func providerStringList(value any, field string) ([]string, bool, error) {
 		return nil, false, nil
 	case string:
 		if strings.TrimSpace(typed) == "" {
-			return nil, false, runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", field)
+			return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", field)
 		}
 
 		return []string{typed}, true, nil
@@ -163,7 +165,7 @@ func providerStringList(value any, field string) ([]string, bool, error) {
 		for _, item := range typed {
 			text, ok := item.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return nil, false, runtimeErr(ErrInvalidInput, "%s entries must be non-empty strings.", field)
+				return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s entries must be non-empty strings.", field)
 			}
 			out = append(out, text)
 		}
@@ -173,6 +175,6 @@ func providerStringList(value any, field string) ([]string, bool, error) {
 
 		return out, true, nil
 	default:
-		return nil, false, runtimeErr(ErrInvalidInput, "%s must be a string or an array of strings.", field)
+		return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a string or an array of strings.", field)
 	}
 }

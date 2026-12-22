@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestOktaActions(t *testing.T) {
@@ -54,7 +56,7 @@ func TestOktaActions(t *testing.T) {
 	credentials := `{"orgUrl":"` + server.URL + `","apiToken":"token"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "okta.list_users", Input: map[string]any{"search": "acme"}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.list_users", Input: map[string]any{"search": "acme"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list users: %v", err)
 	}
@@ -68,7 +70,7 @@ func TestOktaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "okta.create_user",
 		Input:       map[string]any{"profile": map[string]any{"email": "b@example.com"}, "groupIds": []any{"g1"}},
 		Credentials: credentials,
@@ -82,10 +84,10 @@ func TestOktaActions(t *testing.T) {
 		t.Fatalf("body = %#v", lastBody)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "okta.update_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.update_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "okta.delete_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.delete_user", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("delete user: %v", err)
 	}
@@ -93,21 +95,21 @@ func TestOktaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "okta.lifecycle_user", Input: map[string]any{"userId": "u1", "operation": "activate", "sendEmail": true}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.lifecycle_user", Input: map[string]any{"userId": "u1", "operation": "activate", "sendEmail": true}, Credentials: credentials}); err != nil {
 		t.Fatalf("lifecycle: %v", err)
 	}
 	if lastQuery != "sendEmail=true" {
 		t.Fatalf("query = %q", lastQuery)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "okta.lifecycle_user", Input: map[string]any{"userId": "u1", "operation": "nope"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.lifecycle_user", Input: map[string]any{"userId": "u1", "operation": "nope"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "okta.add_user_to_group", Input: map[string]any{"groupId": "g1", "userId": "u1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.add_user_to_group", Input: map[string]any{"groupId": "g1", "userId": "u1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("add to group: %v", err)
 	}
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "okta.list_groups", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.list_groups", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 

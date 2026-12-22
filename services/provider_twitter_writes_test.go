@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTwitterWriteActions(t *testing.T) {
@@ -56,7 +58,7 @@ func TestTwitterWriteActions(t *testing.T) {
 	credentials := `{"appBearerToken":"app","userAccessToken":"user"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.creation_of_a_post",
 		Input: map[string]any{
 			"text": "hi", "mediaMediaIds": []any{"m1"}, "pollOptions": []any{"a", "b"},
@@ -78,16 +80,16 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.follow_user", Input: map[string]any{"userId": "u1", "targetUserId": "u2"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.follow_user", Input: map[string]any{"userId": "u1", "targetUserId": "u2"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["following"] != true {
 		t.Fatalf("follow = %#v, %v", out, err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.mute_user", Input: map[string]any{"userId": "u1", "targetUserId": "u2"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.mute_user", Input: map[string]any{"userId": "u1", "targetUserId": "u2"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["muted"] != true {
 		t.Fatalf("mute = %#v, %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.create_list", Input: map[string]any{"name": "L", "private": true}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.create_list", Input: map[string]any{"name": "L", "private": true}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("create list: %v", err)
 	}
@@ -96,7 +98,7 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("list = %#v", list)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.get_user_owned_lists", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.get_user_owned_lists", Input: map[string]any{"userId": "u1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("owned lists: %v", err)
 	}
@@ -104,12 +106,12 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("meta = %#v", meta)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.add_list_member", Input: map[string]any{"listId": "l1", "userId": "u2"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.add_list_member", Input: map[string]any{"listId": "l1", "userId": "u2"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["isMember"] != true {
 		t.Fatalf("add member = %#v, %v", out, err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.get_space_by_id", Input: map[string]any{"id": "s1"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.get_space_by_id", Input: map[string]any{"id": "s1"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("space: %v", err)
 	}
@@ -118,7 +120,7 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("space = %#v", space)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.create_dm_conversation",
 		Input: map[string]any{
 			"conversationType": "Group", "participantIds": []any{"u1", "u2"},
@@ -136,7 +138,7 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.create_compliance_job", Input: map[string]any{"type": "tweets", "name": " job "}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.create_compliance_job", Input: map[string]any{"type": "tweets", "name": " job "}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("compliance: %v", err)
 	}
@@ -147,6 +149,6 @@ func TestTwitterWriteActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.create_compliance_job", Input: map[string]any{"type": "tweets"}, Credentials: `{"userAccessToken":"user"}`})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.create_compliance_job", Input: map[string]any{"type": "tweets"}, Credentials: `{"userAccessToken":"user"}`})
 	assertRuntimeCode(t, err, "provider_error")
 }

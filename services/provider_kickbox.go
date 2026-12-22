@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -23,7 +25,7 @@ func newKickboxExecutor() *kickboxExecutor {
 	return &kickboxExecutor{client: http.DefaultClient, baseURL: kickboxBaseURL, openAPIURL: kickboxOpenAPIURL}
 }
 
-func (e *kickboxExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *kickboxExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "kickbox.verify_email":
 		auth, err := resolveAPIKey(req.Credentials, "Kickbox", apiKeyQuery("apikey"))
@@ -47,7 +49,7 @@ func (e *kickboxExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 		return e.call(ctx, e.openAPIURL+"/v1/disposable/"+url.PathEscape(value), "")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -77,7 +79,7 @@ func (e *kickboxExecutor) call(ctx context.Context, endpoint, apiKey string) (an
 		case status == http.StatusTooManyRequests:
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		case status == http.StatusBadRequest:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(status, message)
 		}
@@ -85,7 +87,7 @@ func (e *kickboxExecutor) call(ctx context.Context, endpoint, apiKey string) (an
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kickbox response was not a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kickbox response was not a JSON object.")
 	}
 
 	return record, nil

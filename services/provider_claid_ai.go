@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const claidAIAPIBaseURL = "https://api.claid.ai/v1"
@@ -20,7 +22,7 @@ func newClaidAIExecutor() *claidAIExecutor {
 	return &claidAIExecutor{client: http.DefaultClient, baseURL: claidAIAPIBaseURL}
 }
 
-func (e *claidAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *claidAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Claid", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -92,7 +94,7 @@ func (e *claidAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 			return map[string]any{"task": task}, nil
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, call)
@@ -112,14 +114,14 @@ func (e *claidAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		case http.StatusPaymentRequired, http.StatusTooManyRequests, http.StatusServiceUnavailable:
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		case http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid response must be an object.")
 	}
 
 	return normalize(record)
@@ -132,7 +134,7 @@ func claidAIBody(input map[string]any) (map[string]any, error) {
 	}
 	operations, ok := input["operations"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "operations must be an object.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "operations must be an object.")
 	}
 	body := map[string]any{"input": imageInput, "operations": operations}
 	if output, exists := input["output"]; exists && output != nil {
@@ -172,7 +174,7 @@ func claidAIErrorMessage(payload any) string {
 func claidAIData(payload map[string]any, label string) (map[string]any, error) {
 	data, ok := payload["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid %s.data must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid %s.data must be an object.", label)
 	}
 
 	return data, nil
@@ -181,7 +183,7 @@ func claidAIData(payload map[string]any, label string) (map[string]any, error) {
 func claidAIRequired(record map[string]any, field string) (map[string]any, error) {
 	value, ok := record[field].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid %s must be an object.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid %s must be an object.", field)
 	}
 
 	return value, nil
@@ -199,13 +201,13 @@ func claidAIProcessingImage(record map[string]any) (map[string]any, error) {
 	for _, field := range []string{"width", "height"} {
 		value, ok := claidAIInteger(record[field])
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Claid %s must be an integer.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Claid %s must be an integer.", field)
 		}
 		out[field] = value
 	}
 	mps, ok := claidAINumber(record["mps"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid mps must be a number.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid mps must be a number.")
 	}
 	out["mps"] = mps
 	for _, field := range []string{"tmp_url", "object_key", "object_bucket", "object_uri", "claid_storage_uri"} {
@@ -224,7 +226,7 @@ func claidAIAsyncTask(payload map[string]any) (map[string]any, error) {
 	}
 	id, ok := claidAIInteger(data["id"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid id must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid id must be an integer.")
 	}
 	status, err := claidAIString(data, "status")
 	if err != nil {
@@ -236,7 +238,7 @@ func claidAIAsyncTask(payload map[string]any) (map[string]any, error) {
 	}
 	requestRecord, ok := data["request"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid data.request must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid data.request must be an object.")
 	}
 	requestInput, err := claidAIString(requestRecord, "input")
 	if err != nil {
@@ -244,7 +246,7 @@ func claidAIAsyncTask(payload map[string]any) (map[string]any, error) {
 	}
 	operations, ok := requestRecord["operations"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Claid request.operations must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Claid request.operations must be an object.")
 	}
 	request := map[string]any{"input": requestInput, "operations": operations}
 	if output, exists := requestRecord["output"]; exists && output != nil {
@@ -265,7 +267,7 @@ func claidAIAsyncTask(payload map[string]any) (map[string]any, error) {
 		for index, item := range items {
 			record, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "Claid errors[%d] must be an object.", index)
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Claid errors[%d] must be an object.", index)
 			}
 			normalized := map[string]any{}
 			for _, field := range []string{"error", "created_at"} {
@@ -321,7 +323,7 @@ func claidAIAsyncTask(payload map[string]any) (map[string]any, error) {
 func claidAITaskID(value any) (int, error) {
 	number, ok := value.(float64)
 	if !ok || number != math.Trunc(number) {
-		return 0, runtimeErr(ErrInvalidInput, "taskId must be an integer.")
+		return 0, contract.Errorf(contract.ErrInvalidInput, "taskId must be an integer.")
 	}
 
 	return int(number), nil
@@ -330,7 +332,7 @@ func claidAITaskID(value any) (int, error) {
 func claidAIString(record map[string]any, field string) (string, error) {
 	value, ok := record[field].(string)
 	if !ok || value == "" {
-		return "", runtimeErr(ErrProviderRequest, "Claid %s is required.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Claid %s is required.", field)
 	}
 
 	return value, nil

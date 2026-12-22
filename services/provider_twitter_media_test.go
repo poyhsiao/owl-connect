@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTwitterMediaActions(t *testing.T) {
@@ -62,7 +64,7 @@ func TestTwitterMediaActions(t *testing.T) {
 	credentials := `{"userAccessToken":"user"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twitter.upload_media",
 		Input:       map[string]any{"mediaBase64": base64.StdEncoding.EncodeToString([]byte("abc")), "mimeType": "image/png", "mediaCategory": "tweet_image"},
 		Credentials: credentials,
@@ -77,7 +79,7 @@ func TestTwitterMediaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twitter.get_media_upload_status",
 		Input:       map[string]any{"mediaId": "m1"},
 		Credentials: credentials,
@@ -89,7 +91,7 @@ func TestTwitterMediaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
 		Input: map[string]any{
 			"mediaUrl": server.URL + "/media", "mimeType": "video/mp4", "mediaCategory": "tweet_video",
@@ -110,7 +112,7 @@ func TestTwitterMediaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
 		Input: map[string]any{
 			"mediaUrl": server.URL + "/media", "mimeType": "video/mp4", "mediaCategory": "tweet_video",
@@ -120,7 +122,7 @@ func TestTwitterMediaActions(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
 		Input: map[string]any{
 			"mediaUrl": server.URL + "/media", "mimeType": "video/mp4", "mediaCategory": "tweet_video",
@@ -131,7 +133,7 @@ func TestTwitterMediaActions(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 
 	blocking := &twitterExecutor{client: server.Client(), mediaUploadURL: server.URL + "/upload"}
-	_, err = blocking.Execute(ctx, ExecuteRequest{
+	_, err = blocking.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
 		Input: map[string]any{
 			"mediaUrl": "http://127.0.0.1:9/video", "mimeType": "video/mp4", "mediaCategory": "tweet_video",

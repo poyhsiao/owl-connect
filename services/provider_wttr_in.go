@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // wttrInExecutor implements the wttr.in weather action.
@@ -19,9 +21,9 @@ func newWttrInExecutor() *wttrInExecutor {
 	return &wttrInExecutor{client: http.DefaultClient, baseURL: "https://wttr.in"}
 }
 
-func (e *wttrInExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *wttrInExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "wttr_in.get_weather" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	target := e.baseURL + "/" + wttrEncodedLocation(providerOptionalString(req.Input, "location"))
@@ -61,11 +63,11 @@ func (e *wttrInExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 	root, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "wttr.in response must be a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "wttr.in response must be a JSON object.")
 	}
 	current := wttrFirstObject(root["current_condition"])
 	if current == nil {
-		return nil, runtimeErr(ErrProviderRequest, "wttr.in response missing current_condition.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "wttr.in response missing current_condition.")
 	}
 
 	forecast := make([]any, 0)

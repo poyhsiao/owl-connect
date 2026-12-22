@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	"app/services/contract"
 )
 
 const veriphoneAPIBaseURL = "https://api.veriphone.io"
@@ -18,7 +20,7 @@ func newVeriphoneExecutor() *veriphoneExecutor {
 	return &veriphoneExecutor{client: http.DefaultClient, baseURL: veriphoneAPIBaseURL}
 }
 
-func (e *veriphoneExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *veriphoneExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Veriphone", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -36,7 +38,7 @@ func (e *veriphoneExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 			}
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	requestURL := e.baseURL + path
@@ -59,7 +61,7 @@ func (e *veriphoneExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		case http.StatusTooManyRequests, http.StatusPaymentRequired:
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		case http.StatusBadRequest:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(status, message)
 		}
@@ -67,7 +69,7 @@ func (e *veriphoneExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "veriphone response for %s was not a JSON object.", path)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "veriphone response for %s was not a JSON object.", path)
 	}
 
 	return record, nil

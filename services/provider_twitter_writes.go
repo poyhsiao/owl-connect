@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 var twitterWriteActions = map[string]bool{
@@ -53,7 +55,7 @@ var twitterWriteActions = map[string]bool{
 
 // writeActions covers the Twitter write, list, space, DM, and compliance
 // creation actions.
-func (e *twitterExecutor) writeActions(ctx context.Context, req ExecuteRequest, credential twitterCredential) (any, bool, error) {
+func (e *twitterExecutor) writeActions(ctx context.Context, req contract.ExecuteRequest, credential twitterCredential) (any, bool, error) {
 	action := req.ActionID
 	if !twitterWriteActions[action] {
 		return nil, false, nil

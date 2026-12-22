@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const writerAPIBaseURL = "https://api.writer.com"
@@ -17,7 +19,7 @@ func newWriterExecutor() *writerExecutor {
 	return &writerExecutor{client: http.DefaultClient, baseURL: writerAPIBaseURL}
 }
 
-func (e *writerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *writerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Writer", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -32,13 +34,13 @@ func (e *writerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	case "writer.list_models":
 	case "writer.create_chat_completion":
 		if stream, _ := req.Input["stream"].(bool); stream {
-			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "stream=true is not supported by connector actions.")
 		}
 		call.Method = http.MethodPost
 		call.URL = e.baseURL + "/v1/chat"
 		call.Body = req.Input
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, call)
@@ -48,7 +50,7 @@ func (e *writerExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	if status < 200 || status >= 300 {
 		message := writerErrorMessage(raw, status)
 		if status == http.StatusBadRequest || status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const wejamAITestCredentials = `{"apiKey":"test-key"}`
@@ -33,7 +35,7 @@ func TestWejamAIExportData(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"email":"a@example.com"}],"meta":{"total":1,"page":2,"limit":5,"hasNext":false}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "wejam_ai.export_data",
 		Input:       map[string]any{"resource": "users", "page": float64(2), "limit": float64(5)},
 		Credentials: wejamAITestCredentials,
@@ -75,7 +77,7 @@ func TestWejamAIInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "wejam_ai.export_data", Input: test.input, Credentials: wejamAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -104,7 +106,7 @@ func TestWejamAIMalformedResponses(t *testing.T) {
 			executor := newWejamAITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "wejam_ai.export_data", Input: map[string]any{"resource": "users"}, Credentials: wejamAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -134,7 +136,7 @@ func TestWejamAIUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "wejam_ai.export_data", Input: map[string]any{"resource": "users"}, Credentials: wejamAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -150,7 +152,7 @@ func TestWejamAICredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "wejam_ai.export_data", Input: map[string]any{"resource": "users"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -161,6 +163,6 @@ func TestWejamAIUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newWejamAIExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "wejam_ai.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "wejam_ai.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

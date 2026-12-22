@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const postizTestCredentials = `{"apiKey":"secret"}`
@@ -111,7 +113,7 @@ func TestPostizActions(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: postizTestCredentials,
 				Input:       test.input,
@@ -155,7 +157,7 @@ func TestPostizErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "postiz.list_integrations",
 				Credentials: postizTestCredentials,
 			})
@@ -172,7 +174,7 @@ func TestPostizCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "postiz.list_integrations",
 			Credentials: credentials,
 		})
@@ -186,6 +188,6 @@ func TestPostizUnknownAction(t *testing.T) {
 	executor := newPostizTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "postiz.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "postiz.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

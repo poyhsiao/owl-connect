@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const mediastackBaseURL = "https://api.mediastack.com/v1"
@@ -20,11 +22,11 @@ func newMediastackExecutor() *mediastackExecutor {
 	return &mediastackExecutor{client: http.DefaultClient, baseURL: mediastackBaseURL}
 }
 
-func (e *mediastackExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mediastackExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "mediastack.search_news_sources", "mediastack.search_live_news":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Mediastack", apiKeyQuery("access_key"))
@@ -107,7 +109,7 @@ func (e *mediastackExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	}
 	data, ok := payload["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mediastack response is missing data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack response is missing data.")
 	}
 
 	if req.ActionID == "mediastack.search_news_sources" {
@@ -115,7 +117,7 @@ func (e *mediastackExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		for _, item := range data {
 			record, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "Mediastack response is missing data.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack response is missing data.")
 			}
 			sources = append(sources, map[string]any{
 				"id":          mediastackNullableString(record["id"]),
@@ -135,7 +137,7 @@ func (e *mediastackExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	for _, item := range data {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Mediastack response is missing data.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack response is missing data.")
 		}
 		articles = append(articles, mediastackArticle(record))
 	}
@@ -145,15 +147,15 @@ func (e *mediastackExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 
 func mediastackPayload(raw []byte) (map[string]any, error) {
 	if len(strings.TrimSpace(string(raw))) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Mediastack returned an empty response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack returned an empty response.")
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Mediastack returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack returned invalid JSON.")
 	}
 	object, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mediastack returned an invalid payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack returned an invalid payload.")
 	}
 
 	return object, nil
@@ -175,13 +177,13 @@ func mediastackErrorMessage(payload map[string]any) string {
 func mediastackPagination(payload map[string]any) (map[string]any, error) {
 	object, ok := payload["pagination"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mediastack response is missing pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack response is missing pagination.")
 	}
 	pagination := make(map[string]any, 4)
 	for _, field := range []string{"limit", "offset", "count", "total"} {
 		value, ok := object[field].(float64)
 		if !ok || value != float64(int(value)) {
-			return nil, runtimeErr(ErrProviderRequest, "Mediastack response is missing pagination.%s.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mediastack response is missing pagination.%s.", field)
 		}
 		pagination[field] = int(value)
 	}

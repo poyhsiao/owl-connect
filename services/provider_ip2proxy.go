@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const ip2proxyBaseURL = "https://api.ip2proxy.com"
@@ -19,9 +21,9 @@ func newIp2proxyExecutor() *ip2proxyExecutor {
 	return &ip2proxyExecutor{client: http.DefaultClient, baseURL: ip2proxyBaseURL}
 }
 
-func (e *ip2proxyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ip2proxyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "ip2proxy.lookup_ip" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "IP2Proxy", apiKeyQuery("key"))
@@ -62,7 +64,7 @@ func (e *ip2proxyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		if status < 200 || status >= 300 {
 			return nil, providerStatusError(status, "IP2Proxy request failed.")
 		}
-		return nil, runtimeErr(ErrProviderRequest, "IP2Proxy returned an invalid JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "IP2Proxy returned an invalid JSON object.")
 	}
 
 	if message, _ := record["response"].(string); message != "" && message != "OK" {

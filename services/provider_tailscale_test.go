@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 type tailscaleActionCase struct {
@@ -62,7 +64,7 @@ func TestTailscaleActions(t *testing.T) {
 	for _, tc := range tailscaleActionCases {
 		t.Run(tc.action, func(t *testing.T) {
 			last = recordedRequest{}
-			out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
 			if err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
@@ -131,7 +133,7 @@ func TestTailscaleCredentialTailnet(t *testing.T) {
 	executor := &tailscaleExecutor{client: server.Client(), baseURL: server.URL}
 	credentials := `{"clientId":"cid","clientSecret":"csecret","tailnet":"example.com"}`
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if path != "/tailnet/example.com/devices" {
@@ -157,7 +159,7 @@ func TestTailscaleEmptyResponseIsNull(t *testing.T) {
 	})
 	executor := &tailscaleExecutor{client: server.Client(), baseURL: server.URL}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "tailscale.delete_device",
 		Input:       map[string]any{"deviceId": "d1"},
 		Credentials: `{"clientId":"cid","clientSecret":"csecret"}`,
@@ -210,9 +212,9 @@ func TestTailscaleErrorMapping(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			apiStatus, apiBody = tc.status, tc.body
-			_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
 			assertRuntimeCode(t, err, tc.code)
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) {
 				t.Fatalf("error = %v", err)
 			}
@@ -227,13 +229,13 @@ func TestTailscaleErrorMapping(t *testing.T) {
 
 	apiStatus, apiBody = http.StatusOK, `{"ok":true}`
 	tokenStatus = http.StatusUnauthorized
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	_, err = executor.QueryIdentity(context.Background(), credentials)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	tokenStatus = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 
@@ -243,21 +245,21 @@ func TestTailscaleInputValidation(t *testing.T) {
 	credentials := `{"clientId":"cid","clientSecret":"csecret"}`
 	cases := []struct {
 		name string
-		req  ExecuteRequest
+		req  contract.ExecuteRequest
 		code string
 	}{
-		{"unknown action", ExecuteRequest{ActionID: "tailscale.nope", Credentials: credentials}, "action_not_found"},
-		{"missing credential", ExecuteRequest{ActionID: "tailscale.list_devices"}, "connection_credential_invalid"},
-		{"bad credential json", ExecuteRequest{ActionID: "tailscale.list_devices", Credentials: "nope"}, "connection_credential_invalid"},
-		{"missing client id", ExecuteRequest{ActionID: "tailscale.list_devices", Credentials: `{"clientSecret":"s"}`}, "connection_credential_invalid"},
-		{"missing path parameter", ExecuteRequest{ActionID: "tailscale.get_device", Input: map[string]any{}, Credentials: credentials}, "invalid_input"},
-		{"missing body field", ExecuteRequest{ActionID: "tailscale.set_device_routes", Input: map[string]any{"deviceId": "d1"}, Credentials: credentials}, "invalid_input"},
-		{"wrong body field type", ExecuteRequest{ActionID: "tailscale.set_device_routes", Input: map[string]any{"deviceId": "d1", "routes": "x"}, Credentials: credentials}, "invalid_input"},
-		{"wrong boolean type", ExecuteRequest{ActionID: "tailscale.set_device_authorized", Input: map[string]any{"deviceId": "d1", "authorized": "yes"}, Credentials: credentials}, "invalid_input"},
-		{"wrong text type", ExecuteRequest{ActionID: "tailscale.set_device_name", Input: map[string]any{"deviceId": "d1", "name": float64(1)}, Credentials: credentials}, "invalid_input"},
-		{"wrong object type", ExecuteRequest{ActionID: "tailscale.update_split_dns", Input: map[string]any{"splitDns": "x"}, Credentials: credentials}, "invalid_input"},
-		{"bad enum", ExecuteRequest{ActionID: "tailscale.get_log_streaming_status", Input: map[string]any{"logType": "other"}, Credentials: credentials}, "invalid_input"},
-		{"repeated query not array", ExecuteRequest{ActionID: "tailscale.list_configuration_audit_logs", Input: map[string]any{"start": "a", "end": "b", "actors": "x"}, Credentials: credentials}, "invalid_input"},
+		{"unknown action", contract.ExecuteRequest{ActionID: "tailscale.nope", Credentials: credentials}, "action_not_found"},
+		{"missing credential", contract.ExecuteRequest{ActionID: "tailscale.list_devices"}, "connection_credential_invalid"},
+		{"bad credential json", contract.ExecuteRequest{ActionID: "tailscale.list_devices", Credentials: "nope"}, "connection_credential_invalid"},
+		{"missing client id", contract.ExecuteRequest{ActionID: "tailscale.list_devices", Credentials: `{"clientSecret":"s"}`}, "connection_credential_invalid"},
+		{"missing path parameter", contract.ExecuteRequest{ActionID: "tailscale.get_device", Input: map[string]any{}, Credentials: credentials}, "invalid_input"},
+		{"missing body field", contract.ExecuteRequest{ActionID: "tailscale.set_device_routes", Input: map[string]any{"deviceId": "d1"}, Credentials: credentials}, "invalid_input"},
+		{"wrong body field type", contract.ExecuteRequest{ActionID: "tailscale.set_device_routes", Input: map[string]any{"deviceId": "d1", "routes": "x"}, Credentials: credentials}, "invalid_input"},
+		{"wrong boolean type", contract.ExecuteRequest{ActionID: "tailscale.set_device_authorized", Input: map[string]any{"deviceId": "d1", "authorized": "yes"}, Credentials: credentials}, "invalid_input"},
+		{"wrong text type", contract.ExecuteRequest{ActionID: "tailscale.set_device_name", Input: map[string]any{"deviceId": "d1", "name": float64(1)}, Credentials: credentials}, "invalid_input"},
+		{"wrong object type", contract.ExecuteRequest{ActionID: "tailscale.update_split_dns", Input: map[string]any{"splitDns": "x"}, Credentials: credentials}, "invalid_input"},
+		{"bad enum", contract.ExecuteRequest{ActionID: "tailscale.get_log_streaming_status", Input: map[string]any{"logType": "other"}, Credentials: credentials}, "invalid_input"},
+		{"repeated query not array", contract.ExecuteRequest{ActionID: "tailscale.list_configuration_audit_logs", Input: map[string]any{"start": "a", "end": "b", "actors": "x"}, Credentials: credentials}, "invalid_input"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

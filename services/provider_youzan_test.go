@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestYouzanActions(t *testing.T) {
@@ -54,7 +56,7 @@ func TestYouzanActions(t *testing.T) {
 	credentials := `{"clientId":"id","clientSecret":"secret","grantId":"123"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.get_shop", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.get_shop", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("get shop: %v", err)
 	}
@@ -65,7 +67,7 @@ func TestYouzanActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.list_inventory_items", Input: map[string]any{"page": float64(1), "pageSize": float64(10)}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_inventory_items", Input: map[string]any{"page": float64(1), "pageSize": float64(10)}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("inventory: %v", err)
 	}
@@ -73,10 +75,10 @@ func TestYouzanActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.list_inventory_items", Input: map[string]any{"page": float64(400), "pageSize": float64(40)}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_inventory_items", Input: map[string]any{"page": float64(400), "pageSize": float64(40)}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"page": float64(1)}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"page": float64(1)}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("orders: %v", err)
 	}
@@ -85,10 +87,10 @@ func TestYouzanActions(t *testing.T) {
 		t.Fatalf("orders = %#v", orders)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"createdAfter": "2026-01-01"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"createdAfter": "2026-01-01"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.get_refund", Input: map[string]any{"refundId": "R1", "includeAllConsultMessages": true}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.get_refund", Input: map[string]any{"refundId": "R1", "includeAllConsultMessages": true}, Credentials: credentials}); err != nil {
 		t.Fatalf("refund: %v", err)
 	}
 	if option := lastBody["query_option"].(map[string]any); option["include_all_consult_message"] != true {
@@ -96,7 +98,7 @@ func TestYouzanActions(t *testing.T) {
 	}
 
 	apiStatus = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "youzan.get_shop", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.get_shop", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 }
 
@@ -273,7 +275,7 @@ func TestYouzanActionRequestShapes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tc.actionID, Input: tc.input, Credentials: credentials})
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.actionID, Input: tc.input, Credentials: credentials})
 			if err != nil {
 				t.Fatalf("%s: %v", tc.actionID, err)
 			}
@@ -307,7 +309,7 @@ func TestYouzanActionRequestShapes(t *testing.T) {
 		{"youzan.list_onsale_items", map[string]any{"page": float64(251), "pageSize": float64(20)}},
 		{"youzan.list_refunds", map[string]any{"page": float64(151), "pageSize": float64(20)}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tc.actionID, Input: tc.input, Credentials: credentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.actionID, Input: tc.input, Credentials: credentials})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 }

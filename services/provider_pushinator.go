@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const pushinatorAPIBaseURL = "https://api.pushinator.com/api/v2"
@@ -17,7 +19,7 @@ func newPushinatorExecutor() *pushinatorExecutor {
 	return &pushinatorExecutor{client: http.DefaultClient, baseURL: pushinatorAPIBaseURL}
 }
 
-func (e *pushinatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *pushinatorExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Pushinator", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -31,7 +33,7 @@ func (e *pushinatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		path = "/notifications/send"
 		createChannel = false
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{
@@ -50,7 +52,7 @@ func (e *pushinatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			return nil, providerStatusError(status, "Pushinator returned invalid JSON.")
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "Pushinator returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Pushinator returned invalid JSON.")
 	}
 
 	if status < 200 || status >= 300 || payload["success"] == false {
@@ -62,7 +64,7 @@ func (e *pushinatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			return nil, providerStatusError(status, "Pushinator request failed: "+message)
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "Pushinator request failed: %s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Pushinator request failed: %s", message)
 	}
 
 	if createChannel {

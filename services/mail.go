@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // MailService is the provider service name for IMAP/SMTP mailbox actions.
@@ -246,7 +247,7 @@ type MailProviderOptions struct {
 }
 
 // MailProvider registers the mail actions on top of a mailbox transport.
-func MailProvider(opts MailProviderOptions) *Provider {
+func MailProvider(opts MailProviderOptions) *contract.Provider {
 	if opts.Protocol == nil {
 		opts.Protocol = NewIMAPSMTPProtocol()
 	}
@@ -254,19 +255,19 @@ func MailProvider(opts MailProviderOptions) *Provider {
 		opts.UploadTransit = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			svc := From(ctx)
 			if svc == nil || svc.Files == nil {
-				return nil, runtimeErr(ErrPolicyDenied, "File storage is not available.")
+				return nil, contract.Errorf(contract.ErrPolicyDenied, "File storage is not available.")
 			}
 
 			return svc.Files.UploadTransit(ctx, token, filename, body, mimeType)
 		}
 	}
 
-	return &Provider{
+	return &contract.Provider{
 		Service:     MailService,
 		DisplayName: "Mail",
 		Description: "Read, organize and send mail over IMAP/SMTP with a workspace Connection.",
 		AuthTypes:   []models.ConnectionAuthType{models.AuthCustomCredential},
-		Actions: []ActionDefinition{
+		Actions: []contract.ActionDefinition{
 			mailListFoldersAction(),
 			mailSendEmailAction(),
 			mailSearchEmailsAction(),
@@ -317,8 +318,8 @@ func mailObjectOutput() map[string]any {
 	return map[string]any{"type": "object"}
 }
 
-func mailListFoldersAction() ActionDefinition {
-	return ActionDefinition{
+func mailListFoldersAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionListFolders, Service: MailService, Name: "list_folders",
 		Description: "List the mailbox folders.", OperationType: "read",
 		InputSchema:  mailInputSchema(map[string]any{}),
@@ -326,8 +327,8 @@ func mailListFoldersAction() ActionDefinition {
 	}
 }
 
-func mailSendEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailSendEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionSendEmail, Service: MailService, Name: "send_email",
 		Description: "Send an email over SMTP.", OperationType: "write",
 		InputSchema: mailInputSchema(map[string]any{
@@ -343,8 +344,8 @@ func mailSendEmailAction() ActionDefinition {
 	}
 }
 
-func mailSearchEmailsAction() ActionDefinition {
-	return ActionDefinition{
+func mailSearchEmailsAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionSearchEmails, Service: MailService, Name: "search_emails",
 		Description: "Search one folder and return message summaries, newest UID first.", OperationType: "read",
 		InputSchema: mailInputSchema(map[string]any{
@@ -363,8 +364,8 @@ func mailSearchEmailsAction() ActionDefinition {
 	}
 }
 
-func mailGetEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailGetEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionGetEmail, Service: MailService, Name: "get_email",
 		Description: "Fetch and parse one message without marking it read.", OperationType: "read",
 		InputSchema: mailInputSchema(map[string]any{
@@ -375,8 +376,8 @@ func mailGetEmailAction() ActionDefinition {
 	}
 }
 
-func mailDownloadAttachmentAction() ActionDefinition {
-	return ActionDefinition{
+func mailDownloadAttachmentAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionDownloadAttachment, Service: MailService, Name: "download_attachment",
 		Description: "Download one attachment by body part id and store it as a transit file.", OperationType: "read",
 		InputSchema: mailInputSchema(map[string]any{
@@ -388,8 +389,8 @@ func mailDownloadAttachmentAction() ActionDefinition {
 	}
 }
 
-func mailMarkAction(id, name, description string) ActionDefinition {
-	return ActionDefinition{
+func mailMarkAction(id, name, description string) contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: id, Service: MailService, Name: name,
 		Description: description, OperationType: "write",
 		InputSchema: mailInputSchema(map[string]any{
@@ -400,8 +401,8 @@ func mailMarkAction(id, name, description string) ActionDefinition {
 	}
 }
 
-func mailMoveEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailMoveEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionMoveEmail, Service: MailService, Name: "move_email",
 		Description: "Move one message to another folder.", OperationType: "destructive",
 		InputSchema: mailInputSchema(map[string]any{
@@ -413,8 +414,8 @@ func mailMoveEmailAction() ActionDefinition {
 	}
 }
 
-func mailDeleteEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailDeleteEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionDeleteEmail, Service: MailService, Name: "delete_email",
 		Description: "Delete one message from a folder.", OperationType: "destructive",
 		InputSchema: mailInputSchema(map[string]any{
@@ -425,8 +426,8 @@ func mailDeleteEmailAction() ActionDefinition {
 	}
 }
 
-func mailFolderStatusAction() ActionDefinition {
-	return ActionDefinition{
+func mailFolderStatusAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionGetFolderStatus, Service: MailService, Name: "get_folder_status",
 		Description: "Get message counters for one folder.", OperationType: "read",
 		InputSchema: mailInputSchema(map[string]any{
@@ -436,8 +437,8 @@ func mailFolderStatusAction() ActionDefinition {
 	}
 }
 
-func mailReplyEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailReplyEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionReplyEmail, Service: MailService, Name: "reply_email",
 		Description: "Reply to one message with SMTP reply headers and quoted content.", OperationType: "write",
 		InputSchema: mailInputSchema(map[string]any{
@@ -455,8 +456,8 @@ func mailReplyEmailAction() ActionDefinition {
 	}
 }
 
-func mailForwardEmailAction() ActionDefinition {
-	return ActionDefinition{
+func mailForwardEmailAction() contract.ActionDefinition {
+	return contract.ActionDefinition{
 		ID: MailActionForwardEmail, Service: MailService, Name: "forward_email",
 		Description: "Forward one message with quoted original content.", OperationType: "write",
 		InputSchema: mailInputSchema(map[string]any{
@@ -480,7 +481,7 @@ type mailExecutor struct {
 
 // Execute reads the Connection credential and dispatches by action. The
 // credential is never included in the result.
-func (e *mailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := parseMailCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -526,17 +527,17 @@ func (e *mailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		attachmentID := mailInputString(req.Input, "attachmentId")
 		if attachmentID == "" {
-			return nil, runtimeErr(ErrInvalidInput, "download_attachment requires attachmentId.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "download_attachment requires attachmentId.")
 		}
 		content, err := e.protocol.DownloadAttachment(ctx, credential, ref, attachmentID)
 		if err != nil {
 			return nil, mailProtocolErr(err)
 		}
 		if len(content.Body) == 0 {
-			return nil, runtimeErr(ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
+			return nil, contract.Errorf(ErrFileInvalid, "Mail attachment is empty and cannot be stored as a transit file.")
 		}
 		if req.Token == nil {
-			return nil, runtimeErr(ErrPolicyDenied, "A runtime token is required to store a downloaded attachment.")
+			return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to store a downloaded attachment.")
 		}
 		name := content.Filename
 		if name == "" {
@@ -577,7 +578,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		target := mailInputString(req.Input, "targetFolder")
 		if target == "" {
-			return nil, runtimeErr(ErrInvalidInput, "move_email requires targetFolder.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "move_email requires targetFolder.")
 		}
 		if err := e.protocol.MoveEmail(ctx, credential, ref, target); err != nil {
 			return nil, mailProtocolErr(err)
@@ -658,27 +659,27 @@ func (e *mailExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 
 		return result, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s does not exist.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", req.ActionID)
 	}
 }
 
 func parseMailCredential(raw string) (MailCredential, error) {
 	var credential MailCredential
 	if strings.TrimSpace(raw) == "" {
-		return credential, runtimeErr(ErrCredentialInvalid, "The mail Connection has no credential.")
+		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection has no credential.")
 	}
 	if err := json.Unmarshal([]byte(raw), &credential); err != nil {
-		return credential, runtimeErr(ErrCredentialInvalid, "The mail Connection credential is not valid JSON.")
+		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection credential is not valid JSON.")
 	}
 	credential.Email = strings.TrimSpace(credential.Email)
 	credential.IMAPHost = strings.TrimSpace(credential.IMAPHost)
 	credential.SMTPHost = strings.TrimSpace(credential.SMTPHost)
 	if credential.Email == "" || credential.AuthorizationCode == "" {
-		return credential, runtimeErr(ErrCredentialInvalid, "The mail Connection needs email and authorizationCode.")
+		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection needs email and authorizationCode.")
 	}
 	address, err := mail.ParseAddress(credential.Email)
 	if err != nil {
-		return credential, runtimeErr(ErrCredentialInvalid, "The mail Connection email is invalid.")
+		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection email is invalid.")
 	}
 	credential.Email = address.Address
 
@@ -689,23 +690,23 @@ func parseMailSendInput(input map[string]any) (MailSendInput, error) {
 	var in MailSendInput
 	to, err := mailAddressList(input["to"])
 	if err != nil || len(to) == 0 {
-		return in, runtimeErr(ErrInvalidInput, "send_email requires a non-empty to list.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "send_email requires a non-empty to list.")
 	}
 	in.To = to
 	if in.Cc, err = optionalMailAddressList(input["cc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "send_email cc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "send_email cc must be a list of addresses.")
 	}
 	if in.Bcc, err = optionalMailAddressList(input["bcc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "send_email bcc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "send_email bcc must be a list of addresses.")
 	}
 	if in.ReplyTo, err = optionalMailAddressList(input["replyTo"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "send_email replyTo must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "send_email replyTo must be a list of addresses.")
 	}
 	in.Subject, _ = input["subject"].(string)
 	in.Text, _ = input["text"].(string)
 	in.Html, _ = input["html"].(string)
 	if strings.TrimSpace(in.Subject) == "" || (in.Text == "" && in.Html == "") {
-		return in, runtimeErr(ErrInvalidInput, "send_email requires subject and text or html.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "send_email requires subject and text or html.")
 	}
 
 	return in, nil
@@ -716,7 +717,7 @@ func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
 	if value, ok := input["unseen"]; ok {
 		unseen, ok := value.(bool)
 		if !ok {
-			return in, runtimeErr(ErrInvalidInput, "search_emails unseen must be a boolean.")
+			return in, contract.Errorf(contract.ErrInvalidInput, "search_emails unseen must be a boolean.")
 		}
 		in.Unseen = &unseen
 	}
@@ -730,7 +731,7 @@ func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
 			continue
 		}
 		if _, err := time.Parse("2006-01-02", value); err != nil {
-			return in, runtimeErr(ErrInvalidInput, "search_emails %s must be a YYYY-MM-DD date.", key)
+			return in, contract.Errorf(contract.ErrInvalidInput, "search_emails %s must be a YYYY-MM-DD date.", key)
 		}
 		if key == "since" {
 			in.Since = value
@@ -742,7 +743,7 @@ func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
 		return in, err
 	} else if ok {
 		if limit < 1 || limit > MailMaxSearchLimit {
-			return in, runtimeErr(ErrInvalidInput, "search_emails limit must be between 1 and %d.", MailMaxSearchLimit)
+			return in, contract.Errorf(contract.ErrInvalidInput, "search_emails limit must be between 1 and %d.", MailMaxSearchLimit)
 		}
 		in.Limit = limit
 	}
@@ -750,7 +751,7 @@ func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
 		return in, err
 	} else if ok {
 		if before < 1 {
-			return in, runtimeErr(ErrInvalidInput, "search_emails beforeUid must be positive.")
+			return in, contract.Errorf(contract.ErrInvalidInput, "search_emails beforeUid must be positive.")
 		}
 		in.BeforeUID = before
 	}
@@ -775,20 +776,20 @@ func parseMailReplyInput(input map[string]any) (MailReplyInput, error) {
 	in := MailReplyInput{Folder: ref.Folder, UID: ref.UID, ReplyAll: mailInputBool(input, "replyAll")}
 	if value, ok := input["to"]; ok {
 		if in.To, err = mailAddressList(value); err != nil {
-			return in, runtimeErr(ErrInvalidInput, "reply_email to must be a list of addresses.")
+			return in, contract.Errorf(contract.ErrInvalidInput, "reply_email to must be a list of addresses.")
 		}
 	}
 	if in.Cc, err = optionalMailAddressList(input["cc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "reply_email cc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "reply_email cc must be a list of addresses.")
 	}
 	if in.Bcc, err = optionalMailAddressList(input["bcc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "reply_email bcc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "reply_email bcc must be a list of addresses.")
 	}
 	in.Subject = mailInputString(input, "subject")
 	in.Text = mailInputStringKeep(input, "text")
 	in.Html = mailInputStringKeep(input, "html")
 	if in.Text == "" && in.Html == "" {
-		return in, runtimeErr(ErrInvalidInput, "reply_email requires text or html.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "reply_email requires text or html.")
 	}
 
 	return in, nil
@@ -801,13 +802,13 @@ func parseMailForwardInput(input map[string]any) (MailForwardInput, error) {
 	}
 	in := MailForwardInput{Folder: ref.Folder, UID: ref.UID}
 	if in.To, err = mailAddressList(input["to"]); err != nil || len(in.To) == 0 {
-		return in, runtimeErr(ErrInvalidInput, "forward_email requires a non-empty to list.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "forward_email requires a non-empty to list.")
 	}
 	if in.Cc, err = optionalMailAddressList(input["cc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "forward_email cc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "forward_email cc must be a list of addresses.")
 	}
 	if in.Bcc, err = optionalMailAddressList(input["bcc"]); err != nil {
-		return in, runtimeErr(ErrInvalidInput, "forward_email bcc must be a list of addresses.")
+		return in, contract.Errorf(contract.ErrInvalidInput, "forward_email bcc must be a list of addresses.")
 	}
 	in.Subject = mailInputString(input, "subject")
 	in.Text = mailInputStringKeep(input, "text")
@@ -822,7 +823,7 @@ func buildMailReply(credential MailCredential, original MailFetchedMessage, in M
 		to = mailReplyRecipients(credential, original, in.ReplyAll)
 	}
 	if len(to) == 0 {
-		return MailSendInput{}, runtimeErr(ErrInvalidInput, "reply_email recipient is unavailable.")
+		return MailSendInput{}, contract.Errorf(contract.ErrInvalidInput, "reply_email recipient is unavailable.")
 	}
 	cc := in.Cc
 	if in.ReplyAll && cc == nil {
@@ -1084,7 +1085,7 @@ func mailInputPositiveInt(input map[string]any, key string) (int, error) {
 		return 0, err
 	}
 	if !ok || value < 1 {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", key)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", key)
 	}
 
 	return value, nil
@@ -1102,35 +1103,35 @@ func mailInputOptionalInt(input map[string]any, key string) (int, bool, error) {
 		return int(number), true, nil
 	case float64:
 		if number != math.Trunc(number) || number > math.MaxInt32 || number < math.MinInt32 {
-			return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer.", key)
+			return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", key)
 		}
 
 		return int(number), true, nil
 	case json.Number:
 		parsed, err := strconv.Atoi(number.String())
 		if err != nil {
-			return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer.", key)
+			return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", key)
 		}
 
 		return parsed, true, nil
 	default:
-		return 0, false, runtimeErr(ErrInvalidInput, "%s must be an integer.", key)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", key)
 	}
 }
 
 func mailProtocolErr(err error) error {
-	var re *RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		return err
 	}
 	switch {
 	case errors.Is(err, errMailFolderNotFound):
-		return runtimeErr(ErrMailFolderNotFound, "Mail folder does not exist.")
+		return contract.Errorf(ErrMailFolderNotFound, "Mail folder does not exist.")
 	case errors.Is(err, errMailUIDNotFound):
-		return runtimeErr(ErrMailUIDNotFound, "Mail message UID does not exist in the selected folder.")
+		return contract.Errorf(ErrMailUIDNotFound, "Mail message UID does not exist in the selected folder.")
 	case errors.Is(err, errMailAttachmentNotFound):
-		return runtimeErr(ErrMailAttachmentNotFound, "Mail attachment does not exist in the message.")
+		return contract.Errorf(ErrMailAttachmentNotFound, "Mail attachment does not exist in the message.")
 	}
 
-	return runtimeErr(ErrMailProtocol, "Mail protocol error: %s", err)
+	return contract.Errorf(ErrMailProtocol, "Mail protocol error: %s", err)
 }

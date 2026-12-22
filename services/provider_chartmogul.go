@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // chartMogulBaseURL is the ChartMogul REST API root.
@@ -22,7 +24,7 @@ func newChartMogulExecutor() *chartMogulExecutor {
 	return &chartMogulExecutor{client: http.DefaultClient, baseURL: chartMogulBaseURL}
 }
 
-func (e *chartMogulExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *chartMogulExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "ChartMogul", apiKeyBasic(":"))
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func (e *chartMogulExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "chartmogul.list_contacts":
 		return e.listContacts(ctx, auth, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -207,7 +209,7 @@ func (e *chartMogulExecutor) get(
 	if status < 200 || status >= 300 {
 		message := chartMogulErrorMessage(raw)
 		if status == http.StatusNotFound && notFoundAsInvalidInput {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -229,7 +231,7 @@ var chartMogulIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the ChartMogul account of an API key. A key
-// ChartMogul rejects is ErrCredentialInvalid; anything else stays transient.
+// ChartMogul rejects is contract.ErrCredentialInvalid; anything else stays transient.
 func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client, baseURL: e.baseURL, spec: chartMogulIdentitySpec}.QueryIdentity(ctx, credential)
 }
@@ -246,17 +248,17 @@ func chartMogulInclude(input map[string]any) (string, error) {
 		for _, item := range typed {
 			text, ok := item.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return "", runtimeErr(ErrInvalidInput, "include must be a non-empty array of strings.")
+				return "", contract.Errorf(contract.ErrInvalidInput, "include must be a non-empty array of strings.")
 			}
 			items = append(items, text)
 		}
 	case []string:
 		items = typed
 	default:
-		return "", runtimeErr(ErrInvalidInput, "include must be a non-empty array of strings.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "include must be a non-empty array of strings.")
 	}
 	if len(items) == 0 {
-		return "", runtimeErr(ErrInvalidInput, "include must be a non-empty array of strings.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "include must be a non-empty array of strings.")
 	}
 
 	return strings.Join(items, ","), nil
@@ -268,7 +270,7 @@ func chartMogulPerPage(input map[string]any) (int, bool, error) {
 		return 0, false, err
 	}
 	if present && (value < 1 || value > 200) {
-		return 0, false, runtimeErr(ErrInvalidInput, "perPage must be between 1 and 200.")
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "perPage must be between 1 and 200.")
 	}
 
 	return value, present, nil

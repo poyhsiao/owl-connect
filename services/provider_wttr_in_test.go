@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestWttrInExecutorNormalizesPayload(t *testing.T) {
@@ -24,7 +26,7 @@ func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 	executor := newWttrInExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "wttr_in.get_weather",
 		Input:    map[string]any{"location": "Taipei, Taiwan", "units": "metric"},
 	})
@@ -52,6 +54,6 @@ func TestWttrInExecutorNormalizesPayload(t *testing.T) {
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"nearest_area":[]}`)
 	})
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "wttr_in.get_weather"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "wttr_in.get_weather"})
 	assertRuntimeCode(t, err, "provider_error")
 }

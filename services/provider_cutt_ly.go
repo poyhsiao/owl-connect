@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -24,11 +26,11 @@ func newCuttlyExecutor() *cuttlyExecutor {
 	return &cuttlyExecutor{client: http.DefaultClient, baseURL: cuttlyBaseURL}
 }
 
-func (e *cuttlyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cuttlyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "cutt_ly.shorten_url", "cutt_ly.get_link_analytics":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Cuttly", apiKeyQuery("key"))
@@ -111,22 +113,22 @@ func cuttlyShortenResult(payload any, apiKey string) (any, error) {
 	object, _ := payload.(map[string]any)
 	urlPayload, ok := object["url"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Cuttly returned an invalid shortening response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cuttly returned an invalid shortening response.")
 	}
 	status, _ := cuttlyReadNumber(urlPayload["status"])
 	switch int(status) {
 	case 1:
-		return nil, runtimeErr(ErrInvalidInput, "Cuttly reports that the URL has already been shortened.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Cuttly reports that the URL has already been shortened.")
 	case 2:
-		return nil, runtimeErr(ErrInvalidInput, "Cuttly reports that the URL is invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Cuttly reports that the URL is invalid.")
 	case 3:
-		return nil, runtimeErr(ErrInvalidInput, "Cuttly reports that the requested alias is already taken.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Cuttly reports that the requested alias is already taken.")
 	case 4:
 		return nil, cuttlyAuthError("Invalid API key", apiKey)
 	case 5:
-		return nil, runtimeErr(ErrInvalidInput, "Cuttly reports that the URL failed validation.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Cuttly reports that the URL failed validation.")
 	case 6:
-		return nil, runtimeErr(ErrInvalidInput, "Cuttly reports that the URL belongs to a blocked domain.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Cuttly reports that the URL belongs to a blocked domain.")
 	case 8:
 		return nil, providerStatusError(http.StatusTooManyRequests, "Cuttly reports that the monthly shortening limit has been reached.")
 	case 7:
@@ -148,7 +150,7 @@ func cuttlyShortenResult(payload any, apiKey string) (any, error) {
 
 		return result, nil
 	default:
-		return nil, runtimeErr(ErrProviderRequest, "Cuttly returned an unknown shortening status: %s.", cuttlyUnknownStatus(urlPayload["status"]))
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cuttly returned an unknown shortening status: %s.", cuttlyUnknownStatus(urlPayload["status"]))
 	}
 }
 
@@ -156,7 +158,7 @@ func cuttlyAnalyticsResult(payload any, apiKey string) (any, error) {
 	object, _ := payload.(map[string]any)
 	statsPayload, ok := object["stats"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Cuttly returned an invalid analytics response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cuttly returned an invalid analytics response.")
 	}
 	if status, present := cuttlyReadNumber(statsPayload["status"]); present && int(status) != 1 {
 		message := cuttlyMessage(payload, "Cuttly returned an invalid analytics response")
@@ -244,7 +246,7 @@ func cuttlyMessageError(message, apiKey string) error {
 		strings.Contains(normalized, "not a link"),
 		strings.Contains(normalized, "url does not exist"),
 		strings.Contains(normalized, "do not own"):
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		return providerStatusError(http.StatusBadGateway, message)
 	}
@@ -282,7 +284,7 @@ func cuttlyRequiredString(value any, fieldName string) (string, error) {
 		return text, nil
 	}
 
-	return "", runtimeErr(ErrProviderRequest, "Cuttly response is missing %s.", fieldName)
+	return "", contract.Errorf(contract.ErrProviderRequest, "Cuttly response is missing %s.", fieldName)
 }
 
 func cuttlyOptionalString(value any) (string, bool) {

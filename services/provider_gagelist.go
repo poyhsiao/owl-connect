@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -40,7 +42,7 @@ func newGagelistExecutor() *gagelistExecutor {
 	return &gagelistExecutor{client: http.DefaultClient, apiURL: gagelistAPIBaseURL, tokenURL: gagelistTokenURL}
 }
 
-func (e *gagelistExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *gagelistExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readGagelistCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -85,19 +87,19 @@ func (e *gagelistExecutor) QueryIdentity(ctx context.Context, credential string)
 
 func readGagelistCredential(credentials string) (gagelistCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return gagelistCredential{}, runtimeErr(ErrCredentialInvalid, "The GageList Connection credential is required.")
+		return gagelistCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The GageList Connection credential is required.")
 	}
 	var credential gagelistCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return gagelistCredential{}, runtimeErr(ErrCredentialInvalid, "The GageList Connection credential must be a JSON object.")
+		return gagelistCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The GageList Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	if credential.ClientID == "" {
-		return gagelistCredential{}, runtimeErr(ErrCredentialInvalid, "clientId is required")
+		return gagelistCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientId is required")
 	}
 	if credential.ClientSecret == "" {
-		return gagelistCredential{}, runtimeErr(ErrCredentialInvalid, "clientSecret is required")
+		return gagelistCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientSecret is required")
 	}
 
 	return credential, nil
@@ -128,7 +130,7 @@ func (e *gagelistExecutor) accessToken(ctx context.Context, credential gagelistC
 	token, _ := record["access_token"].(string)
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "GageList access token is missing")
+		return "", contract.Errorf(contract.ErrProviderRequest, "GageList access token is missing")
 	}
 
 	return token, nil
@@ -175,7 +177,7 @@ func gagelistPayload(raw []byte, status int, operation string) (any, error) {
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "GageList %s returned malformed JSON", operation)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "GageList %s returned malformed JSON", operation)
 		}
 		return text, nil
 	}
@@ -189,7 +191,7 @@ func gagelistHTTPError(status int, payload any, validate bool, operation string)
 		message = fmt.Sprintf("GageList %s failed with HTTP %d", operation, status)
 	}
 	if validate && (status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -263,7 +265,7 @@ func gagelistActionRequest(actionID string, input map[string]any) (string, strin
 
 		return "get calibration record", http.MethodGet, "/Calibration/Detail/" + url.PathEscape(strconv.Itoa(id)), nil, nil, nil
 	default:
-		return "", "", "", nil, nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return "", "", "", nil, nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 }
 
@@ -320,14 +322,14 @@ func gagelistPositiveInteger(value any, field string) (int, error) {
 		return number, nil
 	}
 
-	return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer", field)
+	return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer", field)
 }
 
 func gagelistRequiredString(value any, field string) (string, error) {
 	text, _ := value.(string)
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return text, nil
@@ -411,7 +413,7 @@ func gagelistNormalize(actionID string, payload any) (any, error) {
 			"raw":               envelope.raw,
 		}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 }
 
@@ -451,13 +453,13 @@ func gagelistListResult(payload any, operation, key string, normalize func(map[s
 	}
 	items, ok := envelope.data.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "GageList %s response is missing data", operation)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "GageList %s response is missing data", operation)
 	}
 	normalized := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "GageList %s response contains an invalid item", operation)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "GageList %s response contains an invalid item", operation)
 		}
 		normalized = append(normalized, normalize(record))
 	}
@@ -475,7 +477,7 @@ func gagelistListResult(payload any, operation, key string, normalize func(map[s
 func gagelistReadEnvelope(payload any, operation string) (gagelistEnvelope, error) {
 	raw, ok := payload.(map[string]any)
 	if !ok {
-		return gagelistEnvelope{}, runtimeErr(ErrProviderRequest, "GageList %s returned an invalid response", operation)
+		return gagelistEnvelope{}, contract.Errorf(contract.ErrProviderRequest, "GageList %s returned an invalid response", operation)
 	}
 	success, _ := raw["success"].(bool)
 	if !success {
@@ -484,7 +486,7 @@ func gagelistReadEnvelope(payload any, operation string) (gagelistEnvelope, erro
 			message = text
 		}
 
-		return gagelistEnvelope{}, runtimeErr(ErrProviderRequest, "%s", message)
+		return gagelistEnvelope{}, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	message := any(nil)
 	if text, ok := raw["message"].(string); ok {
@@ -497,7 +499,7 @@ func gagelistReadEnvelope(payload any, operation string) (gagelistEnvelope, erro
 func gagelistRequiredObject(value any, message string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return record, nil
@@ -599,11 +601,11 @@ type gagelistProxy struct {
 func newGagelistProxy() *gagelistProxy {
 	return &gagelistProxy{
 		executor: &gagelistExecutor{client: http.DefaultClient, apiURL: gagelistAPIBaseURL, tokenURL: gagelistTokenURL},
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *gagelistProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *gagelistProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readGagelistCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -614,7 +616,7 @@ func (p *gagelistProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The GageList Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The GageList Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

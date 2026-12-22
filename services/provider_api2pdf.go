@@ -6,6 +6,8 @@ import (
 	"math"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -40,9 +42,9 @@ func (e *API2PDFExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *API2PDFExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *API2PDFExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "api2pdf.markdown_to_pdf" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "API2PDF", apiKeyHeader("Authorization", ""))
@@ -143,7 +145,7 @@ func api2pdfErrorMessage(payload any) string {
 func api2pdfNormalizeMarkdownToPDF(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "API2PDF returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "API2PDF returned invalid JSON.")
 	}
 
 	data := record
@@ -163,10 +165,10 @@ func api2pdfNormalizeMarkdownToPDF(payload any) (map[string]any, error) {
 			message = "API2PDF markdown conversion failed"
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	if pdfURL == "" {
-		return nil, runtimeErr(ErrProviderRequest, "API2PDF markdown response did not include a pdf url.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "API2PDF markdown response did not include a pdf url.")
 	}
 
 	var normalizedError any

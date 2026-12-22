@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestRiveterExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestRiveterExecutor(t *testing.T) {
 	executor := newRiveterExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "riveter.get_account",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -41,7 +43,7 @@ func TestRiveterExecutor(t *testing.T) {
 		t.Fatalf("authorization = %q, out = %#v", authorization, out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "riveter.scrape",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com", "skip_cache": true},
@@ -57,10 +59,10 @@ func TestRiveterExecutor(t *testing.T) {
 		t.Fatalf("scrape data = %#v", data)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "riveter.get_account"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "riveter.get_account"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "riveter.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "riveter.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +70,7 @@ func TestRiveterExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"slow down"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "riveter.get_account",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -78,7 +80,7 @@ func TestRiveterExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{}}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "riveter.scrape",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com"},

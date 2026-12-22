@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestOzonActions(t *testing.T) {
@@ -37,7 +39,7 @@ func TestOzonActions(t *testing.T) {
 	credentials := `{"clientId":"client","apiKey":"key"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{"limit": float64(10)}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{"limit": float64(10)}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("list products: %v", err)
 	}
@@ -48,9 +50,9 @@ func TestOzonActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "ozon.get_product_info", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ozon.get_product_info", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "ozon.get_product_info",
 		Input:       map[string]any{"offer_id": []any{"a", "b"}},
 		Credentials: credentials,
@@ -59,11 +61,11 @@ func TestOzonActions(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "ozon.list_products", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 

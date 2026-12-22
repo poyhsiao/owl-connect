@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestUnpaywallActions(t *testing.T) {
@@ -30,7 +32,7 @@ func TestUnpaywallActions(t *testing.T) {
 	credentials := `{"email":"researcher@example.com"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "https://doi.org/10.1038/nature12373"}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "https://doi.org/10.1038/nature12373"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("get doi: %v", err)
 	}
@@ -41,7 +43,7 @@ func TestUnpaywallActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "unpaywall.search_articles", Input: map[string]any{"query": "cancer", "page": float64(2), "isOa": true}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.search_articles", Input: map[string]any{"query": "cancer", "page": float64(2), "isOa": true}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -53,15 +55,15 @@ func TestUnpaywallActions(t *testing.T) {
 	}
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusNotFound
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusOK
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: `{"email":"not-an-email"}`})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "unpaywall.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: `{"email":"not-an-email"}`})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }
 

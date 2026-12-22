@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"app/services/contract"
 )
 
 func teamsBotTestExecutor(server *httptest.Server) *teamsBotExecutor {
@@ -64,7 +66,7 @@ func TestMicrosoftTeamsBotSendsMessagesAndCachesToken(t *testing.T) {
 	credentials := teamsBotTestCredentials(server, "")
 
 	for range 2 {
-		out, err := executor.Execute(context.Background(), ExecuteRequest{
+		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "microsoft_teams_bot.send_message",
 			Input:       map[string]any{"conversationId": "conv;messageid=9", "threadId": "42", "text": "hello"},
 			Credentials: credentials,
@@ -101,21 +103,21 @@ func TestMicrosoftTeamsBotSendsMessagesAndCachesToken(t *testing.T) {
 func TestMicrosoftTeamsBotRejectsForeignServiceHosts(t *testing.T) {
 	t.Parallel()
 	executor := newTeamsBotExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.send_message",
 		Input:       map[string]any{"conversationId": "conv", "text": "hello"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant","serviceUrl":"https://example.com"}`,
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.send_message",
 		Input:       map[string]any{"conversationId": "conv", "text": "hello", "serviceUrl": "http://smba.trafficmanager.net"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.send_message",
 		Input:       map[string]any{"conversationId": "conv", "text": "hello", "threadId": "abc"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant","serviceUrl":"https://smba.trafficmanager.net/teams"}`,
@@ -174,14 +176,14 @@ func TestMicrosoftTeamsBotCreatesConversation(t *testing.T) {
 	}))
 	executor := teamsBotTestExecutor(server)
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.create_conversation",
 		Input:       map[string]any{"memberId": "member", "teamId": "team", "text": "hello"},
 		Credentials: teamsBotTestCredentials(server, ""),
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.create_conversation",
 		Input:       map[string]any{"memberId": "member", "text": "hello"},
 		Credentials: teamsBotTestCredentials(server, ""),

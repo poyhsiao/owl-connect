@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const deeplTestCredentials = `{"apiKey":"secret"}`
@@ -62,7 +64,7 @@ func TestDeepLListSupportedLanguages(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "deepl.list_supported_languages",
 				Credentials: deeplTestCredentials,
 				Input:       test.input,
@@ -98,7 +100,7 @@ func TestDeepLGetUsage(t *testing.T) {
 		_, _ = io.WriteString(w, `{"character_count":100,"character_limit":500,"document_count":2,"start_time":"2026-01-01T00:00:00Z","end_time":"not a date","products":[{"product_type":"translate","character_count":90}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "deepl.get_usage",
 		Credentials: deeplTestCredentials,
 	})
@@ -134,7 +136,7 @@ func TestDeepLTranslateText(t *testing.T) {
 		_, _ = io.WriteString(w, `{"translations":[{"detected_source_language":"EN","text":"Hallo","billed_characters":5}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "deepl.translate_text",
 		Credentials: deeplTestCredentials,
 		Input: map[string]any{
@@ -198,7 +200,7 @@ func TestDeepLErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream said no"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "deepl.get_usage",
 				Credentials: deeplTestCredentials,
 			})
@@ -228,7 +230,7 @@ func TestDeepLInvalidResponses(t *testing.T) {
 			executor := newDeepLTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: deeplTestCredentials,
 				Input:       map[string]any{"texts": []any{"hello"}, "target_lang": "DE"},
@@ -251,7 +253,7 @@ func TestDeepLInputAndCredentialErrors(t *testing.T) {
 		{"texts": []any{"  "}, "target_lang": "DE"},
 		{"texts": []any{"hello"}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "deepl.translate_text",
 			Credentials: deeplTestCredentials,
 			Input:       input,
@@ -260,7 +262,7 @@ func TestDeepLInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "deepl.get_usage",
 			Credentials: credentials,
 		})
@@ -274,6 +276,6 @@ func TestDeepLUnknownAction(t *testing.T) {
 	executor := newDeepLTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "deepl.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "deepl.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

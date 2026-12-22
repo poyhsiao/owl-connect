@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const theCompaniesAPITestCredentials = `{"apiKey":"secret"}`
@@ -96,7 +98,7 @@ func TestTheCompaniesAPIActions(t *testing.T) {
 				_, _ = io.WriteString(w, `{"id":"company_1","about":{"name":"Acme"}}`)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: theCompaniesAPITestCredentials,
 				Input:       test.input,
@@ -131,7 +133,7 @@ func TestTheCompaniesAPIInputValidation(t *testing.T) {
 		{"the_companies_api.get_company_by_email", map[string]any{}},
 		{"the_companies_api.get_company_by_social", map[string]any{}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: theCompaniesAPITestCredentials,
 			Input:       test.input,
@@ -162,7 +164,7 @@ func TestTheCompaniesAPIUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"`+test.message+`"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "the_companies_api.search_companies",
 				Credentials: theCompaniesAPITestCredentials,
 			})
@@ -178,7 +180,7 @@ func TestTheCompaniesAPICredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling The Companies API")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "the_companies_api.search_companies",
 			Credentials: credentials,
 		})
@@ -192,7 +194,7 @@ func TestTheCompaniesAPIUnknownAction(t *testing.T) {
 	executor := newTheCompaniesAPITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach The Companies API")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "the_companies_api.get_user",
 		Credentials: theCompaniesAPITestCredentials,
 	})

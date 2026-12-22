@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const hasdataTestCredentials = `{"apiKey":"test-key"}`
@@ -36,7 +38,7 @@ func TestHasdataScrapeWeb(t *testing.T) {
 		_, _ = io.WriteString(w, `{"content":"hello"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "hasdata.scrape_web",
 		Input: map[string]any{
 			"url":          "https://example.com",
@@ -81,7 +83,7 @@ func TestHasdataScrapeDefaults(t *testing.T) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: hasdataTestCredentials,
 	})
 	if err != nil {
@@ -105,7 +107,7 @@ func TestHasdataSearchGoogleSerp(t *testing.T) {
 		_, _ = io.WriteString(w, `{"organic":[]}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "hasdata.search_google_serp",
 		Input: map[string]any{
 			"q": "golang", "gl": "tw", "num": float64(10), "start": float64(20), "tbm": "lcl", "safe": "active",
@@ -149,7 +151,7 @@ func TestHasdataInputValidation(t *testing.T) {
 			if _, ok := test.input["q"]; ok || test.name == "missing q" {
 				action = "hasdata.search_google_serp"
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: action, Input: test.input, Credentials: hasdataTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -164,7 +166,7 @@ func TestHasdataMalformedResponses(t *testing.T) {
 		executor := newHasdataTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, body)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: hasdataTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -192,7 +194,7 @@ func TestHasdataUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: hasdataTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -208,7 +210,7 @@ func TestHasdataCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -219,6 +221,6 @@ func TestHasdataUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newHasdataExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hasdata.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hasdata.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const parsehubBaseURL = "https://www.parsehub.com/api/v2"
@@ -20,11 +22,11 @@ func newParsehubExecutor() *parsehubExecutor {
 	return &parsehubExecutor{client: http.DefaultClient, baseURL: parsehubBaseURL}
 }
 
-func (e *parsehubExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *parsehubExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "parsehub.list_projects", "parsehub.get_project":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "ParseHub", apiKeyQuery("api_key"))
@@ -243,7 +245,7 @@ func parsehubNormalizeTemplates(value any) ([]any, error) {
 func parsehubObjectPayload(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s response must be a JSON object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s response must be a JSON object.", label)
 	}
 
 	return record, nil
@@ -254,7 +256,7 @@ func parsehubRequiredOutputString(value any, fieldName string) (string, error) {
 		return text, nil
 	}
 
-	return "", runtimeErr(ErrProviderRequest, "ParseHub response is missing %s.", fieldName)
+	return "", contract.Errorf(contract.ErrProviderRequest, "ParseHub response is missing %s.", fieldName)
 }
 
 func parsehubOptionalString(value any) string {

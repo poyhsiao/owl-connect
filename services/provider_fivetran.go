@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const fivetranAPIBaseURL = "https://api.fivetran.com"
@@ -28,7 +30,7 @@ func newFivetranExecutor() *fivetranExecutor {
 	return &fivetranExecutor{client: http.DefaultClient, apiURL: fivetranAPIBaseURL}
 }
 
-func (e *fivetranExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *fivetranExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readFivetranCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -100,7 +102,7 @@ func (e *fivetranExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		}
 		return map[string]any{"agent": data}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -116,7 +118,7 @@ func (e *fivetranExecutor) QueryIdentity(ctx context.Context, credential string)
 	}
 	accountID, ok := data["account_id"].(string)
 	if !ok || strings.TrimSpace(accountID) == "" {
-		return "", runtimeErr(ErrProviderRequest, "Fivetran account_id is missing")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Fivetran account_id is missing")
 	}
 
 	return accountID, nil
@@ -124,19 +126,19 @@ func (e *fivetranExecutor) QueryIdentity(ctx context.Context, credential string)
 
 func readFivetranCredential(credentials string) (fivetranCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return fivetranCredential{}, runtimeErr(ErrCredentialInvalid, "The Fivetran Connection credential is required.")
+		return fivetranCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Fivetran Connection credential is required.")
 	}
 	var credential fivetranCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return fivetranCredential{}, runtimeErr(ErrCredentialInvalid, "The Fivetran Connection credential must be a JSON object.")
+		return fivetranCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Fivetran Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.APISecret = strings.TrimSpace(credential.APISecret)
 	if credential.APIKey == "" {
-		return fivetranCredential{}, runtimeErr(ErrCredentialInvalid, "apiKey is required")
+		return fivetranCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiKey is required")
 	}
 	if credential.APISecret == "" {
-		return fivetranCredential{}, runtimeErr(ErrCredentialInvalid, "apiSecret is required")
+		return fivetranCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiSecret is required")
 	}
 
 	return credential, nil
@@ -156,7 +158,7 @@ func (e *fivetranExecutor) getData(ctx context.Context, credential fivetranCrede
 		},
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Fivetran %s request failed: %s", operation, err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Fivetran %s request failed: %s", operation, err)
 	}
 	payload, parseErr := fivetranPayload(raw)
 	if status < 200 || status >= 300 {
@@ -167,11 +169,11 @@ func (e *fivetranExecutor) getData(ctx context.Context, credential fivetranCrede
 	}
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Fivetran %s returned an invalid data envelope.", operation)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Fivetran %s returned an invalid data envelope.", operation)
 	}
 	data, ok := envelope["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Fivetran %s returned an invalid data envelope.", operation)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Fivetran %s returned an invalid data envelope.", operation)
 	}
 
 	return data, nil
@@ -184,7 +186,7 @@ func fivetranPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return text, runtimeErr(ErrProviderRequest, "Fivetran returned invalid JSON.")
+		return text, contract.Errorf(contract.ErrProviderRequest, "Fivetran returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -196,10 +198,10 @@ func fivetranError(status int, payload any, operation string, validate bool) err
 		message = "Fivetran " + operation + " failed with HTTP " + strconv.Itoa(status) + "."
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if validate && (status == 400 || status == 401 || status == 403 || status == 404) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -237,7 +239,7 @@ func fivetranPaginationQuery(input map[string]any) url.Values {
 func fivetranPage(data map[string]any, resource string) ([]any, any, error) {
 	items, ok := data["items"].([]any)
 	if !ok {
-		return nil, nil, runtimeErr(ErrProviderRequest, "Fivetran %s response is missing the items array.", resource)
+		return nil, nil, contract.Errorf(contract.ErrProviderRequest, "Fivetran %s response is missing the items array.", resource)
 	}
 	var nextCursor any
 	if cursor, ok := data["next_cursor"].(string); ok {
@@ -258,7 +260,7 @@ func newFivetranProxy() *fivetranProxy {
 	return &fivetranProxy{
 		executor: newFivetranExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "Basic " + apiKey
 			},
@@ -266,7 +268,7 @@ func newFivetranProxy() *fivetranProxy {
 	}
 }
 
-func (p *fivetranProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *fivetranProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readFivetranCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -276,7 +278,7 @@ func (p *fivetranProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.APIKey + ":" + credential.APISecret)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Fivetran Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Fivetran Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

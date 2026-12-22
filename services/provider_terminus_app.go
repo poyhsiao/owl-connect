@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // terminusAppBaseURL is the Terminus App API root.
@@ -37,7 +39,7 @@ func (e *TerminusAppExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *TerminusAppExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *TerminusAppExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "terminus_app.list_projects",
 		"terminus_app.list_conventions",
@@ -45,7 +47,7 @@ func (e *TerminusAppExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 		"terminus_app.list_links",
 		"terminus_app.create_link":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Terminus App", apiKeyBasic(":"))
@@ -80,7 +82,7 @@ func (e *TerminusAppExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 			return nil, err
 		}
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "conventionId must be an integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "conventionId must be an integer.")
 		}
 		path = "/v1/projects/" + url.PathEscape(projectID) + "/conventions/" + strconv.Itoa(conventionID)
 	case "terminus_app.list_links":
@@ -161,11 +163,11 @@ func terminusPagination(query url.Values, input map[string]any) error {
 func terminusList(payload map[string]any, name string) (map[string]any, error) {
 	data, ok := payload["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Terminus list response data must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Terminus list response data must be an array.")
 	}
 	meta, ok := payload["meta"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Terminus list response meta must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Terminus list response meta must be an object.")
 	}
 
 	return map[string]any{name: data, "meta": meta}, nil

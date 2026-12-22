@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestMauticActions(t *testing.T) {
@@ -53,7 +55,7 @@ func TestMauticActions(t *testing.T) {
 	credentials := `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.list_contacts",
 		Input:       map[string]any{"search": "acme", "publishedOnly": true, "limit": float64(10)},
 		Credentials: credentials,
@@ -68,7 +70,7 @@ func TestMauticActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.list_segments",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -80,7 +82,7 @@ func TestMauticActions(t *testing.T) {
 		t.Fatalf("segments = %#v", segments)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.create_contact",
 		Input:       map[string]any{"fields": map[string]any{"email": "a@example.com"}},
 		Credentials: credentials,
@@ -92,27 +94,27 @@ func TestMauticActions(t *testing.T) {
 		t.Fatalf("body = %q", lastBody)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.add_contact_to_segment",
 		Input:       map[string]any{"segmentId": float64(3), "contactId": float64(5)},
 		Credentials: credentials,
 	}); err != nil {
 		t.Fatalf("add to segment: %v", err)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.remove_contact_from_segment",
 		Input:       map[string]any{"segmentId": float64(3), "contactId": float64(5)},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "mautic.create_contact", Input: map[string]any{"fields": map[string]any{}}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.create_contact", Input: map[string]any{"fields": map[string]any{}}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(0)}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(0)}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(5)}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "mautic.get_contact", Input: map[string]any{"contactId": float64(5)}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 }
 

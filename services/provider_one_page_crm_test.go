@@ -14,6 +14,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+
+	"app/services/contract"
 )
 
 const onePageCrmTestCredentials = `{"userId":"user","apiKey":"key"}`
@@ -281,7 +283,7 @@ func TestOnePageCrmActions(t *testing.T) {
 			})
 			executor := &onePageCrmExecutor{client: server.Client(), baseURL: server.URL + "/api/v3"}
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.action,
 				Input:       tc.input,
 				Credentials: onePageCrmTestCredentials,
@@ -324,7 +326,7 @@ func TestOnePageCrmErrors(t *testing.T) {
 		_, _ = io.WriteString(w, payload)
 	})
 	executor := &onePageCrmExecutor{client: server.Client(), baseURL: server.URL}
-	request := ExecuteRequest{
+	request := contract.ExecuteRequest{
 		ActionID:    "one_page_crm.list_contacts",
 		Input:       map[string]any{},
 		Credentials: onePageCrmTestCredentials,
@@ -416,7 +418,7 @@ func TestOnePageCrmValidatesInputAndCredential(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.action,
 				Input:       tc.input,
 				Credentials: tc.credentials,
@@ -459,7 +461,7 @@ func TestOnePageCrmProxy(t *testing.T) {
 		return []net.IP{net.ParseIP("93.184.216.34")}, nil
 	}
 
-	response, err := proxy.Proxy(ctx, ProxyRequest{
+	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     "one_page_crm",
 		Method:      http.MethodPost,
 		Path:        "/contacts",
@@ -479,9 +481,9 @@ func TestOnePageCrmProxy(t *testing.T) {
 		t.Errorf("body = %#v", got)
 	}
 
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Method: http.MethodGet, Path: "/contacts", Credentials: `{"apiKey":"key"}`})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "/contacts", Credentials: `{"apiKey":"key"}`})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Method: http.MethodGet, Path: "contacts", Credentials: onePageCrmTestCredentials})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "contacts", Credentials: onePageCrmTestCredentials})
 	assertRuntimeCode(t, err, "invalid_input")
 }

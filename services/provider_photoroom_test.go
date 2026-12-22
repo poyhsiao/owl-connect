@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"app/models"
+	"app/services/contract"
 )
 
 const photoroomTestCredentials = `{"apiKey":"test-key"}`
@@ -52,7 +53,7 @@ func TestPhotoroomEditProductImage(t *testing.T) {
 	}, upload)
 
 	token := &models.RuntimeToken{}
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "photoroom.edit_product_image",
 		Input: map[string]any{
 			"imageUrl":     " https://example.com/product.png ",
@@ -138,7 +139,7 @@ func TestPhotoroomBackgroundVariants(t *testing.T) {
 				gotQuery = r.URL.Query()
 				_, _ = w.Write(photoroomTestPNG)
 			}, upload)
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "photoroom.edit_product_image",
 				Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": test.background},
 				Credentials: photoroomTestCredentials,
@@ -177,7 +178,7 @@ func TestPhotoroomInputErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "photoroom.edit_product_image", Input: test.input, Credentials: photoroomTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -194,7 +195,7 @@ func TestPhotoroomMissingTransitStorage(t *testing.T) {
 	executor := newPhotoroomExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "photoroom.edit_product_image",
 		Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
 		Credentials: photoroomTestCredentials,
@@ -209,7 +210,7 @@ func TestPhotoroomInvalidImageBytes(t *testing.T) {
 		_, _ = io.WriteString(w, "not an image")
 	}, &photoroomUpload{})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "photoroom.edit_product_image",
 		Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
 		Credentials: photoroomTestCredentials,
@@ -240,7 +241,7 @@ func TestPhotoroomUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			}, &photoroomUpload{})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "photoroom.edit_product_image",
 				Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
 				Credentials: photoroomTestCredentials,
@@ -259,7 +260,7 @@ func TestPhotoroomCredentialErrors(t *testing.T) {
 	}, &photoroomUpload{})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "photoroom.edit_product_image",
 			Input:       map[string]any{"imageUrl": "https://example.com/p.png", "background": map[string]any{"type": "keep"}},
 			Credentials: credentials,
@@ -272,6 +273,6 @@ func TestPhotoroomUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newPhotoroomExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "photoroom.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "photoroom.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

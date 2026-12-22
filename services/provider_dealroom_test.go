@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const dealroomTestCredentials = `{"apiKey":"secret"}`
@@ -46,7 +48,7 @@ func TestDealroomSearch(t *testing.T) {
 				_, _ = io.WriteString(w, `{"total":2,"items":[{"name":"Acme"},{"name":"Globex"}]}`)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: dealroomTestCredentials,
 				Input: map[string]any{
@@ -116,7 +118,7 @@ func TestDealroomInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: dealroomTestCredentials,
 				Input:       test.input,
@@ -147,7 +149,7 @@ func TestDealroomUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "dealroom.search_companies",
 				Credentials: dealroomTestCredentials,
 				Input:       map[string]any{},
@@ -163,7 +165,7 @@ func TestDealroomMalformedResponse(t *testing.T) {
 	executor := newDealroomTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `"not an object"`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "dealroom.search_companies",
 		Credentials: dealroomTestCredentials,
 	})
@@ -177,7 +179,7 @@ func TestDealroomCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Dealroom")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "dealroom.search_companies",
 			Credentials: credentials,
 		})
@@ -191,7 +193,7 @@ func TestDealroomUnknownAction(t *testing.T) {
 	executor := newDealroomTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Dealroom")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "dealroom.get_company",
 		Credentials: dealroomTestCredentials,
 	})

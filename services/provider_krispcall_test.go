@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestKrispcallActions(t *testing.T) {
@@ -51,7 +53,7 @@ func TestKrispcallActions(t *testing.T) {
 	credentials := `{"clientId":"id","clientSecret":"secret"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "krispcall.get_workspace", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "krispcall.get_workspace", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("get workspace: %v", err)
 	}
@@ -66,7 +68,7 @@ func TestKrispcallActions(t *testing.T) {
 		t.Fatalf("workspace = %#v", workspace)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "krispcall.list_contacts",
 		Input:       map[string]any{"page": float64(2), "size": float64(5)},
 		Credentials: credentials,
@@ -87,10 +89,10 @@ func TestKrispcallActions(t *testing.T) {
 		t.Fatalf("metadata = %#v", metadata)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "krispcall.create_contact", Input: map[string]any{"name": "x"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "krispcall.create_contact", Input: map[string]any{"name": "x"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "krispcall.create_contact",
 		Input:       map[string]any{"contact": "123", "tags": []any{"a", "b"}},
 		Credentials: credentials,
@@ -106,7 +108,7 @@ func TestKrispcallActions(t *testing.T) {
 	}
 
 	apiStatus = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "krispcall.get_contact", Input: map[string]any{"id": "c1"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "krispcall.get_contact", Input: map[string]any{"id": "c1"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 }
 

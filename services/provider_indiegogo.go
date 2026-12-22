@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"app/services/contract"
 )
 
 // indieGoGoExecutor implements the Indiegogo Public API actions.
@@ -21,7 +23,7 @@ func newIndieGoGoExecutor() *indieGoGoExecutor {
 	}
 }
 
-func (e *indieGoGoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *indieGoGoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	var path, key string
 	switch req.ActionID {
 	case "indiegogo.get_creator":
@@ -31,7 +33,7 @@ func (e *indieGoGoExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	case "indiegogo.get_crowdfunding_project":
 		path, key = "/api/public/projects/getCrowdfundingProject", "project"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	target := e.baseURL + path
@@ -50,7 +52,7 @@ func (e *indieGoGoExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	var payload any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Indiegogo returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Indiegogo returned invalid JSON.")
 		}
 	}
 

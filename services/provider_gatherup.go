@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const gatherupAPIBaseURL = "https://app.gatherup.com/api/v2"
@@ -28,7 +30,7 @@ func newGatherupExecutor() *gatherupExecutor {
 	return &gatherupExecutor{client: http.DefaultClient, baseURL: gatherupAPIBaseURL}
 }
 
-func (e *gatherupExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *gatherupExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readGatherupCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -74,7 +76,7 @@ func (e *gatherupExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 			return nil, err
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	return e.request(ctx, credential, path, query, false)
@@ -96,16 +98,16 @@ func (e *gatherupExecutor) QueryIdentity(ctx context.Context, credential string)
 
 func readGatherupCredential(credentials string) (gatherupCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return gatherupCredential{}, runtimeErr(ErrCredentialInvalid, "The GatherUp Connection credential is required.")
+		return gatherupCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The GatherUp Connection credential is required.")
 	}
 	var credential gatherupCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return gatherupCredential{}, runtimeErr(ErrCredentialInvalid, "The GatherUp Connection credential must be a JSON object.")
+		return gatherupCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The GatherUp Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	if credential.APIKey == "" || credential.ClientID == "" {
-		return gatherupCredential{}, runtimeErr(ErrCredentialInvalid, "The GatherUp Connection credential needs apiKey and clientId.")
+		return gatherupCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The GatherUp Connection credential needs apiKey and clientId.")
 	}
 
 	return credential, nil
@@ -151,7 +153,7 @@ func gatherupError(status int, payload any, validate bool) error {
 		message = fmt.Sprintf("GatherUp request failed with status %d.", status)
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -179,7 +181,7 @@ func gatherupCommonQuery(input map[string]any, query url.Values) error {
 		return err
 	} else if ok {
 		if agent < 1 {
-			return runtimeErr(ErrInvalidInput, "agent must be greater than zero.")
+			return contract.Errorf(contract.ErrInvalidInput, "agent must be greater than zero.")
 		}
 		query.Set("agent", strconv.Itoa(agent))
 	}
@@ -197,7 +199,7 @@ func gatherupOptionalPositive(input map[string]any, query url.Values, names ...s
 			continue
 		}
 		if value < 1 {
-			return runtimeErr(ErrInvalidInput, "%s must be greater than zero.", name)
+			return contract.Errorf(contract.ErrInvalidInput, "%s must be greater than zero.", name)
 		}
 		query.Set(name, strconv.Itoa(value))
 	}
@@ -211,10 +213,10 @@ func gatherupRequiredPositive(input map[string]any, query url.Values, name strin
 		return err
 	}
 	if !ok {
-		return runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 	if value < 1 {
-		return runtimeErr(ErrInvalidInput, "%s must be greater than zero.", name)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must be greater than zero.", name)
 	}
 	query.Set(name, strconv.Itoa(value))
 
@@ -240,7 +242,7 @@ func newGatherupProxy() *gatherupProxy {
 	return &gatherupProxy{forward: NewHTTPProxyExecutor(), baseURL: gatherupAPIBaseURL}
 }
 
-func (p *gatherupProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *gatherupProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readGatherupCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -255,7 +257,7 @@ func (p *gatherupProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 	req.Query = query
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": credential.APIKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The GatherUp Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The GatherUp Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

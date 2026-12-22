@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCensysExecutor(t *testing.T) {
@@ -33,7 +35,7 @@ func TestCensysExecutor(t *testing.T) {
 		{action: "censys.get_web_property", input: map[string]any{"webproperty_id": "wp-1"}, field: "webProperty"},
 	}
 	for _, tc := range calls {
-		out, err := executor.Execute(context.Background(), ExecuteRequest{
+		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    tc.action,
 			Credentials: `{"apiKey":"secret"}`,
 			Input:       tc.input,
@@ -56,16 +58,16 @@ func TestCensysExecutor(t *testing.T) {
 		t.Fatalf("path = %q", paths[1])
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "censys.get_host"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "censys.get_host"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "censys.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "censys.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +75,7 @@ func TestCensysExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"no such asset"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v3"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"host_id": "1.2.3.4"},
@@ -85,7 +87,7 @@ func TestCensysExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
 	executor.client, executor.baseURL = rateServer.Client(), rateServer.URL+"/v3"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "censys.get_host",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"host_id": "1.2.3.4"},

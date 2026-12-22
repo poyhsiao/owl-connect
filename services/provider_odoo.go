@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 type odooCredential struct {
@@ -34,7 +36,7 @@ func newOdooExecutor() *odooExecutor {
 	return &odooExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *odooExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *odooExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	session, err := e.authenticate(ctx, req.Credentials, false)
 	if err != nil {
 		return nil, err
@@ -123,7 +125,7 @@ func (e *odooExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		values, ok := req.Input["values"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "values must be a JSON object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "values must be a JSON object.")
 		}
 		kwargs := map[string]any{}
 		odooCopyOptional(kwargs, req.Input, map[string]string{"context": "context"})
@@ -143,7 +145,7 @@ func (e *odooExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		values, ok := req.Input["values"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "values must be a JSON object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "values must be a JSON object.")
 		}
 		kwargs := map[string]any{}
 		odooCopyOptional(kwargs, req.Input, map[string]string{"context": "context"})
@@ -191,7 +193,7 @@ func (e *odooExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		return map[string]any{"result": result}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -222,11 +224,11 @@ func (e *odooExecutor) authenticate(ctx context.Context, credentials string, val
 		return nil, err
 	}
 	if result == false {
-		return nil, runtimeErr(ErrCredentialInvalid, "Odoo authentication failed. Check the database, username, and password or API key.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "Odoo authentication failed. Check the database, username, and password or API key.")
 	}
 	uid, ok := result.(float64)
 	if !ok || uid <= 0 || uid != float64(int(uid)) {
-		return nil, runtimeErr(ErrProviderRequest, "Odoo authentication returned an invalid user ID.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Odoo authentication returned an invalid user ID.")
 	}
 
 	return &odooSession{credential: credential, endpoint: endpoint, uid: int(uid)}, nil
@@ -267,7 +269,7 @@ func (e *odooExecutor) rpc(ctx context.Context, endpoint, service, method string
 func (e *odooExecutor) rpcResult(raw []byte, status int, validate bool) (any, error) {
 	if status < 200 || status >= 300 {
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, runtimeErr(ErrCredentialInvalid, "Odoo request failed with HTTP %d.", status)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "Odoo request failed with HTTP %d.", status)
 		}
 		return nil, providerStatusError(status, fmt.Sprintf("Odoo request failed with HTTP %d.", status))
 	}
@@ -276,7 +278,7 @@ func (e *odooExecutor) rpcResult(raw []byte, status int, validate bool) (any, er
 		return nil, err
 	}
 	if payload["jsonrpc"] != "2.0" || payload["id"] != float64(1) {
-		return nil, runtimeErr(ErrProviderRequest, "Odoo returned an invalid JSON-RPC envelope.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Odoo returned an invalid JSON-RPC envelope.")
 	}
 	if rawError, ok := payload["error"]; ok {
 		errorRecord, _ := rawError.(map[string]any)
@@ -292,20 +294,20 @@ func (e *odooExecutor) rpcResult(raw []byte, status int, validate bool) (any, er
 		switch name {
 		case "odoo.exceptions.AccessDenied":
 			if validate {
-				return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+				return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 			}
 			return nil, providerStatusError(http.StatusUnauthorized, message)
 		case "odoo.exceptions.AccessError":
 			return nil, providerStatusError(http.StatusForbidden, message)
 		case "odoo.exceptions.UserError", "odoo.exceptions.ValidationError", "odoo.exceptions.MissingError":
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
-			return nil, runtimeErr(ErrProviderRequest, "%s", message)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 		}
 	}
 	result, ok := payload["result"]
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Odoo response is missing the RPC result.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Odoo response is missing the RPC result.")
 	}
 
 	return result, nil
@@ -313,11 +315,11 @@ func (e *odooExecutor) rpcResult(raw []byte, status int, validate bool) (any, er
 
 func (e *odooExecutor) readCredential(credentials string) (odooCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return odooCredential{}, runtimeErr(ErrCredentialInvalid, "The Odoo Connection credential is required.")
+		return odooCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential is required.")
 	}
 	var credential odooCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return odooCredential{}, runtimeErr(ErrCredentialInvalid, "The Odoo Connection credential must be a JSON object.")
+		return odooCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential must be a JSON object.")
 	}
 	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -327,7 +329,7 @@ func (e *odooExecutor) readCredential(credentials string) (odooCredential, error
 	credential.Database = strings.TrimSpace(credential.Database)
 	credential.Username = strings.TrimSpace(credential.Username)
 	if credential.Database == "" || credential.Username == "" || credential.Password == "" {
-		return odooCredential{}, runtimeErr(ErrCredentialInvalid, "The Odoo Connection credential needs database, username, and password.")
+		return odooCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential needs database, username, and password.")
 	}
 
 	return credential, nil
@@ -338,24 +340,24 @@ func (e *odooExecutor) readCredential(credentials string) (odooCredential, error
 func (e *odooExecutor) normalizeBaseURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection credential needs baseUrl.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential needs baseUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection baseUrl must be an absolute URL.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must be an absolute URL.")
 	}
 	if parsed.Scheme != "https" && !e.allowPrivateNetwork {
-		return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection baseUrl must use HTTPS.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must use HTTPS.")
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection baseUrl must use HTTP or HTTPS.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must use HTTP or HTTPS.")
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection baseUrl must not contain credentials, a query, or a fragment.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must not contain credentials, a query, or a fragment.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "The Odoo Connection baseUrl must not target a private address.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must not target a private address.")
 		}
 	}
 
@@ -369,7 +371,7 @@ func odooModelAndDomain(input map[string]any) (string, []any, error) {
 	}
 	domain, ok := input["domain"].([]any)
 	if !ok {
-		return "", nil, runtimeErr(ErrInvalidInput, "domain must be a JSON array.")
+		return "", nil, contract.Errorf(contract.ErrInvalidInput, "domain must be a JSON array.")
 	}
 
 	return model, domain, nil
@@ -378,12 +380,12 @@ func odooModelAndDomain(input map[string]any) (string, []any, error) {
 func odooIDs(input map[string]any) ([]any, error) {
 	ids, ok := input["ids"].([]any)
 	if !ok || len(ids) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "ids must be a non-empty array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ids must be a non-empty array.")
 	}
 	for _, id := range ids {
 		number, ok := id.(float64)
 		if !ok || number < 1 || number != float64(int(number)) {
-			return nil, runtimeErr(ErrInvalidInput, "ids must contain positive integers.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "ids must contain positive integers.")
 		}
 	}
 
@@ -396,7 +398,7 @@ func odooPagination(input map[string]any) (map[string]any, error) {
 		return nil, err
 	} else if ok {
 		if limit < 1 {
-			return nil, runtimeErr(ErrInvalidInput, "limit must be a positive integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be a positive integer.")
 		}
 		kwargs["limit"] = limit
 	}
@@ -404,7 +406,7 @@ func odooPagination(input map[string]any) (map[string]any, error) {
 		return nil, err
 	} else if ok {
 		if offset < 0 {
-			return nil, runtimeErr(ErrInvalidInput, "offset must be non-negative.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "offset must be non-negative.")
 		}
 		kwargs["offset"] = offset
 	}

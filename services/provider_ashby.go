@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 // ashbyBaseURL is the Ashby API root.
@@ -35,7 +37,7 @@ func (e *AshbyExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *AshbyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *AshbyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	endpoints := map[string]string{
 		"ashby.api_key_info":      "apiKey.info",
 		"ashby.list_jobs":         "job.list",
@@ -44,7 +46,7 @@ func (e *AshbyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	}
 	endpoint, ok := endpoints[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Ashby", apiKeyBasic(":"))
@@ -126,7 +128,7 @@ func ashbyRequestBody(actionID string, input map[string]any) (map[string]any, er
 	if actionID == "ashby.search_candidates" {
 		if _, ok := body["email"]; !ok {
 			if _, ok := body["name"]; !ok {
-				return nil, runtimeErr(ErrInvalidInput, "email or name is required.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "email or name is required.")
 			}
 		}
 	}
@@ -153,7 +155,7 @@ func ashbyPageResult(payload map[string]any, key string) (map[string]any, error)
 func ashbyAPIKeyInfo(value any) (map[string]any, error) {
 	raw, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Ashby returned invalid API key information.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Ashby returned invalid API key information.")
 	}
 
 	scopes := make([]string, 0)
@@ -176,13 +178,13 @@ func ashbyAPIKeyInfo(value any) (map[string]any, error) {
 func ashbyRecordList(value any) ([]any, error) {
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Ashby returned an invalid result list.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Ashby returned an invalid result list.")
 	}
 	records := make([]any, 0, len(list))
 	for _, item := range list {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Ashby returned an invalid result item.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Ashby returned an invalid result item.")
 		}
 		records = append(records, record)
 	}

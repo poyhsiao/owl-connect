@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const htmlToImageBaseURL = "https://app.html2img.com"
@@ -19,7 +21,7 @@ func newHtmlToImageExecutor() *htmlToImageExecutor {
 	return &htmlToImageExecutor{client: http.DefaultClient, baseURL: htmlToImageBaseURL}
 }
 
-func (e *htmlToImageExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *htmlToImageExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "html_to_image.convert_html_to_image":
 		html, err := providerInputString(req.Input, "html")
@@ -47,7 +49,7 @@ func (e *htmlToImageExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 
 		return e.render(ctx, req, "/api/screenshot", body)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -87,7 +89,7 @@ func htmlToImageSharedBody(input map[string]any, body map[string]any) error {
 	return nil
 }
 
-func (e *htmlToImageExecutor) render(ctx context.Context, req ExecuteRequest, path string, body map[string]any) (any, error) {
+func (e *htmlToImageExecutor) render(ctx context.Context, req contract.ExecuteRequest, path string, body map[string]any) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "HTML to Image", apiKeyHeader("x-api-key", ""))
 	if err != nil {
 		return nil, err
@@ -126,7 +128,7 @@ func htmlToImagePayload(raw []byte) any {
 func htmlToImageNormalize(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "HTML to Image returned an empty response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "HTML to Image returned an empty response.")
 	}
 	success, ok := record["success"].(bool)
 	if !ok || !success {
@@ -135,12 +137,12 @@ func htmlToImageNormalize(payload any) (map[string]any, error) {
 			message = "HTML to Image did not return a successful response"
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	id, _ := record["id"].(string)
 	target, _ := record["url"].(string)
 	if id == "" || target == "" {
-		return nil, runtimeErr(ErrProviderRequest, "HTML to Image response did not include both id and url.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "HTML to Image response did not include both id and url.")
 	}
 
 	normalized := map[string]any{"success": true, "id": id, "url": target}

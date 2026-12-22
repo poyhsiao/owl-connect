@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -45,11 +47,11 @@ func (e *StormglassExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *StormglassExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *StormglassExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "stormglass_io.get_weather_point", "stormglass_io.get_tide_extremes", "stormglass_io.get_tide_sea_level":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Stormglass", apiKeyHeader("Authorization", ""))
@@ -101,7 +103,7 @@ func (e *StormglassExecutor) request(ctx context.Context, auth apiKeyAuth, path 
 	var payload any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Stormglass returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Stormglass returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -109,7 +111,7 @@ func (e *StormglassExecutor) request(ctx context.Context, auth apiKeyAuth, path 
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Stormglass response missing object")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Stormglass response missing object")
 	}
 
 	return record, nil
@@ -123,7 +125,7 @@ func stormglassQuery(input map[string]any, weather bool) (url.Values, error) {
 			return nil, err
 		}
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "%s is required", field)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 		}
 		query.Set(field, strconv.FormatFloat(number, 'f', -1, 64))
 	}
@@ -165,13 +167,13 @@ func stormglassStringArray(value any, name string, required bool) ([]string, err
 	}
 	items, ok := value.([]any)
 	if !ok || len(items) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s is required", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", name)
 	}
 	values := make([]string, 0, len(items))
 	for index, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "%s[%d] must be a string", name, index)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s[%d] must be a string", name, index)
 		}
 		values = append(values, strings.TrimSpace(text))
 	}
@@ -192,19 +194,19 @@ func stormglassTimeValue(value any) (string, error) {
 		return text, nil
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "time value must be a non-empty string or integer")
+	return "", contract.Errorf(contract.ErrInvalidInput, "time value must be a non-empty string or integer")
 }
 
 func stormglassObjectArray(value any, field string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array", field)
 	}
 	records := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s must be an array of objects", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array of objects", field)
 		}
 		records = append(records, record)
 	}

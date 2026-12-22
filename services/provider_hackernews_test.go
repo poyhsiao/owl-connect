@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
@@ -75,7 +77,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	executor.firebaseURL, executor.algoliaURL = server.URL+"/v0", server.URL+"/api/v1"
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_top_stories"})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_top_stories"})
 	if err != nil {
 		t.Fatalf("top stories: %v", err)
 	}
@@ -85,7 +87,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "hackernews.get_ask_stories",
 			Input:    map[string]any{"print": "pretty"},
 		},
@@ -101,14 +103,14 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 
 	for _, action := range []string{"hackernews.get_best_stories", "hackernews.get_job_stories", "hackernews.get_new_stories", "hackernews.get_show_stories"} {
-		if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: action}); err != nil {
+		if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: action}); err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
 	}
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "hackernews.get_item",
 			Input:    map[string]any{"id": 1, "print": "pretty"},
 		},
@@ -116,22 +118,22 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	if err != nil || out.(map[string]any)["title"] != "Root" {
 		t.Fatalf("get item: %#v %v", out, err)
 	}
-	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 999}}); err != nil ||
+	if out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_item", Input: map[string]any{"id": 999}}); err != nil ||
 		out != nil {
 		t.Fatalf("missing item: %#v %v", out, err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
 	if err != nil || out.(map[string]any)["max_item_id"] != 42.0 {
 		t.Fatalf("max item id: %#v %v", out, err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_updates"})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_updates"})
 	if err != nil || len(out.(map[string]any)["profiles"].([]any)) != 1 {
 		t.Fatalf("updates: %#v %v", out, err)
 	}
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "alice"}},
+		contract.ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "alice"}},
 	)
 	if err != nil {
 		t.Fatalf("get user: %v", err)
@@ -140,13 +142,13 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		user["about"] != "hi" {
 		t.Fatalf("user = %#v", user)
 	}
-	if out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "ghost"}}); err != nil ||
+	if out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_user", Input: map[string]any{"username": "ghost"}}); err != nil ||
 		out != nil {
 		t.Fatalf("missing user: %#v %v", out, err)
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "hackernews.get_user_by_username",
 			Input:    map[string]any{"username": "alice"},
 		},
@@ -157,7 +159,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "hackernews.get_latest_posts",
 			Input:    map[string]any{"page": 2, "size": 0, "tags": []any{"story", "author_alice"}},
 		},
@@ -172,7 +174,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "hackernews.search_posts",
 			Input:    map[string]any{"query": "owl", "page": 0, "size": 5},
 		},
@@ -186,7 +188,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
 			"item_id": "1", "max_depth": 1, "max_children": 1, "truncate_text": true,
 		}},
 	)
@@ -216,7 +218,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
 			"item_id": 2, "max_depth": 0, "max_children": 0, "truncate_text": false,
 		}},
 	)
@@ -228,7 +230,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
 			"item_id": 999, "max_depth": 2, "max_children": 10, "truncate_text": false,
 		}},
 	)
@@ -252,7 +254,7 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 		{"hackernews.search_posts", map[string]any{}},
 		{"hackernews.get_user", map[string]any{}},
 	} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: tc.action, Input: tc.input})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: tc.action, Input: tc.input})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 	if len(firebasePaths)+len(algoliaQueries) != requests {
@@ -261,19 +263,19 @@ func TestHackerNewsExecutorFirebaseAlgoliaAndTree(t *testing.T) {
 
 	// Upstream status mapping.
 	forcedStatus, forcedBody = http.StatusTooManyRequests, `slow down`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
 	assertRuntimeCode(t, err, "rate_limited")
 	forcedStatus, forcedBody = http.StatusInternalServerError, `boom`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
 	assertRuntimeCode(t, err, "provider_error")
 	forcedStatus, forcedBody = http.StatusUnauthorized, `unauthorized`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
 	assertRuntimeCode(t, err, "provider_error")
 	forcedStatus, forcedBody = http.StatusOK, `not json`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.get_max_item_id"})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "hackernews.nope"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "hackernews.nope"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -309,7 +311,7 @@ func TestHackerNewsTreeExpansionSharesNodeBudget(t *testing.T) {
 
 	out, err := executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "hackernews.get_item_with_id", Input: map[string]any{
 			"item_id": "1", "max_depth": 10, "max_children": 100,
 		}},
 	)

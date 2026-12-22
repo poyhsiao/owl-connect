@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // Bounds for the summaries stored on a Run: a run is an audit record, so
@@ -90,7 +91,7 @@ func safeRunLogError(err error) (code, message string) {
 	if err == nil {
 		return "", ""
 	}
-	var re *RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		code = re.Code
 	}

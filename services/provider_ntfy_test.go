@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestNtfyExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestNtfyExecutor(t *testing.T) {
 	executor := newNtfyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ntfy.get_account",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -45,7 +47,7 @@ func TestNtfyExecutor(t *testing.T) {
 		t.Fatalf("account = %#v", account)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ntfy.publish_message",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"topic": "alerts", "message": "hello", "title": "hi", "tags": []any{"x"}},
@@ -58,10 +60,10 @@ func TestNtfyExecutor(t *testing.T) {
 		t.Fatalf("message = %#v, body = %#v", message, publishBody)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "ntfy.get_account"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "ntfy.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -69,13 +71,13 @@ func TestNtfyExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"slow down"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	invalidServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "not json")
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "provider_error")
 }

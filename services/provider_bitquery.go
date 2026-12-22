@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const bitqueryGraphQLEndpoint = "https://streaming.bitquery.io/graphql"
@@ -34,9 +36,9 @@ func (e *BitqueryExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *BitqueryExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *BitqueryExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "bitquery.run_query" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Bitquery", apiKeyHeader("Authorization", "Bearer "))
@@ -53,14 +55,14 @@ func (e *BitqueryExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	if variables, ok := req.Input["variables"]; ok && variables != nil {
 		object, ok := variables.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "variables must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "variables must be an object.")
 		}
 		body["variables"] = object
 	}
 	if operationName, ok := req.Input["operationName"]; ok && operationName != nil {
 		name, ok := operationName.(string)
 		if !ok || strings.TrimSpace(name) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "operationName must be a non-empty string.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "operationName must be a non-empty string.")
 		}
 		body["operationName"] = name
 	}
@@ -91,12 +93,12 @@ func (e *BitqueryExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Bitquery returned a non-object GraphQL response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Bitquery returned a non-object GraphQL response.")
 	}
 	if _, hasData := envelope["data"]; !hasData {
 		if _, hasErrors := envelope["errors"]; !hasErrors {
 			if _, hasExtensions := envelope["extensions"]; !hasExtensions {
-				return nil, runtimeErr(ErrProviderRequest, "Bitquery returned an invalid GraphQL response envelope.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Bitquery returned an invalid GraphQL response envelope.")
 			}
 		}
 	}

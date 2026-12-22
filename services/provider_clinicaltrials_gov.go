@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -53,7 +55,7 @@ func newClinicalTrialsExecutor() *clinicalTrialsExecutor {
 	return &clinicalTrialsExecutor{client: http.DefaultClient, baseURL: clinicalTrialsBaseURL}
 }
 
-func (e *clinicalTrialsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *clinicalTrialsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "clinicaltrials_gov.search_studies":
 		return e.searchStudies(ctx, req.Input)
@@ -84,7 +86,7 @@ func (e *clinicalTrialsExecutor) Execute(ctx context.Context, req ExecuteRequest
 	case "clinicaltrials_gov.get_api_version":
 		return e.getAPIVersion(ctx)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -127,7 +129,7 @@ func (e *clinicalTrialsExecutor) searchStudies(ctx context.Context, input map[st
 	}
 	if ok {
 		if len(statuses) == 0 {
-			return nil, runtimeErr(ErrInvalidInput, "overallStatuses must contain at least one status.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "overallStatuses must contain at least one status.")
 		}
 		query.Set("filter.overallStatus", strings.Join(statuses, "|"))
 	}
@@ -143,7 +145,7 @@ func (e *clinicalTrialsExecutor) searchStudies(ctx context.Context, input map[st
 	if rawGeo, exists := input["geo"]; exists && rawGeo != nil {
 		geo, ok := rawGeo.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "geo must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "geo must be an object.")
 		}
 		latitude, err := clinicalTrialsInputNumber(geo, "latitude")
 		if err != nil {
@@ -162,7 +164,7 @@ func (e *clinicalTrialsExecutor) searchStudies(ctx context.Context, input map[st
 			unit = "km"
 		}
 		if unit != "km" && unit != "mi" {
-			return nil, runtimeErr(ErrInvalidInput, "geo.unit must be km or mi.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "geo.unit must be km or mi.")
 		}
 		query.Set("filter.geo", fmt.Sprintf("distance(%s,%s,%s%s)",
 			clinicalTrialsFormatDecimal(latitude),
@@ -184,18 +186,18 @@ func (e *clinicalTrialsExecutor) searchStudies(ctx context.Context, input map[st
 			return nil, err
 		}
 		if len(sortItems) == 0 || len(sortItems) > 2 {
-			return nil, runtimeErr(ErrInvalidInput, "sort must contain one or two options.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "sort must contain one or two options.")
 		}
 		parts := make([]string, 0, len(sortItems))
 		for index, item := range sortItems {
 			field, err := clinicalTrialsInputString(item, "field")
 			if err != nil {
-				return nil, runtimeErr(ErrInvalidInput, "sort[%d].field must be a non-empty string.", index)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "sort[%d].field must be a non-empty string.", index)
 			}
 			direction := clinicalTrialsOptionalInputString(item, "direction")
 			if direction != "" {
 				if direction != "asc" && direction != "desc" {
-					return nil, runtimeErr(ErrInvalidInput, "sort[%d].direction must be asc or desc.", index)
+					return nil, contract.Errorf(contract.ErrInvalidInput, "sort[%d].direction must be asc or desc.", index)
 				}
 				field += ":" + direction
 			}
@@ -216,7 +218,7 @@ func (e *clinicalTrialsExecutor) searchStudies(ctx context.Context, input map[st
 			return nil, err
 		}
 		if pageSize < 1 || pageSize > 1000 {
-			return nil, runtimeErr(ErrInvalidInput, "pageSize must be between 1 and 1000.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "pageSize must be between 1 and 1000.")
 		}
 		query.Set("pageSize", strconv.Itoa(pageSize))
 	}
@@ -705,7 +707,7 @@ func (e *clinicalTrialsExecutor) getFieldValueStatistics(ctx context.Context, in
 		}
 		if ok {
 			if len(values) == 0 {
-				return nil, runtimeErr(ErrInvalidInput, "%s must contain at least one value.", pair[1])
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at least one value.", pair[1])
 			}
 			query.Set(pair[0], strings.Join(values, "|"))
 		}
@@ -730,7 +732,7 @@ func (e *clinicalTrialsExecutor) getListFieldSizeStatistics(ctx context.Context,
 	}
 	if ok {
 		if len(fields) == 0 {
-			return nil, runtimeErr(ErrInvalidInput, "fields must contain at least one value.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "fields must contain at least one value.")
 		}
 		query.Set("fields", strings.Join(fields, "|"))
 	}
@@ -789,7 +791,7 @@ func (e *clinicalTrialsExecutor) requestStudyBatches(ctx context.Context, nctIDs
 	for start := 0; start < len(nctIDs); start += clinicalTrialsMaxBatchIDs {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
-			return nil, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov request timed out.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov request timed out.")
 		}
 		end := start + clinicalTrialsMaxBatchIDs
 		if end > len(nctIDs) {
@@ -831,7 +833,7 @@ func (e *clinicalTrialsExecutor) requestStudyBatch(ctx context.Context, nctIDs [
 func (e *clinicalTrialsExecutor) requestJSON(ctx context.Context, path string, query url.Values, allowNotFound bool, budget *clinicalTrialsResponseBudget) (any, error) {
 	requestURL, err := url.Parse(e.effectiveBaseURL() + path)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov request URL is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov request URL is invalid.")
 	}
 	requestURL.RawQuery = query.Encode()
 	if err := clinicalTrialsAssertURLWithinLimit(requestURL); err != nil {
@@ -857,11 +859,11 @@ func (e *clinicalTrialsExecutor) requestJSON(ctx context.Context, path string, q
 		return nil, clinicalTrialsResponseError(status, string(raw))
 	}
 	if len(raw) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov returned an empty response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov returned an empty response.")
 	}
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov returned malformed JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov returned malformed JSON.")
 	}
 
 	return value, nil
@@ -887,18 +889,18 @@ func (e *clinicalTrialsExecutor) fetchWithOfficialRedirects(ctx context.Context,
 
 		location := header.Get("location")
 		if location == "" || redirectCount == clinicalTrialsMaxRedirects {
-			return nil, 0, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov returned an invalid or excessive redirect.")
+			return nil, 0, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov returned an invalid or excessive redirect.")
 		}
 		redirected, err := current.Parse(location)
 		if err != nil {
-			return nil, 0, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov returned an invalid redirect location.")
+			return nil, 0, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov returned an invalid redirect location.")
 		}
 		if !e.allowedURL(redirected) {
-			return nil, 0, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov redirected outside the official /api/v2 boundary.")
+			return nil, 0, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov redirected outside the official /api/v2 boundary.")
 		}
 		original, err := url.ParseQuery(originalQuery)
 		if err != nil {
-			return nil, 0, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov returned an invalid redirect location.")
+			return nil, 0, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov returned an invalid redirect location.")
 		}
 		merged := redirected.Query()
 		for key, values := range original {
@@ -916,7 +918,7 @@ func (e *clinicalTrialsExecutor) fetchWithOfficialRedirects(ctx context.Context,
 		current = *redirected
 	}
 
-	return nil, 0, runtimeErr(ErrProviderRequest, "ClinicalTrials.gov redirect failed.")
+	return nil, 0, contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov redirect failed.")
 }
 
 func (e *clinicalTrialsExecutor) manualRedirectClient() *http.Client {
@@ -955,7 +957,7 @@ func (e *clinicalTrialsExecutor) allowedURL(candidate *url.URL) bool {
 
 func clinicalTrialsAssertURLWithinLimit(requestURL *url.URL) error {
 	if len(requestURL.String()) > clinicalTrialsMaxRequestURLSize {
-		return runtimeErr(ErrInvalidInput, "ClinicalTrials.gov request URL is too long; reduce identifiers, fields, or query text, or use get_studies_by_nct_ids for large identifier lists.")
+		return contract.Errorf(contract.ErrInvalidInput, "ClinicalTrials.gov request URL is too long; reduce identifiers, fields, or query text, or use get_studies_by_nct_ids for large identifier lists.")
 	}
 
 	return nil
@@ -971,14 +973,14 @@ func clinicalTrialsResponseError(status int, body string) error {
 	}
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		return providerStatusError(status, message)
 	}
 }
 
 func clinicalTrialsResponseTooLargeError() error {
-	return runtimeErr(ErrProviderRequest, "ClinicalTrials.gov response exceeds %d bytes; reduce pageSize, identifiers, or requested fields.", clinicalTrialsMaxResponseBytes)
+	return contract.Errorf(contract.ErrProviderRequest, "ClinicalTrials.gov response exceeds %d bytes; reduce pageSize, identifiers, or requested fields.", clinicalTrialsMaxResponseBytes)
 }
 
 func clinicalTrialsAssertFiltersNotIgnored(input map[string]any) error {
@@ -996,7 +998,7 @@ func clinicalTrialsAssertFiltersNotIgnored(input map[string]any) error {
 		"outcomeQuery", "sponsorQuery", "leadSponsorQuery", "idQuery", "patientQuery",
 	} {
 		if clinicalTrialsIsNctIDOnlyQuery(clinicalTrialsOptionalInputString(input, name)) {
-			return runtimeErr(ErrInvalidInput, "ClinicalTrials.gov ignores filters when any query contains only NCT IDs; use nctIds with filters instead.")
+			return contract.Errorf(contract.ErrInvalidInput, "ClinicalTrials.gov ignores filters when any query contains only NCT IDs; use nctIds with filters instead.")
 		}
 	}
 
@@ -1218,7 +1220,7 @@ func normalizeClinicalTrialsContact(contact map[string]any) map[string]any {
 func clinicalTrialsInputString(input map[string]any, name string) (string, error) {
 	value, ok := input[name].(string)
 	if !ok || strings.TrimSpace(value) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return strings.TrimSpace(value), nil
@@ -1245,10 +1247,10 @@ func clinicalTrialsRequiredNctIDs(input map[string]any, name string, max int) ([
 		return nil, err
 	}
 	if !ok || len(values) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s must contain at least one identifier.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at least one identifier.", name)
 	}
 	if max > 0 && len(values) > max {
-		return nil, runtimeErr(ErrInvalidInput, "%s must contain at most %d identifiers.", name, max)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at most %d identifiers.", name, max)
 	}
 	out := make([]string, 0, len(values))
 	for _, value := range values {
@@ -1268,10 +1270,10 @@ func clinicalTrialsInputNctIDs(input map[string]any, name string, max int) ([]st
 		return nil, false, err
 	}
 	if len(values) == 0 {
-		return nil, false, runtimeErr(ErrInvalidInput, "%s must contain at least one identifier.", name)
+		return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must contain at least one identifier.", name)
 	}
 	if max > 0 && len(values) > max {
-		return nil, false, runtimeErr(ErrInvalidInput, "%s must contain at most %d identifiers.", name, max)
+		return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must contain at most %d identifiers.", name, max)
 	}
 	out := make([]string, 0, len(values))
 	for _, value := range values {
@@ -1288,7 +1290,7 @@ func clinicalTrialsInputNctIDs(input map[string]any, name string, max int) ([]st
 func clinicalTrialsValidateNctID(value string, name string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if !clinicalTrialsNctIDPattern.MatchString(trimmed) {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a ClinicalTrials.gov identifier such as NCT04280705.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a ClinicalTrials.gov identifier such as NCT04280705.", name)
 	}
 
 	return clinicalTrialsNormalizeNctID(trimmed), nil
@@ -1309,13 +1311,13 @@ func clinicalTrialsOptionalStringArray(input map[string]any, name string) ([]str
 			items[index] = item
 		}
 	default:
-		return nil, false, runtimeErr(ErrInvalidInput, "%s must be an array of strings.", name)
+		return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of strings.", name)
 	}
 	out := make([]string, 0, len(items))
 	for _, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, false, runtimeErr(ErrInvalidInput, "%s must be an array of non-empty strings.", name)
+			return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of non-empty strings.", name)
 		}
 		out = append(out, strings.TrimSpace(text))
 	}
@@ -1329,7 +1331,7 @@ func clinicalTrialsInputMarkupFormat(input map[string]any) (string, error) {
 		return "", nil
 	}
 	if value != "markdown" && value != "legacy" {
-		return "", runtimeErr(ErrInvalidInput, "markupFormat must be markdown or legacy.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "markupFormat must be markdown or legacy.")
 	}
 
 	return value, nil
@@ -1342,7 +1344,7 @@ func clinicalTrialsInputBool(input map[string]any, name string) (bool, bool, err
 	}
 	flag, ok := value.(bool)
 	if !ok {
-		return false, false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 
 	return flag, true, nil
@@ -1351,19 +1353,19 @@ func clinicalTrialsInputBool(input map[string]any, name string) (bool, bool, err
 func clinicalTrialsInputNumber(record map[string]any, name string) (float64, error) {
 	value, exists := record[name]
 	if !exists {
-		return 0, runtimeErr(ErrInvalidInput, "geo.%s is required.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "geo.%s is required.", name)
 	}
 	switch number := value.(type) {
 	case int:
 		return float64(number), nil
 	case float64:
 		if math.IsNaN(number) || math.IsInf(number, 0) {
-			return 0, runtimeErr(ErrInvalidInput, "geo.%s must be a finite number.", name)
+			return 0, contract.Errorf(contract.ErrInvalidInput, "geo.%s must be a finite number.", name)
 		}
 
 		return number, nil
 	default:
-		return 0, runtimeErr(ErrInvalidInput, "geo.%s must be a number.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "geo.%s must be a number.", name)
 	}
 }
 
@@ -1373,12 +1375,12 @@ func clinicalTrialsInputInteger(value any, name string) (int, error) {
 		return number, nil
 	case float64:
 		if math.IsNaN(number) || math.IsInf(number, 0) || number != math.Trunc(number) {
-			return 0, runtimeErr(ErrInvalidInput, "%s must be an integer.", name)
+			return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", name)
 		}
 
 		return int(number), nil
 	default:
-		return 0, runtimeErr(ErrInvalidInput, "%s must be an integer.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer.", name)
 	}
 }
 
@@ -1388,13 +1390,13 @@ func clinicalTrialsInputRecordArray(value any, name string) ([]map[string]any, e
 	}
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be an array of objects.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of objects.", name)
 	}
 	out := make([]map[string]any, 0, len(list))
 	for _, item := range list {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "%s must be an array of objects.", name)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of objects.", name)
 		}
 		out = append(out, record)
 	}
@@ -1405,7 +1407,7 @@ func clinicalTrialsInputRecordArray(value any, name string) ([]map[string]any, e
 func clinicalTrialsRecord(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an object.", label)
 	}
 
 	return record, nil
@@ -1414,13 +1416,13 @@ func clinicalTrialsRecord(value any, label string) (map[string]any, error) {
 func clinicalTrialsRecordArray(value any, label string) ([]map[string]any, error) {
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array.", label)
 	}
 	out := make([]map[string]any, 0, len(list))
 	for index, item := range list {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s[%d] must be an object.", label, index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s[%d] must be an object.", label, index)
 		}
 		out = append(out, record)
 	}
@@ -1439,7 +1441,7 @@ func clinicalTrialsOptionalRecordArray(value any, label string) ([]map[string]an
 func clinicalTrialsResponseString(value any, label string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrProviderRequest, "%s must be a non-empty string.", label)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s must be a non-empty string.", label)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -1448,13 +1450,13 @@ func clinicalTrialsResponseString(value any, label string) (string, error) {
 func clinicalTrialsResponseStringArray(value any, label string) ([]string, error) {
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array.", label)
 	}
 	out := make([]string, 0, len(list))
 	for index, item := range list {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrProviderRequest, "%s[%d] must be a non-empty string.", label, index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s[%d] must be a non-empty string.", label, index)
 		}
 		out = append(out, strings.TrimSpace(text))
 	}
@@ -1473,7 +1475,7 @@ func clinicalTrialsOptionalResponseStringArray(value any, label string) ([]strin
 func clinicalTrialsResponseBool(value any, label string) (bool, error) {
 	flag, ok := value.(bool)
 	if !ok {
-		return false, runtimeErr(ErrProviderRequest, "%s must be a boolean.", label)
+		return false, contract.Errorf(contract.ErrProviderRequest, "%s must be a boolean.", label)
 	}
 
 	return flag, nil

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,11 +45,11 @@ func (e *PasscreatorExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *PasscreatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *PasscreatorExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "passcreator.list_pass_templates", "passcreator.get_pass_template_fields", "passcreator.create_pass", "passcreator.list_passes":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Passcreator", apiKeyHeader("Authorization", ""))
@@ -78,7 +80,7 @@ func (e *PasscreatorExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	case "passcreator.create_pass":
 		data, ok := req.Input["data"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "data is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "data is required")
 		}
 
 		return e.request(ctx, auth, http.MethodPost, e.baseURL()+passcreatorPassPath+"?async=false", map[string]any{"data": data})
@@ -96,7 +98,7 @@ func (e *PasscreatorExecutor) listPassesURL(input map[string]any) (string, error
 	if nextPage := strings.TrimSpace(providerOptionalString(input, "nextPage")); nextPage != "" {
 		for _, name := range []string{"pageSize", "formatKeyAdditionalProperties", "segmentId", "query", "fields"} {
 			if input[name] != nil {
-				return "", runtimeErr(ErrInvalidInput, "nextPage cannot be combined with pageSize, formatKeyAdditionalProperties, segmentId, query, or fields")
+				return "", contract.Errorf(contract.ErrInvalidInput, "nextPage cannot be combined with pageSize, formatKeyAdditionalProperties, segmentId, query, or fields")
 			}
 		}
 
@@ -110,7 +112,7 @@ func (e *PasscreatorExecutor) listPassesURL(input map[string]any) (string, error
 			return "", err
 		}
 		if !ok || pageSize < 1 {
-			return "", runtimeErr(ErrInvalidInput, "pageSize must be a positive integer")
+			return "", contract.Errorf(contract.ErrInvalidInput, "pageSize must be a positive integer")
 		}
 		query.Set("pageSize", strconv.Itoa(pageSize))
 	}
@@ -120,7 +122,7 @@ func (e *PasscreatorExecutor) listPassesURL(input map[string]any) (string, error
 	segmentID := strings.TrimSpace(providerOptionalString(input, "segmentId"))
 	queryObject, _ := input["query"].(map[string]any)
 	if segmentID != "" && queryObject != nil {
-		return "", runtimeErr(ErrInvalidInput, "segmentId and query are alternative filter modes and cannot be combined")
+		return "", contract.Errorf(contract.ErrInvalidInput, "segmentId and query are alternative filter modes and cannot be combined")
 	}
 	if segmentID != "" {
 		query.Set("segmentId", segmentID)
@@ -128,20 +130,20 @@ func (e *PasscreatorExecutor) listPassesURL(input map[string]any) (string, error
 	if queryObject != nil {
 		raw, err := json.Marshal(queryObject)
 		if err != nil {
-			return "", runtimeErr(ErrInvalidInput, "query must be JSON serializable")
+			return "", contract.Errorf(contract.ErrInvalidInput, "query must be JSON serializable")
 		}
 		query.Set("query", base64.RawURLEncoding.EncodeToString(raw))
 	}
 	if input["fields"] != nil {
 		items, ok := input["fields"].([]any)
 		if !ok {
-			return "", runtimeErr(ErrInvalidInput, "fields must be a non-empty array of strings")
+			return "", contract.Errorf(contract.ErrInvalidInput, "fields must be a non-empty array of strings")
 		}
 		fields := make([]string, 0, len(items))
 		for _, item := range items {
 			text, ok := item.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return "", runtimeErr(ErrInvalidInput, "fields must be a non-empty array of strings")
+				return "", contract.Errorf(contract.ErrInvalidInput, "fields must be a non-empty array of strings")
 			}
 			fields = append(fields, strings.TrimSpace(text))
 		}
@@ -159,12 +161,12 @@ func (e *PasscreatorExecutor) listPassesURL(input map[string]any) (string, error
 func (e *PasscreatorExecutor) normalizeNextPage(value string) (string, error) {
 	candidate, err := url.Parse(value)
 	if err != nil {
-		return "", runtimeErr(ErrInvalidInput, "nextPage must be a valid URL")
+		return "", contract.Errorf(contract.ErrInvalidInput, "nextPage must be a valid URL")
 	}
 	base, _ := url.Parse(e.baseURL())
 	if candidate.Scheme != base.Scheme || candidate.Host != base.Host || candidate.Path != passcreatorPassPath ||
 		candidate.User != nil || candidate.Fragment != "" {
-		return "", runtimeErr(ErrInvalidInput, "nextPage must target %s%s", e.baseURL(), passcreatorPassPath)
+		return "", contract.Errorf(contract.ErrInvalidInput, "nextPage must target %s%s", e.baseURL(), passcreatorPassPath)
 	}
 	endpoint := e.baseURL() + passcreatorPassPath
 	if candidate.RawQuery != "" {
@@ -213,7 +215,7 @@ func passcreatorPayload(raw []byte, status int) (any, error) {
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "Passcreator returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Passcreator returned invalid JSON")
 		}
 
 		return map[string]any{"message": strings.TrimSpace(text)}, nil
@@ -270,7 +272,7 @@ func passcreatorErrorMessage(payload any) string {
 func passcreatorArray(payload any, label string) ([]any, error) {
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array", label)
 	}
 
 	return items, nil

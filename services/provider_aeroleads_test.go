@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func aeroleadsTestExecutor(t *testing.T, handler http.HandlerFunc) *aeroleadsExecutor {
@@ -20,7 +22,7 @@ func aeroleadsTestExecutor(t *testing.T, handler http.HandlerFunc) *aeroleadsExe
 }
 
 func aeroleadsExecute(executor *aeroleadsExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "aeroleads.get_details_from_linkedin_url",
 		Input:       input,
 		Credentials: credentials,
@@ -86,7 +88,7 @@ func TestAeroleadsExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "aeroleads.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "aeroleads.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -143,7 +145,7 @@ func TestAeroleadsExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := aeroleadsExecute(executor, map[string]any{"linkedin_url": "https://x"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

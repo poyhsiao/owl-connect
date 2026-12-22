@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCloudflareEmailRoutingActions(t *testing.T) {
@@ -53,7 +55,7 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 	credentials := `{"apiKey":"cfut_token","accountId":"A","zoneId":"Z"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.list_routing_rules",
 		Input:       map[string]any{"enabled": true, "page": float64(1), "perPage": float64(5)},
 		Credentials: credentials,
@@ -73,14 +75,14 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 		t.Fatalf("resultInfo = %#v", info)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.list_routing_rules",
 		Input:       map[string]any{"accountId": "A", "zoneId": "Z"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "cloudflare_email_routing.create_routing_rule",
 		Input: map[string]any{
 			"zoneId": "Z", "name": "new", "enabled": true,
@@ -95,14 +97,14 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 		t.Fatalf("request = %s body=%#v", lastMethod, lastBody)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.update_routing_rule",
 		Input:       map[string]any{"zoneId": "Z", "ruleId": "r1"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.delete_routing_rule",
 		Input:       map[string]any{"zoneId": "Z", "ruleId": "r1"},
 		Credentials: credentials,
@@ -112,7 +114,7 @@ func TestCloudflareEmailRoutingActions(t *testing.T) {
 	}
 
 	success, message = false, "zone not found"
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_email_routing.list_destination_addresses",
 		Input:       map[string]any{"accountId": "A"},
 		Credentials: credentials,

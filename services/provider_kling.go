@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -60,7 +62,7 @@ func newKlingExecutor() *klingExecutor {
 	return &klingExecutor{client: http.DefaultClient, baseURL: klingAPIBaseURL}
 }
 
-func (e *klingExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *klingExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Kling AI", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -72,7 +74,7 @@ func (e *klingExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	case "kling.get_video_generation":
 		return e.get(ctx, req.Input, auth)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -144,14 +146,14 @@ func (e *klingExecutor) request(
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI returned an invalid JSON response.")
 	}
 	if payload == nil {
 		payload = map[string]any{}
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI response must be an object.")
 	}
 
 	businessCode, hasBusinessCode := klingBusinessCode(record["code"])
@@ -159,7 +161,7 @@ func (e *klingExecutor) request(
 		return nil, klingError(status, businessCode, hasBusinessCode, phase)
 	}
 	if !hasBusinessCode {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI response must include a valid business code.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI response must include a valid business code.")
 	}
 
 	return record, nil
@@ -169,26 +171,26 @@ func klingError(httpStatus, businessCode int, hasBusinessCode bool, phase string
 	if hasBusinessCode && businessCode >= 1000 && businessCode <= 1004 {
 		message := "Kling AI credential is invalid or expired."
 		if phase == "validate" {
-			return runtimeErr(ErrInvalidInput, "Kling AI API key is invalid or expired.")
+			return contract.Errorf(contract.ErrInvalidInput, "Kling AI API key is invalid or expired.")
 		}
 
 		return providerStatusError(http.StatusForbidden, message)
 	}
 	if hasBusinessCode && (businessCode == 1200 || businessCode == 1201 || businessCode == 1300 || businessCode == 1301) {
-		return runtimeErr(ErrInvalidInput, "Kling AI rejected the request with code %d.", businessCode)
+		return contract.Errorf(contract.ErrInvalidInput, "Kling AI rejected the request with code %d.", businessCode)
 	}
 	if hasBusinessCode && businessCode == 1203 && phase == "get" {
-		return &RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI task was not found."}
+		return &contract.RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI task was not found."}
 	}
 	if (hasBusinessCode && (businessCode == 1302 || businessCode == 1303)) || (!hasBusinessCode && httpStatus == http.StatusTooManyRequests) {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: "Kling AI rate limit exceeded."}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: "Kling AI rate limit exceeded."}
 	}
 	if !hasBusinessCode && (httpStatus == http.StatusBadRequest || httpStatus == http.StatusNotFound || httpStatus == http.StatusUnprocessableEntity) {
 		if httpStatus == http.StatusNotFound {
-			return &RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI rejected the request with HTTP 404."}
+			return &contract.RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI rejected the request with HTTP 404."}
 		}
 
-		return runtimeErr(ErrInvalidInput, "Kling AI rejected the request with HTTP %d.", httpStatus)
+		return contract.Errorf(contract.ErrInvalidInput, "Kling AI rejected the request with HTTP %d.", httpStatus)
 	}
 	if hasBusinessCode {
 		return providerStatusError(http.StatusBadGateway, "Kling AI request failed with code "+strconv.Itoa(businessCode)+".")
@@ -221,7 +223,7 @@ func klingReadSubmitInput(raw map[string]any) (klingSubmitInput, error) {
 		model = klingDefaultModel
 	}
 	if !klingContains(klingModels, model) {
-		return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "model must be one of: %s.", strings.Join(klingModels, ", "))
+		return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "model must be one of: %s.", strings.Join(klingModels, ", "))
 	}
 
 	media, err := klingReadMedia(raw["media"])
@@ -233,14 +235,14 @@ func klingReadSubmitInput(raw map[string]any) (klingSubmitInput, error) {
 		resolution = "720p"
 	}
 	if !klingContains(klingResolutions, resolution) {
-		return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "resolution must be one of: %s.", strings.Join(klingResolutions, ", "))
+		return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "resolution must be one of: %s.", strings.Join(klingResolutions, ", "))
 	}
 	aspectRatio := providerOptionalString(raw, "aspectRatio")
 	if aspectRatio == "" {
 		aspectRatio = "16:9"
 	}
 	if !klingContains(klingAspectRatio, aspectRatio) {
-		return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "aspectRatio must be one of: %s.", strings.Join(klingAspectRatio, ", "))
+		return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "aspectRatio must be one of: %s.", strings.Join(klingAspectRatio, ", "))
 	}
 	duration, ok, err := providerOptionalInt(raw, "duration")
 	if err != nil {
@@ -250,10 +252,10 @@ func klingReadSubmitInput(raw map[string]any) (klingSubmitInput, error) {
 		duration = 5
 	}
 	if duration < 3 || duration > 15 {
-		return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "duration must be an integer from 3 through 15.")
+		return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "duration must be an integer from 3 through 15.")
 	}
 	if model == "kling-3.0-turbo" && resolution == "4k" {
-		return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "kling-3.0-turbo does not support 4k resolution.")
+		return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "kling-3.0-turbo does not support 4k resolution.")
 	}
 
 	multiShot, err := klingReadMultiShot(raw["multiShot"])
@@ -268,7 +270,7 @@ func klingReadSubmitInput(raw map[string]any) (klingSubmitInput, error) {
 	if value, exists := raw["watermark"]; exists {
 		boolean, ok := value.(bool)
 		if !ok {
-			return klingSubmitInput{}, runtimeErr(ErrInvalidInput, "watermark must be a boolean.")
+			return klingSubmitInput{}, contract.Errorf(contract.ErrInvalidInput, "watermark must be a boolean.")
 		}
 		watermark = boolean
 	}
@@ -300,21 +302,21 @@ func klingReadMedia(value any) ([]klingMedia, error) {
 	}
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "media must be an array of objects.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "media must be an array of objects.")
 	}
 	media := make([]klingMedia, 0, len(items))
 	referenceIDs := map[string]bool{}
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "media must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "media must be an array of objects.")
 		}
 		role, err := providerInputString(record, "role")
 		if err != nil {
 			return nil, err
 		}
 		if !klingContains(klingMediaRoles, role) {
-			return nil, runtimeErr(ErrInvalidInput, "media.role must be one of: %s.", strings.Join(klingMediaRoles, ", "))
+			return nil, contract.Errorf(contract.ErrInvalidInput, "media.role must be one of: %s.", strings.Join(klingMediaRoles, ", "))
 		}
 		mediaURL, err := providerInputString(record, "url")
 		if err != nil {
@@ -322,11 +324,11 @@ func klingReadMedia(value any) ([]klingMedia, error) {
 		}
 		parsed, err := url.Parse(mediaURL)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return nil, runtimeErr(ErrInvalidInput, "media.url must be a public HTTP or HTTPS URL.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "media.url must be a public HTTP or HTTPS URL.")
 		}
 		referenceID := providerOptionalString(record, "referenceId")
 		if referenceID != "" && referenceIDs[referenceID] {
-			return nil, runtimeErr(ErrInvalidInput, "media.referenceId must be unique: %s.", referenceID)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "media.referenceId must be unique: %s.", referenceID)
 		}
 		if referenceID != "" {
 			referenceIDs[referenceID] = true
@@ -343,26 +345,26 @@ func klingReadMultiShot(value any) (*klingMultiShot, error) {
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "multiShot must be an object.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "multiShot must be an object.")
 	}
 	mode, err := providerInputString(record, "mode")
 	if err != nil {
 		return nil, err
 	}
 	if mode != "intelligent" && mode != "custom" {
-		return nil, runtimeErr(ErrInvalidInput, "multiShot.mode must be one of: intelligent, custom.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "multiShot.mode must be one of: intelligent, custom.")
 	}
 
 	multiShot := &klingMultiShot{Mode: mode}
 	if shotsValue, exists := record["shots"]; exists {
 		shots, ok := shotsValue.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "multiShot.shots must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "multiShot.shots must be an array of objects.")
 		}
 		for _, item := range shots {
 			shot, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "multiShot.shots must be an array of objects.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "multiShot.shots must be an array of objects.")
 			}
 			prompt, err := providerInputString(shot, "prompt")
 			if err != nil {
@@ -373,7 +375,7 @@ func klingReadMultiShot(value any) (*klingMultiShot, error) {
 				return nil, err
 			}
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "multiShot.shots.duration must be an integer.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "multiShot.shots.duration must be an integer.")
 			}
 			multiShot.Shots = append(multiShot.Shots, klingShot{Prompt: prompt, Duration: duration})
 		}
@@ -385,39 +387,39 @@ func klingReadMultiShot(value any) (*klingMultiShot, error) {
 func klingValidatePromptAndMultiShot(prompt string, multiShot *klingMultiShot, duration int) error {
 	if multiShot == nil {
 		if prompt == "" {
-			return runtimeErr(ErrInvalidInput, "prompt is required when multiShot is omitted.")
+			return contract.Errorf(contract.ErrInvalidInput, "prompt is required when multiShot is omitted.")
 		}
 
 		return nil
 	}
 	if multiShot.Mode == "intelligent" {
 		if prompt == "" {
-			return runtimeErr(ErrInvalidInput, "prompt is required for intelligent multiShot mode.")
+			return contract.Errorf(contract.ErrInvalidInput, "prompt is required for intelligent multiShot mode.")
 		}
 		if multiShot.Shots != nil {
-			return runtimeErr(ErrInvalidInput, "multiShot.shots is only supported in custom mode.")
+			return contract.Errorf(contract.ErrInvalidInput, "multiShot.shots is only supported in custom mode.")
 		}
 
 		return nil
 	}
 	if prompt != "" {
-		return runtimeErr(ErrInvalidInput, "prompt must be omitted in custom multiShot mode.")
+		return contract.Errorf(contract.ErrInvalidInput, "prompt must be omitted in custom multiShot mode.")
 	}
 	if len(multiShot.Shots) < 1 || len(multiShot.Shots) > 6 {
-		return runtimeErr(ErrInvalidInput, "custom multiShot mode requires from 1 through 6 shots.")
+		return contract.Errorf(contract.ErrInvalidInput, "custom multiShot mode requires from 1 through 6 shots.")
 	}
 	total := 0
 	for _, shot := range multiShot.Shots {
 		if shot.Duration < 1 || shot.Duration > duration {
-			return runtimeErr(ErrInvalidInput, "multiShot.shots.duration must be from 1 through the total duration.")
+			return contract.Errorf(contract.ErrInvalidInput, "multiShot.shots.duration must be from 1 through the total duration.")
 		}
 		total += shot.Duration
 	}
 	if total != duration {
-		return runtimeErr(ErrInvalidInput, "custom shot durations must add up to duration.")
+		return contract.Errorf(contract.ErrInvalidInput, "custom shot durations must add up to duration.")
 	}
 	if len([]rune(klingSerializeCustomShots(multiShot.Shots))) > klingPromptMaxChars {
-		return runtimeErr(ErrInvalidInput, "serialized custom shot prompt must not exceed %d characters.", klingPromptMaxChars)
+		return contract.Errorf(contract.ErrInvalidInput, "serialized custom shot prompt must not exceed %d characters.", klingPromptMaxChars)
 	}
 
 	return nil
@@ -426,7 +428,7 @@ func klingValidatePromptAndMultiShot(prompt string, multiShot *klingMultiShot, d
 func klingValidateMediaCombination(input klingSubmitInput) error {
 	media := input.Media
 	if len(media) > 9 {
-		return runtimeErr(ErrInvalidInput, "media supports at most 9 items.")
+		return contract.Errorf(contract.ErrInvalidInput, "media supports at most 9 items.")
 	}
 	firstFrames := klingByRole(media, "first_frame")
 	lastFrames := klingByRole(media, "last_frame")
@@ -434,60 +436,60 @@ func klingValidateMediaCombination(input klingSubmitInput) error {
 	referenceVideos := klingByRole(media, "reference_video")
 	sourceVideos := klingByRole(media, "source_video")
 	if len(firstFrames) > 1 || len(lastFrames) > 1 {
-		return runtimeErr(ErrInvalidInput, "media supports at most one first_frame and one last_frame.")
+		return contract.Errorf(contract.ErrInvalidInput, "media supports at most one first_frame and one last_frame.")
 	}
 	if len(lastFrames) > 0 && len(firstFrames) != 1 {
-		return runtimeErr(ErrInvalidInput, "last_frame requires exactly one first_frame.")
+		return contract.Errorf(contract.ErrInvalidInput, "last_frame requires exactly one first_frame.")
 	}
 	if len(referenceVideos)+len(sourceVideos) > 1 {
-		return runtimeErr(ErrInvalidInput, "media supports at most one reference_video or source_video.")
+		return contract.Errorf(contract.ErrInvalidInput, "media supports at most one reference_video or source_video.")
 	}
 
 	switch input.Model {
 	case "kling-3.0-turbo":
 		for _, item := range media {
 			if item.Role != "first_frame" || len(firstFrames) > 1 {
-				return runtimeErr(ErrInvalidInput, "kling-3.0-turbo only supports text or one first_frame.")
+				return contract.Errorf(contract.ErrInvalidInput, "kling-3.0-turbo only supports text or one first_frame.")
 			}
 		}
 	case "kling-3.0":
 		if len(referenceImages) > 0 || len(referenceVideos) > 0 || len(sourceVideos) > 0 {
-			return runtimeErr(ErrInvalidInput, "kling-3.0 only supports text, first_frame, or first_frame with last_frame.")
+			return contract.Errorf(contract.ErrInvalidInput, "kling-3.0 only supports text, first_frame, or first_frame with last_frame.")
 		}
 	default:
 		if len(sourceVideos) > 0 && (len(firstFrames) > 0 || len(lastFrames) > 0 || len(referenceVideos) > 0) {
-			return runtimeErr(ErrInvalidInput, "source_video cannot be combined with frame images or reference_video.")
+			return contract.Errorf(contract.ErrInvalidInput, "source_video cannot be combined with frame images or reference_video.")
 		}
 		if len(referenceVideos) > 0 && len(lastFrames) > 0 {
-			return runtimeErr(ErrInvalidInput, "reference_video cannot be combined with last_frame.")
+			return contract.Errorf(contract.ErrInvalidInput, "reference_video cannot be combined with last_frame.")
 		}
 		if len(referenceVideos) > 0 && len(firstFrames) > 0 && len(referenceImages) > 0 {
-			return runtimeErr(ErrInvalidInput, "reference_video cannot combine first_frame with reference_image.")
+			return contract.Errorf(contract.ErrInvalidInput, "reference_video cannot combine first_frame with reference_image.")
 		}
 		if len(sourceVideos) > 0 && input.MultiShot != nil {
-			return runtimeErr(ErrInvalidInput, "source_video does not support multiShot.")
+			return contract.Errorf(contract.ErrInvalidInput, "source_video does not support multiShot.")
 		}
 		if len(referenceVideos) > 0 && input.MultiShot != nil && input.MultiShot.Mode == "custom" {
-			return runtimeErr(ErrInvalidInput, "reference_video does not support custom multiShot mode.")
+			return contract.Errorf(contract.ErrInvalidInput, "reference_video does not support custom multiShot mode.")
 		}
 		if len(referenceVideos) > 0 && input.Duration > 10 {
-			return runtimeErr(ErrInvalidInput, "reference_video duration must be from 3 through 10 seconds.")
+			return contract.Errorf(contract.ErrInvalidInput, "reference_video duration must be from 3 through 10 seconds.")
 		}
 		maximumReferenceImages := 7
 		if len(referenceVideos) > 0 {
 			maximumReferenceImages = 4
 		}
 		if len(referenceImages) > maximumReferenceImages {
-			return runtimeErr(ErrInvalidInput, "this media mode supports at most %d reference_image items.", maximumReferenceImages)
+			return contract.Errorf(contract.ErrInvalidInput, "this media mode supports at most %d reference_image items.", maximumReferenceImages)
 		}
 	}
 
 	hasVideoInput := len(referenceVideos) > 0 || len(sourceVideos) > 0
 	if hasVideoInput && input.AudioMode == "native" {
-		return runtimeErr(ErrInvalidInput, "reference_video and source_video do not support native audio.")
+		return contract.Errorf(contract.ErrInvalidInput, "reference_video and source_video do not support native audio.")
 	}
 	if input.AudioMode == "original" && (input.Model != "kling-3.0-omni" || !hasVideoInput) {
-		return runtimeErr(ErrInvalidInput, "original audio requires kling-3.0-omni with reference_video or source_video.")
+		return contract.Errorf(contract.ErrInvalidInput, "original audio requires kling-3.0-omni with reference_video or source_video.")
 	}
 
 	return nil
@@ -506,10 +508,10 @@ func klingReadAudioMode(value any, model string) (string, error) {
 		}
 	}
 	if !klingContains(klingAudioModes, mode) {
-		return "", runtimeErr(ErrInvalidInput, "audioMode must be one of: %s.", strings.Join(klingAudioModes, ", "))
+		return "", contract.Errorf(contract.ErrInvalidInput, "audioMode must be one of: %s.", strings.Join(klingAudioModes, ", "))
 	}
 	if model == "kling-3.0-turbo" && mode != "native" {
-		return "", runtimeErr(ErrInvalidInput, "kling-3.0-turbo only supports native audio.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "kling-3.0-turbo only supports native audio.")
 	}
 
 	return mode, nil
@@ -566,13 +568,13 @@ func klingSubmitBody(input klingSubmitInput) map[string]any {
 func klingNormalizeTask(payload map[string]any, fallbackTaskID string) (map[string]any, error) {
 	tasksValue, ok := payload["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI data must be an array of objects.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI data must be an array of objects.")
 	}
 	var task map[string]any
 	for _, item := range tasksValue {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Kling AI data must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI data must be an array of objects.")
 		}
 		if id, _ := record["id"].(string); id == fallbackTaskID {
 			task = record
@@ -580,7 +582,7 @@ func klingNormalizeTask(payload map[string]any, fallbackTaskID string) (map[stri
 		}
 	}
 	if task == nil {
-		return nil, &RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI task was not found."}
+		return nil, &contract.RuntimeError{Code: "invalid_input", Status: http.StatusNotFound, Message: "Kling AI task was not found."}
 	}
 
 	taskID := fallbackTaskID
@@ -621,18 +623,18 @@ func klingNormalizeTask(payload map[string]any, fallbackTaskID string) (map[stri
 		return out, nil
 	case "succeeded":
 	default:
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI returned an unknown task status: %s.", status)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI returned an unknown task status: %s.", status)
 	}
 
 	outputs, ok := task["outputs"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI data.outputs must be an array of objects.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI data.outputs must be an array of objects.")
 	}
 	var video map[string]any
 	for _, item := range outputs {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Kling AI data.outputs must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI data.outputs must be an array of objects.")
 		}
 		if record["type"] == "video" {
 			video = record
@@ -640,7 +642,7 @@ func klingNormalizeTask(payload map[string]any, fallbackTaskID string) (map[stri
 		}
 	}
 	if video == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI returned no video output.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI returned no video output.")
 	}
 	videoURL, err := klingString(video["url"], "data.outputs.url")
 	if err != nil {
@@ -705,7 +707,7 @@ func klingContains(values []string, value string) bool {
 func klingString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Kling AI %s must be a string.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Kling AI %s must be a string.", field)
 	}
 
 	return text, nil
@@ -714,7 +716,7 @@ func klingString(value any, field string) (string, error) {
 func klingObject(value any, field string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kling AI %s must be an object.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kling AI %s must be an object.", field)
 	}
 
 	return record, nil

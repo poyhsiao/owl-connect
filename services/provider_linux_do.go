@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 var (
@@ -33,7 +35,7 @@ func newLinuxDoExecutor() *linuxDoExecutor {
 	return &linuxDoExecutor{client: http.DefaultClient, baseURL: "https://linux.do"}
 }
 
-func (e *linuxDoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *linuxDoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "linux_do.list_latest_topics":
 		return e.topicFeed(ctx, req.Input, "/latest.rss", nil)
@@ -128,7 +130,7 @@ func (e *linuxDoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 		return e.badgeFeed(ctx, req.Input, "/badges/"+strconv.Itoa(id)+".rss")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -218,13 +220,13 @@ func (e *linuxDoExecutor) fetchFeed(ctx context.Context, path string, query url.
 		return linuxDoRSSChannel{}, linuxDoHTTPError(status, body)
 	}
 	if !linuxDoLooksLikeRSS(body) {
-		return linuxDoRSSChannel{}, runtimeErr(ErrProviderRequest,
+		return linuxDoRSSChannel{}, contract.Errorf(contract.ErrProviderRequest,
 			"linux_do RSS endpoint returned a non-RSS response (status=%d; body=%s)", status, linuxDoSnippet(body))
 	}
 
 	var feed linuxDoRSS
 	if err := xml.Unmarshal(raw, &feed); err != nil {
-		return linuxDoRSSChannel{}, runtimeErr(ErrProviderRequest, "linux_do RSS parse failed (body=%s)", linuxDoSnippet(body))
+		return linuxDoRSSChannel{}, contract.Errorf(contract.ErrProviderRequest, "linux_do RSS parse failed (body=%s)", linuxDoSnippet(body))
 	}
 
 	return feed.Channel, nil
@@ -521,7 +523,7 @@ func linuxDoPeriodQuery(input map[string]any) (url.Values, error) {
 	switch period {
 	case "", "daily", "weekly", "monthly", "quarterly", "yearly", "all":
 	default:
-		return nil, runtimeErr(ErrInvalidInput, "period must be one of daily, weekly, monthly, quarterly, yearly, all.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "period must be one of daily, weekly, monthly, quarterly, yearly, all.")
 	}
 
 	query := url.Values{}
@@ -541,7 +543,7 @@ func linuxDoLimit(input map[string]any) (int, bool, error) {
 		return 0, false, nil
 	}
 	if value < 1 || value > 100 {
-		return 0, false, runtimeErr(ErrInvalidInput, "limit must be between 1 and 100.")
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 100.")
 	}
 
 	return value, true, nil
@@ -570,7 +572,7 @@ func linuxDoPositiveInt(input map[string]any, name string) (int, error) {
 		return 0, err
 	}
 	if !ok || value <= 0 {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", name)
 	}
 
 	return value, nil

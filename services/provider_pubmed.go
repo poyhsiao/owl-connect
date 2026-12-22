@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,7 +45,7 @@ func newPubmedExecutor() *pubmedExecutor {
 	}
 }
 
-func (e *pubmedExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *pubmedExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "PubMed", true)
 	if err != nil {
 		return nil, err
@@ -67,7 +69,7 @@ func (e *pubmedExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	case "pubmed.convert_article_ids":
 		return e.convertArticleIDs(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -113,7 +115,7 @@ func (e *pubmedExecutor) once(ctx context.Context, method, target, accept string
 	}
 	request, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
-		return pubmedReply{}, runtimeErr(ErrInvalidInput, "The PubMed request URL is invalid.")
+		return pubmedReply{}, contract.Errorf(contract.ErrInvalidInput, "The PubMed request URL is invalid.")
 	}
 	request.Header.Set("accept", accept)
 	request.Header.Set("user-agent", providerUserAgent)
@@ -123,16 +125,16 @@ func (e *pubmedExecutor) once(ctx context.Context, method, target, accept string
 
 	response, err := client.Do(request)
 	if err != nil {
-		return pubmedReply{}, runtimeErr(ErrProviderRequest, "PubMed request failed: %s.", err)
+		return pubmedReply{}, contract.Errorf(contract.ErrProviderRequest, "PubMed request failed: %s.", err)
 	}
 	defer response.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(maxBytes)+1))
 	if err != nil {
-		return pubmedReply{}, runtimeErr(ErrProviderRequest, "Reading the PubMed response failed: %s.", err)
+		return pubmedReply{}, contract.Errorf(contract.ErrProviderRequest, "Reading the PubMed response failed: %s.", err)
 	}
 	if len(raw) > maxBytes {
-		return pubmedReply{}, runtimeErr(ErrProviderRequest, "The PubMed response exceeded %d bytes.", maxBytes)
+		return pubmedReply{}, contract.Errorf(contract.ErrProviderRequest, "The PubMed response exceeded %d bytes.", maxBytes)
 	}
 
 	return pubmedReply{body: raw, status: response.StatusCode, retryAfter: response.Header.Get("Retry-After")}, nil
@@ -291,7 +293,7 @@ func (e *pubmedExecutor) searchArticles(ctx context.Context, apiKey string, inpu
 		return nil, err
 	}
 	if offset < 0 || offset > 9999 {
-		return nil, runtimeErr(ErrInvalidInput, "offset must be between 0 and 9999.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "offset must be between 0 and 9999.")
 	}
 	limit, found, err := providerOptionalInt(input, "limit")
 	if err != nil {
@@ -301,10 +303,10 @@ func (e *pubmedExecutor) searchArticles(ctx context.Context, apiKey string, inpu
 		limit = 10
 	}
 	if limit < 1 || limit > 50 {
-		return nil, runtimeErr(ErrInvalidInput, "limit must be between 1 and 50.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 50.")
 	}
 	if offset+limit > 10000 {
-		return nil, runtimeErr(ErrInvalidInput, "offset plus limit must not exceed 10000 for PubMed searches.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "offset plus limit must not exceed 10000 for PubMed searches.")
 	}
 
 	params := url.Values{}
@@ -315,7 +317,7 @@ func (e *pubmedExecutor) searchArticles(ctx context.Context, apiKey string, inpu
 	if sort != "" {
 		upstream, ok := pubmedSortValues[sort]
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "sort is not supported by PubMed.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "sort is not supported by PubMed.")
 		}
 		params.Set("sort", upstream)
 	}
@@ -380,7 +382,7 @@ func pubmedPublicationDateRange(value any) (string, string, error) {
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return "", "", runtimeErr(ErrInvalidInput, "publicationDateRange must be an object.")
+		return "", "", contract.Errorf(contract.ErrInvalidInput, "publicationDateRange must be an object.")
 	}
 	from, err := providerInputString(record, "from")
 	if err != nil {
@@ -391,7 +393,7 @@ func pubmedPublicationDateRange(value any) (string, string, error) {
 		return "", "", err
 	}
 	if from > to {
-		return "", "", runtimeErr(ErrInvalidInput, "publicationDateRange.from must not be after publicationDateRange.to.")
+		return "", "", contract.Errorf(contract.ErrInvalidInput, "publicationDateRange.from must not be after publicationDateRange.to.")
 	}
 
 	return from, to, nil
@@ -540,7 +542,7 @@ func (e *pubmedExecutor) matchCitation(ctx context.Context, apiKey string, input
 		return nil, err
 	}
 	if success, _ := payload["success"].(bool); !success {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed Citation Matcher reported an unsuccessful response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed Citation Matcher reported an unsuccessful response.")
 	}
 	result, err := pubmedRequiredObject(payload, "result", "PubMed Citation Matcher result")
 	if err != nil {
@@ -573,7 +575,7 @@ func (e *pubmedExecutor) convertArticleIDs(ctx context.Context, input map[string
 	switch idType {
 	case "doi", "mid", "pmcid", "pmid":
 	default:
-		return nil, runtimeErr(ErrInvalidInput, "idType must be doi, mid, pmcid, or pmid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "idType must be doi, mid, pmcid, or pmid.")
 	}
 
 	values := url.Values{}
@@ -599,7 +601,7 @@ func (e *pubmedExecutor) convertArticleIDs(ctx context.Context, input map[string
 	for index, record := range records {
 		requested, ok := pubmedOptionalIdentifier(record["requested-id"]).(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "PMC ID Converter records[%d].requested-id is malformed.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "PMC ID Converter records[%d].requested-id is malformed.", index)
 		}
 		converted = append(converted,
 			map[string]any{
@@ -632,11 +634,11 @@ func (e *pubmedExecutor) fetchArticles(ctx context.Context, apiKey string, pmids
 func pubmedPmid(value any, field string) (string, error) {
 	pmid, ok := value.(string)
 	if !ok || pmid == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", field)
 	}
 	for _, char := range pmid {
 		if char < '0' || char > '9' {
-			return "", runtimeErr(ErrInvalidInput, "%s must contain only digits.", field)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s must contain only digits.", field)
 		}
 	}
 
@@ -646,7 +648,7 @@ func pubmedPmid(value any, field string) (string, error) {
 func pubmedPmidArray(value any) ([]string, error) {
 	list, err := pubmedAnyArray(value)
 	if err != nil || len(list) == 0 || len(list) > 50 {
-		return nil, runtimeErr(ErrInvalidInput, "pmids must contain between 1 and 50 PubMed IDs.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "pmids must contain between 1 and 50 PubMed IDs.")
 	}
 	pmids := make([]string, 0, len(list))
 	for index, item := range list {
@@ -670,7 +672,7 @@ func pubmedLimit(value any) (int, error) {
 		limit = 10
 	}
 	if limit < 1 || limit > 50 {
-		return 0, runtimeErr(ErrInvalidInput, "limit must be between 1 and 50.")
+		return 0, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 50.")
 	}
 
 	return limit, nil
@@ -679,13 +681,13 @@ func pubmedLimit(value any) (int, error) {
 func pubmedArticleIDs(value any) ([]string, error) {
 	list, err := pubmedAnyArray(value)
 	if err != nil || len(list) == 0 || len(list) > 200 {
-		return nil, runtimeErr(ErrInvalidInput, "ids must contain between 1 and 200 article identifiers.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ids must contain between 1 and 200 article identifiers.")
 	}
 	ids := make([]string, 0, len(list))
 	for index, item := range list {
 		id, ok := item.(string)
 		if !ok || strings.TrimSpace(id) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "ids[%d] must be a non-empty string.", index)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "ids[%d] must be a non-empty string.", index)
 		}
 		ids = append(ids, id)
 	}
@@ -706,7 +708,7 @@ func pubmedAnyArray(value any) ([]any, error) {
 
 		return items, nil
 	default:
-		return nil, runtimeErr(ErrInvalidInput, "value must be an array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "value must be an array.")
 	}
 }
 
@@ -715,11 +717,11 @@ func pubmedAnyArray(value any) ([]any, error) {
 func pubmedRequiredObject(payload map[string]any, field, label string) (map[string]any, error) {
 	value, exists := payload[field]
 	if !exists {
-		return nil, runtimeErr(ErrProviderRequest, "%s is missing.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is missing.", label)
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an object.", label)
 	}
 
 	return record, nil
@@ -728,17 +730,17 @@ func pubmedRequiredObject(payload map[string]any, field, label string) (map[stri
 func pubmedRequiredStringArray(payload map[string]any, field, label string) ([]string, error) {
 	value, exists := payload[field]
 	if !exists {
-		return nil, runtimeErr(ErrProviderRequest, "%s is missing.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is missing.", label)
 	}
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array of strings.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array of strings.", label)
 	}
 	values := make([]string, 0, len(list))
 	for _, item := range list {
 		text, ok := item.(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s must be an array of strings.", label)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array of strings.", label)
 		}
 		values = append(values, text)
 	}
@@ -749,13 +751,13 @@ func pubmedRequiredStringArray(payload map[string]any, field, label string) ([]s
 func pubmedObjectArray(value any, label string) ([]map[string]any, error) {
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array of objects.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array of objects.", label)
 	}
 	records := make([]map[string]any, 0, len(list))
 	for _, item := range list {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s must be an array of objects.", label)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array of objects.", label)
 		}
 		records = append(records, record)
 	}
@@ -840,7 +842,7 @@ func pubmedIntegerString(value any, label string) (int, error) {
 	text, _ := value.(string)
 	parsed, err := strconv.Atoi(text)
 	if err != nil || parsed < 0 {
-		return 0, runtimeErr(ErrProviderRequest, "%s is malformed.", label)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "%s is malformed.", label)
 	}
 
 	return parsed, nil
@@ -895,7 +897,7 @@ func pubmedParseXML(raw []byte) (*pubmedXMLElement, error) {
 		}
 	}
 	if root == nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed returned an empty XML document.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed returned an empty XML document.")
 	}
 
 	return root, nil
@@ -974,10 +976,10 @@ func (n *pubmedXMLElement) childTexts(name string) []string {
 func pubmedParseArticleSet(raw []byte) ([]any, error) {
 	root, err := pubmedParseXML(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed returned malformed article XML.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed returned malformed article XML.")
 	}
 	if root.name != "PubmedArticleSet" {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed returned an article response without PubmedArticleSet.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed returned an article response without PubmedArticleSet.")
 	}
 
 	articles := []any{}
@@ -1008,15 +1010,15 @@ func pubmedParseArticleSet(raw []byte) ([]any, error) {
 func pubmedParseArticle(element *pubmedXMLElement) (map[string]any, error) {
 	citation := element.first("MedlineCitation")
 	if citation == nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed article is missing MedlineCitation.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed article is missing MedlineCitation.")
 	}
 	article := citation.first("Article")
 	if article == nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed citation is missing Article.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed citation is missing Article.")
 	}
 	pmid := citation.childText("PMID")
 	if pmid == "" {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed citation is missing PMID.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed citation is missing PMID.")
 	}
 
 	journal := article.first("Journal")
@@ -1041,15 +1043,15 @@ func pubmedParseArticle(element *pubmedXMLElement) (map[string]any, error) {
 func pubmedParseBookArticle(element *pubmedXMLElement) (map[string]any, error) {
 	document := element.first("BookDocument")
 	if document == nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed book article is missing BookDocument.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed book article is missing BookDocument.")
 	}
 	book := document.first("Book")
 	if book == nil {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed book document is missing Book.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed book document is missing Book.")
 	}
 	pmid := document.childText("PMID")
 	if pmid == "" {
-		return nil, runtimeErr(ErrProviderRequest, "PubMed book document is missing PMID.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "PubMed book document is missing PMID.")
 	}
 
 	identifiers := map[string]string{}

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const hotjarTestCredentials = `{"clientId":"client","clientSecret":"secret"}`
@@ -62,7 +64,7 @@ func TestHotjarListSurveys(t *testing.T) {
 		_, _ = io.WriteString(w, `{"results":[{"id":"s1","name":"One"}],"next_cursor":"c2"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "hotjar.list_surveys",
 		Input:       map[string]any{"siteId": "site-1", "limit": float64(100), "cursor": "c1", "withQuestions": true},
 		Credentials: hotjarTestCredentials,
@@ -86,7 +88,7 @@ func TestHotjarGetSurvey(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"survey-1","name":"Satisfaction","questions":[{"id":"q1"}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "hotjar.get_survey",
 		Input:       map[string]any{"siteId": "site-1", "surveyId": "survey-1"},
 		Credentials: hotjarTestCredentials,
@@ -113,7 +115,7 @@ func TestHotjarListSurveyResponses(t *testing.T) {
 		_, _ = io.WriteString(w, `{"results":[{"id":"r1","is_complete":true}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "hotjar.list_survey_responses",
 		Input:       map[string]any{"siteId": "site-1", "surveyId": "survey-1", "limit": float64(10), "cursor": "c1"},
 		Credentials: hotjarTestCredentials,
@@ -142,7 +144,7 @@ func TestHotjarSubmitUserLookup(t *testing.T) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "hotjar.submit_user_lookup",
 		Input: map[string]any{
 			"organizationId":               "org-1",
@@ -168,7 +170,7 @@ func TestHotjarSubmitUserLookup(t *testing.T) {
 		t.Fatalf("output = %#v", out)
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "hotjar.submit_user_lookup",
 		Input:       map[string]any{"organizationId": "org-1", "dataSubjectSiteIdToUserIdMap": map[string]any{"123": "user-1"}, "deleteAllHits": false},
 		Credentials: hotjarTestCredentials,
@@ -201,11 +203,11 @@ func TestHotjarInputValidation(t *testing.T) {
 		{"non-integer limit", "hotjar.list_surveys", map[string]any{"siteId": "site-1", "limit": 1.5}},
 	}
 	for _, testCase := range cases {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: testCase.action, Input: testCase.input, Credentials: hotjarTestCredentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: testCase.action, Input: testCase.input, Credentials: hotjarTestCredentials})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hotjar.unknown", Credentials: hotjarTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.unknown", Credentials: hotjarTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -216,7 +218,7 @@ func TestHotjarCredentialValidation(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"clientId":"client"}`, `{"clientSecret":"secret"}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: credentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: credentials})
 		assertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
@@ -227,7 +229,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 	tokenFailure := newHotjarTestExecutor(t, http.StatusUnauthorized, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected API call: %s", r.URL.Path)
 	})
-	_, err := tokenFailure.Execute(context.Background(), ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: hotjarTestCredentials})
+	_, err := tokenFailure.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: hotjarTestCredentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	cases := []struct {
@@ -235,7 +237,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 		status  int
 		body    string
 		code    string
-		prepare func(*ExecuteRequest)
+		prepare func(*contract.ExecuteRequest)
 	}{
 		{"rate limited", http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited", nil},
 		{"forbidden", http.StatusForbidden, `{"message":"denied"}`, "provider_error", nil},
@@ -244,7 +246,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 		{"malformed success", http.StatusOK, `not json`, "provider_error", nil},
 		{"missing results", http.StatusOK, `{"next_cursor":"c"}`, "provider_error", nil},
 		{"invalid cursor", http.StatusOK, `{"results":[],"next_cursor":1}`, "provider_error", nil},
-		{"non-object survey", http.StatusOK, `[]`, "provider_error", func(req *ExecuteRequest) {
+		{"non-object survey", http.StatusOK, `[]`, "provider_error", func(req *contract.ExecuteRequest) {
 			req.ActionID = "hotjar.get_survey"
 			req.Input = map[string]any{"siteId": "site-1", "surveyId": "survey-1"}
 		}},
@@ -255,7 +257,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 			w.WriteHeader(status)
 			_, _ = io.WriteString(w, body)
 		})
-		req := ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: hotjarTestCredentials}
+		req := contract.ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: hotjarTestCredentials}
 		if testCase.prepare != nil {
 			testCase.prepare(&req)
 		}
@@ -272,11 +274,11 @@ func TestHotjarProxy(t *testing.T) {
 	executor := newHotjarTestExecutor(t, http.StatusOK, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected API call: %s", r.URL.Path)
 	})
-	proxy := &hotjarProxy{executor: executor, forward: &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes}}
+	proxy := &hotjarProxy{executor: executor, forward: &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes}}
 
 	// The test API host is loopback, which the generic proxy refuses, so a
 	// successful token exchange surfaces as proxy_target_blocked.
-	_, err := proxy.Proxy(context.Background(), ProxyRequest{
+	_, err := proxy.Proxy(context.Background(), contract.ProxyRequest{
 		Service:     "hotjar",
 		Method:      http.MethodGet,
 		Path:        "/v1/sites/site-1/surveys",
@@ -285,6 +287,6 @@ func TestHotjarProxy(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "proxy_target_blocked")
 
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Method: http.MethodGet, Path: "/v1/sites/site-1/surveys", Credentials: ""})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "/v1/sites/site-1/surveys", Credentials: ""})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }

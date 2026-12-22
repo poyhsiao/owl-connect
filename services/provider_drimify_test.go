@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const drimifyTestCredentials = `{"apiKey":"test-key"}`
@@ -33,7 +35,7 @@ func TestDrimifyListAppDataCollections(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"id":1,"email":"a@example.com"},{"id":2}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "drimify.list_app_data_collections",
 		Input: map[string]any{
 			"page": float64(2), "itemsPerPage": float64(10), "app": "my-app", "createdSince": "2026-01-01T00:00:00",
@@ -69,7 +71,7 @@ func TestDrimifyListDefaults(t *testing.T) {
 		_, _ = io.WriteString(w, `[]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "drimify.list_app_data_collections", Credentials: drimifyTestCredentials,
 	})
 	if err != nil {
@@ -93,7 +95,7 @@ func TestDrimifyGetAppDataCollection(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":7,"email":"a@example.com"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "drimify.get_app_data_collection", Input: map[string]any{"id": "7"},
 		Credentials: drimifyTestCredentials,
 	})
@@ -129,7 +131,7 @@ func TestDrimifyInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: drimifyTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -157,7 +159,7 @@ func TestDrimifyMalformedResponses(t *testing.T) {
 			executor := newDrimifyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: drimifyTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -186,7 +188,7 @@ func TestDrimifyUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "drimify.list_app_data_collections", Credentials: drimifyTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -202,7 +204,7 @@ func TestDrimifyCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "drimify.list_app_data_collections", Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -213,6 +215,6 @@ func TestDrimifyUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newDrimifyExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "drimify.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "drimify.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

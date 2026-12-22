@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func nationalizeTestExecutor(t *testing.T, handler http.HandlerFunc) *nationalizeExecutor {
@@ -20,7 +22,7 @@ func nationalizeTestExecutor(t *testing.T, handler http.HandlerFunc) *nationaliz
 }
 
 func nationalizeExecute(executor *nationalizeExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -106,7 +108,7 @@ func TestNationalizeExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "nationalize.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "nationalize.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -168,7 +170,7 @@ func TestNationalizeExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := nationalizeExecute(executor, "nationalize.predict_nationality", map[string]any{"name": "nguyen"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

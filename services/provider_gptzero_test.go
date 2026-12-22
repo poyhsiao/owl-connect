@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const gptzeroTestCredentials = `{"apiKey":"test-key"}`
@@ -45,7 +47,7 @@ func TestGptzeroDetectText(t *testing.T) {
 		}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gptzero.detect_text",
 		Input:       map[string]any{"document": "Hello world.", "version": "2024"},
 		Credentials: gptzeroTestCredentials,
@@ -87,7 +89,7 @@ func TestGptzeroClassificationFallback(t *testing.T) {
 	executor := newGptzeroTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"documents":[{"predicted_class":"AI_ONLY","average_generated_prob":"nope","sentences":[],"paragraphs":[]}]}`)
 	})
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "gptzero.detect_text",
 		Input:       map[string]any{"document": "x"},
 		Credentials: gptzeroTestCredentials,
@@ -126,7 +128,7 @@ func TestGptzeroMalformedResponses(t *testing.T) {
 			executor := newGptzeroTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "gptzero.detect_text",
 				Input:       map[string]any{"document": "x"},
 				Credentials: gptzeroTestCredentials,
@@ -157,7 +159,7 @@ func TestGptzeroUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "gptzero.detect_text",
 				Input:       map[string]any{"document": "x"},
 				Credentials: gptzeroTestCredentials,
@@ -174,13 +176,13 @@ func TestGptzeroInputAndCredentialErrors(t *testing.T) {
 		t.Errorf("unexpected request %s", r.URL.Path)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "gptzero.detect_text", Input: map[string]any{}, Credentials: gptzeroTestCredentials,
 	})
 	requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "gptzero.detect_text", Input: map[string]any{"document": "x"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -191,6 +193,6 @@ func TestGptzeroUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newGptzeroExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "gptzero.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "gptzero.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

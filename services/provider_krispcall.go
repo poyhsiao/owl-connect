@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -31,7 +33,7 @@ func newKrispcallExecutor() *krispcallExecutor {
 	return &krispcallExecutor{client: http.DefaultClient, apiURL: krispcallAPIBaseURL, tokenURL: krispcallTokenBaseURL}
 }
 
-func (e *krispcallExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *krispcallExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readKrispcallCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -143,7 +145,7 @@ func (e *krispcallExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		}
 		return map[string]any{"member": krispcallMember(member), "raw": payload.raw}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -175,16 +177,16 @@ func (e *krispcallExecutor) QueryIdentity(ctx context.Context, credential string
 
 func readKrispcallCredential(credentials string) (krispcallCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return krispcallCredential{}, runtimeErr(ErrCredentialInvalid, "The KrispCall Connection credential is required.")
+		return krispcallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The KrispCall Connection credential is required.")
 	}
 	var credential krispcallCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return krispcallCredential{}, runtimeErr(ErrCredentialInvalid, "The KrispCall Connection credential must be a JSON object.")
+		return krispcallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The KrispCall Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	if credential.ClientID == "" || credential.ClientSecret == "" {
-		return krispcallCredential{}, runtimeErr(ErrCredentialInvalid, "The KrispCall Connection credential needs clientId and clientSecret.")
+		return krispcallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The KrispCall Connection credential needs clientId and clientSecret.")
 	}
 
 	return credential, nil
@@ -209,11 +211,11 @@ func (e *krispcallExecutor) accessToken(ctx context.Context, credential krispcal
 	}
 	record, ok := krispcallPayload(raw).(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "KrispCall access token response must be an object.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "KrispCall access token response must be an object.")
 	}
 	token, _ := record["access_token"].(string)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "KrispCall access token is missing.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "KrispCall access token is missing.")
 	}
 
 	return token, nil
@@ -245,11 +247,11 @@ func (e *krispcallExecutor) request(ctx context.Context, token, method, path str
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return krispcallEnvelope{}, runtimeErr(ErrProviderRequest, "KrispCall %s response is missing data", operation)
+		return krispcallEnvelope{}, contract.Errorf(contract.ErrProviderRequest, "KrispCall %s response is missing data", operation)
 	}
 	data, ok := record["data"]
 	if !ok {
-		return krispcallEnvelope{}, runtimeErr(ErrProviderRequest, "KrispCall %s response is missing data", operation)
+		return krispcallEnvelope{}, contract.Errorf(contract.ErrProviderRequest, "KrispCall %s response is missing data", operation)
 	}
 	metadata, _ := record["metadata"].(map[string]any)
 
@@ -275,7 +277,7 @@ func krispcallError(status int, payload any, operation string, validate bool) er
 		message = "KrispCall " + operation + " failed."
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status < 400 {
 		status = http.StatusBadGateway
@@ -304,7 +306,7 @@ func krispcallErrorMessage(payload any) string {
 func krispcallResponseObject(value any, message string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return record, nil
@@ -313,13 +315,13 @@ func krispcallResponseObject(value any, message string) (map[string]any, error) 
 func krispcallObjectList(value any, message string) ([]map[string]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	out := make([]map[string]any, 0, len(array))
 	for _, item := range array {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s", message)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 		}
 		out = append(out, record)
 	}
@@ -502,7 +504,7 @@ func newKrispcallProxy() *krispcallProxy {
 	return &krispcallProxy{
 		executor: newKrispcallExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "JWT " + apiKey
 			},
@@ -510,7 +512,7 @@ func newKrispcallProxy() *krispcallProxy {
 	}
 }
 
-func (p *krispcallProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *krispcallProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readKrispcallCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -521,7 +523,7 @@ func (p *krispcallProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRes
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The KrispCall Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The KrispCall Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

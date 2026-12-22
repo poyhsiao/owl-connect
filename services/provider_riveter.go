@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const riveterAPIBaseURL = "https://api.riveterhq.com/v1"
@@ -17,7 +19,7 @@ func newRiveterExecutor() *riveterExecutor {
 	return &riveterExecutor{client: http.DefaultClient, baseURL: riveterAPIBaseURL}
 }
 
-func (e *riveterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *riveterExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Riveter", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -36,7 +38,7 @@ func (e *riveterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		}
 		call = providerCall{Method: http.MethodPost, URL: e.baseURL + "/scrape", Body: body}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	call.Headers = map[string]string{auth.HeaderName: auth.HeaderValue}
 
@@ -50,7 +52,7 @@ func (e *riveterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	payload, err := providerJSONObject(raw, "Riveter payload")
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Riveter returned invalid JSON.")
 	}
 	if req.ActionID == "riveter.get_account" {
 		return payload, nil
@@ -73,7 +75,7 @@ var riveterIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the Riveter account of an API key. A key Riveter
-// rejects is ErrCredentialInvalid; anything else stays a transient failure.
+// rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client, baseURL: e.baseURL, spec: riveterIdentitySpec}.QueryIdentity(ctx, credential)
 }
@@ -81,11 +83,11 @@ func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) 
 func riveterIdentityRecord(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Riveter returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Riveter returned invalid JSON.")
 	}
 	account, ok := record["account"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Riveter response is missing account.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Riveter response is missing account.")
 	}
 
 	return account, nil
@@ -125,7 +127,7 @@ func riveterPayloadMessage(raw []byte) string {
 func riveterNormalizeScrape(payload map[string]any) (map[string]any, error) {
 	data, ok := payload["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Riveter returned invalid data")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Riveter returned invalid data")
 	}
 	requestStatus, err := riveterString(payload["request_status"], "request_status")
 	if err != nil {
@@ -157,7 +159,7 @@ func riveterNormalizeScrape(payload map[string]any) (map[string]any, error) {
 	}
 	creditUsed, ok, err := providerOptionalNumber(data, "credit_used")
 	if err != nil || !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Riveter returned invalid data.credit_used")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Riveter returned invalid data.credit_used")
 	}
 
 	normalized := map[string]any{
@@ -186,7 +188,7 @@ func riveterNormalizeScrape(payload map[string]any) (map[string]any, error) {
 func riveterString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Riveter returned invalid %s", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Riveter returned invalid %s", field)
 	}
 
 	return text, nil

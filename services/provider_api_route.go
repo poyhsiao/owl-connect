@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const apiRouteBaseURL = "https://global.api-route.com/v1"
@@ -34,7 +36,7 @@ func (e *APIRouteExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *APIRouteExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *APIRouteExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "API Route", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -45,7 +47,7 @@ func (e *APIRouteExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	switch req.ActionID {
 	case "api_route.create_chat_completion":
 		if stream, ok := req.Input["stream"].(bool); ok && stream {
-			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "stream=true is not supported by connector actions.")
 		}
 		call.Method = http.MethodPost
 		call.URL = e.baseURL() + "/chat/completions"
@@ -54,7 +56,7 @@ func (e *APIRouteExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		call.Method = http.MethodGet
 		call.URL = e.baseURL() + "/models"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client(), call)
@@ -72,11 +74,11 @@ func (e *APIRouteExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "API Route returned a non-object response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "API Route returned a non-object response.")
 	}
 	if req.ActionID == "api_route.list_models" {
 		if _, ok := record["data"].([]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "API Route returned a malformed model list.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "API Route returned a malformed model list.")
 		}
 	}
 

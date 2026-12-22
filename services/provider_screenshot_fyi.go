@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const screenshotFyiBaseURL = "https://www.screenshot.fyi"
@@ -20,9 +22,9 @@ func newScreenshotFyiExecutor() *screenshotFyiExecutor {
 	return &screenshotFyiExecutor{client: http.DefaultClient, baseURL: screenshotFyiBaseURL}
 }
 
-func (e *screenshotFyiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *screenshotFyiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "screenshot_fyi.take_screenshot" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "screenshot.fyi", apiKeyQuery("accessKey"))
@@ -61,7 +63,7 @@ func (e *screenshotFyiExecutor) Execute(ctx context.Context, req ExecuteRequest)
 	var payload any
 	if text := strings.TrimSpace(string(raw)); text != "" {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "screenshot.fyi returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "screenshot.fyi returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -74,11 +76,11 @@ func (e *screenshotFyiExecutor) Execute(ctx context.Context, req ExecuteRequest)
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "screenshot.fyi capture response did not include url.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "screenshot.fyi capture response did not include url.")
 	}
 	screenshotURL, ok := record["url"].(string)
 	if !ok || strings.TrimSpace(screenshotURL) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "screenshot.fyi capture response did not include url.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "screenshot.fyi capture response did not include url.")
 	}
 
 	return map[string]any{"url": screenshotURL}, nil

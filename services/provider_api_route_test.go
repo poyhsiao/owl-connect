@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const apiRouteTestCredentials = `{"apiKey":"secret"}`
@@ -33,7 +35,7 @@ func TestAPIRouteCreateChatCompletion(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"cmpl-1","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"message":{"role":"assistant","content":"hi"}}],"usage":{"total_tokens":3}}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api_route.create_chat_completion",
 		Credentials: apiRouteTestCredentials,
 		Input: map[string]any{
@@ -68,7 +70,7 @@ func TestAPIRouteListModels(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":[{"id":"m1"},{"id":"m2"}]}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api_route.list_models",
 		Credentials: apiRouteTestCredentials,
 		Input:       map[string]any{},
@@ -89,7 +91,7 @@ func TestAPIRouteRejectsStreaming(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api_route.create_chat_completion",
 		Credentials: apiRouteTestCredentials,
 		Input:       map[string]any{"model": "m", "messages": []any{}, "stream": true},
@@ -105,7 +107,7 @@ func TestAPIRouteCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "api_route.list_models",
 			Credentials: credentials,
 		})
@@ -137,7 +139,7 @@ func TestAPIRouteUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "api_route.list_models",
 				Credentials: apiRouteTestCredentials,
 			})
@@ -162,7 +164,7 @@ func TestAPIRouteInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "api_route.list_models",
 				Credentials: apiRouteTestCredentials,
 			})
@@ -178,7 +180,7 @@ func TestAPIRouteUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api_route.other",
 		Credentials: apiRouteTestCredentials,
 	})

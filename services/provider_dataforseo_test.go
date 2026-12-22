@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestDataForSeoActions(t *testing.T) {
@@ -50,7 +52,7 @@ func TestDataForSeoActions(t *testing.T) {
 	credentials := `{"login":"login","password":"password"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("user data: %v", err)
 	}
@@ -61,7 +63,7 @@ func TestDataForSeoActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "dataforseo.google_organic_live_advanced",
 		Input:       map[string]any{"keyword": "golang", "locationCode": float64(2840), "depth": float64(10)},
 		Credentials: credentials,
@@ -80,12 +82,12 @@ func TestDataForSeoActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{"keyword": "x", "depth": "deep"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{"keyword": "x", "depth": "deep"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "dataforseo.submit_amazon_products_task",
 		Input:       map[string]any{"keyword": "shoes"},
 		Credentials: credentials,
@@ -98,7 +100,7 @@ func TestDataForSeoActions(t *testing.T) {
 		t.Fatalf("task = %#v out=%#v", task, out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.list_amazon_tasks_ready", Input: map[string]any{}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.list_amazon_tasks_ready", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("tasks ready: %v", err)
 	}
@@ -107,12 +109,12 @@ func TestDataForSeoActions(t *testing.T) {
 	}
 
 	errorStatus = true
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	errorStatus = false
 	invalidJSON = true
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 }
 
@@ -409,7 +411,7 @@ func TestDataForSEOActionRequests(t *testing.T) {
 			t.Cleanup(server.Close)
 
 			executor := &dataForSeoExecutor{client: server.Client(), apiURL: server.URL + "/v3"}
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "dataforseo." + tc.action,
 				Input:       tc.input,
 				Credentials: `{"login":"login","password":"password"}`,

@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const (
@@ -21,7 +23,7 @@ func newKieAIExecutor() *kieAIExecutor {
 	return &kieAIExecutor{client: http.DefaultClient, baseURL: kieAIBaseURL}
 }
 
-func (e *kieAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *kieAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "KIE.AI", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -78,7 +80,7 @@ func (e *kieAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 		}, nil
 
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -105,7 +107,7 @@ func (e *kieAIExecutor) request(
 
 	payload, err := providerJSONObject(raw, "KIE.AI response")
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "KIE.AI returned a non-JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "KIE.AI returned a non-JSON response.")
 	}
 
 	code := status
@@ -119,7 +121,7 @@ func (e *kieAIExecutor) request(
 	if status < 200 || status >= 300 || code != http.StatusOK {
 		switch code {
 		case http.StatusUnprocessableEntity:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		case http.StatusUnauthorized, http.StatusForbidden:
 			return nil, providerStatusError(http.StatusUnauthorized, message)
 		case http.StatusTooManyRequests:
@@ -138,7 +140,7 @@ func (e *kieAIExecutor) request(
 func kieAIInteger(payload map[string]any, field string) (int, error) {
 	value, ok := payload[field].(float64)
 	if !ok || value != math.Trunc(value) {
-		return 0, runtimeErr(ErrProviderRequest, "KIE.AI %s must be an integer.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "KIE.AI %s must be an integer.", field)
 	}
 
 	return int(value), nil
@@ -147,7 +149,7 @@ func kieAIInteger(payload map[string]any, field string) (int, error) {
 func kieAIString(payload map[string]any, field string) (string, error) {
 	value, ok := payload[field].(string)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "KIE.AI %s must be a string.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "KIE.AI %s must be a string.", field)
 	}
 
 	return value, nil

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const numverifyBaseURL = "https://apilayer.net/api"
@@ -18,9 +20,9 @@ func newNumverifyExecutor() *numverifyExecutor {
 	return &numverifyExecutor{client: http.DefaultClient, baseURL: numverifyBaseURL}
 }
 
-func (e *numverifyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *numverifyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "numverify.validate_phone_number" && req.ActionID != "numverify.list_countries" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Numverify", apiKeyQuery("access_key"))
@@ -53,7 +55,7 @@ func (e *numverifyExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		return map[string]any{"countries": payload}, nil
 	}
 
-	return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+	return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 }
 
 func (e *numverifyExecutor) call(ctx context.Context, endpoint string, query url.Values, apiKey string) (any, error) {
@@ -68,7 +70,7 @@ func (e *numverifyExecutor) call(ctx context.Context, endpoint string, query url
 	payload, err := providerJSONObject(raw, "Numverify")
 	if err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "Numverify returned invalid JSON (HTTP %d).", status)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Numverify returned invalid JSON (HTTP %d).", status)
 		}
 		return nil, providerStatusError(status, "Numverify request failed (HTTP "+http.StatusText(status)+").")
 	}
@@ -96,7 +98,7 @@ func (e *numverifyExecutor) call(ctx context.Context, endpoint string, query url
 	case errorType == "usage_limit_reached" || errorType == "rate_limit_reached" || status == http.StatusTooManyRequests:
 		return nil, providerStatusError(http.StatusTooManyRequests, message)
 	case errorType == "no_phone_number_provided" || errorType == "non_numeric_phone_number_provided" || errorType == "invalid_country_code":
-		return nil, runtimeErr(ErrInvalidInput, "%s", message)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		if status >= 200 && status < 300 {
 			status = http.StatusBadGateway

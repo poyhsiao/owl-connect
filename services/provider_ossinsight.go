@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -131,10 +133,10 @@ var ossinsightActionTable = map[string]ossinsightActionSpec{
 	},
 }
 
-func (e *ossinsightExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ossinsightExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	spec, ok := ossinsightActionTable[req.ActionID]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	path, query, err := spec.path(req.Input)
@@ -192,7 +194,7 @@ func (e *ossinsightExecutor) query(ctx context.Context, target string) (*ossinsi
 
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid JSON")
 	}
 
 	return ossinsightSQLResponseValue(value)
@@ -236,23 +238,23 @@ func ossinsightErrorMessage(raw []byte) string {
 func ossinsightSQLResponseValue(payload any) (*ossinsightSQLResponse, error) {
 	record, ok := payload.(map[string]any)
 	if !ok || record["type"] != "sql_endpoint" {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an unexpected response type")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an unexpected response type")
 	}
 	data, ok := record["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid data payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid data payload")
 	}
 	rawColumns, ok := data["columns"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid data payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid data payload")
 	}
 	rawRows, ok := data["rows"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid data payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid data payload")
 	}
 	rawResult, ok := data["result"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid result payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid result payload")
 	}
 
 	columns := make([]any, 0, len(rawColumns))
@@ -267,7 +269,7 @@ func ossinsightSQLResponseValue(payload any) (*ossinsightSQLResponse, error) {
 	for _, value := range rawRows {
 		row, ok := value.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid row")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid row")
 		}
 		rows = append(rows, row)
 	}
@@ -282,7 +284,7 @@ func ossinsightSQLResponseValue(payload any) (*ossinsightSQLResponse, error) {
 func ossinsightColumn(value any) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned an invalid column")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned an invalid column")
 	}
 	col, err := ossinsightRequiredString(record["col"], "column col")
 	if err != nil {
@@ -420,7 +422,7 @@ func ossinsightCollectionID(input map[string]any) (string, error) {
 		}
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "collection_id must be a non-empty string or an integer.")
+	return "", contract.Errorf(contract.ErrInvalidInput, "collection_id must be a non-empty string or an integer.")
 }
 
 func ossinsightNoQuery(map[string]any) (url.Values, error) {
@@ -505,7 +507,7 @@ func ossinsightOptionalBool(input map[string]any, name string, fallback bool) (b
 	case bool:
 		return value, nil
 	default:
-		return false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 }
 
@@ -518,7 +520,7 @@ func ossinsightPositiveInt(input map[string]any, name string, fallback int) (int
 		return fallback, nil
 	}
 	if value < 1 {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", name)
 	}
 
 	return value, nil
@@ -527,7 +529,7 @@ func ossinsightPositiveInt(input map[string]any, name string, fallback int) (int
 func ossinsightRequiredString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrProviderRequest, "ossinsight returned invalid %s", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid %s", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -557,7 +559,7 @@ func ossinsightNumber(value any) (float64, bool) {
 func ossinsightRequiredNumber(value any, field string) (float64, error) {
 	number, ok := ossinsightNumber(value)
 	if !ok {
-		return 0, runtimeErr(ErrProviderRequest, "ossinsight returned invalid %s", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid %s", field)
 	}
 
 	return number, nil
@@ -569,7 +571,7 @@ func ossinsightRequiredInt(value any, field string) (int, error) {
 		return 0, err
 	}
 	if number != math.Trunc(number) {
-		return 0, runtimeErr(ErrProviderRequest, "ossinsight returned invalid %s", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid %s", field)
 	}
 
 	return int(number), nil
@@ -581,7 +583,7 @@ func ossinsightNullableString(value any) (any, error) {
 	}
 	text, ok := value.(string)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned invalid string field")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid string field")
 	}
 
 	return text, nil
@@ -593,7 +595,7 @@ func ossinsightNullableNumber(value any) (any, error) {
 	}
 	number, ok := ossinsightNumber(value)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned invalid number field")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid number field")
 	}
 
 	return number, nil
@@ -606,7 +608,7 @@ func ossinsightNullableInt(value any) (any, error) {
 	}
 	parsed := number.(float64)
 	if parsed != math.Trunc(parsed) {
-		return nil, runtimeErr(ErrProviderRequest, "ossinsight returned invalid integer field")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid integer field")
 	}
 
 	return int(parsed), nil
@@ -625,7 +627,7 @@ func ossinsightBoolean(value any, field string) (bool, error) {
 		}
 	}
 
-	return false, runtimeErr(ErrProviderRequest, "ossinsight returned invalid %s", field)
+	return false, contract.Errorf(contract.ErrProviderRequest, "ossinsight returned invalid %s", field)
 }
 
 func ossinsightSplitCSV(value any) []string {

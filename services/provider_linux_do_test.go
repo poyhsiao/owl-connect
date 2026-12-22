@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const linuxDoTopicRSS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -111,7 +113,7 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 		t.Helper()
 		out, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: action, Input: input},
+			contract.ExecuteRequest{ActionID: action, Input: input},
 		)
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
@@ -234,7 +236,7 @@ func TestLinuxDoExecutorParsesFeeds(t *testing.T) {
 		t.Fatalf("grant = %#v", grant)
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "linux_do.unknown"}); err != nil {
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "linux_do.unknown"}); err != nil {
 		assertRuntimeCode(t, err, "action_not_found")
 	}
 }
@@ -254,7 +256,7 @@ func TestLinuxDoExecutorMapsErrors(t *testing.T) {
 		t.Helper()
 		_, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: action, Input: input},
+			contract.ExecuteRequest{ActionID: action, Input: input},
 		)
 		return err
 	}
@@ -283,7 +285,7 @@ func TestLinuxDoExecutorMapsErrors(t *testing.T) {
 	status, body = http.StatusNotFound, "missing"
 	err := call("linux_do.list_tag_topics", map[string]any{"tag": "chatgpt"})
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusNotFound {
 		t.Fatalf("status = %v, want 404", err)
 	}

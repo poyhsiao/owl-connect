@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const podAIBaseURL = "https://api.callpod.ai"
@@ -18,9 +20,9 @@ func newPodAIExecutor() *podAIExecutor {
 	return &podAIExecutor{client: http.DefaultClient, baseURL: podAIBaseURL}
 }
 
-func (e *podAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *podAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "pod_ai.create_outbound_call" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Pod AI", apiKeyHeader("X-Api-Key", ""))
@@ -38,7 +40,7 @@ func (e *podAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	if metadata, ok := req.Input["metadata"]; ok && metadata != nil {
 		object, ok := metadata.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "metadata must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "metadata must be an object.")
 		}
 		body["metadata"] = object
 	}
@@ -55,17 +57,17 @@ func (e *podAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Pod AI returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Pod AI returned invalid JSON.")
 	}
 	record, isRecord := payload.(map[string]any)
 	if payload != nil && !isRecord {
-		return nil, runtimeErr(ErrProviderRequest, "Pod AI returned a non-object JSON payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Pod AI returned a non-object JSON payload.")
 	}
 	if status < 200 || status >= 300 {
 		return nil, podAIStatusError(status, providerRedactKey(podAIErrorMessage(record), auth.HeaderValue))
 	}
 	if !isRecord {
-		return nil, runtimeErr(ErrProviderRequest, "Pod AI returned an empty response body.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Pod AI returned an empty response body.")
 	}
 
 	return map[string]any{"call": record}, nil

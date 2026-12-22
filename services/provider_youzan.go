@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const youzanAPIBaseURL = "https://open.youzanyun.com"
@@ -34,7 +36,7 @@ func newYouzanExecutor() *youzanExecutor {
 	return &youzanExecutor{client: http.DefaultClient, apiURL: youzanAPIBaseURL}
 }
 
-func (e *youzanExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *youzanExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readYouzanCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -296,7 +298,7 @@ func (e *youzanExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		packages, err := youzanObjectArray(data, "Youzan logistics packages")
 		return map[string]any{"packages": packages}, err
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -316,21 +318,21 @@ func (e *youzanExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func readYouzanCredential(credentials string) (youzanCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return youzanCredential{}, runtimeErr(ErrCredentialInvalid, "The Youzan Connection credential is required.")
+		return youzanCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Youzan Connection credential is required.")
 	}
 	var credential youzanCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return youzanCredential{}, runtimeErr(ErrCredentialInvalid, "The Youzan Connection credential must be a JSON object.")
+		return youzanCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Youzan Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	credential.GrantID = strings.TrimSpace(credential.GrantID)
 	if credential.ClientID == "" || credential.ClientSecret == "" || credential.GrantID == "" {
-		return youzanCredential{}, runtimeErr(ErrCredentialInvalid, "youzan clientId, clientSecret, and grantId are required")
+		return youzanCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "youzan clientId, clientSecret, and grantId are required")
 	}
 	for _, character := range credential.GrantID {
 		if character < '0' || character > '9' {
-			return youzanCredential{}, runtimeErr(ErrCredentialInvalid, "youzan grantId must contain only digits")
+			return youzanCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "youzan grantId must contain only digits")
 		}
 	}
 
@@ -405,7 +407,7 @@ func (e *youzanExecutor) requestAPI(ctx context.Context, credential youzanCreden
 		return nil, youzanAPIError(status, payload)
 	}
 	if payload["data"] == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Youzan returned an invalid data payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Youzan returned an invalid data payload")
 	}
 
 	return payload["data"], nil
@@ -418,11 +420,11 @@ func youzanPayload(raw []byte) (map[string]any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Youzan returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Youzan returned invalid JSON")
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Youzan returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Youzan returned invalid JSON")
 	}
 
 	return record, nil
@@ -431,13 +433,13 @@ func youzanPayload(raw []byte) (map[string]any, error) {
 func youzanTokenError(status int, payload map[string]any, validate bool) error {
 	message := youzanMessage(payload, "Youzan rejected the application credentials")
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if status >= 500 {
 		return providerStatusError(http.StatusBadGateway, message)
 	}
 	if validate {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providerStatusError(http.StatusUnauthorized, message)
@@ -446,13 +448,13 @@ func youzanTokenError(status int, payload map[string]any, validate bool) error {
 func youzanAPIError(status int, payload map[string]any) error {
 	message := youzanMessage(payload, "Youzan API request failed")
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden || payload["code"] == float64(40010) {
 		return providerStatusError(http.StatusUnauthorized, message)
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", message)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
 func youzanMessage(payload map[string]any, fallback string) string {
@@ -468,7 +470,7 @@ func youzanMessage(payload map[string]any, fallback string) string {
 func youzanObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s payload is invalid", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s payload is invalid", label)
 	}
 
 	return record, nil
@@ -477,12 +479,12 @@ func youzanObject(value any, label string) (map[string]any, error) {
 func youzanObjectArray(value any, label string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s payload is invalid", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s payload is invalid", label)
 	}
 	out := make([]any, 0, len(array))
 	for _, item := range array {
 		if _, ok := item.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s payload is invalid", label)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s payload is invalid", label)
 		}
 		out = append(out, item)
 	}
@@ -493,7 +495,7 @@ func youzanObjectArray(value any, label string) ([]any, error) {
 func youzanNonNegativeInteger(value any, label string) (int64, error) {
 	number, ok := value.(float64)
 	if !ok || number < 0 || number != float64(int64(number)) {
-		return 0, runtimeErr(ErrProviderRequest, "%s payload is invalid", label)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "%s payload is invalid", label)
 	}
 
 	return int64(number), nil
@@ -514,7 +516,7 @@ func youzanCompactBody(fields map[string]any) (map[string]any, error) {
 			continue
 		}
 		if number, ok := value.(float64); ok && number != float64(int64(number)) {
-			return nil, runtimeErr(ErrInvalidInput, "%s must be an integer", key)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer", key)
 		}
 		out[key] = value
 	}
@@ -532,7 +534,7 @@ func youzanPageWindow(input map[string]any, defaultPageSize, maximum int) (int, 
 		return 0, 0, err
 	}
 	if maximum > 0 && page*pageSize > maximum {
-		return 0, 0, runtimeErr(ErrInvalidInput, "page multiplied by pageSize cannot exceed %d", maximum)
+		return 0, 0, contract.Errorf(contract.ErrInvalidInput, "page multiplied by pageSize cannot exceed %d", maximum)
 	}
 
 	return page, pageSize, nil
@@ -544,7 +546,7 @@ func youzanInteger(value any, fallback int) (int, error) {
 	}
 	number, ok := value.(float64)
 	if !ok || number != float64(int64(number)) {
-		return 0, runtimeErr(ErrInvalidInput, "value must be an integer")
+		return 0, contract.Errorf(contract.ErrInvalidInput, "value must be an integer")
 	}
 
 	return int(number), nil
@@ -557,7 +559,7 @@ func youzanOrderTimePairs(input map[string]any) error {
 		{"completedAfter", "completedBefore"},
 	} {
 		if (input[pair[0]] != nil) != (input[pair[1]] != nil) {
-			return runtimeErr(ErrInvalidInput, "%s and %s must be provided together", pair[0], pair[1])
+			return contract.Errorf(contract.ErrInvalidInput, "%s and %s must be provided together", pair[0], pair[1])
 		}
 	}
 
@@ -574,11 +576,11 @@ type youzanProxy struct {
 func newYouzanProxy() *youzanProxy {
 	return &youzanProxy{
 		executor: newYouzanExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *youzanProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *youzanProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readYouzanCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -597,7 +599,7 @@ func (p *youzanProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 	req.Query = query
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Youzan Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Youzan Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

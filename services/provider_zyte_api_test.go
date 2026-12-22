@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const zyteAPITestCredentials = `{"apiKey":"secret"}`
@@ -76,7 +78,7 @@ func TestZyteAPIActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: zyteAPITestCredentials,
 				Input:       test.input,
@@ -121,7 +123,7 @@ func TestZyteAPIInputValidation(t *testing.T) {
 		{"url": "ftp://example.com"},
 		{"url": "https://user:pass@example.com"},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "zyte_api.fetch_browser_html",
 			Credentials: zyteAPITestCredentials,
 			Input:       input,
@@ -142,7 +144,7 @@ func TestZyteAPIMalformedResponse(t *testing.T) {
 		executor := newZyteAPITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, payload)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "zyte_api.fetch_browser_html",
 			Credentials: zyteAPITestCredentials,
 			Input:       map[string]any{"url": "https://example.com"},
@@ -173,7 +175,7 @@ func TestZyteAPIUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"detail":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "zyte_api.fetch_browser_html",
 				Credentials: zyteAPITestCredentials,
 				Input:       map[string]any{"url": "https://example.com"},
@@ -190,7 +192,7 @@ func TestZyteAPICredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Zyte API")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "zyte_api.fetch_browser_html",
 			Credentials: credentials,
 			Input:       map[string]any{"url": "https://example.com"},
@@ -205,7 +207,7 @@ func TestZyteAPIUnknownAction(t *testing.T) {
 	executor := newZyteAPITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Zyte API")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "zyte_api.search",
 		Credentials: zyteAPITestCredentials,
 	})
