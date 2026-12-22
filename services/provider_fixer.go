@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -95,7 +96,7 @@ func (e *fixerExecutor) rateParams(input map[string]any) (url.Values, error) {
 	if symbols, ok := input["symbols"].([]any); ok && len(symbols) > 0 {
 		codes := make([]string, 0, len(symbols))
 		for index, symbol := range symbols {
-			code, err := fixerCurrencyCode(symbol, "symbols["+itoaIndex(index)+"]")
+			code, err := fixerCurrencyCode(symbol, "symbols["+strconv.Itoa(index)+"]")
 			if err != nil {
 				return nil, err
 			}
@@ -122,22 +123,6 @@ func fixerCurrencyCode(value any, field string) (string, error) {
 	}
 
 	return code, nil
-}
-
-func itoaIndex(index int) string {
-	const digits = "0123456789"
-	if index == 0 {
-		return "0"
-	}
-	var buffer [20]byte
-	position := len(buffer)
-	for index > 0 {
-		position--
-		buffer[position] = digits[index%10]
-		index /= 10
-	}
-
-	return string(buffer[position:])
 }
 
 func fixerErrorPayload(object map[string]any) bool {
