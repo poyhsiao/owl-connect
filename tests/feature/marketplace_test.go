@@ -7,7 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services/catalog"
+	"app/services"
 	"app/services/workspace"
 	"app/tests"
 
@@ -92,10 +92,10 @@ func TestWorkspaceProviderPreferenceIsIsolated(t *testing.T) {
 	browser := client.ActingAs(&owner)
 	browser.Post("/console/provider-preferences", url.Values{"service": {"example"}, "enabled": {"false"}}).AssertRedirect("/console/providers")
 
-	if _, ok := catalog.EnabledProviders(client.Context(), ws.ID)["example"]; ok {
+	if _, ok := services.From(client.Context()).Catalog.EnabledProviders(client.Context(), ws.ID)["example"]; ok {
 		t.Fatal("disabled provider is still enabled for workspace 甲")
 	}
-	if _, ok := catalog.EnabledProviders(client.Context(), other.ID)["example"]; !ok {
+	if _, ok := services.From(client.Context()).Catalog.EnabledProviders(client.Context(), other.ID)["example"]; !ok {
 		t.Fatal("workspace 乙 was affected by 甲's preference")
 	}
 }

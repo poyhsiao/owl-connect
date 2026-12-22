@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -32,17 +31,16 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	cat := catalog.DefaultCatalog()
 	fileService := files.NewFileService(nil)
-	if env != nil {
-		if hours := env.Int("OWL_TRANSIT_FILE_RETENTION_HOURS", 0); hours > 0 {
-			fileService.TransitRetention = time.Duration(hours) * time.Hour
-		}
-	}
+	fileService.TransitRetention = files.TransitRetentionFromEnv(env)
+
+	// The catalog's providers store artifacts and mail attachments through the
+	// same file service, so transit retention applies to every uploader.
+	cat := catalog.NewDefaultCatalog(fileService.UploadTransit)
 
 	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 	retention := runs.RunRetentionFromEnv(env)
-	runRecorder := runs.NewRunRecorder(runs.RetentionPruner{Retention: retention}, connectionsService)
+	runRecorder := runs.NewRunRecorder(runs.NewRetentionPruner(retention), connectionsService)
 
 	return Services{
 		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder),

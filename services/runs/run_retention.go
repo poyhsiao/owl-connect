@@ -78,22 +78,32 @@ func PruneRuns(ctx context.Context, retention RunRetention) (int64, error) {
 // workspace does not rescan the runs table on every call.
 const pruneInterval = 10 * time.Minute
 
-var (
-	pruneMu    sync.Mutex
-	lastPruned time.Time
-)
+// RetentionPruner applies RunRetention at most once per prune interval. Its
+// throttle state belongs to the instance, not the package, so constructing a
+// new pruner never inherits another's last run.
+type RetentionPruner struct {
+	Retention RunRetention
 
-// PruneRunsIfDue runs PruneRuns when the last run is older than pruneInterval
-// and reports whether it ran.
-func PruneRunsIfDue(ctx context.Context, retention RunRetention) (bool, error) {
-	pruneMu.Lock()
-	defer pruneMu.Unlock()
+	mu         sync.Mutex
+	lastPruned time.Time
+}
+
+// NewRetentionPruner builds a pruner for the given retention policy.
+func NewRetentionPruner(retention RunRetention) *RetentionPruner {
+	return &RetentionPruner{Retention: retention}
+}
+
+// PruneIfDue runs PruneRuns when the last run is older than pruneInterval and
+// reports whether it ran.
+func (p *RetentionPruner) PruneIfDue(ctx context.Context) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	now := date.Now(ctx)
-	if !lastPruned.IsZero() && now.Sub(lastPruned) < pruneInterval {
+	if !p.lastPruned.IsZero() && now.Sub(p.lastPruned) < pruneInterval {
 		return false, nil
 	}
-	lastPruned = now
-	_, err := PruneRuns(ctx, retention)
+	p.lastPruned = now
+	_, err := PruneRuns(ctx, p.Retention)
 
 	return true, err
 }

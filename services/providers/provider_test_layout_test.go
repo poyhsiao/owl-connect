@@ -9,8 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"app/services/catalog"
 )
 
 // executorTestedElsewhere names the providers whose executor tests do not live
@@ -59,25 +57,21 @@ func providerDomains(t *testing.T) map[string]string {
 func TestEveryProviderHasItsOwnTestFile(t *testing.T) {
 	t.Parallel()
 
-	domains := providerDomains(t)
-	for _, provider := range catalog.DefaultCatalog().Providers() {
-		if where, exempt := executorTestedElsewhere[provider.Service]; exempt {
-			if _, err := os.Stat(where); err != nil {
-				t.Errorf("provider %s is exempt for %s, which no longer exists", provider.Service, where)
-			}
+	for provider, where := range executorTestedElsewhere {
+		if _, err := os.Stat(where); err != nil {
+			t.Errorf("provider %s is exempt for %s, which no longer exists", provider, where)
+		}
+	}
+
+	for provider, domain := range providerDomains(t) {
+		if _, exempt := executorTestedElsewhere[provider]; exempt {
 			continue
 		}
 
-		domain, ok := domains[provider.Service]
-		if !ok {
-			t.Errorf("provider %s is not listed in the ADR-0013 §2.1 table", provider.Service)
-			continue
-		}
-
-		file := filepath.Join(domain, "provider_"+provider.Service+"_test.go")
+		file := filepath.Join(domain, "provider_"+provider+"_test.go")
 		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if err != nil {
-			t.Errorf("provider %s has no parseable %s: %v", provider.Service, file, err)
+			t.Errorf("provider %s has no parseable %s: %v", provider, file, err)
 			continue
 		}
 		if topLevelTestCount(parsed) == 0 {

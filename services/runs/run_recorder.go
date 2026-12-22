@@ -92,16 +92,6 @@ type RunPruner interface {
 	PruneIfDue(ctx context.Context) (bool, error)
 }
 
-// RetentionPruner adapts the configured RunRetention to RunPruner.
-type RetentionPruner struct {
-	Retention RunRetention
-}
-
-// PruneIfDue runs the retention policy at most once per prune interval.
-func (p RetentionPruner) PruneIfDue(ctx context.Context) (bool, error) {
-	return PruneRunsIfDue(ctx, p.Retention)
-}
-
 // RunWriter records execution outcomes. *RunRecorder is the production
 // implementation; tests inject fakes to exercise write failures.
 type RunWriter interface {

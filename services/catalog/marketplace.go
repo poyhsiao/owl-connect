@@ -13,9 +13,9 @@ import (
 // EnabledProviders returns the catalog providers a Workspace may see: ones
 // allowed by the platform marketplace setting and not disabled by the
 // Workspace's own provider preference.
-func EnabledProviders(ctx context.Context, workspaceID int64) map[string]bool {
+func (c *Catalog) EnabledProviders(ctx context.Context, workspaceID int64) map[string]bool {
 	enabled := map[string]bool{}
-	for _, provider := range DefaultCatalog().Providers() {
+	for _, provider := range c.Providers() {
 		enabled[provider.Service] = true
 	}
 
