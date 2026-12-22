@@ -18,15 +18,6 @@ import (
 	"app/services/runs"
 )
 
-// Runtime errors surfaced to the /v1 wire as errorCode values (ADR-0006).
-var (
-	ErrMailProtocol = &contract.RuntimeError{Code: "mail_protocol_error", Status: 502}
-
-	ErrMailFolderNotFound     = &contract.RuntimeError{Code: "mail_folder_not_found", Status: 404}
-	ErrMailUIDNotFound        = &contract.RuntimeError{Code: "mail_uid_not_found", Status: 404}
-	ErrMailAttachmentNotFound = &contract.RuntimeError{Code: "mail_attachment_not_found", Status: 404}
-)
-
 // ExecuteActionInput is one POST /v1/actions/{actionId} call.
 type ExecuteActionInput struct {
 	ActionID       string

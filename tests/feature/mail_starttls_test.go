@@ -23,6 +23,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/mail"
 	"app/tests"
 )
 
@@ -193,7 +194,7 @@ func TestMailSendUpgradesPlaintextSMTPWithSTARTTLS(t *testing.T) {
 	credentials := `{"email":"agent@example.com","authorizationCode":"secret","smtpHost":"` + host + `","smtpPort":` + strconv.Itoa(port) + `}`
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
-		c.Provider = services.MailService
+		c.Provider = mail.MailService
 		c.Name = "default"
 		c.AuthType = models.AuthCustomCredential
 		c.Status = models.ConnectionActive

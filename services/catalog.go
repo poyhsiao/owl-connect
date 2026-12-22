@@ -1,11 +1,20 @@
 package services
 
 import (
+	"context"
 	"sort"
 	"sync"
 
+	"app/models"
 	"app/services/contract"
+	"app/services/mail"
 )
+
+// mailTransitUploader stores mail attachments as transit files. The mail
+// package takes it as a function so it never reaches the service locator.
+func mailTransitUploader(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+	return From(ctx).Files.UploadTransit(ctx, token, filename, body, mimeType)
+}
 
 // Catalog is the set of migrated providers visible to callers.
 type Catalog struct {
@@ -112,7 +121,7 @@ func DefaultCatalog() *Catalog {
 func newDefaultCatalog() *Catalog {
 	return NewCatalog(
 		ExampleProvider(),
-		MailProvider(MailProviderOptions{Protocol: NewIMAPSMTPProtocol()}),
+		mail.MailProvider(mail.MailProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mailTransitUploader}),
 		mustImportedProvider("abstract", newAbstractExecutor()),
 		mustImportedProvider("abuseipdb", newAbuseipdbExecutor()),
 		mustImportedProvider("accuweather", newAccuweatherExecutor()),
