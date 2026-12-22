@@ -39,6 +39,51 @@ func TestMCPClientMapsConnectFailures(t *testing.T) {
 	assertRuntimeCode(t, err, "provider_error")
 }
 
+func TestMCPClientMapsInvalidJSONResponse(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,`)
+	}))
+	t.Cleanup(server.Close)
+	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
+	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+func TestMCPClientMapsToolErrorToProviderError(t *testing.T) {
+	t.Parallel()
+	server := mcp.NewServer(&mcp.Implementation{Name: "fake-mcp", Version: "1.0"}, nil)
+	server.AddTool(
+		&mcp.Tool{Name: "fail", InputSchema: map[string]any{"type": "object"}},
+		func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{
+				&mcp.TextContent{Text: "first text"},
+				&mcp.TextContent{Text: "second text"},
+			}}, nil
+		},
+	)
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
+	t.Cleanup(httpServer.Close)
+	client := mcpClient{Client: httpServer.Client(), Endpoint: httpServer.URL, Label: "Test"}
+	_, err := client.withSession(context.Background(), func(session *mcp.ClientSession) (any, error) {
+		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "fail"})
+		if err != nil {
+			return nil, err
+		}
+		if result.IsError {
+			return nil, mcpToolError("Test", "fail", result)
+		}
+
+		return result, nil
+	})
+	assertRuntimeCode(t, err, "provider_error")
+	if !strings.Contains(err.Error(), "first text") || strings.Contains(err.Error(), "second text") {
+		t.Fatalf("error = %v, want only the first text content", err)
+	}
+}
+
 func TestMCPClientTimesOut(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
