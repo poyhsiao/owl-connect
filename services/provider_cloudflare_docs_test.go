@@ -82,3 +82,11 @@ func TestCloudflareDocsActions(t *testing.T) {
 	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "cloudflare_docs.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
+
+func TestCloudflareDocsProxySetsMCPAcceptHeader(t *testing.T) {
+	t.Parallel()
+	headers := newCloudflareDocsProxy().forward.Headers("")
+	if headers["accept"] != "application/json, text/event-stream" {
+		t.Fatalf("headers = %#v", headers)
+	}
+}

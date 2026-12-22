@@ -456,7 +456,7 @@ func (p *sageSalesManagementProxy) Proxy(ctx context.Context, req ProxyRequest) 
 			return map[string]string{"x-session-key": sessionKey}
 		},
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": "credential"})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": sessionKey})
 	if err != nil {
 		return nil, runtimeErr(ErrCredentialInvalid, "The Sage Sales Management Connection credential is invalid.")
 	}

@@ -27,7 +27,7 @@ type mauticExecutor struct {
 }
 
 func newMauticExecutor() *mauticExecutor {
-	return &mauticExecutor{client: http.DefaultClient}
+	return &mauticExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
 func (e *mauticExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {

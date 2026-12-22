@@ -100,11 +100,13 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 
 	client := httpclient.Headers(proxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
 	if credential.APIKey != "" {
-		name, value := "Authorization", "Bearer "+credential.APIKey
-		if e.Authorize != nil {
-			name, value = e.Authorize(credential.APIKey)
+		switch {
+		case e.Authorize != nil:
+			name, value := e.Authorize(credential.APIKey)
+			client = client.Header(name, value)
+		case e.Headers == nil:
+			client = client.Header("Authorization", "Bearer "+credential.APIKey)
 		}
-		client = client.Header(name, value)
 	}
 	if e.Headers != nil {
 		for name, value := range e.Headers(credential.APIKey) {
@@ -163,6 +165,12 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 // checkProxyTarget resolves host and rejects loopback, private, link-local,
 // unspecified and multicast addresses. It fails closed: a host that cannot be
 // resolved is not requested.
+// checkPublicProviderTarget resolves host and rejects loopback, private, and
+// link-local targets for provider base URLs.
+func checkPublicProviderTarget(host string) error {
+	return (&HTTPProxyExecutor{}).checkProxyTarget(host)
+}
+
 func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
 	host = strings.TrimSpace(host)
 	if host == "" {

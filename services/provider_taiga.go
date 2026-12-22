@@ -25,7 +25,7 @@ type taigaExecutor struct {
 }
 
 func newTaigaExecutor() *taigaExecutor {
-	return &taigaExecutor{client: http.DefaultClient}
+	return &taigaExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
 func (e *taigaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
@@ -347,7 +347,7 @@ type taigaProxy struct {
 
 func newTaigaProxy() *taigaProxy {
 	return &taigaProxy{
-		executor: &taigaExecutor{client: http.DefaultClient},
+		executor: &taigaExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()},
 		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
 	}
 }

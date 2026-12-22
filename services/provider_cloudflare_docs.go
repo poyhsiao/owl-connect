@@ -59,15 +59,25 @@ func (e *cloudflareDocsExecutor) Execute(ctx context.Context, req ExecuteRequest
 // cloudflareDocsProxy forwards caller requests to the Cloudflare Docs MCP
 // endpoint, reusing the bounded generic proxy.
 type cloudflareDocsProxy struct {
-	forward *HTTPProxyExecutor
+	forward  *HTTPProxyExecutor
+	endpoint string
 }
 
 func newCloudflareDocsProxy() *cloudflareDocsProxy {
-	return &cloudflareDocsProxy{forward: &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes}}
+	return &cloudflareDocsProxy{
+		endpoint: cloudflareDocsMCPEndpoint,
+		forward: &HTTPProxyExecutor{
+			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			Headers: func(string) map[string]string {
+				// Streamable HTTP MCP servers require both media types.
+				return map[string]string{"accept": "application/json, text/event-stream"}
+			},
+		},
+	}
 }
 
 func (p *cloudflareDocsProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": cloudflareDocsMCPEndpoint})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.endpoint})
 	if err != nil {
 		return nil, runtimeErr(ErrProviderRequest, "The Cloudflare Docs proxy request is invalid.")
 	}

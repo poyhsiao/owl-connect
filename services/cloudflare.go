@@ -2,6 +2,7 @@ package services
 
 import (
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -12,6 +13,9 @@ import (
 func cloudflareEnvelope(raw []byte, status int) map[string]any {
 	text := strings.TrimSpace(string(raw))
 	if text == "" {
+		if status >= 200 && status < 300 {
+			return map[string]any{"success": true}
+		}
 		return map[string]any{"success": false, "errors": []any{map[string]any{"message": "cloudflare request failed with " + strconv.Itoa(status)}}}
 	}
 	var envelope map[string]any
@@ -70,4 +74,48 @@ func cloudflareResultInfo(value any) any {
 	}
 
 	return out
+}
+
+// cloudflareError maps a Cloudflare API failure onto the /v1 error codes.
+func cloudflareError(status int, envelope map[string]any, validate bool) error {
+	message := cloudflareErrorMessage(envelope)
+	if message == "" {
+		message = "cloudflare request failed with " + strconv.Itoa(status)
+	}
+	if status == http.StatusTooManyRequests {
+		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+	}
+	if validate && (status == 400 || status == 401 || status == 403 || status == 404) {
+		return runtimeErr(ErrCredentialInvalid, "%s", message)
+	}
+	if status >= 500 {
+		return providerStatusError(http.StatusBadGateway, message)
+	}
+
+	return providerStatusError(status, message)
+}
+
+func cloudflareOptionalString(value any) (string, bool) {
+	text, ok := value.(string)
+
+	return text, ok
+}
+
+// cloudflareCurrentUser reads the /user result.
+func cloudflareCurrentUser(envelope map[string]any) (map[string]any, error) {
+	return cloudflareObject(envelope["result"], "cloudflare user")
+}
+
+// cloudflareTokenVerification reads a /tokens/verify result and rejects a
+// token that is not active.
+func cloudflareTokenVerification(envelope map[string]any) (map[string]any, error) {
+	verification, err := cloudflareObject(envelope["result"], "cloudflare token verification")
+	if err != nil {
+		return nil, err
+	}
+	if status, ok := cloudflareOptionalString(verification["status"]); ok && status != "active" {
+		return nil, runtimeErr(ErrInvalidInput, "cloudflare token is not active: %s", status)
+	}
+
+	return verification, nil
 }

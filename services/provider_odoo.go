@@ -32,7 +32,7 @@ type odooExecutor struct {
 }
 
 func newOdooExecutor() *odooExecutor {
-	return &odooExecutor{client: http.DefaultClient}
+	return &odooExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
 func (e *odooExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {

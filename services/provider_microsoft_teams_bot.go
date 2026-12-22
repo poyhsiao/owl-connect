@@ -535,6 +535,11 @@ func (e *teamsBotExecutor) connectorToken(ctx context.Context, credential teamsB
 			expiresAt = e.currentTime()
 		}
 		e.mu.Lock()
+		for key, cached := range e.tokens {
+			if !cached.expiresAt.After(e.currentTime()) {
+				delete(e.tokens, key)
+			}
+		}
 		e.tokens[cacheKey] = teamsBotToken{token: token, expiresAt: expiresAt}
 		e.mu.Unlock()
 	}

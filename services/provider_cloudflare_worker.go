@@ -216,12 +216,8 @@ func (e *cloudflareWorkerExecutor) QueryIdentity(ctx context.Context, credential
 			return "", err
 		}
 	}
-	verification, err := cloudflareObject(envelope["result"], "cloudflare token verification")
-	if err != nil {
+	if _, err := cloudflareTokenVerification(envelope); err != nil {
 		return "", err
-	}
-	if status, ok := cloudflareOptionalString(verification["status"]); ok && status != "active" {
-		return "", runtimeErr(ErrInvalidInput, "cloudflare token is not active: %s", status)
 	}
 
 	return parsed.AccountID, nil
@@ -284,28 +280,10 @@ func (e *cloudflareWorkerExecutor) requestEnvelopeStatus(ctx context.Context, cr
 	}
 	envelope := cloudflareEnvelope(raw, status)
 	if status < 200 || status >= 300 || envelope["success"] == false {
-		return nil, status, cloudflareWorkerError(status, envelope, validate)
+		return nil, status, cloudflareError(status, envelope, validate)
 	}
 
 	return envelope, status, nil
-}
-
-func cloudflareWorkerError(status int, envelope map[string]any, validate bool) error {
-	message := cloudflareErrorMessage(envelope)
-	if message == "" {
-		message = "cloudflare request failed with " + strconv.Itoa(status)
-	}
-	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
-	}
-	if validate && (status == 400 || status == 401 || status == 403 || status == 404) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
-	}
-	if status >= 500 {
-		return providerStatusError(http.StatusBadGateway, message)
-	}
-
-	return providerStatusError(status, message)
 }
 
 func cloudflarePagination(query url.Values, input map[string]any) {
@@ -314,12 +292,6 @@ func cloudflarePagination(query url.Values, input map[string]any) {
 			query.Set(name, strconv.Itoa(value))
 		}
 	}
-}
-
-func cloudflareOptionalString(value any) (string, bool) {
-	text, ok := value.(string)
-
-	return text, ok
 }
 
 func cloudflareRequiredString(record map[string]any, field string) (string, error) {
@@ -566,7 +538,7 @@ func (e *cloudflareWorkerExecutor) requestEnvelopeMultipart(ctx context.Context,
 	}
 	envelope := cloudflareEnvelope(raw, status)
 	if status < 200 || status >= 300 || envelope["success"] == false {
-		return nil, cloudflareWorkerError(status, envelope, false)
+		return nil, cloudflareError(status, envelope, false)
 	}
 
 	return envelope, nil
@@ -589,7 +561,7 @@ func (e *cloudflareWorkerExecutor) requestText(ctx context.Context, credential c
 	}
 	if status < 200 || status >= 300 {
 		envelope := cloudflareEnvelope(raw, status)
-		return nil, cloudflareWorkerError(status, envelope, false)
+		return nil, cloudflareError(status, envelope, false)
 	}
 
 	return cloudflareTextResponse(raw, header.Get("content-type")), nil
@@ -1404,7 +1376,7 @@ func (p *cloudflareWorkerProxy) Proxy(ctx context.Context, req ProxyRequest) (*P
 			return map[string]string{"authorization": "Bearer " + credential.APIKey, "accept": "application/json"}
 		},
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": "credential"})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, runtimeErr(ErrCredentialInvalid, "The Cloudflare Worker Connection credential is invalid.")
 	}

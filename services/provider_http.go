@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -75,8 +76,8 @@ type providerCall struct {
 	// Form, when set, is sent as an application/x-www-form-urlencoded body and
 	// takes precedence over Body.
 	Form url.Values
-	// Multipart, when set, is sent as a multipart/form-data body and takes
-	// precedence over Body and Form.
+	// Multipart, when set, is sent as a multipart/form-data body. RawBody takes
+	// precedence over it; it takes precedence over Body and Form.
 	Multipart *MultipartBody
 	Headers   map[string]string
 	// Timeout overrides providerRequestTimeout for this call; zero keeps the
@@ -156,6 +157,17 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	}
 
 	return raw, response.StatusCode, nil
+}
+
+// allowPrivateNetwork reports whether the deployment opts into private-network
+// provider endpoints (OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK).
+func allowPrivateNetwork() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK"))) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
+	}
 }
 
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.

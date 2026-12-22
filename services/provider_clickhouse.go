@@ -41,7 +41,7 @@ type clickhouseExecutor struct {
 }
 
 func newClickhouseExecutor() *clickhouseExecutor {
-	return &clickhouseExecutor{client: http.DefaultClient, timeout: 30 * time.Second}
+	return &clickhouseExecutor{client: http.DefaultClient, timeout: 30 * time.Second, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
 func (e *clickhouseExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {

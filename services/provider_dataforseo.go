@@ -730,17 +730,29 @@ func dataForSeoBody(input map[string]any, options dataForSeoBodyOptions) (map[st
 		body[pair[1]] = value
 	}
 	if options.location {
-		for key, value := range dataForSeoLocationBody(input) {
+		values, err := dataForSeoLocationBody(input)
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range values {
 			body[key] = value
 		}
 	}
 	if options.locationFields {
-		for key, value := range dataForSeoLocationFieldBody(input) {
+		values, err := dataForSeoLocationFieldBody(input)
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range values {
 			body[key] = value
 		}
 	}
 	if options.list {
-		for key, value := range dataForSeoListBody(input) {
+		values, err := dataForSeoListBody(input)
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range values {
 			body[key] = value
 		}
 	}
@@ -781,32 +793,53 @@ func dataForSeoBacklinksBody(input map[string]any, options dataForSeoBacklinksOp
 	return dataForSeoBody(input, bodyOptions)
 }
 
-func dataForSeoLocationBody(input map[string]any) map[string]any {
-	locationCode, _ := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
+func dataForSeoLocationBody(input map[string]any) (map[string]any, error) {
+	locationCode, err := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
+	if err != nil {
+		return nil, err
+	}
 
 	return dataForSeoCompact(map[string]any{
 		"location_name": dataForSeoOptionalString(input["locationName"]),
 		"location_code": locationCode,
 		"language_name": dataForSeoOptionalString(input["languageName"]),
 		"language_code": dataForSeoOptionalString(input["languageCode"]),
-	})
+	}), nil
 }
 
-func dataForSeoLocationFieldBody(input map[string]any) map[string]any {
-	locationCode, _ := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
+func dataForSeoLocationFieldBody(input map[string]any) (map[string]any, error) {
+	locationCode, err := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
+	if err != nil {
+		return nil, err
+	}
 
 	return dataForSeoCompact(map[string]any{
 		"location_name": dataForSeoOptionalString(input["locationName"]),
 		"location_code": locationCode,
-	})
+	}), nil
 }
 
-func dataForSeoListBody(input map[string]any) map[string]any {
-	limit, _ := dataForSeoOptionalInteger(input["limit"], "limit")
-	offset, _ := dataForSeoOptionalInteger(input["offset"], "offset")
-	filters, _ := dataForSeoOptionalJSONArray(input["filters"], "filters")
-	backlinksFilters, _ := dataForSeoOptionalJSONArray(input["backlinksFilters"], "backlinksFilters")
-	orderBy, _ := dataForSeoOptionalStringArray(input["orderBy"], "orderBy")
+func dataForSeoListBody(input map[string]any) (map[string]any, error) {
+	limit, err := dataForSeoOptionalInteger(input["limit"], "limit")
+	if err != nil {
+		return nil, err
+	}
+	offset, err := dataForSeoOptionalInteger(input["offset"], "offset")
+	if err != nil {
+		return nil, err
+	}
+	filters, err := dataForSeoOptionalJSONArray(input["filters"], "filters")
+	if err != nil {
+		return nil, err
+	}
+	backlinksFilters, err := dataForSeoOptionalJSONArray(input["backlinksFilters"], "backlinksFilters")
+	if err != nil {
+		return nil, err
+	}
+	orderBy, err := dataForSeoOptionalStringArray(input["orderBy"], "orderBy")
+	if err != nil {
+		return nil, err
+	}
 
 	return dataForSeoCompact(map[string]any{
 		"limit":             limit,
@@ -815,16 +848,34 @@ func dataForSeoListBody(input map[string]any) map[string]any {
 		"backlinks_filters": backlinksFilters,
 		"order_by":          orderBy,
 		"tag":               dataForSeoOptionalString(input["tag"]),
-	})
+	}), nil
 }
 
-func dataForSeoAmazonTargetingBody(input map[string]any) map[string]any {
-	priority, _ := dataForSeoOptionalInteger(input["priority"], "priority")
-	locationCode, _ := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
-	depth, _ := dataForSeoOptionalInteger(input["depth"], "depth")
-	maxCrawlPages, _ := dataForSeoOptionalInteger(input["maxCrawlPages"], "maxCrawlPages")
-	priceMin, _ := dataForSeoOptionalInteger(input["priceMin"], "priceMin")
-	priceMax, _ := dataForSeoOptionalInteger(input["priceMax"], "priceMax")
+func dataForSeoAmazonTargetingBody(input map[string]any) (map[string]any, error) {
+	priority, err := dataForSeoOptionalInteger(input["priority"], "priority")
+	if err != nil {
+		return nil, err
+	}
+	locationCode, err := dataForSeoOptionalInteger(input["locationCode"], "locationCode")
+	if err != nil {
+		return nil, err
+	}
+	depth, err := dataForSeoOptionalInteger(input["depth"], "depth")
+	if err != nil {
+		return nil, err
+	}
+	maxCrawlPages, err := dataForSeoOptionalInteger(input["maxCrawlPages"], "maxCrawlPages")
+	if err != nil {
+		return nil, err
+	}
+	priceMin, err := dataForSeoOptionalInteger(input["priceMin"], "priceMin")
+	if err != nil {
+		return nil, err
+	}
+	priceMax, err := dataForSeoOptionalInteger(input["priceMax"], "priceMax")
+	if err != nil {
+		return nil, err
+	}
 
 	return dataForSeoCompact(map[string]any{
 		"priority":            priority,
@@ -842,7 +893,7 @@ func dataForSeoAmazonTargetingBody(input map[string]any) map[string]any {
 		"price_min":           priceMin,
 		"price_max":           priceMax,
 		"sort_by":             dataForSeoOptionalString(input["sortBy"]),
-	})
+	}), nil
 }
 
 func dataForSeoAmazonProductsBody(input map[string]any) (map[string]any, error) {
@@ -850,7 +901,10 @@ func dataForSeoAmazonProductsBody(input map[string]any) (map[string]any, error) 
 	if err != nil {
 		return nil, err
 	}
-	body := dataForSeoAmazonTargetingBody(input)
+	body, err := dataForSeoAmazonTargetingBody(input)
+	if err != nil {
+		return nil, err
+	}
 	body["keyword"] = keyword
 	if raw, ok := input["url"]; ok {
 		if text := dataForSeoOptionalString(raw); text != nil {
@@ -866,7 +920,10 @@ func dataForSeoAmazonIdentifierBody(input map[string]any) (map[string]any, error
 	if err != nil {
 		return nil, err
 	}
-	body := dataForSeoAmazonTargetingBody(input)
+	body, err := dataForSeoAmazonTargetingBody(input)
+	if err != nil {
+		return nil, err
+	}
 	body["asin"] = asin
 
 	return body, nil

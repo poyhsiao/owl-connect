@@ -162,7 +162,7 @@ func (e *cloudflareEmailRoutingExecutor) QueryIdentity(ctx context.Context, cred
 		if err != nil {
 			return "", err
 		}
-		verification, err := cloudflareObject(envelope["result"], "cloudflare token verification")
+		verification, err := cloudflareTokenVerification(envelope)
 		if err != nil {
 			return "", err
 		}
@@ -174,7 +174,7 @@ func (e *cloudflareEmailRoutingExecutor) QueryIdentity(ctx context.Context, cred
 	if err != nil {
 		return "", err
 	}
-	user, err := cloudflareObject(envelope["result"], "cloudflare user")
+	user, err := cloudflareCurrentUser(envelope)
 	if err != nil {
 		return "", err
 	}
@@ -246,24 +246,6 @@ func (e *cloudflareEmailRoutingExecutor) request(ctx context.Context, credential
 }
 
 // cloudflareEnvelope tolerates empty and non-JSON error bodies.
-func cloudflareError(status int, envelope map[string]any, validate bool) error {
-	message := cloudflareErrorMessage(envelope)
-	if message == "" {
-		message = "cloudflare request failed with " + strconv.Itoa(status)
-	}
-	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
-	}
-	if validate && (status == 400 || status == 401 || status == 403 || status == 404) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
-	}
-	if status >= 500 {
-		return providerStatusError(http.StatusBadGateway, message)
-	}
-
-	return providerStatusError(status, message)
-}
-
 func cloudflareNormalizeRules(value any, label string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
@@ -443,7 +425,7 @@ func (p *cloudflareEmailRoutingProxy) Proxy(ctx context.Context, req ProxyReques
 			return headers
 		},
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": "credential"})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, runtimeErr(ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential is invalid.")
 	}
