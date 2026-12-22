@@ -45,8 +45,8 @@ func (s *streakProviderServer) respond(status int, identity string) {
 }
 
 // newStreakValidationService points the real DefaultCatalog's Streak executor
-// at a fake server and returns a ConnectionService validating through it.
-func newStreakValidationService(t *testing.T, server *streakProviderServer) *connections.ConnectionService {
+// at a fake server and returns a Service validating through it.
+func newStreakValidationService(t *testing.T, server *streakProviderServer) *connections.Service {
 	t.Helper()
 
 	httpServer := httptest.NewServer(server)
@@ -68,7 +68,7 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *con
 	return connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 }
 
-func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *connections.ConnectionService, provider, name, value string) string {
+func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *connections.Service, provider, name, value string) string {
 	t.Helper()
 
 	request, err := service.StartRequest(fixture.client.Context(), connections.RequestInput{

@@ -11,7 +11,7 @@ import (
 func TestRunOutcomeNormalizesIntoRun(t *testing.T) {
 	tokenID := int64(7)
 	connection := &models.Connection{ID: 11, Revision: 3}
-	outcome := RunOutcome{
+	outcome := Outcome{
 		WorkspaceID:    5,
 		RuntimeTokenID: &tokenID,
 		Provider:       "example",
@@ -48,7 +48,7 @@ func TestRunOutcomeNormalizesIntoRun(t *testing.T) {
 }
 
 func TestRunOutcomeKeepsFailureAuditWithoutErrorText(t *testing.T) {
-	outcome := RunOutcome{
+	outcome := Outcome{
 		Action: "example.echo",
 		Err:    &contract.RuntimeError{Code: "policy_denied", Status: 403, Message: "token hunter2 was denied"},
 	}
@@ -83,7 +83,7 @@ func TestRunOutcomeHTTPStatus(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			outcome := RunOutcome{Status: tt.status, Err: tt.err}
+			outcome := Outcome{Status: tt.status, Err: tt.err}
 			if got := outcome.HTTPStatus(); got != tt.want {
 				t.Fatalf("HTTPStatus() = %d, want %d", got, tt.want)
 			}

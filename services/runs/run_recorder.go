@@ -11,10 +11,10 @@ import (
 	"app/services/contract"
 )
 
-// RunOutcome is the normalized input to RunRecorder.Record: everything one
+// Outcome is the normalized input to Recorder.Record: everything one
 // execution contributes to its Run audit row, independent of which runtime
 // path (action, proxy, trigger) produced it.
-type RunOutcome struct {
+type Outcome struct {
 	WorkspaceID    int64
 	RuntimeTokenID *int64
 	Caller         models.RunCaller
@@ -31,7 +31,7 @@ type RunOutcome struct {
 }
 
 // HTTPStatus is the status the outcome is reported to the caller with.
-func (o RunOutcome) HTTPStatus() int {
+func (o Outcome) HTTPStatus() int {
 	if o.Err != nil {
 		var re *contract.RuntimeError
 		if errors.As(o.Err, &re) {
@@ -53,7 +53,7 @@ func (o RunOutcome) HTTPStatus() int {
 
 // run shapes the audit row for the outcome. Defaults keep every execution
 // path writing the same Run shape.
-func (o RunOutcome) run() models.Run {
+func (o Outcome) run() models.Run {
 	caller := o.Caller
 	if caller == "" {
 		caller = models.CallerHTTP
@@ -86,36 +86,36 @@ func (o RunOutcome) run() models.Run {
 	return run
 }
 
-// RunPruner applies Run retention. It is a collaborator of RunRecorder so
+// Pruner applies Run retention. It is a collaborator of Recorder so
 // tests can observe and fail pruning without touching a database.
-type RunPruner interface {
+type Pruner interface {
 	PruneIfDue(ctx context.Context) (bool, error)
 }
 
-// RunWriter records execution outcomes. *RunRecorder is the production
+// Writer records execution outcomes. *Recorder is the production
 // implementation; tests inject fakes to exercise write failures.
-type RunWriter interface {
-	Record(ctx context.Context, outcome RunOutcome) error
+type Writer interface {
+	Record(ctx context.Context, outcome Outcome) error
 }
 
 // ConnectionRevisionPinner pins the Connection revision a Run used.
-// connections.ConnectionService satisfies it; the root assembles the two so
+// connections.Service satisfies it; the root assembles the two so
 // runs never imports connections.
 type ConnectionRevisionPinner interface {
 	ReferenceRunRevision(ctx context.Context, runID, connectionID, revision int64) error
 }
 
-// RunRecorder persists execution outcomes as Runs: it shapes the audit row,
+// Recorder persists execution outcomes as Runs: it shapes the audit row,
 // applies Run retention, and pins the Connection revision that was used.
-type RunRecorder struct {
-	Retention   RunPruner
+type Recorder struct {
+	Retention   Pruner
 	Connections ConnectionRevisionPinner
 }
 
 // NewRunRecorder builds a recorder that prunes Runs with the given pruner and
 // pins Connection revisions through connections.
-func NewRunRecorder(retention RunPruner, connections ConnectionRevisionPinner) *RunRecorder {
-	return &RunRecorder{Retention: retention, Connections: connections}
+func NewRunRecorder(retention Pruner, connections ConnectionRevisionPinner) *Recorder {
+	return &Recorder{Retention: retention, Connections: connections}
 }
 
 // Record writes one outcome as a Run, then prunes expired Runs and pins the
@@ -124,7 +124,7 @@ func NewRunRecorder(retention RunPruner, connections ConnectionRevisionPinner) *
 // Persisting the Run and pinning its Connection revision are part of the
 // audit: their failures are returned. Retention is opportunistic maintenance,
 // so its failure is logged instead of being attributed to this execution.
-func (r *RunRecorder) Record(ctx context.Context, outcome RunOutcome) error {
+func (r *Recorder) Record(ctx context.Context, outcome Outcome) error {
 	run := outcome.run()
 	if err := model.Create(ctx, &run); err != nil {
 		return err

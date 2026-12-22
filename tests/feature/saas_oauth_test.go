@@ -87,7 +87,7 @@ func TestSaasOAuthStartCreatesHostedRequest(t *testing.T) {
 		PreventStrayRequests()
 
 	workspace := client.Create(factories.Workspace)
-	start, err := saas.NewSaasService().StartRequest(ctx, saas.SaasRequestInput{
+	start, err := saas.NewSaasService().StartRequest(ctx, saas.RequestInput{
 		WorkspaceID: workspace.ID,
 		Provider:    "example",
 		Name:        "hosted",
@@ -142,7 +142,7 @@ func TestSaasOAuthStartFallsBackToSelfHosted(t *testing.T) {
 	fake := httpclienttest.New(client).PreventStrayRequests()
 
 	workspace := client.Create(factories.Workspace)
-	start, err := saas.NewSaasService().StartRequest(ctx, saas.SaasRequestInput{
+	start, err := saas.NewSaasService().StartRequest(ctx, saas.RequestInput{
 		WorkspaceID: workspace.ID,
 		Provider:    "example",
 		Name:        "oauth",

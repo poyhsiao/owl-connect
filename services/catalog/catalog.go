@@ -123,12 +123,12 @@ func DefaultCatalog() *Catalog {
 
 // NewDefaultCatalog builds the default provider set. uploadTransit stores the
 // artifacts and mail attachments those providers produce; the root New passes
-// its configured FileService so transit retention is applied everywhere, while
+// its configured Service so transit retention is applied everywhere, while
 // callers that only need provider metadata may pass nil.
 func NewDefaultCatalog(uploadTransit providers.TransitUploader) *Catalog {
 	return NewCatalog(
 		providers.ExampleProvider(),
-		mail.MailProvider(mail.MailProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mail.MailTransitUploader(uploadTransit)}),
+		mail.MailProvider(mail.ProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mail.TransitUploader(uploadTransit)}),
 		mustImportedProvider("abstract", knowledge.NewAbstractExecutor()),
 		mustImportedProvider("abuseipdb", security.NewAbuseipdbExecutor()),
 		mustImportedProvider("accuweather", geo.NewAccuweatherExecutor()),

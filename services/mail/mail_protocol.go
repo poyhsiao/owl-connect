@@ -36,7 +36,7 @@ type imapSMTPProtocol struct {
 }
 
 // NewIMAPSMTPProtocol returns the production mailbox transport.
-func NewIMAPSMTPProtocol() MailProtocol {
+func NewIMAPSMTPProtocol() Protocol {
 	return &imapSMTPProtocol{Timeout: MailConnectionTimeout}
 }
 
@@ -65,23 +65,23 @@ func (p *imapSMTPProtocol) dialTLS(ctx context.Context, host string, port int) (
 }
 
 // parseIMAPListLine reads `* LIST (\HasNoChildren) "/" "INBOX"`.
-func parseIMAPListLine(line string) (MailFolder, bool) {
+func parseIMAPListLine(line string) (Folder, bool) {
 	if !strings.HasPrefix(line, "* LIST ") {
-		return MailFolder{}, false
+		return Folder{}, false
 	}
 	rest := strings.TrimPrefix(line, "* LIST ")
 	open := strings.Index(rest, "(")
 	if open < 0 {
-		return MailFolder{}, false
+		return Folder{}, false
 	}
 	close := strings.Index(rest[open+1:], ")")
 	if close < 0 {
-		return MailFolder{}, false
+		return Folder{}, false
 	}
 	flags := strings.Fields(rest[open+1 : open+1+close])
 	quoted := imapQuotedValues(rest)
 	if len(quoted) < 2 {
-		return MailFolder{}, false
+		return Folder{}, false
 	}
 	path := quoted[len(quoted)-1]
 	name := path
@@ -89,7 +89,7 @@ func parseIMAPListLine(line string) (MailFolder, bool) {
 		name = path[index+len(quoted[len(quoted)-2]):]
 	}
 
-	return MailFolder{Path: path, Name: name, Delimiter: quoted[len(quoted)-2], Flags: flags}, true
+	return Folder{Path: path, Name: name, Delimiter: quoted[len(quoted)-2], Flags: flags}, true
 }
 
 func imapQuotedValues(s string) []string {
@@ -170,7 +170,7 @@ func mailRecipients(addresses []string) []string {
 // mailMessage renders a minimal RFC 5322 message, multipart when both text
 // and HTML bodies are supplied. messageID is written verbatim so the caller
 // reports exactly the header it sent.
-func mailMessage(from string, in MailSendInput, messageID string) ([]byte, error) {
+func mailMessage(from string, in SendInput, messageID string) ([]byte, error) {
 	var body bytes.Buffer
 	header := func(key, value string) {
 		body.WriteString(key + ": " + value + "\r\n")
@@ -257,7 +257,7 @@ func smtpUsesImplicitTLS(port int, secure *bool) bool {
 	return port == MailSMTPPort || (secure != nil && *secure)
 }
 
-func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredential) (*smtpClient, error) {
+func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential Credential) (*smtpClient, error) {
 	if credential.SMTPHost == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection needs smtpHost.")
 	}
@@ -369,30 +369,30 @@ func (c *smtpClient) Close() error {
 	return c.conn.Close()
 }
 
-func (p *imapSMTPProtocol) SendMail(ctx context.Context, credential MailCredential, in MailSendInput) (MailSendResult, error) {
+func (p *imapSMTPProtocol) SendMail(ctx context.Context, credential Credential, in SendInput) (SendResult, error) {
 	client, err := p.dialSMTP(ctx, credential)
 	if err != nil {
-		return MailSendResult{}, err
+		return SendResult{}, err
 	}
 	defer client.Close()
 
 	to := mailRecipients(append(append(append([]string{}, in.To...), in.Cc...), in.Bcc...))
 	if err := client.command(250, "MAIL FROM:<%s>", credential.Email); err != nil {
-		return MailSendResult{}, err
+		return SendResult{}, err
 	}
 	for _, address := range to {
 		if err := client.command(250, "RCPT TO:<%s>", address); err != nil {
-			return MailSendResult{}, err
+			return SendResult{}, err
 		}
 	}
 	id := messageID()
 	message, err := mailMessage(credential.Email, in, id)
 	if err != nil {
-		return MailSendResult{}, err
+		return SendResult{}, err
 	}
 	if err := client.data(message); err != nil {
-		return MailSendResult{}, err
+		return SendResult{}, err
 	}
 
-	return MailSendResult{Accepted: to, MessageID: id}, nil
+	return SendResult{Accepted: to, MessageID: id}, nil
 }

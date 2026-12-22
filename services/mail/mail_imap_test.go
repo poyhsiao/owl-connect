@@ -376,7 +376,7 @@ func imapTestProtocol(port int) *imapSMTPProtocol {
 func TestIMAPSearchEmailsFetchesSummaries(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
 	unseen := true
-	result, err := imapTestProtocol(port).SearchEmails(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailSearchInput{
+	result, err := imapTestProtocol(port).SearchEmails(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, SearchInput{
 		Folder: "INBOX", Unseen: &unseen, Subject: "report", Limit: 1,
 	})
 	if err != nil {
@@ -399,7 +399,7 @@ func TestIMAPSearchEmailsFetchesSummaries(t *testing.T) {
 
 func TestIMAPSearchEmailsSendsCriteria(t *testing.T) {
 	server, host, port := startFakeIMAPServer(t, imapTestMessages())
-	_, err := imapTestProtocol(port).SearchEmails(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailSearchInput{
+	_, err := imapTestProtocol(port).SearchEmails(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, SearchInput{
 		Folder: "Archive", From: "alice@example.com", Since: "2025-01-02",
 	})
 	if err != nil {
@@ -415,12 +415,12 @@ func TestIMAPSearchEmailsSendsCriteria(t *testing.T) {
 
 func TestIMAPFetchMessageParsesMIME(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	message, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, MailMessageFetchByteLimit)
+	message, err := imapTestProtocol(port).FetchMessage(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 2}, MailMessageFetchByteLimit)
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
 	if message.Folder != "INBOX" || message.UID != 2 || message.Subject != "Quarterly report" {
-		t.Fatalf("message = %+v", message.MailMessage)
+		t.Fatalf("message = %+v", message.Message)
 	}
 	if message.From == nil || message.From.Email != "alice@example.com" {
 		t.Fatalf("from = %+v", message.From)
@@ -445,7 +445,7 @@ func TestIMAPFetchMessageParsesMIME(t *testing.T) {
 
 func TestIMAPFetchMessageUnknownUID(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	_, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 99}, MailMessageFetchByteLimit)
+	_, err := imapTestProtocol(port).FetchMessage(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 99}, MailMessageFetchByteLimit)
 	if err != errMailUIDNotFound {
 		t.Fatalf("err = %v, want errMailUIDNotFound", err)
 	}
@@ -453,7 +453,7 @@ func TestIMAPFetchMessageUnknownUID(t *testing.T) {
 
 func TestIMAPDownloadAttachment(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	content, err := imapTestProtocol(port).DownloadAttachment(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, "2")
+	content, err := imapTestProtocol(port).DownloadAttachment(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 2}, "2")
 	if err != nil {
 		t.Fatalf("download: %v", err)
 	}
@@ -465,8 +465,8 @@ func TestIMAPDownloadAttachment(t *testing.T) {
 func TestIMAPSetSeenMoveAndDelete(t *testing.T) {
 	server, host, port := startFakeIMAPServer(t, imapTestMessages())
 	protocol := imapTestProtocol(port)
-	credential := MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}
-	ref := MailMessageRef{Folder: "INBOX", UID: 1}
+	credential := Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}
+	ref := MessageRef{Folder: "INBOX", UID: 1}
 
 	if err := protocol.SetSeen(context.Background(), credential, ref, false); err != nil {
 		t.Fatalf("unsee: %v", err)
@@ -496,7 +496,7 @@ func TestIMAPSetSeenMoveAndDelete(t *testing.T) {
 
 func TestIMAPSetSeenUnknownUID(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	err := imapTestProtocol(port).SetSeen(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 99}, true)
+	err := imapTestProtocol(port).SetSeen(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 99}, true)
 	if err != errMailUIDNotFound {
 		t.Fatalf("err = %v, want errMailUIDNotFound", err)
 	}
@@ -504,7 +504,7 @@ func TestIMAPSetSeenUnknownUID(t *testing.T) {
 
 func TestIMAPFolderStatus(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	status, err := imapTestProtocol(port).FolderStatus(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, "INBOX")
+	status, err := imapTestProtocol(port).FolderStatus(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, "INBOX")
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -517,7 +517,7 @@ func TestIMAPFolderStatus(t *testing.T) {
 
 func TestIMAPListFolders(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	folders, err := imapTestProtocol(port).ListFolders(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host})
+	folders, err := imapTestProtocol(port).ListFolders(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -569,7 +569,7 @@ func TestMailAttachmentLimitMatchesTransitStorage(t *testing.T) {
 
 func TestIMAPFetchMessageReturnsEmptyAttachmentArray(t *testing.T) {
 	_, host, port := startFakeIMAPServer(t, imapTestMessages())
-	message, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
+	message, err := imapTestProtocol(port).FetchMessage(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
@@ -584,15 +584,15 @@ func TestIMAPFetchMessageSinglePartAttachmentIsPartOne(t *testing.T) {
 		"Content-Disposition: attachment; filename=\"one.pdf\"\r\n" +
 		"Content-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n"
 	_, host, port := startFakeIMAPServer(t, []*fakeIMAPMessage{{uid: 1, raw: raw, parts: map[string]string{"1": raw}}})
-	credential := MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}
-	message, err := imapTestProtocol(port).FetchMessage(context.Background(), credential, MailMessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
+	credential := Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}
+	message, err := imapTestProtocol(port).FetchMessage(context.Background(), credential, MessageRef{Folder: "INBOX", UID: 1}, MailMessageFetchByteLimit)
 	if err != nil {
 		t.Fatalf("fetch: %v", err)
 	}
 	if len(message.Attachments) != 1 || message.Attachments[0].AttachmentID != "1" {
 		t.Fatalf("attachments = %+v, want the sole part numbered 1", message.Attachments)
 	}
-	content, err := imapTestProtocol(port).DownloadAttachment(context.Background(), credential, MailMessageRef{Folder: "INBOX", UID: 1}, "1")
+	content, err := imapTestProtocol(port).DownloadAttachment(context.Background(), credential, MessageRef{Folder: "INBOX", UID: 1}, "1")
 	if err != nil {
 		t.Fatalf("download: %v", err)
 	}
@@ -615,7 +615,7 @@ func TestIMAPReadLineRejectsOversizedLiteral(t *testing.T) {
 func TestIMAPFetchMessageRejectsOversizedLiteral(t *testing.T) {
 	raw := "Subject: big\r\n\r\n" + strings.Repeat("x", 128)
 	_, host, port := startFakeIMAPServer(t, []*fakeIMAPMessage{{uid: 1, raw: raw}})
-	_, err := imapTestProtocol(port).FetchMessage(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 1}, 64)
+	_, err := imapTestProtocol(port).FetchMessage(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 1}, 64)
 	if err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("err = %v, want a literal limit error", err)
 	}
@@ -635,7 +635,7 @@ func TestIMAPMoveFallsBackToCopyAndUIDExpunge(t *testing.T) {
 	messages[0].flags = append(messages[0].flags, `\Deleted`)
 	server, host, port := startFakeIMAPServer(t, messages)
 	server.rejectMove = true
-	err := imapTestProtocol(port).MoveEmail(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, "Archive")
+	err := imapTestProtocol(port).MoveEmail(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 2}, "Archive")
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}
@@ -658,7 +658,7 @@ func TestIMAPMoveFallbackExpungeClearsOtherDeletedMessages(t *testing.T) {
 	server, host, port := startFakeIMAPServer(t, messages)
 	server.rejectMove = true
 	server.rejectUIDExpunge = true
-	err := imapTestProtocol(port).MoveEmail(context.Background(), MailCredential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MailMessageRef{Folder: "INBOX", UID: 2}, "Archive")
+	err := imapTestProtocol(port).MoveEmail(context.Background(), Credential{Email: "agent@example.com", AuthorizationCode: "secret", IMAPHost: host}, MessageRef{Folder: "INBOX", UID: 2}, "Archive")
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}

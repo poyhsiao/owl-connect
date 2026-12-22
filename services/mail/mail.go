@@ -45,8 +45,8 @@ const (
 	MailActionForwardEmail       = "mail.forward_email"
 )
 
-// MailCredential is the Connection credential payload for a mailbox.
-type MailCredential struct {
+// Credential is the Connection credential payload for a mailbox.
+type Credential struct {
 	Email             string `json:"email"`
 	AuthorizationCode string `json:"authorizationCode"`
 	IMAPHost          string `json:"imapHost"`
@@ -55,8 +55,8 @@ type MailCredential struct {
 	SMTPSecure        *bool  `json:"smtpSecure,omitempty"`
 }
 
-// MailFolder is one IMAP mailbox.
-type MailFolder struct {
+// Folder is one IMAP mailbox.
+type Folder struct {
 	Path       string   `json:"path"`
 	Name       string   `json:"name"`
 	Delimiter  string   `json:"delimiter,omitempty"`
@@ -64,28 +64,28 @@ type MailFolder struct {
 	SpecialUse string   `json:"specialUse,omitempty"`
 }
 
-// MailAddress is one normalized email address.
-type MailAddress struct {
+// Address is one normalized email address.
+type Address struct {
 	Name  string `json:"name,omitempty"`
 	Email string `json:"email,omitempty"`
 }
 
-// MailMessageSummary is a lightweight message listing.
-type MailMessageSummary struct {
-	UID            int           `json:"uid"`
-	MessageID      string        `json:"messageId,omitempty"`
-	Subject        string        `json:"subject,omitempty"`
-	From           *MailAddress  `json:"from"`
-	To             []MailAddress `json:"to"`
-	Date           *time.Time    `json:"date"`
-	Flags          []string      `json:"flags"`
-	Seen           bool          `json:"seen"`
-	HasAttachments bool          `json:"hasAttachments"`
-	Size           int           `json:"size,omitempty"`
+// MessageSummary is a lightweight message listing.
+type MessageSummary struct {
+	UID            int        `json:"uid"`
+	MessageID      string     `json:"messageId,omitempty"`
+	Subject        string     `json:"subject,omitempty"`
+	From           *Address   `json:"from"`
+	To             []Address  `json:"to"`
+	Date           *time.Time `json:"date"`
+	Flags          []string   `json:"flags"`
+	Seen           bool       `json:"seen"`
+	HasAttachments bool       `json:"hasAttachments"`
+	Size           int        `json:"size,omitempty"`
 }
 
-// MailSearchInput filters one folder's messages.
-type MailSearchInput struct {
+// SearchInput filters one folder's messages.
+type SearchInput struct {
 	Folder    string
 	Unseen    *bool
 	From      string
@@ -98,21 +98,21 @@ type MailSearchInput struct {
 	BeforeUID int
 }
 
-// MailSearchResult is one page of summaries, newest UID first.
-type MailSearchResult struct {
-	Folder        string               `json:"folder"`
-	Emails        []MailMessageSummary `json:"emails"`
-	NextBeforeUID *int                 `json:"nextBeforeUid"`
+// SearchResult is one page of summaries, newest UID first.
+type SearchResult struct {
+	Folder        string           `json:"folder"`
+	Emails        []MessageSummary `json:"emails"`
+	NextBeforeUID *int             `json:"nextBeforeUid"`
 }
 
-// MailMessageRef addresses one message inside a folder.
-type MailMessageRef struct {
+// MessageRef addresses one message inside a folder.
+type MessageRef struct {
 	Folder string
 	UID    int
 }
 
-// MailAttachmentMeta describes an attachment without its content.
-type MailAttachmentMeta struct {
+// AttachmentMeta describes an attachment without its content.
+type AttachmentMeta struct {
 	AttachmentID string `json:"attachmentId"`
 	Filename     string `json:"filename,omitempty"`
 	ContentType  string `json:"contentType,omitempty"`
@@ -120,43 +120,43 @@ type MailAttachmentMeta struct {
 	ContentID    string `json:"contentId,omitempty"`
 }
 
-// MailMessage is the public view of one fetched message.
-type MailMessage struct {
-	Folder      string               `json:"folder"`
-	UID         int                  `json:"uid"`
-	MessageID   string               `json:"messageId,omitempty"`
-	Subject     string               `json:"subject,omitempty"`
-	From        *MailAddress         `json:"from"`
-	To          []MailAddress        `json:"to"`
-	Cc          []MailAddress        `json:"cc"`
-	Date        *time.Time           `json:"date"`
-	Flags       []string             `json:"flags"`
-	Seen        bool                 `json:"seen"`
-	Text        string               `json:"text,omitempty"`
-	Html        string               `json:"html,omitempty"`
-	Truncated   bool                 `json:"truncated"`
-	Attachments []MailAttachmentMeta `json:"attachments"`
+// Message is the public view of one fetched message.
+type Message struct {
+	Folder      string           `json:"folder"`
+	UID         int              `json:"uid"`
+	MessageID   string           `json:"messageId,omitempty"`
+	Subject     string           `json:"subject,omitempty"`
+	From        *Address         `json:"from"`
+	To          []Address        `json:"to"`
+	Cc          []Address        `json:"cc"`
+	Date        *time.Time       `json:"date"`
+	Flags       []string         `json:"flags"`
+	Seen        bool             `json:"seen"`
+	Text        string           `json:"text,omitempty"`
+	Html        string           `json:"html,omitempty"`
+	Truncated   bool             `json:"truncated"`
+	Attachments []AttachmentMeta `json:"attachments"`
 }
 
-// MailFetchedMessage carries the public view plus thread headers and reply
+// FetchedMessage carries the public view plus thread headers and reply
 // addresses that only reply_email needs.
-type MailFetchedMessage struct {
-	MailMessage
+type FetchedMessage struct {
+	Message
 	References []string
 	InReplyTo  string
-	ReplyTo    []MailAddress
+	ReplyTo    []Address
 }
 
-// MailAttachmentContent is one downloaded attachment body.
-type MailAttachmentContent struct {
+// AttachmentContent is one downloaded attachment body.
+type AttachmentContent struct {
 	AttachmentID string
 	Filename     string
 	ContentType  string
 	Body         []byte
 }
 
-// MailFolderStatus is one mailbox's counters.
-type MailFolderStatus struct {
+// FolderStatus is one mailbox's counters.
+type FolderStatus struct {
 	Folder      string  `json:"folder"`
 	Messages    *int    `json:"messages"`
 	Recent      *int    `json:"recent"`
@@ -165,9 +165,9 @@ type MailFolderStatus struct {
 	UIDValidity *string `json:"uidValidity"`
 }
 
-// MailTransitFile is a downloaded attachment stored as a workspace transit
+// TransitFile is a downloaded attachment stored as a workspace transit
 // file.
-type MailTransitFile struct {
+type TransitFile struct {
 	FileID      int64  `json:"fileId"`
 	DownloadURL string `json:"downloadUrl"`
 	Name        string `json:"name"`
@@ -175,17 +175,17 @@ type MailTransitFile struct {
 	SizeBytes   int64  `json:"sizeBytes"`
 }
 
-// MailDownloadResult is the output of download_attachment.
-type MailDownloadResult struct {
-	Folder       string          `json:"folder"`
-	UID          int             `json:"uid"`
-	AttachmentID string          `json:"attachmentId"`
-	Size         *int            `json:"size"`
-	File         MailTransitFile `json:"file"`
+// DownloadResult is the output of download_attachment.
+type DownloadResult struct {
+	Folder       string      `json:"folder"`
+	UID          int         `json:"uid"`
+	AttachmentID string      `json:"attachmentId"`
+	Size         *int        `json:"size"`
+	File         TransitFile `json:"file"`
 }
 
-// MailSendInput is one outgoing message.
-type MailSendInput struct {
+// SendInput is one outgoing message.
+type SendInput struct {
 	To         []string `json:"to"`
 	Cc         []string `json:"cc,omitempty"`
 	Bcc        []string `json:"bcc,omitempty"`
@@ -197,16 +197,16 @@ type MailSendInput struct {
 	References string   `json:"references,omitempty"`
 }
 
-// MailSendResult is what the SMTP server reported.
-type MailSendResult struct {
+// SendResult is what the SMTP server reported.
+type SendResult struct {
 	MessageID string   `json:"messageId,omitempty"`
 	Accepted  []string `json:"accepted,omitempty"`
 	Rejected  []string `json:"rejected,omitempty"`
 	Response  string   `json:"response,omitempty"`
 }
 
-// MailReplyInput is one reply request.
-type MailReplyInput struct {
+// ReplyInput is one reply request.
+type ReplyInput struct {
 	Folder   string
 	UID      int
 	To       []string
@@ -218,8 +218,8 @@ type MailReplyInput struct {
 	Html     string
 }
 
-// MailForwardInput is one forward request.
-type MailForwardInput struct {
+// ForwardInput is one forward request.
+type ForwardInput struct {
 	Folder  string
 	UID     int
 	To      []string
@@ -230,33 +230,33 @@ type MailForwardInput struct {
 	Html    string
 }
 
-// MailProtocol is the mailbox transport: production uses SMTP over TLS and an
+// Protocol is the mailbox transport: production uses SMTP over TLS and an
 // IMAP client, tests substitute a fake.
-type MailProtocol interface {
-	ValidateIMAP(ctx context.Context, credential MailCredential) error
-	ValidateSMTP(ctx context.Context, credential MailCredential) error
-	ListFolders(ctx context.Context, credential MailCredential) ([]MailFolder, error)
-	SearchEmails(ctx context.Context, credential MailCredential, in MailSearchInput) (MailSearchResult, error)
-	FetchMessage(ctx context.Context, credential MailCredential, ref MailMessageRef, maxBytes int) (MailFetchedMessage, error)
-	DownloadAttachment(ctx context.Context, credential MailCredential, ref MailMessageRef, attachmentID string) (MailAttachmentContent, error)
-	SetSeen(ctx context.Context, credential MailCredential, ref MailMessageRef, seen bool) error
-	MoveEmail(ctx context.Context, credential MailCredential, ref MailMessageRef, targetFolder string) error
-	DeleteEmail(ctx context.Context, credential MailCredential, ref MailMessageRef) error
-	FolderStatus(ctx context.Context, credential MailCredential, folder string) (MailFolderStatus, error)
-	SendMail(ctx context.Context, credential MailCredential, in MailSendInput) (MailSendResult, error)
+type Protocol interface {
+	ValidateIMAP(ctx context.Context, credential Credential) error
+	ValidateSMTP(ctx context.Context, credential Credential) error
+	ListFolders(ctx context.Context, credential Credential) ([]Folder, error)
+	SearchEmails(ctx context.Context, credential Credential, in SearchInput) (SearchResult, error)
+	FetchMessage(ctx context.Context, credential Credential, ref MessageRef, maxBytes int) (FetchedMessage, error)
+	DownloadAttachment(ctx context.Context, credential Credential, ref MessageRef, attachmentID string) (AttachmentContent, error)
+	SetSeen(ctx context.Context, credential Credential, ref MessageRef, seen bool) error
+	MoveEmail(ctx context.Context, credential Credential, ref MessageRef, targetFolder string) error
+	DeleteEmail(ctx context.Context, credential Credential, ref MessageRef) error
+	FolderStatus(ctx context.Context, credential Credential, folder string) (FolderStatus, error)
+	SendMail(ctx context.Context, credential Credential, in SendInput) (SendResult, error)
 }
 
-// MailTransitUploader stores a downloaded attachment for the workspace.
-type MailTransitUploader func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
+// TransitUploader stores a downloaded attachment for the workspace.
+type TransitUploader func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
 
-// MailProviderOptions configures the mail provider.
-type MailProviderOptions struct {
-	Protocol      MailProtocol
-	UploadTransit MailTransitUploader
+// ProviderOptions configures the mail provider.
+type ProviderOptions struct {
+	Protocol      Protocol
+	UploadTransit TransitUploader
 }
 
 // MailProvider registers the mail actions on top of a mailbox transport.
-func MailProvider(opts MailProviderOptions) *contract.Provider {
+func MailProvider(opts ProviderOptions) *contract.Provider {
 	if opts.Protocol == nil {
 		opts.Protocol = NewIMAPSMTPProtocol()
 	}
@@ -473,8 +473,8 @@ func mailForwardEmailAction() contract.ActionDefinition {
 }
 
 type mailExecutor struct {
-	protocol      MailProtocol
-	uploadTransit MailTransitUploader
+	protocol      Protocol
+	uploadTransit TransitUploader
 }
 
 // Execute reads the Connection credential and dispatches by action. The
@@ -517,7 +517,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 			return nil, mailProtocolErr(err)
 		}
 
-		return message.MailMessage, nil
+		return message.Message, nil
 	case MailActionDownloadAttachment:
 		ref, err := parseMailMessageRef(req.Input)
 		if err != nil {
@@ -551,9 +551,9 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		}
 		size := len(content.Body)
 
-		return MailDownloadResult{
+		return DownloadResult{
 			Folder: ref.Folder, UID: ref.UID, AttachmentID: content.AttachmentID, Size: &size,
-			File: MailTransitFile{
+			File: TransitFile{
 				FileID: record.ID, DownloadURL: "/v1/files/" + strconv.FormatInt(record.ID, 10),
 				Name: record.Filename, MimeType: mimeType, SizeBytes: record.Size,
 			},
@@ -606,7 +606,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		original, err := e.protocol.FetchMessage(ctx, credential, MailMessageRef{Folder: in.Folder, UID: in.UID}, MailMessageFetchByteLimit)
+		original, err := e.protocol.FetchMessage(ctx, credential, MessageRef{Folder: in.Folder, UID: in.UID}, MailMessageFetchByteLimit)
 		if err != nil {
 			return nil, mailProtocolErr(err)
 		}
@@ -628,7 +628,7 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		original, err := e.protocol.FetchMessage(ctx, credential, MailMessageRef{Folder: in.Folder, UID: in.UID}, MailMessageFetchByteLimit)
+		original, err := e.protocol.FetchMessage(ctx, credential, MessageRef{Folder: in.Folder, UID: in.UID}, MailMessageFetchByteLimit)
 		if err != nil {
 			return nil, mailProtocolErr(err)
 		}
@@ -661,8 +661,8 @@ func (e *mailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 	}
 }
 
-func parseMailCredential(raw string) (MailCredential, error) {
-	var credential MailCredential
+func parseMailCredential(raw string) (Credential, error) {
+	var credential Credential
 	if strings.TrimSpace(raw) == "" {
 		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection has no credential.")
 	}
@@ -684,8 +684,8 @@ func parseMailCredential(raw string) (MailCredential, error) {
 	return credential, nil
 }
 
-func parseMailSendInput(input map[string]any) (MailSendInput, error) {
-	var in MailSendInput
+func parseMailSendInput(input map[string]any) (SendInput, error) {
+	var in SendInput
 	to, err := mailAddressList(input["to"])
 	if err != nil || len(to) == 0 {
 		return in, contract.Errorf(contract.ErrInvalidInput, "send_email requires a non-empty to list.")
@@ -710,8 +710,8 @@ func parseMailSendInput(input map[string]any) (MailSendInput, error) {
 	return in, nil
 }
 
-func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
-	in := MailSearchInput{Folder: mailInputFolder(input), Limit: MailDefaultSearchLimit}
+func parseMailSearchInput(input map[string]any) (SearchInput, error) {
+	in := SearchInput{Folder: mailInputFolder(input), Limit: MailDefaultSearchLimit}
 	if value, ok := input["unseen"]; ok {
 		unseen, ok := value.(bool)
 		if !ok {
@@ -757,21 +757,21 @@ func parseMailSearchInput(input map[string]any) (MailSearchInput, error) {
 	return in, nil
 }
 
-func parseMailMessageRef(input map[string]any) (MailMessageRef, error) {
+func parseMailMessageRef(input map[string]any) (MessageRef, error) {
 	uid, err := mailInputPositiveInt(input, "uid")
 	if err != nil {
-		return MailMessageRef{}, err
+		return MessageRef{}, err
 	}
 
-	return MailMessageRef{Folder: mailInputFolder(input), UID: uid}, nil
+	return MessageRef{Folder: mailInputFolder(input), UID: uid}, nil
 }
 
-func parseMailReplyInput(input map[string]any) (MailReplyInput, error) {
+func parseMailReplyInput(input map[string]any) (ReplyInput, error) {
 	ref, err := parseMailMessageRef(input)
 	if err != nil {
-		return MailReplyInput{}, err
+		return ReplyInput{}, err
 	}
-	in := MailReplyInput{Folder: ref.Folder, UID: ref.UID, ReplyAll: mailInputBool(input, "replyAll")}
+	in := ReplyInput{Folder: ref.Folder, UID: ref.UID, ReplyAll: mailInputBool(input, "replyAll")}
 	if value, ok := input["to"]; ok {
 		if in.To, err = mailAddressList(value); err != nil {
 			return in, contract.Errorf(contract.ErrInvalidInput, "reply_email to must be a list of addresses.")
@@ -793,12 +793,12 @@ func parseMailReplyInput(input map[string]any) (MailReplyInput, error) {
 	return in, nil
 }
 
-func parseMailForwardInput(input map[string]any) (MailForwardInput, error) {
+func parseMailForwardInput(input map[string]any) (ForwardInput, error) {
 	ref, err := parseMailMessageRef(input)
 	if err != nil {
-		return MailForwardInput{}, err
+		return ForwardInput{}, err
 	}
-	in := MailForwardInput{Folder: ref.Folder, UID: ref.UID}
+	in := ForwardInput{Folder: ref.Folder, UID: ref.UID}
 	if in.To, err = mailAddressList(input["to"]); err != nil || len(in.To) == 0 {
 		return in, contract.Errorf(contract.ErrInvalidInput, "forward_email requires a non-empty to list.")
 	}
@@ -815,13 +815,13 @@ func parseMailForwardInput(input map[string]any) (MailForwardInput, error) {
 	return in, nil
 }
 
-func buildMailReply(credential MailCredential, original MailFetchedMessage, in MailReplyInput) (MailSendInput, error) {
+func buildMailReply(credential Credential, original FetchedMessage, in ReplyInput) (SendInput, error) {
 	to := in.To
 	if len(to) == 0 {
 		to = mailReplyRecipients(credential, original, in.ReplyAll)
 	}
 	if len(to) == 0 {
-		return MailSendInput{}, contract.Errorf(contract.ErrInvalidInput, "reply_email recipient is unavailable.")
+		return SendInput{}, contract.Errorf(contract.ErrInvalidInput, "reply_email recipient is unavailable.")
 	}
 	cc := in.Cc
 	if in.ReplyAll && cc == nil {
@@ -831,7 +831,7 @@ func buildMailReply(credential MailCredential, original MailFetchedMessage, in M
 	if subject == "" {
 		subject = mailPrefixSubject("Re:", original.Subject)
 	}
-	message := MailSendInput{
+	message := SendInput{
 		To: to, Cc: cc, Bcc: in.Bcc, Subject: subject,
 		InReplyTo: original.MessageID, References: mailReferenceChain(original),
 	}
@@ -845,25 +845,25 @@ func buildMailReply(credential MailCredential, original MailFetchedMessage, in M
 	return message, nil
 }
 
-func buildMailForward(original MailFetchedMessage, in MailForwardInput) MailSendInput {
+func buildMailForward(original FetchedMessage, in ForwardInput) SendInput {
 	subject := in.Subject
 	if subject == "" {
 		subject = mailPrefixSubject("Fwd:", original.Subject)
 	}
 
-	return MailSendInput{
+	return SendInput{
 		To: in.To, Cc: in.Cc, Bcc: in.Bcc, Subject: subject,
 		Text: mailForwardText(in.Text, original),
 		Html: mailForwardHTML(in.Html, original),
 	}
 }
 
-func mailReplyRecipients(credential MailCredential, original MailFetchedMessage, replyAll bool) []string {
+func mailReplyRecipients(credential Credential, original FetchedMessage, replyAll bool) []string {
 	direct := original.ReplyTo
 	if len(direct) == 0 && original.From != nil {
-		direct = []MailAddress{*original.From}
+		direct = []Address{*original.From}
 	}
-	addresses := append([]MailAddress{}, direct...)
+	addresses := append([]Address{}, direct...)
 	if replyAll {
 		addresses = append(addresses, original.To...)
 	}
@@ -871,7 +871,7 @@ func mailReplyRecipients(credential MailCredential, original MailFetchedMessage,
 	return mailFilterRecipients(addresses, credential.Email)
 }
 
-func mailFilterRecipients(addresses []MailAddress, connectedEmail string) []string {
+func mailFilterRecipients(addresses []Address, connectedEmail string) []string {
 	seen := make(map[string]bool, len(addresses))
 	out := make([]string, 0, len(addresses))
 	self := strings.ToLower(strings.TrimSpace(connectedEmail))
@@ -899,7 +899,7 @@ func mailPrefixSubject(prefix, subject string) string {
 	return strings.TrimSpace(prefix + " " + subject)
 }
 
-func mailReferenceChain(original MailFetchedMessage) string {
+func mailReferenceChain(original FetchedMessage) string {
 	chain := make([]string, 0, len(original.References)+1)
 	for _, reference := range original.References {
 		if reference != original.MessageID {
@@ -913,7 +913,7 @@ func mailReferenceChain(original MailFetchedMessage) string {
 	return strings.Join(chain, " ")
 }
 
-func mailReplyText(reply string, original MailFetchedMessage) string {
+func mailReplyText(reply string, original FetchedMessage) string {
 	quote := mailQuotePlain(original.Text)
 	if quote == "" {
 		return reply
@@ -926,7 +926,7 @@ func mailReplyText(reply string, original MailFetchedMessage) string {
 	return reply + "\n\nOn " + date + ", " + mailFormatAddress(original.From) + " wrote:\n" + quote
 }
 
-func mailReplyHTML(reply string, original MailFetchedMessage) string {
+func mailReplyHTML(reply string, original FetchedMessage) string {
 	quoted := original.Html
 	if quoted == "" && original.Text != "" {
 		quoted = "<pre>" + mailEscapeHTML(original.Text) + "</pre>"
@@ -938,7 +938,7 @@ func mailReplyHTML(reply string, original MailFetchedMessage) string {
 	return reply + "<br><br><blockquote>" + quoted + "</blockquote>"
 }
 
-func mailForwardText(prefix string, original MailFetchedMessage) string {
+func mailForwardText(prefix string, original FetchedMessage) string {
 	header := strings.Join([]string{
 		"---------- Forwarded message ---------",
 		"From: " + mailFormatAddress(original.From),
@@ -955,7 +955,7 @@ func mailForwardText(prefix string, original MailFetchedMessage) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func mailForwardHTML(prefix string, original MailFetchedMessage) string {
+func mailForwardHTML(prefix string, original FetchedMessage) string {
 	originalHTML := original.Html
 	if originalHTML == "" && original.Text != "" {
 		originalHTML = "<pre>" + mailEscapeHTML(original.Text) + "</pre>"
@@ -985,7 +985,7 @@ func mailQuotePlain(text string) string {
 	return strings.Join(lines, "\n")
 }
 
-func mailFormatAddress(address *MailAddress) string {
+func mailFormatAddress(address *Address) string {
 	if address == nil {
 		return ""
 	}
@@ -999,7 +999,7 @@ func mailFormatAddress(address *MailAddress) string {
 	return address.Name
 }
 
-func mailFormatAddresses(addresses []MailAddress) string {
+func mailFormatAddresses(addresses []Address) string {
 	formatted := make([]string, 0, len(addresses))
 	for i := range addresses {
 		formatted = append(formatted, mailFormatAddress(&addresses[i]))

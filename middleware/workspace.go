@@ -13,7 +13,7 @@ import (
 // A guard resolves it once and every handler shares it instead of resolving
 // the workspace and permission again.
 type WorkspaceScope struct {
-	Access *workspace.WorkspaceAccess
+	Access *workspace.Access
 }
 
 // WorkspaceID returns the scoped Workspace id, or 0 when there is no

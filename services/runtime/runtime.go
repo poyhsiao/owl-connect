@@ -42,12 +42,12 @@ type ExecuteActionResult struct {
 type Runtime struct {
 	Catalog *catalog.Catalog
 	Files   FileTransit
-	Runs    runs.RunWriter
+	Runs    runs.Writer
 }
 
 // NewRuntime builds the runtime pipeline over a catalog, file transit and Run
 // audit writer.
-func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.RunWriter) *Runtime {
+func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.Writer) *Runtime {
 	return &Runtime{Catalog: c, Files: files, Runs: runWriter}
 }
 
@@ -101,8 +101,8 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	return ExecuteActionResult{Status: status, Body: string(body)}, nil
 }
 
-func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.RunOutcome, error) {
-	out := runs.RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
+func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.Outcome, error) {
+	out := runs.Outcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
 		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)
@@ -280,10 +280,10 @@ func completeIdempotency(ctx context.Context, wsID int64, scope, key, body strin
 	return model.Update(ctx, &rec, db.Values{"response_body": &bodyCopy, "response_status": &statusCopy})
 }
 
-// recordAudit writes one outcome through the injected RunWriter. Auditing is
+// recordAudit writes one outcome through the injected Writer. Auditing is
 // best-effort: the execution already happened and its result is real, so a
 // write failure is logged, never returned as the execution result.
-func (rt *Runtime) recordAudit(ctx context.Context, outcome runs.RunOutcome) {
+func (rt *Runtime) recordAudit(ctx context.Context, outcome runs.Outcome) {
 	if err := rt.Runs.Record(ctx, outcome); err != nil {
 		slog.Default().ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
 	}

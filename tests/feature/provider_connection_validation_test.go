@@ -10,7 +10,7 @@ import (
 
 // assertRejectedCreate proves a credential the fake provider rejects creates
 // no Connection at all, not merely no update.
-func assertRejectedCreate(t *testing.T, fixture *connectionLifecycle, service *connections.ConnectionService, provider string) {
+func assertRejectedCreate(t *testing.T, fixture *connectionLifecycle, service *connections.Service, provider string) {
 	t.Helper()
 
 	state := startProviderRequest(t, fixture, service, provider, "rejected-create", `{"apiKey":"rejected"}`)

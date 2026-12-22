@@ -67,7 +67,7 @@ func TestParseMailSendInputReadsOptionalAddresses(t *testing.T) {
 
 func TestMailMessageCarriesMessageIDAndReplyTo(t *testing.T) {
 	const id = "<test-id@mail.local>"
-	message, err := mailMessage("from@example.com", MailSendInput{
+	message, err := mailMessage("from@example.com", SendInput{
 		To:      []string{"to@example.com"},
 		ReplyTo: []string{"reply@example.com"},
 		Subject: "hi",

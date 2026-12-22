@@ -12,7 +12,7 @@ import (
 )
 
 // FileTransit moves execution files between workspace storage and transit.
-// files.FileService satisfies it; runtime owns the interface so it never
+// files.Service satisfies it; runtime owns the interface so it never
 // imports the concrete service.
 type FileTransit interface {
 	Download(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, []byte, error)
@@ -61,8 +61,8 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	return result, nil
 }
 
-func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, runs.RunOutcome, error) {
-	out := runs.RunOutcome{
+func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, runs.Outcome, error) {
+	out := runs.Outcome{
 		Provider: in.Service,
 		Kind:     models.RunKindProxy,
 		Action:   "proxy",

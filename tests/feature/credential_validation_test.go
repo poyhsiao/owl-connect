@@ -34,11 +34,11 @@ func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (co
 	return v.identity, v.err
 }
 
-func newValidatingConnectionService(validator *stubCredentialValidator) *connections.ConnectionService {
+func newValidatingConnectionService(validator *stubCredentialValidator) *connections.Service {
 	return connections.NewConnectionService(validator)
 }
 
-func startLocalRequest(t *testing.T, service *connections.ConnectionService, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {
+func startLocalRequest(t *testing.T, service *connections.Service, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {
 	t.Helper()
 
 	request, err := service.StartRequest(fixture.client.Context(), connections.RequestInput{
@@ -133,7 +133,7 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	}
 }
 
-// The console completion handler runs the ConnectionService from the
+// The console completion handler runs the Service from the
 // application container: a validator injected there drives the write.
 func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
 	fixture := newConnectionLifecycle(t)

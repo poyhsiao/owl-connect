@@ -31,7 +31,7 @@ const (
 	MailMessageFetchByteLimit = 5 << 20
 	// MailAttachmentDownloadByteLimit is the decoded attachment ceiling. It
 	// matches the transit file store so a downloaded attachment can always be
-	// stored (see FileService.contract.MaxFileBytes).
+	// stored (see Service.contract.MaxFileBytes).
 	MailAttachmentDownloadByteLimit = contract.MaxFileBytes
 	// MailAttachmentWireByteLimit bounds one raw IMAP literal while
 	// downloading an attachment: base64 expands content by 4/3, and the
@@ -64,7 +64,7 @@ type imapResponse struct {
 	lines  []string
 }
 
-func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential MailCredential) (*imapClient, error) {
+func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential Credential) (*imapClient, error) {
 	host := credential.IMAPHost
 	if host == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection needs imapHost.")
@@ -90,7 +90,7 @@ func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential MailCredenti
 	return client, nil
 }
 
-func (p *imapSMTPProtocol) ValidateIMAP(ctx context.Context, credential MailCredential) error {
+func (p *imapSMTPProtocol) ValidateIMAP(ctx context.Context, credential Credential) error {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
 		return err
@@ -99,7 +99,7 @@ func (p *imapSMTPProtocol) ValidateIMAP(ctx context.Context, credential MailCred
 	return client.Close()
 }
 
-func (p *imapSMTPProtocol) ValidateSMTP(ctx context.Context, credential MailCredential) error {
+func (p *imapSMTPProtocol) ValidateSMTP(ctx context.Context, credential Credential) error {
 	client, err := p.dialSMTP(ctx, credential)
 	if err != nil {
 		return err
@@ -233,7 +233,7 @@ func (c *imapClient) Close() error {
 	return c.conn.Close()
 }
 
-func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential MailCredential) ([]MailFolder, error) {
+func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential Credential) ([]Folder, error) {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential MailCrede
 	if err != nil {
 		return nil, err
 	}
-	folders := make([]MailFolder, 0, len(response.lines))
+	folders := make([]Folder, 0, len(response.lines))
 	for _, line := range response.lines {
 		if folder, ok := parseIMAPListLine(line); ok {
 			folders = append(folders, folder)
@@ -254,26 +254,26 @@ func (p *imapSMTPProtocol) ListFolders(ctx context.Context, credential MailCrede
 	return folders, nil
 }
 
-func (p *imapSMTPProtocol) SearchEmails(ctx context.Context, credential MailCredential, in MailSearchInput) (MailSearchResult, error) {
+func (p *imapSMTPProtocol) SearchEmails(ctx context.Context, credential Credential, in SearchInput) (SearchResult, error) {
 	folder := in.Folder
 	if folder == "" {
 		folder = MailDefaultFolder
 	}
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
-		return MailSearchResult{}, err
+		return SearchResult{}, err
 	}
 	defer client.Close()
 	if err := client.selectMailbox(folder, true); err != nil {
-		return MailSearchResult{}, err
+		return SearchResult{}, err
 	}
 	criteria, err := imapSearchCriteria(in)
 	if err != nil {
-		return MailSearchResult{}, err
+		return SearchResult{}, err
 	}
 	response, err := client.command("UID SEARCH %s", criteria)
 	if err != nil {
-		return MailSearchResult{}, err
+		return SearchResult{}, err
 	}
 	uids := parseIMAPSearchUids(response.lines)
 	sort.Sort(sort.Reverse(sort.IntSlice(uids)))
@@ -299,13 +299,13 @@ func (p *imapSMTPProtocol) SearchEmails(ctx context.Context, credential MailCred
 	}
 	summaries, err := client.fetchSummaries(page)
 	if err != nil {
-		return MailSearchResult{}, err
+		return SearchResult{}, err
 	}
 
-	return MailSearchResult{Folder: folder, Emails: summaries, NextBeforeUID: next}, nil
+	return SearchResult{Folder: folder, Emails: summaries, NextBeforeUID: next}, nil
 }
 
-func imapSearchCriteria(in MailSearchInput) (string, error) {
+func imapSearchCriteria(in SearchInput) (string, error) {
 	criteria := make([]string, 0, 8)
 	if in.Unseen != nil && *in.Unseen {
 		criteria = append(criteria, "UNSEEN")
@@ -356,8 +356,8 @@ func parseIMAPSearchUids(lines []string) []int {
 	return uids
 }
 
-func (c *imapClient) fetchSummaries(uids []int) ([]MailMessageSummary, error) {
-	summaries := make([]MailMessageSummary, 0, len(uids))
+func (c *imapClient) fetchSummaries(uids []int) ([]MessageSummary, error) {
+	summaries := make([]MessageSummary, 0, len(uids))
 	if len(uids) == 0 {
 		return summaries, nil
 	}
@@ -369,7 +369,7 @@ func (c *imapClient) fetchSummaries(uids []int) ([]MailMessageSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	byUID := make(map[int]MailMessageSummary, len(uids))
+	byUID := make(map[int]MessageSummary, len(uids))
 	for _, line := range response.lines {
 		if !strings.Contains(line, " FETCH ") {
 			continue
@@ -378,9 +378,9 @@ func (c *imapClient) fetchSummaries(uids []int) ([]MailMessageSummary, error) {
 		if uid <= 0 {
 			continue
 		}
-		summary := MailMessageSummary{
+		summary := MessageSummary{
 			UID:            uid,
-			To:             []MailAddress{},
+			To:             []Address{},
 			Flags:          imapFetchFlags(line),
 			Size:           imapFetchNumber(line, "RFC822.SIZE"),
 			HasAttachments: imapStructureHasAttachment(line),
@@ -480,7 +480,7 @@ func parseMailHeader(raw []byte) mail.Header {
 	return mail.Header(header)
 }
 
-func applyMailHeader(summary MailMessageSummary, raw []byte) MailMessageSummary {
+func applyMailHeader(summary MessageSummary, raw []byte) MessageSummary {
 	header := parseMailHeader(raw)
 	summary.MessageID = strings.TrimSpace(header.Get("Message-ID"))
 	summary.Subject = decodeMailWord(header.Get("Subject"))
@@ -493,7 +493,7 @@ func applyMailHeader(summary MailMessageSummary, raw []byte) MailMessageSummary 
 	return summary
 }
 
-func mailFirstAddress(header mail.Header, key string) *MailAddress {
+func mailFirstAddress(header mail.Header, key string) *Address {
 	addresses := mailHeaderAddresses(header, key)
 	if len(addresses) == 0 {
 		return nil
@@ -502,8 +502,8 @@ func mailFirstAddress(header mail.Header, key string) *MailAddress {
 	return &addresses[0]
 }
 
-func mailHeaderAddresses(header mail.Header, key string) []MailAddress {
-	addresses := make([]MailAddress, 0)
+func mailHeaderAddresses(header mail.Header, key string) []Address {
+	addresses := make([]Address, 0)
 	for _, value := range header[textproto.CanonicalMIMEHeaderKey(key)] {
 		list, err := mail.ParseAddressList(value)
 		if err != nil {
@@ -512,7 +512,7 @@ func mailHeaderAddresses(header mail.Header, key string) []MailAddress {
 			}
 		}
 		for _, address := range list {
-			addresses = append(addresses, MailAddress{Name: decodeMailWord(address.Name), Email: address.Address})
+			addresses = append(addresses, Address{Name: decodeMailWord(address.Name), Email: address.Address})
 		}
 	}
 
@@ -638,18 +638,18 @@ func mailStructureHasAttachment(value any) bool {
 	return false
 }
 
-func (p *imapSMTPProtocol) FetchMessage(ctx context.Context, credential MailCredential, ref MailMessageRef, maxBytes int) (MailFetchedMessage, error) {
+func (p *imapSMTPProtocol) FetchMessage(ctx context.Context, credential Credential, ref MessageRef, maxBytes int) (FetchedMessage, error) {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
-		return MailFetchedMessage{}, err
+		return FetchedMessage{}, err
 	}
 	defer client.Close()
 	if err := client.selectMailbox(ref.Folder, true); err != nil {
-		return MailFetchedMessage{}, err
+		return FetchedMessage{}, err
 	}
 	message, err := client.fetchMessage(ref.UID, maxBytes)
 	if err != nil {
-		return MailFetchedMessage{}, err
+		return FetchedMessage{}, err
 	}
 	message.Folder = ref.Folder
 	message.UID = ref.UID
@@ -657,14 +657,14 @@ func (p *imapSMTPProtocol) FetchMessage(ctx context.Context, credential MailCred
 	return message, nil
 }
 
-func (c *imapClient) fetchMessage(uid, maxBytes int) (MailFetchedMessage, error) {
+func (c *imapClient) fetchMessage(uid, maxBytes int) (FetchedMessage, error) {
 	if maxBytes <= 0 {
 		maxBytes = MailMessageFetchByteLimit
 	}
 	c.maxLiteral = maxBytes
 	response, err := c.command("UID FETCH %d (UID FLAGS RFC822.SIZE BODY.PEEK[])", uid)
 	if err != nil {
-		return MailFetchedMessage{}, err
+		return FetchedMessage{}, err
 	}
 	for _, line := range response.lines {
 		if imapFetchNumber(line, "UID") != uid {
@@ -676,7 +676,7 @@ func (c *imapClient) fetchMessage(uid, maxBytes int) (MailFetchedMessage, error)
 		}
 		message, err := parseMailMessage(raw, maxBytes)
 		if err != nil {
-			return MailFetchedMessage{}, err
+			return FetchedMessage{}, err
 		}
 		message.Flags = imapFetchFlags(line)
 		message.Seen = mailHasFlag(message.Flags, `\Seen`)
@@ -684,24 +684,24 @@ func (c *imapClient) fetchMessage(uid, maxBytes int) (MailFetchedMessage, error)
 		return message, nil
 	}
 
-	return MailFetchedMessage{}, errMailUIDNotFound
+	return FetchedMessage{}, errMailUIDNotFound
 }
 
-func parseMailMessage(raw []byte, maxBytes int) (MailFetchedMessage, error) {
+func parseMailMessage(raw []byte, maxBytes int) (FetchedMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
-		return MailFetchedMessage{}, fmt.Errorf("mail: parse message: %w", err)
+		return FetchedMessage{}, fmt.Errorf("mail: parse message: %w", err)
 	}
 	header := msg.Header
-	message := MailFetchedMessage{
-		MailMessage: MailMessage{
+	message := FetchedMessage{
+		Message: Message{
 			MessageID:   strings.TrimSpace(header.Get("Message-ID")),
 			Subject:     decodeMailWord(header.Get("Subject")),
 			From:        mailFirstAddress(header, "From"),
 			To:          mailHeaderAddresses(header, "To"),
 			Cc:          mailHeaderAddresses(header, "Cc"),
 			Flags:       []string{},
-			Attachments: []MailAttachmentMeta{},
+			Attachments: []AttachmentMeta{},
 		},
 		InReplyTo:  strings.TrimSpace(header.Get("In-Reply-To")),
 		References: mailReferences(header.Get("References"), header.Get("In-Reply-To")),
@@ -720,14 +720,14 @@ func parseMailMessage(raw []byte, maxBytes int) (MailFetchedMessage, error) {
 	}
 	walk := &mailWalk{remaining: maxBytes}
 	if err := walk.walk(textproto.MIMEHeader(header), msg.Body, topLevelID); err != nil {
-		return MailFetchedMessage{}, err
+		return FetchedMessage{}, err
 	}
 	message.Text = walk.text.String()
 	message.Html = walk.html.String()
 	message.Truncated = walk.truncated
 	message.Attachments = walk.attachments
 	if message.Attachments == nil {
-		message.Attachments = []MailAttachmentMeta{}
+		message.Attachments = []AttachmentMeta{}
 	}
 
 	return message, nil
@@ -745,7 +745,7 @@ func mailReferences(references, inReplyTo string) []string {
 type mailWalk struct {
 	text        strings.Builder
 	html        strings.Builder
-	attachments []MailAttachmentMeta
+	attachments []AttachmentMeta
 	truncated   bool
 	remaining   int
 }
@@ -788,7 +788,7 @@ func (w *mailWalk) walk(header textproto.MIMEHeader, body io.Reader, id string) 
 	if attachment {
 		// Metadata only: the part body is discarded by NextPart, and its size
 		// is unavailable without BODYSTRUCTURE.
-		w.attachments = append(w.attachments, MailAttachmentMeta{
+		w.attachments = append(w.attachments, AttachmentMeta{
 			AttachmentID: id, Filename: filename, ContentType: mediaType, ContentID: contentID,
 		})
 
@@ -800,7 +800,7 @@ func (w *mailWalk) walk(header textproto.MIMEHeader, body io.Reader, id string) 
 	case strings.HasPrefix(mediaType, "text/html"):
 		return w.readInto(decoded, &w.html)
 	default:
-		w.attachments = append(w.attachments, MailAttachmentMeta{AttachmentID: id, ContentType: mediaType, ContentID: contentID})
+		w.attachments = append(w.attachments, AttachmentMeta{AttachmentID: id, ContentType: mediaType, ContentID: contentID})
 
 		return nil
 	}
@@ -861,22 +861,22 @@ func decodeMailTransfer(encoding string, reader io.Reader) io.Reader {
 	}
 }
 
-func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential MailCredential, ref MailMessageRef, attachmentID string) (MailAttachmentContent, error) {
+func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential Credential, ref MessageRef, attachmentID string) (AttachmentContent, error) {
 	if !mailValidPartID(attachmentID) {
-		return MailAttachmentContent{}, contract.Errorf(contract.ErrInvalidInput, "attachmentId is not a valid body part id.")
+		return AttachmentContent{}, contract.Errorf(contract.ErrInvalidInput, "attachmentId is not a valid body part id.")
 	}
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
-		return MailAttachmentContent{}, err
+		return AttachmentContent{}, err
 	}
 	defer client.Close()
 	if err := client.selectMailbox(ref.Folder, true); err != nil {
-		return MailAttachmentContent{}, err
+		return AttachmentContent{}, err
 	}
 	client.maxLiteral = MailAttachmentWireByteLimit
 	response, err := client.command("UID FETCH %d (UID BODY.PEEK[%s.MIME] BODY.PEEK[%s])", ref.UID, attachmentID, attachmentID)
 	if err != nil {
-		return MailAttachmentContent{}, err
+		return AttachmentContent{}, err
 	}
 	for _, line := range response.lines {
 		if imapFetchNumber(line, "UID") != ref.UID {
@@ -891,7 +891,7 @@ func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential Ma
 		return parseMailAttachmentParts(attachmentID, header, body)
 	}
 
-	return MailAttachmentContent{}, errMailAttachmentNotFound
+	return AttachmentContent{}, errMailAttachmentNotFound
 }
 
 func mailValidPartID(id string) bool {
@@ -910,7 +910,7 @@ func mailValidPartID(id string) bool {
 
 // parseMailAttachmentParts decodes one attachment from its MIME header and raw
 // part body.
-func parseMailAttachmentParts(id string, header, body []byte) (MailAttachmentContent, error) {
+func parseMailAttachmentParts(id string, header, body []byte) (AttachmentContent, error) {
 	h := parseMailHeader(header)
 	mediaType, params := parseMailContentType(h.Get("Content-Type"))
 	_, dispositionParams := parseMailDisposition(h.Get("Content-Disposition"))
@@ -921,13 +921,13 @@ func parseMailAttachmentParts(id string, header, body []byte) (MailAttachmentCon
 	decoded := decodeMailTransfer(h.Get("Content-Transfer-Encoding"), bytes.NewReader(body))
 	data, err := io.ReadAll(io.LimitReader(decoded, int64(MailAttachmentDownloadByteLimit)+1))
 	if err != nil {
-		return MailAttachmentContent{}, err
+		return AttachmentContent{}, err
 	}
 	if len(data) > MailAttachmentDownloadByteLimit {
-		return MailAttachmentContent{}, contract.Errorf(contract.ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
+		return AttachmentContent{}, contract.Errorf(contract.ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
 	}
 
-	return MailAttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: data}, nil
+	return AttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: data}, nil
 }
 
 func (c *imapClient) requireUID(uid int) error {
@@ -942,7 +942,7 @@ func (c *imapClient) requireUID(uid int) error {
 	return nil
 }
 
-func (p *imapSMTPProtocol) SetSeen(ctx context.Context, credential MailCredential, ref MailMessageRef, seen bool) error {
+func (p *imapSMTPProtocol) SetSeen(ctx context.Context, credential Credential, ref MessageRef, seen bool) error {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
 		return err
@@ -963,7 +963,7 @@ func (p *imapSMTPProtocol) SetSeen(ctx context.Context, credential MailCredentia
 	return err
 }
 
-func (p *imapSMTPProtocol) MoveEmail(ctx context.Context, credential MailCredential, ref MailMessageRef, targetFolder string) error {
+func (p *imapSMTPProtocol) MoveEmail(ctx context.Context, credential Credential, ref MessageRef, targetFolder string) error {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
 		return err
@@ -1002,7 +1002,7 @@ func (p *imapSMTPProtocol) MoveEmail(ctx context.Context, credential MailCredent
 	return nil
 }
 
-func (p *imapSMTPProtocol) DeleteEmail(ctx context.Context, credential MailCredential, ref MailMessageRef) error {
+func (p *imapSMTPProtocol) DeleteEmail(ctx context.Context, credential Credential, ref MessageRef) error {
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
 		return err
@@ -1026,22 +1026,22 @@ func (p *imapSMTPProtocol) DeleteEmail(ctx context.Context, credential MailCrede
 	return nil
 }
 
-func (p *imapSMTPProtocol) FolderStatus(ctx context.Context, credential MailCredential, folder string) (MailFolderStatus, error) {
+func (p *imapSMTPProtocol) FolderStatus(ctx context.Context, credential Credential, folder string) (FolderStatus, error) {
 	if folder == "" {
 		folder = MailDefaultFolder
 	}
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
-		return MailFolderStatus{}, err
+		return FolderStatus{}, err
 	}
 	defer client.Close()
 	response, err := client.command("STATUS %s (MESSAGES RECENT UNSEEN UIDNEXT UIDVALIDITY)", imapQuoted(folder))
 	if err != nil {
 		if response != nil && imapTaggedStatus(response.tagged) == "NO" {
-			return MailFolderStatus{}, errMailFolderNotFound
+			return FolderStatus{}, errMailFolderNotFound
 		}
 
-		return MailFolderStatus{}, err
+		return FolderStatus{}, err
 	}
 	for _, line := range response.lines {
 		if strings.HasPrefix(line, "* STATUS") {
@@ -1049,11 +1049,11 @@ func (p *imapSMTPProtocol) FolderStatus(ctx context.Context, credential MailCred
 		}
 	}
 
-	return MailFolderStatus{Folder: folder}, nil
+	return FolderStatus{Folder: folder}, nil
 }
 
-func parseIMAPStatus(folder, line string) MailFolderStatus {
-	status := MailFolderStatus{Folder: folder}
+func parseIMAPStatus(folder, line string) FolderStatus {
+	status := FolderStatus{Folder: folder}
 	// The folder name may itself contain parentheses (quoted), and STATUS
 	// values are numeric, so the field list starts at the last "(".
 	open := strings.LastIndex(line, "(")

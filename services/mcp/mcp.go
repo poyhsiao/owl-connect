@@ -16,22 +16,22 @@ const mcpImplementationVersion = "0.1.0"
 
 var mcpSchemaCache = sdkmcp.NewSchemaCache()
 
-// MCPExecuteActionInput is the argument schema of the execute_action tool.
-type MCPExecuteActionInput struct {
+// ExecuteActionInput is the argument schema of the execute_action tool.
+type ExecuteActionInput struct {
 	ActionID   string         `json:"actionId"`
 	Connection string         `json:"connection,omitempty"`
 	Input      map[string]any `json:"input,omitempty"`
 }
 
-// MCPDescribeActionInput is the argument schema of the describe_action tool.
-type MCPDescribeActionInput struct {
+// DescribeActionInput is the argument schema of the describe_action tool.
+type DescribeActionInput struct {
 	ActionID string `json:"actionId"`
 }
 
 type mcpNoInput struct{}
 
-// MCPActionSummary is one ready action listed by list_actions.
-type MCPActionSummary struct {
+// ActionSummary is one ready action listed by list_actions.
+type ActionSummary struct {
 	ID             string   `json:"id"`
 	Service        string   `json:"service"`
 	Name           string   `json:"name"`
@@ -40,8 +40,8 @@ type MCPActionSummary struct {
 	RequiredScopes []string `json:"requiredScopes,omitempty"`
 }
 
-// MCPExecuteActionOutput is the result of an execute_action call.
-type MCPExecuteActionOutput struct {
+// ExecuteActionOutput is the result of an execute_action call.
+type ExecuteActionOutput struct {
 	Status int    `json:"status"`
 	Body   string `json:"body,omitempty"`
 }
@@ -54,18 +54,18 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "list_actions",
 		Description: "List actions from ready providers in the runtime catalog.",
-	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, _ mcpNoInput) (*sdkmcp.CallToolResult, []MCPActionSummary, error) {
+	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, _ mcpNoInput) (*sdkmcp.CallToolResult, []ActionSummary, error) {
 		if token == nil {
 			return nil, nil, mcpTokenError()
 		}
 
-		var out []MCPActionSummary
+		var out []ActionSummary
 		for _, p := range cat.Providers() {
 			if p.Executor == nil {
 				continue
 			}
 			for _, a := range p.Actions {
-				out = append(out, MCPActionSummary{
+				out = append(out, ActionSummary{
 					ID:             a.ID,
 					Service:        a.Service,
 					Name:           a.Name,
@@ -82,7 +82,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "describe_action",
 		Description: "Describe one action, including its input and output schemas.",
-	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in MCPDescribeActionInput) (*sdkmcp.CallToolResult, contract.ActionDefinition, error) {
+	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in DescribeActionInput) (*sdkmcp.CallToolResult, contract.ActionDefinition, error) {
 		if token == nil {
 			return nil, contract.ActionDefinition{}, mcpTokenError()
 		}
@@ -98,9 +98,9 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "execute_action",
 		Description: "Execute one catalog action in the token's workspace.",
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in MCPExecuteActionInput) (*sdkmcp.CallToolResult, MCPExecuteActionOutput, error) {
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in ExecuteActionInput) (*sdkmcp.CallToolResult, ExecuteActionOutput, error) {
 		if token == nil {
-			return nil, MCPExecuteActionOutput{}, mcpTokenError()
+			return nil, ExecuteActionOutput{}, mcpTokenError()
 		}
 
 		res, err := rt.ExecuteAction(ctx, token, runtime.ExecuteActionInput{
@@ -110,10 +110,10 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 			Caller:         models.CallerMCP,
 		})
 		if err != nil {
-			return nil, MCPExecuteActionOutput{}, err
+			return nil, ExecuteActionOutput{}, err
 		}
 
-		return nil, MCPExecuteActionOutput{Status: res.Status, Body: res.Body}, nil
+		return nil, ExecuteActionOutput{Status: res.Status, Body: res.Body}, nil
 	})
 
 	return s

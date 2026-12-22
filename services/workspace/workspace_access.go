@@ -11,10 +11,10 @@ import (
 	"app/models"
 )
 
-// WorkspaceAccess is the per-request view of what a user may do inside one
+// Access is the per-request view of what a user may do inside one
 // workspace. It is built from the user's membership in that workspace;
 // platform SuperAdmin status grants nothing here (ADR-0006/0007).
-type WorkspaceAccess struct {
+type Access struct {
 	User       *models.User
 	Workspace  *models.Workspace
 	Membership *models.WorkspaceMember
@@ -22,7 +22,7 @@ type WorkspaceAccess struct {
 }
 
 // PermissionKeys returns the permission keys granted by the member's role.
-func (a *WorkspaceAccess) PermissionKeys() []string {
+func (a *Access) PermissionKeys() []string {
 	if a == nil || a.Role == nil {
 		return nil
 	}
@@ -35,7 +35,7 @@ func (a *WorkspaceAccess) PermissionKeys() []string {
 
 // HasPermission reports whether the member's role grants key. Authorization
 // is by permission, never by role name (BDD rbac.feature).
-func (a *WorkspaceAccess) HasPermission(key string) bool {
+func (a *Access) HasPermission(key string) bool {
 	if a == nil || a.Role == nil {
 		return false
 	}
@@ -45,7 +45,7 @@ func (a *WorkspaceAccess) HasPermission(key string) bool {
 // LoadAccess loads the membership (with role + permissions and workspace)
 // for user in workspaceID. ok is false when the user is not a member —
 // including platform SuperAdmins (no implicit access).
-func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Access, bool, error) {
 	if user == nil || workspaceID == 0 {
 		return nil, false, nil
 	}
@@ -73,16 +73,16 @@ func LoadAccess(ctx context.Context, user *models.User, workspaceID int64) (*Wor
 		return nil, false, err
 	}
 
-	return &WorkspaceAccess{User: user, Workspace: member.Workspace, Membership: &member, Role: member.Role}, true, nil
+	return &Access{User: user, Workspace: member.Workspace, Membership: &member, Role: member.Role}, true, nil
 }
 
 type accessEntry struct {
-	access *WorkspaceAccess
+	access *Access
 	ok     bool
 	err    error
 }
 
-type accessLoader func(ctx context.Context, user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error)
+type accessLoader func(ctx context.Context, user *models.User, workspaceID int64) (*Access, bool, error)
 
 // AccessResolver memoizes workspace access lookups for one request. It is
 // request-scoped by construction: create it in middleware, put it in that
@@ -101,11 +101,11 @@ func NewAccessResolver(ctx context.Context) *AccessResolver {
 // Access returns the access for workspaceID, loading it with the request's
 // authenticated user on first use. ok and errors are memoized too, so a denied
 // or failed lookup is not retried within the request.
-func (r *AccessResolver) Access(workspaceID int64) (*WorkspaceAccess, bool, error) {
+func (r *AccessResolver) Access(workspaceID int64) (*Access, bool, error) {
 	return r.access(models.CurrentUser(r.ctx), workspaceID)
 }
 
-func (r *AccessResolver) access(user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+func (r *AccessResolver) access(user *models.User, workspaceID int64) (*Access, bool, error) {
 	if entry, ok := r.entry(workspaceID); ok {
 		return entry.access, entry.ok, entry.err
 	}
@@ -131,7 +131,7 @@ func (r *AccessResolver) entry(workspaceID int64) (accessEntry, bool) {
 // Current resolves the session workspace when the user is still a member,
 // else the user's earliest membership (personal workspace first by creation
 // order). It returns nil access when the user belongs to no workspace.
-func (r *AccessResolver) Current(sessionWorkspaceID int64, user *models.User) (*WorkspaceAccess, error) {
+func (r *AccessResolver) Current(sessionWorkspaceID int64, user *models.User) (*Access, error) {
 	if user == nil {
 		return nil, nil
 	}
@@ -180,7 +180,7 @@ func resolverFrom(ctx context.Context) *AccessResolver {
 
 // AccessFor resolves workspace access through ctx's AccessResolver when one is
 // present, and loads it directly otherwise.
-func AccessFor(ctx context.Context, user *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+func AccessFor(ctx context.Context, user *models.User, workspaceID int64) (*Access, bool, error) {
 	if resolver, ok := ctx.Value(accessResolverKey{}).(*AccessResolver); ok {
 		return resolver.access(user, workspaceID)
 	}
@@ -189,7 +189,7 @@ func AccessFor(ctx context.Context, user *models.User, workspaceID int64) (*Work
 
 // CurrentAccess resolves the Workspace access the session is acting in.
 // It returns nil when the user belongs to no Workspace.
-func CurrentAccess(ctx context.Context, sessionWorkspaceID int64, user *models.User) (*WorkspaceAccess, error) {
+func CurrentAccess(ctx context.Context, sessionWorkspaceID int64, user *models.User) (*Access, error) {
 	return resolverFrom(ctx).Current(sessionWorkspaceID, user)
 }
 
