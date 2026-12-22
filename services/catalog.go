@@ -237,6 +237,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("brandfetch", newBrandfetchExecutor()),
 		mustImportedProvider("byteforms", newByteformsExecutor()),
 		mustImportedProvider("callerapi", newCallerapiExecutor()),
+		mustImportedProviderWithProxy("captainbi", newCaptainBiExecutor(), newCaptainBiProxy()),
 		mustImportedProvider("censys", newCensysExecutor()),
 		mustImportedProvider("chartmogul", newChartMogulExecutor()),
 		mustImportedProvider("cheaperinference", newCheaperInferenceExecutor()),

@@ -28,6 +28,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Brandfetch | `brandfetch` | api_key | ready | `brandfetch.get_brand`, `brandfetch.get_transaction_info` |
 | ByteForms | `byteforms` | api_key | ready | `byteforms.list_forms`, `byteforms.get_form`, `byteforms.list_form_responses` |
 | CallerAPI | `callerapi` | api_key | ready | `callerapi.get_user_information`, `callerapi.get_phone_number_information` |
+| CaptainBI | `captainbi` | custom_credential | ready | `captainbi.get_business_report`, `captainbi.get_product_profit_report`, `captainbi.get_store_profit_report`, `captainbi.list_inventory`, `captainbi.list_product_details`, `captainbi.list_products`, `captainbi.list_refunds`, `captainbi.list_returns`, `captainbi.list_stores` |
 | Censys | `censys` | api_key | ready | `censys.get_certificate`, `censys.get_host`, `censys.get_web_property` |
 | ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
 | Cheaper Inference | `cheaperinference` | api_key | ready | `cheaperinference.create_chat_completion`, `cheaperinference.create_message`, `cheaperinference.list_models` |
