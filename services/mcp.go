@@ -7,6 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"app/models"
+	"app/services/catalog"
 	"app/services/contract"
 )
 
@@ -46,7 +47,7 @@ type MCPExecuteActionOutput struct {
 
 // NewMCPServer builds the tool set for one authenticated runtime token.
 // A nil token still yields a server, but every tool call fails closed.
-func NewMCPServer(rt *Runtime, cat *Catalog, token *models.RuntimeToken) *mcp.Server {
+func NewMCPServer(rt *Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "owl-connect", Version: mcpImplementationVersion}, &mcp.ServerOptions{SchemaCache: mcpSchemaCache})
 
 	mcp.AddTool(s, &mcp.Tool{

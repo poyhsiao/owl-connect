@@ -9,7 +9,7 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 // ProviderReadiness cross-checks the readiness document, the public catalog
@@ -47,7 +47,7 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 		return err
 	}
 
-	public := services.DefaultCatalog().Providers()
+	public := catalog.DefaultCatalog().Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -56,7 +56,7 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 		}
 	}
 
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		return err
 	}

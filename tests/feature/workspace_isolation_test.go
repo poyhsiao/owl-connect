@@ -7,6 +7,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 	"app/tests"
 
@@ -45,20 +46,20 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("runtime policy: %v", err)
 	}
 
-	if err := services.SetProviderPreference(ctx, wsA.ID, "example", false); err != nil {
+	if err := catalog.SetProviderPreference(ctx, wsA.ID, "example", false); err != nil {
 		t.Fatalf("provider preference: %v", err)
 	}
 
 	value := "secret"
-	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).StartRequest(ctx, services.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, services.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
 		t.Fatalf("connection request: %v", err)
 	}
 
-	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
 		t.Fatalf("retire connection: %v", err)
 	}
 
-	if err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
+	if err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
 		t.Fatalf("reference run revision: %v", err)
 	}
 

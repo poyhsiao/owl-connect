@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 	"app/services/providers/marketing"
 
@@ -26,8 +27,8 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	}
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
-	catalog := services.DefaultCatalog()
-	provider, ok := catalog.Provider("leadiq")
+	cat := catalog.DefaultCatalog()
+	provider, ok := cat.Provider("leadiq")
 	if !ok {
 		t.Fatal("DefaultCatalog has no leadiq provider")
 	}
@@ -38,7 +39,7 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	client, baseURL := executor.Client, executor.BaseURL
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 
 	state := startProviderRequest(t, fixture, service, "leadiq", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

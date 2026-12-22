@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 )
 
@@ -19,7 +20,7 @@ func TestNpmConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "npm", "primary", `{"apiKey":"npm-token"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

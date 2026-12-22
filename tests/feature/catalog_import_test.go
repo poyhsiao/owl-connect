@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"app/services"
+	"app/services/catalog"
 	"app/services/contract"
 	"app/services/providers/devtools"
 )
 
 func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		t.Fatalf("ImportedCatalogProviders() error = %v", err)
 	}
@@ -24,8 +24,8 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 		t.Fatal("expected embedded generated provider assets")
 	}
 
-	catalog := services.DefaultCatalog()
-	public := catalog.Providers()
+	cat := catalog.DefaultCatalog()
+	public := cat.Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -38,7 +38,7 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 			t.Fatalf("imported provider %s has no actions", provider.Service)
 		}
 		if publicServices[provider.Service] {
-			ready, _ := catalog.Provider(provider.Service)
+			ready, _ := cat.Provider(provider.Service)
 			if ready.Executor == nil {
 				t.Fatalf("imported provider %s is public without an executor", provider.Service)
 			}
@@ -54,7 +54,7 @@ func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
 }
 
 func TestCatalogImportPreservesSchemas(t *testing.T) {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		t.Fatalf("ImportedCatalogProviders() error = %v", err)
 	}

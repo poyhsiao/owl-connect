@@ -1,4 +1,4 @@
-package services
+package catalog
 
 import (
 	_ "embed"
@@ -6,6 +6,10 @@ import (
 	"fmt"
 	"sync"
 )
+
+// providerManifestFile is the embedded upstream index filename; the catalog
+// metadata glob must skip it because it is not provider metadata.
+const providerManifestFile = "provider_manifest.json"
 
 // providerManifestJSON is the upstream provider index generated from
 // _reference/catalog/apps. Regenerate it with scripts/provider-manifest.sh.

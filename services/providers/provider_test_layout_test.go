@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 // executorTestedElsewhere names the providers whose executor tests do not live
@@ -60,7 +60,7 @@ func TestEveryProviderHasItsOwnTestFile(t *testing.T) {
 	t.Parallel()
 
 	domains := providerDomains(t)
-	for _, provider := range services.DefaultCatalog().Providers() {
+	for _, provider := range catalog.DefaultCatalog().Providers() {
 		if where, exempt := executorTestedElsewhere[provider.Service]; exempt {
 			if _, err := os.Stat(where); err != nil {
 				t.Errorf("provider %s is exempt for %s, which no longer exists", provider.Service, where)

@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/contract"
 )
 
@@ -56,14 +57,14 @@ func ExecuteAction(r *web.Request) *web.Response {
 func ListProviders(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	return web.JSON(services.DefaultCatalog().Providers())
+	return web.JSON(catalog.DefaultCatalog().Providers())
 }
 
 // GetProvider handles GET /v1/providers/{service}.
 func GetProvider(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	p, ok := services.DefaultCatalog().Provider(r.PathValue("service"))
+	p, ok := catalog.DefaultCatalog().Provider(r.PathValue("service"))
 	if !ok {
 		return failRuntime(contract.ErrServiceNotFound)
 	}
@@ -75,7 +76,7 @@ func GetProvider(r *web.Request) *web.Response {
 func ListActions(r *web.Request) *web.Response {
 	_ = r.User[models.RuntimeToken]()
 
-	return web.JSON(services.DefaultCatalog().Actions())
+	return web.JSON(catalog.DefaultCatalog().Actions())
 }
 
 func failRuntime(err error) *web.Response {

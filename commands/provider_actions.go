@@ -8,7 +8,7 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
 	"app/services/contract"
 )
 
@@ -25,7 +25,7 @@ func (*ProviderActions) Description() string {
 }
 
 func (c *ProviderActions) Run(_ context.Context, out *console.Console) error {
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		return err
 	}
