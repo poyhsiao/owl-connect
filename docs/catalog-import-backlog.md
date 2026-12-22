@@ -147,6 +147,7 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | screenshot.fyi | `screenshot_fyi` | api_key | 1 | 0 |
 | Signaturely | `signaturely` | api_key | 4 | 0 |
 | Snipcart | `snipcart` | api_key | 4 | 0 |
+| StackAI | `stack_ai` | custom_credential | 2 | 0 |
 | Stormglass | `stormglass_io` | api_key | 3 | 0 |
 | Streak | `streak` | api_key | 4 | 0 |
 | Taiga | `taiga` | custom_credential | 16 | 0 |
@@ -1418,7 +1419,6 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | Square | `square` | api_key | 6 | 0 |
 | Cert Spotter | `sslmate_cert_spotter_api` | api_key | 5 | 0 |
 | Stability AI | `stabilityai` | api_key | 1 | 0 |
-| StackAI | `stack_ai` | custom_credential | 2 | 0 |
 | Stack Internal | `stack_overflow_for_teams` | api_key | 6 | 0 |
 | Stannp | `stannp` | api_key | 11 | 0 |
 | Starton | `starton` | api_key | 5 | 0 |
