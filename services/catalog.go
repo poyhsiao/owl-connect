@@ -324,6 +324,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("npm", newNpmExecutor()),
 		mustImportedProvider("ntfy", newNtfyExecutor()),
 		mustImportedProvider("numverify", newNumverifyExecutor()),
+		mustImportedProviderWithProxy("ocr_web_service", newOcrWebServiceExecutor(), newOcrWebServiceProxy()),
 		mustImportedProvider("odoo", newOdooExecutor()),
 		mustImportedProviderWithProxy("okta", newOktaExecutor(), newOktaProxy()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),

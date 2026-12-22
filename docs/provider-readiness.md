@@ -117,6 +117,7 @@ anything else is absent — indistinguishable from nonexistent.
 | npm | `npm` | no_auth, api_key | ready | `npm.get_current_user`, `npm.search_packages`, `npm.get_package`, `npm.get_package_version`, `npm.get_package_download_counts`, `npm.get_package_download_trend`, `npm.get_version_download_counts`, `npm.audit_package_versions` |
 | ntfy | `ntfy` | api_key | ready | `ntfy.get_account`, `ntfy.publish_message` |
 | Numverify | `numverify` | api_key | ready | `numverify.list_countries`, `numverify.validate_phone_number` |
+| OCR Web Service | `ocr_web_service` | custom_credential | ready | `ocr_web_service.get_account_information`, `ocr_web_service.process_document_from_url` |
 | Odoo | `odoo` | custom_credential | ready | `odoo.create`, `odoo.execute_kw`, `odoo.fields_get`, `odoo.read`, `odoo.search`, `odoo.search_count`, `odoo.search_read`, `odoo.unlink`, `odoo.write` |
 | Okta | `okta` | custom_credential | ready | `okta.add_user_to_group`, `okta.create_group`, `okta.create_user`, `okta.delete_group`, `okta.delete_user`, `okta.get_group`, `okta.get_user`, `okta.lifecycle_user`, `okta.list_group_users`, `okta.list_groups`, `okta.list_users`, `okta.remove_user_from_group`, `okta.update_group`, `okta.update_user` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
