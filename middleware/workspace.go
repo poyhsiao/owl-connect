@@ -6,14 +6,14 @@ import (
 
 	"app/models"
 	"app/policies"
-	"app/services"
+	"app/services/workspace"
 )
 
 // WorkspaceScope is the request-scoped Workspace boundary of one web request.
 // A guard resolves it once and every handler shares it instead of resolving
 // the workspace and permission again.
 type WorkspaceScope struct {
-	Access *services.WorkspaceAccess
+	Access *workspace.Access
 }
 
 // WorkspaceID returns the scoped Workspace id, or 0 when there is no
@@ -32,7 +32,7 @@ func (s *WorkspaceScope) WorkspaceID() int64 {
 func GuardCurrent(r *web.Request, permission string, requireWorkspace bool) (*WorkspaceScope, *web.Response) {
 	user := models.CurrentUser(r.Context())
 	sessionWorkspaceID, _ := r.Session().Value[int64](models.CurrentWorkspaceSessionKey)
-	access, err := services.CurrentAccess(r, sessionWorkspaceID, user)
+	access, err := workspace.CurrentAccess(r, sessionWorkspaceID, user)
 	if err != nil {
 		return nil, web.Fail(err)
 	}
@@ -56,7 +56,7 @@ func GuardWorkspace(r *web.Request, workspaceID int64, permission string) (*Work
 	if err := auth.AuthorizeFor(r, user, policies.HasPermissionInWorkspace(workspaceID, permission)); err != nil {
 		return nil, web.Fail(err)
 	}
-	access, ok, err := services.AccessFor(r, user, workspaceID)
+	access, ok, err := workspace.AccessFor(r, user, workspaceID)
 	if err != nil {
 		return nil, web.Fail(err)
 	}

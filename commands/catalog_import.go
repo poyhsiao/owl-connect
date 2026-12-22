@@ -8,7 +8,7 @@ import (
 
 	"go.laravel.com/console"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 // CatalogImport validates generated provider metadata. It never attaches an
@@ -33,7 +33,7 @@ func (c *CatalogImport) Run(_ context.Context, out *console.Console) error {
 		if err != nil {
 			return fmt.Errorf("read %s: %w", c.file, err)
 		}
-		provider, err := services.ParseImportedCatalogProvider(raw)
+		provider, err := catalog.ParseImportedCatalogProvider(raw)
 		if err != nil {
 			return fmt.Errorf("validate %s: %w", c.file, err)
 		}
@@ -41,7 +41,7 @@ func (c *CatalogImport) Run(_ context.Context, out *console.Console) error {
 		return nil
 	}
 
-	providers, err := services.ImportedCatalogProviders()
+	providers, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/services"
+	"app/services/catalog"
 )
 
 // ProviderReadiness cross-checks the readiness document, the public catalog
@@ -28,7 +29,7 @@ func (c *ProviderReadiness) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&c.backlog, "backlog", false, "print the provider backlog document instead")
 }
 
-func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
+func (c *ProviderReadiness) Run(ctx context.Context, out *console.Console) error {
 	doc, err := os.ReadFile("docs/provider-readiness.md")
 	if err != nil {
 		return fmt.Errorf("read readiness document: %w", err)
@@ -47,7 +48,7 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 		return err
 	}
 
-	public := services.DefaultCatalog().Providers()
+	public := services.From(ctx).Catalog.Providers()
 	publicServices := make(map[string]bool, len(public))
 	for _, provider := range public {
 		publicServices[provider.Service] = true
@@ -56,7 +57,7 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 		}
 	}
 
-	imported, err := services.ImportedCatalogProviders()
+	imported, err := catalog.ImportedCatalogProviders()
 	if err != nil {
 		return err
 	}

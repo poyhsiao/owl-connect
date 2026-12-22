@@ -16,6 +16,10 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
+	"app/services/files"
+	"app/services/providers"
+	"app/services/runtime"
 	"app/tests"
 )
 
@@ -24,17 +28,18 @@ import (
 func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laraveltest.Client, *httpclienttest.Fake) {
 	t.Helper()
 	client := tests.New(t)
-	services.From(client.Context()).Files = services.NewFileService(store)
+	services.From(client.Context()).Files = files.NewFileService(store)
 
-	provider := services.ExampleProvider()
-	provider.Proxy = &services.HTTPProxyExecutor{
+	provider := providers.ExampleProvider()
+	provider.Proxy = &providers.HTTPProxyExecutor{
 		MaxResponseBytes: maxBytes,
 		// The fake client never resolves provider.test; treat it as public.
 		Resolve: func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil },
 	}
-	catalog := services.NewCatalog(provider)
-	services.From(client.Context()).Catalog = catalog
-	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
+	cat := catalog.NewCatalog(provider)
+	svc := services.From(client.Context())
+	svc.Catalog = cat
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
 
 	return client, httpclienttest.New(client)
 }
@@ -53,7 +58,7 @@ func proxyConnection(t *testing.T, client *laraveltest.Client, workspace models.
 
 func proxyToken(t *testing.T, client *laraveltest.Client, workspaceID int64, allowed ...string) string {
 	t.Helper()
-	_, plain, err := services.IssueRuntimeToken(client.Context(), workspaceID, services.IssueRuntimeTokenInput{
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), workspaceID, runtime.IssueRuntimeTokenInput{
 		Name:           "proxy",
 		AllowedProxies: allowed,
 	})
@@ -264,7 +269,7 @@ func TestTransitFileRetentionCleanup(t *testing.T) {
 	store := newMemoryStore()
 	client, _ := proxyTestClient(t, store, 1024)
 	ws := client.Create(factories.Workspace)
-	token, _, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "transit"})
+	token, _, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "transit"})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}

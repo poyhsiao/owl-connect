@@ -6,7 +6,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -20,7 +20,7 @@ func TestConsoleSettingsScopesSaasConfigurationToWorkspace(t *testing.T) {
 	ctx := client.Context()
 
 	user := client.Create(factories.User)
-	workspace, err := services.ProvisionPersonalWorkspace(ctx, &user)
+	workspace, err := workspace.ProvisionPersonalWorkspace(ctx, &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

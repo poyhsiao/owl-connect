@@ -1,0 +1,354 @@
+package catalog
+
+import (
+	"sort"
+	"sync"
+
+	"app/services/contract"
+	"app/services/mail"
+	"app/services/providers"
+	"app/services/providers/ai"
+	"app/services/providers/comms"
+	"app/services/providers/devtools"
+	"app/services/providers/finance"
+	"app/services/providers/geo"
+	"app/services/providers/knowledge"
+	"app/services/providers/marketing"
+	"app/services/providers/productivity"
+	"app/services/providers/security"
+	"app/services/providers/social"
+)
+
+// Catalog is the set of migrated providers visible to callers.
+type Catalog struct {
+	providers map[string]*contract.Provider
+}
+
+// NewCatalog builds a catalog from providers; later duplicates win.
+func NewCatalog(providers ...*contract.Provider) *Catalog {
+	c := &Catalog{providers: make(map[string]*contract.Provider, len(providers))}
+	for _, p := range providers {
+		if p == nil || p.Service == "" {
+			continue
+		}
+		c.providers[p.Service] = p
+	}
+
+	return c
+}
+
+// Provider returns the provider for a service, if migrated.
+func (c *Catalog) Provider(service string) (*contract.Provider, bool) {
+	p, ok := c.providers[service]
+
+	return p, ok
+}
+
+// Action returns the definition and owning provider for an action id.
+func (c *Catalog) Action(actionID string) (contract.ActionDefinition, *contract.Provider, bool) {
+	for _, p := range c.providers {
+		for _, a := range p.Actions {
+			if a.ID == actionID {
+				return a, p, true
+			}
+		}
+	}
+
+	return contract.ActionDefinition{}, nil, false
+}
+
+// Trigger returns the definition and owning provider for a trigger id.
+func (c *Catalog) Trigger(triggerID string) (contract.TriggerDefinition, *contract.Provider, bool) {
+	for _, p := range c.providers {
+		for _, t := range p.Triggers {
+			if t.ID == triggerID {
+				return t, p, true
+			}
+		}
+	}
+
+	return contract.TriggerDefinition{}, nil, false
+}
+
+// Providers lists migrated providers sorted by service.
+func (c *Catalog) Providers() []*contract.Provider {
+	out := make([]*contract.Provider, 0, len(c.providers))
+	for _, p := range c.providers {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Service < out[j].Service })
+
+	return out
+}
+
+// Actions lists migrated actions sorted by id.
+func (c *Catalog) Actions() []contract.ActionDefinition {
+	var out []contract.ActionDefinition
+	for _, p := range c.providers {
+		out = append(out, p.Actions...)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+
+	return out
+}
+
+// Triggers lists migrated triggers sorted by id.
+func (c *Catalog) Triggers() []contract.TriggerDefinition {
+	var out []contract.TriggerDefinition
+	for _, p := range c.providers {
+		out = append(out, p.Triggers...)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+
+	return out
+}
+
+var (
+	defaultCatalogOnce sync.Once
+	defaultCatalog     *Catalog
+)
+
+// DefaultCatalog lists only migrated providers: metadata comes from the
+// embedded generated catalog and each ready provider attaches a Go executor.
+// The catalog is immutable once built, so it is constructed once per process
+// instead of re-reading and unmarshalling every embedded metadata asset on
+// each HTTP request.
+func DefaultCatalog() *Catalog {
+	defaultCatalogOnce.Do(func() {
+		defaultCatalog = NewDefaultCatalog(nil)
+	})
+
+	return defaultCatalog
+}
+
+// NewDefaultCatalog builds the default provider set. uploadTransit stores the
+// artifacts and mail attachments those providers produce; the root New passes
+// its configured Service so transit retention is applied everywhere, while
+// callers that only need provider metadata may pass nil.
+func NewDefaultCatalog(uploadTransit providers.TransitUploader) *Catalog {
+	return NewCatalog(
+		providers.ExampleProvider(),
+		mail.MailProvider(mail.ProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mail.TransitUploader(uploadTransit)}),
+		mustImportedProvider("abstract", knowledge.NewAbstractExecutor()),
+		mustImportedProvider("abuseipdb", security.NewAbuseipdbExecutor()),
+		mustImportedProvider("accuweather", geo.NewAccuweatherExecutor()),
+		mustImportedProvider("addresszen", geo.NewAddresszenExecutor()),
+		mustImportedProvider("aeroleads", marketing.NewAeroleadsExecutor()),
+		mustImportedProvider("aivoov", ai.NewAivoovExecutor()),
+		mustImportedProvider("allratestoday", finance.NewAllRatesTodayExecutor()),
+		mustImportedProvider("alt_text_generator_ai", ai.NewAltTextGeneratorAIExecutor()),
+		mustImportedProvider("api2pdf", productivity.NewAPI2PDFExecutor()),
+		mustImportedProvider("api_route", ai.NewAPIRouteExecutor()),
+		mustImportedProvider("appledb", devtools.NewAppledbExecutor()),
+		mustImportedProvider("arxiv", knowledge.NewArxivExecutor()),
+		mustImportedProvider("ashby", productivity.NewAshbyExecutor()),
+		mustImportedProviderWithProxy("avochato", comms.NewAvochatoExecutor(), comms.NewAvochatoProxy()),
+		mustImportedProvider("beebole", productivity.NewBeeboleExecutor()),
+		mustImportedProvider("bigpicture_io", marketing.NewBigPictureIOExecutor()),
+		mustImportedProvider("biorxiv_medrxiv", knowledge.NewBiorxivMedrxivExecutor()),
+		mustImportedProvider("bitquery", finance.NewBitqueryExecutor()),
+		mustImportedProvider("bitrise", devtools.NewBitriseExecutor()),
+		mustImportedProvider("bitwarden", security.NewBitwardenExecutor()),
+		mustImportedProvider("blocknative", finance.NewBlocknativeExecutor()),
+		mustImportedProvider("bookingmood", productivity.NewBookingmoodExecutor()),
+		mustImportedProvider("brandfetch", marketing.NewBrandfetchExecutor()),
+		mustImportedProvider("byteforms", productivity.NewByteformsExecutor()),
+		mustImportedProvider("calendarific", knowledge.NewCalendarificExecutor()),
+		mustImportedProvider("callerapi", comms.NewCallerapiExecutor()),
+		mustImportedProviderWithProxy("captainbi", knowledge.NewCaptainBiExecutor(), knowledge.NewCaptainBiProxy()),
+		mustImportedProvider("censys", security.NewCensysExecutor()),
+		mustImportedProvider("chartmogul", finance.NewChartMogulExecutor()),
+		mustImportedProvider("cheaperinference", ai.NewCheaperInferenceExecutor()),
+		mustImportedProvider("claid_ai", ai.NewClaidAIExecutor()),
+		mustImportedProviderWithProxy("clickhouse", devtools.NewClickhouseExecutor(), devtools.NewClickhouseProxy()),
+		mustImportedProvider("clinicaltrials_gov", knowledge.NewClinicalTrialsExecutor()),
+		mustImportedProviderWithProxy("cloudflare_docs", devtools.NewCloudflareDocsExecutor(), devtools.NewCloudflareDocsProxy()),
+		mustImportedProviderWithProxy("cloudflare_email_routing", devtools.NewCloudflareEmailRoutingExecutor(), devtools.NewCloudflareEmailRoutingProxy()),
+		mustImportedProviderWithProxy("cloudflare_worker", devtools.NewCloudflareWorkerExecutor(), devtools.NewCloudflareWorkerProxy()),
+		mustImportedProviderWithProxy("cochrane", knowledge.NewCochraneExecutor(), knowledge.NewCochraneProxy()),
+		mustImportedProvider("collegiate", knowledge.NewCollegiateExecutor()),
+		mustImportedProvider("consensus", ai.NewConsensusExecutor()),
+		mustImportedProvider("context7", devtools.NewContext7Executor()),
+		mustImportedProvider("countdown_api", knowledge.NewCountdownAPIExecutor()),
+		mustImportedProvider("crtsh", security.NewCrtshExecutor()),
+		mustImportedProvider("crossref", knowledge.NewCrossrefExecutor()),
+		mustImportedProvider("cubox", productivity.NewCuboxExecutor()),
+		mustImportedProviderWithProxy("customerio", marketing.NewCustomerioExecutor(), marketing.NewCustomerioProxy()),
+		mustImportedProvider("cutt_ly", marketing.NewCuttlyExecutor()),
+		mustImportedProvider("datacite", knowledge.NewDataCiteExecutor()),
+		mustImportedProviderWithProxy("dataforseo", marketing.NewDataForSeoExecutor(), marketing.NewDataForSeoProxy()),
+		mustImportedProvider("dealnews", marketing.NewDealNewsExecutor()),
+		mustImportedProvider("dealroom", knowledge.NewDealroomExecutor()),
+		mustImportedProvider("diffbot", ai.NewDiffbotExecutor()),
+		mustImportedProvider("encharge", marketing.NewEnchargeExecutor()),
+		mustImportedProvider("deepl", ai.NewDeepLExecutor()),
+		mustImportedProvider("defillama", finance.NewDefillamaExecutor()),
+		mustImportedProvider("docraptor", productivity.NewDocRaptorExecutor()),
+		mustImportedProvider("docsend_2_pdf", productivity.NewDocsend2PDFExecutor(uploadTransit)),
+		mustImportedProvider("documenso", productivity.NewDocumensoExecutor()),
+		mustImportedProvider("doubao_seedream", ai.NewDoubaoSeedreamExecutor()),
+		mustImportedProvider("drimify", marketing.NewDrimifyExecutor()),
+		mustImportedProvider("dropcontact", marketing.NewDropcontactExecutor()),
+		mustImportedProvider("edenai", ai.NewEdenAIExecutor()),
+		mustImportedProviderWithProxy("elasticsearch", devtools.NewElasticsearchExecutor(), devtools.NewElasticsearchProxy()),
+		mustImportedProvider("europe_pmc", knowledge.NewEuropePMCExecutor()),
+		mustImportedProvider("fairing", marketing.NewFairingExecutor()),
+		mustImportedProviderWithProxy("fivetran", devtools.NewFivetranExecutor(), devtools.NewFivetranProxy()),
+		mustImportedProvider("fixer", finance.NewFixerExecutor()),
+		mustImportedProviderWithProxy("flexmail", marketing.NewFlexmailExecutor(), marketing.NewFlexmailProxy()),
+		mustImportedProviderWithProxy("formstack_documents", productivity.NewFormstackDocumentsExecutor(), productivity.NewFormstackDocumentsProxy()),
+		mustImportedProvider("fundzwatch", marketing.NewFundzwatchExecutor()),
+		mustImportedProvider("fxmacrodata", finance.NewFXMacroDataExecutor()),
+		mustImportedProviderWithProxy("gagelist", productivity.NewGagelistExecutor(), productivity.NewGagelistProxy()),
+		mustImportedProviderWithProxy("gatherup", marketing.NewGatherupExecutor(), marketing.NewGatherupProxy()),
+		mustImportedProvider("geckoboard", knowledge.NewGeckoboardExecutor()),
+		mustImportedProvider("genderapi_io", knowledge.NewGenderapiIOExecutor()),
+		mustImportedProvider("genderize", knowledge.NewGenderizeExecutor()),
+		mustImportedProvider("geokeo", geo.NewGeokeoExecutor()),
+		mustImportedProvider("getform", productivity.NewGetformExecutor()),
+		mustImportedProvider("google_address_validation", geo.NewGoogleAddressValidationExecutor()),
+		mustImportedProvider("gptzero", ai.NewGptzeroExecutor()),
+		mustImportedProvider("greynoise", security.NewGreyNoiseExecutor()),
+		mustImportedProvider("hackernews", social.NewHackerNewsExecutor()),
+		mustImportedProvider("hamsa", ai.NewHamsaExecutor()),
+		mustImportedProvider("handelsregister_ai", knowledge.NewHandelsregisterAIExecutor()),
+		mustImportedProvider("hasdata", devtools.NewHasdataExecutor()),
+		mustImportedProvider("helloleads", marketing.NewHelloleadsExecutor()),
+		mustImportedProviderWithProxy("hotjar", marketing.NewHotjarExecutor(), marketing.NewHotjarProxy()),
+		mustImportedProvider("html_to_image", devtools.NewHtmlToImageExecutor()),
+		mustImportedProvider("imagetranslate_ai", ai.NewImageTranslateExecutor(uploadTransit)),
+		mustImportedProvider("indiegogo", finance.NewIndieGoGoExecutor()),
+		mustImportedProvider("ip2location", security.NewIp2locationExecutor()),
+		mustImportedProvider("ip2proxy", security.NewIp2proxyExecutor()),
+		mustImportedProvider("ip2whois", security.NewIp2whoisExecutor()),
+		mustImportedProvider("ipgeolocation_io", security.NewIpgeolocationIOExecutor()),
+		mustImportedProvider("ipqualityscore", security.NewIPQualityScoreExecutor()),
+		mustImportedProvider("ipstack", security.NewIpstackExecutor()),
+		mustImportedProvider("itunes_search", knowledge.NewITunesSearchExecutor()),
+		mustImportedProvider("jina_ai", ai.NewJinaAIExecutor()),
+		mustImportedProvider("kagi", ai.NewKagiExecutor()),
+		mustImportedProvider("keenable", ai.NewKeenableExecutor()),
+		mustImportedProvider("kickbox", marketing.NewKickboxExecutor()),
+		mustImportedProvider("kie_ai", ai.NewKieAIExecutor()),
+		mustImportedProvider("kling", ai.NewKlingExecutor()),
+		mustImportedProviderWithProxy("krispcall", comms.NewKrispcallExecutor(), comms.NewKrispcallProxy()),
+		mustImportedProvider("lacuna", ai.NewLacunaExecutor()),
+		mustImportedProvider("latchshot", devtools.NewLatchshotExecutor(uploadTransit)),
+		mustImportedProvider("leadiq", marketing.NewLeadiqExecutor()),
+		mustImportedProvider("linguapop", productivity.NewLinguapopExecutor()),
+		mustImportedProvider("lingvanex_translation_api", ai.NewLingvanexTranslationAPIExecutor()),
+		mustImportedProvider("linux_do", social.NewLinuxDoExecutor()),
+		mustImportedProvider("livesession", marketing.NewLivesessionExecutor()),
+		mustImportedProvider("lob", comms.NewLobExecutor()),
+		mustImportedProvider("loomio", productivity.NewLoomioExecutor()),
+		mustImportedProvider("mailbox_validator", marketing.NewMailboxValidatorExecutor()),
+		mustImportedProvider("mailboxlayer", marketing.NewMailboxlayerExecutor()),
+		mustImportedProviderWithProxy("mautic", marketing.NewMauticExecutor(), marketing.NewMauticProxy()),
+		mustImportedProvider("mcdonalds_cn_mcp", geo.NewMcdonaldsCnMcpExecutor()),
+		mustImportedProvider("mediastack", knowledge.NewMediastackExecutor()),
+		mustImportedProvider("meituan", geo.NewMeituanExecutor()),
+		mustImportedProvider("microsoft_clarity", knowledge.NewMicrosoftClarityExecutor()),
+		mustImportedProvider("microsoft_teams_bot", comms.NewTeamsBotExecutor()),
+		mustImportedProvider("mindbody", productivity.NewMindbodyExecutor()),
+		mustImportedProvider("nationalize", knowledge.NewNationalizeExecutor()),
+		mustImportedProvider("nightfall_ai", security.NewNightfallAIExecutor()),
+		mustImportedProvider("npm", devtools.NewNpmExecutor()),
+		mustImportedProvider("ntfy", comms.NewNtfyExecutor()),
+		mustImportedProvider("numverify", knowledge.NewNumverifyExecutor()),
+		mustImportedProviderWithProxy("ocr_web_service", ai.NewOcrWebServiceExecutor(), ai.NewOcrWebServiceProxy()),
+		mustImportedProvider("odoo", productivity.NewOdooExecutor()),
+		mustImportedProviderWithProxy("okta", security.NewOktaExecutor(), security.NewOktaProxy()),
+		mustImportedProviderWithProxy("one_page_crm", marketing.NewOnePageCrmExecutor(), marketing.NewOnePageCrmProxy()),
+		mustImportedProvider("opencage", geo.NewOpencageExecutor()),
+		mustImportedProvider("openfda", knowledge.NewOpenfdaExecutor()),
+		mustImportedProvider("openfootball_worldcup", knowledge.NewOpenFootballWorldCupExecutor()),
+		mustImportedProvider("openpagerank", knowledge.NewOpenPageRankExecutor()),
+		mustImportedProvider("optimoroute", productivity.NewOptimorouteExecutor()),
+		mustImportedProvider("orimon", ai.NewOrimonExecutor()),
+		mustImportedProvider("ossinsight", devtools.NewOssinsightExecutor()),
+		mustImportedProvider("osv", devtools.NewOSVExecutor()),
+		mustImportedProviderWithProxy("ozon", finance.NewOzonExecutor(), finance.NewOzonProxy()),
+		mustImportedProvider("parsehub", devtools.NewParsehubExecutor()),
+		mustImportedProvider("passcreator", marketing.NewPasscreatorExecutor()),
+		mustImportedProviderWithProxy("paypal", finance.NewPaypalExecutor(), finance.NewPaypalProxy()),
+		mustImportedProvider("photoroom", ai.NewPhotoroomExecutor(uploadTransit)),
+		mustImportedProvider("pod_ai", ai.NewPodAIExecutor()),
+		mustImportedProvider("poper", marketing.NewPoperExecutor()),
+		mustImportedProvider("positionstack", geo.NewPositionstackExecutor()),
+		mustImportedProvider("postiz", social.NewPostizExecutor()),
+		mustImportedProvider("profileapi", marketing.NewProfileAPIExecutor()),
+		mustImportedProvider("pubmed", knowledge.NewPubmedExecutor()),
+		mustImportedProvider("pushinator", comms.NewPushinatorExecutor()),
+		mustImportedProviderWithProxy("qdrant", devtools.NewQdrantExecutor(), devtools.NewQdrantProxy()),
+		mustImportedProvider("quickchart", devtools.QuickChartExecutor{}),
+		mustImportedProvider("realphonevalidation", comms.NewRealPhoneValidationExecutor()),
+		mustImportedProvider("reversecontact", marketing.NewReversecontactExecutor()),
+		mustImportedProvider("riveter", ai.NewRiveterExecutor()),
+		mustImportedProviderWithProxy("rocket_chat", comms.NewRocketChatExecutor(), comms.NewRocketChatProxy()),
+		mustImportedProvider("route4me", productivity.NewRoute4meExecutor()),
+		mustImportedProviderWithProxy("sage_sales_management", marketing.NewSageSalesManagementExecutor(), marketing.NewSageSalesManagementProxy()),
+		mustImportedProvider("scanmalware", security.NewScanMalwareExecutor()),
+		mustImportedProvider("scraperapi", devtools.NewScraperapiExecutor()),
+		mustImportedProvider("scrapfly", devtools.NewScrapflyExecutor()),
+		mustImportedProvider("scrapingbee", devtools.NewScrapingbeeExecutor()),
+		mustImportedProvider("screenshot_fyi", devtools.NewScreenshotFyiExecutor()),
+		mustImportedProvider("signaturely", productivity.NewSignaturelyExecutor()),
+		mustImportedProvider("similarweb_digitalrank_api", marketing.NewSimilarwebExecutor()),
+		mustImportedProvider("snipcart", finance.NewSnipcartExecutor()),
+		mustImportedProviderWithProxy("stack_ai", ai.NewStackAiExecutor(), ai.NewStackAiProxy()),
+		mustImportedProvider("stormglass_io", geo.NewStormglassExecutor()),
+		mustImportedProvider("streak", productivity.NewStreakExecutor()),
+		mustImportedProviderWithProxy("taiga", productivity.NewTaigaExecutor(), productivity.NewTaigaProxy()),
+		mustImportedProvider("tailscale", devtools.NewTailscaleExecutor()),
+		mustImportedProvider("threatfox", security.NewThreatfoxExecutor()),
+		mustImportedProvider("talenthr", productivity.NewTalentHRExecutor()),
+		mustImportedProvider("terminus_app", marketing.NewTerminusAppExecutor()),
+		mustImportedProvider("the_companies_api", marketing.NewTheCompaniesAPIExecutor()),
+		mustImportedProvider("tinyurl", marketing.NewTinyurlExecutor()),
+		mustImportedProvider("tpscheck", comms.NewTpscheckExecutor()),
+		mustImportedProvider("trawlingweb", knowledge.NewTrawlingwebExecutor()),
+		mustImportedProvider("trent", ai.NewTrentExecutor()),
+		mustImportedProvider("triggercmd", devtools.NewTriggercmdExecutor()),
+		mustImportedProviderWithProxy("twilio", comms.NewTwilioExecutor(), comms.NewTwilioProxy()),
+		mustImportedProviderWithProxy("twitter", social.NewTwitterExecutor(), social.NewTwitterProxy()),
+		mustImportedProvider("typesafe_ai", ai.NewTypesafeAIExecutor()),
+		mustImportedProviderWithProxy("unpaywall", knowledge.NewUnpaywallExecutor(), knowledge.NewUnpaywallProxy()),
+		mustImportedProviderWithProxy("upstash_redis", devtools.NewUpstashRedisExecutor(), devtools.NewUpstashRedisProxy()),
+		mustImportedProvider("urlhaus", security.NewUrlhausExecutor()),
+		mustImportedProvider("valyu", ai.NewValyuExecutor()),
+		mustImportedProvider("veriphone", comms.NewVeriphoneExecutor()),
+		mustImportedProvider("voicemaker", ai.NewVoicemakerExecutor()),
+		mustImportedProviderWithProxy("vonage", comms.NewVonageExecutor(), comms.NewVonageProxy()),
+		mustImportedProviderWithProxy("walmart_marketplace", finance.NewWalmartMarketplaceExecutor(), finance.NewWalmartMarketplaceProxy()),
+		mustImportedProvider("weatherbit", geo.NewWeatherbitExecutor()),
+		mustImportedProvider("webvizio", devtools.NewWebvizioExecutor()),
+		mustImportedProvider("wejam_ai", ai.NewWejamAIExecutor()),
+		mustImportedProvider("whatsable", comms.NewWhatsableExecutor()),
+		mustImportedProvider("who_gho", knowledge.NewWhoGhoExecutor()),
+		mustImportedProvider("writer", ai.NewWriterExecutor()),
+		mustImportedProvider("zyte_api", devtools.NewZyteAPIExecutor()),
+		mustImportedProvider("wttr_in", geo.NewWttrInExecutor()),
+		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
+		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),
+	)
+}
+
+// mustImportedProvider fails fast when embedded catalog metadata is invalid;
+// the assets are build-time constants, so this is a programming error.
+func mustImportedProvider(service string, executor contract.Executor) *contract.Provider {
+	provider, err := ImportedProvider(service, executor)
+	if err != nil {
+		panic(err)
+	}
+
+	return provider
+}
+
+// mustImportedProviderWithProxy attaches a provider-specific proxy executor,
+// for upstream providers that define a proxy alongside their actions.
+func mustImportedProviderWithProxy(service string, executor contract.Executor, proxy contract.ProxyExecutor) *contract.Provider {
+	provider := mustImportedProvider(service, executor)
+	provider.Proxy = proxy
+
+	return provider
+}

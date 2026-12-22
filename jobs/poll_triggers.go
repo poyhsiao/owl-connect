@@ -16,7 +16,7 @@ type PollTriggers struct {
 }
 
 func (j PollTriggers) Handle(ctx context.Context) error {
-	svc := services.DefaultTriggerService()
+	svc := services.From(ctx).Triggers
 	if j.TriggerID != 0 {
 		return svc.Poll(ctx, j.TriggerID)
 	}

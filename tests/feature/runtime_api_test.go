@@ -6,7 +6,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -18,7 +18,7 @@ func TestRuntimeAPIExecutesExampleAction(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestRuntimeAPIRejectsUnauthenticatedAndUnknownAction(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -69,11 +69,11 @@ func TestRuntimeAPIRejectsUnauthenticatedAndUnknownAction(t *testing.T) {
 	// Catalog list excludes unmigrated providers.
 	list := client.WithToken(plain).GetJSON("/v1/providers")
 	list.AssertStatus(200)
-	if strings.Contains(list.Body, "notready") || strings.Contains(list.Body, "docsend_2_pdf") {
+	if strings.Contains(list.Body, "notready") {
 		t.Fatalf("providers = %s, unmigrated provider leaked", list.Body)
 	}
 	// Migrated no_auth providers are published once their Go executor exists.
-	for _, service := range []string{"allratestoday", "appledb", "arxiv", "biorxiv_medrxiv", "clinicaltrials_gov", "crossref", "crtsh", "datacite", "dealnews", "defillama", "europe_pmc", "fundzwatch", "fxmacrodata", "greynoise", "hackernews", "indiegogo", "itunes_search", "keenable", "lacuna", "linux_do", "npm", "openfda", "openfootball_worldcup", "ossinsight", "osv", "pubmed", "quickchart", "scanmalware", "who_gho", "wttr_in"} {
+	for _, service := range []string{"allratestoday", "appledb", "arxiv", "biorxiv_medrxiv", "clinicaltrials_gov", "crossref", "crtsh", "datacite", "dealnews", "defillama", "docsend_2_pdf", "europe_pmc", "fundzwatch", "fxmacrodata", "greynoise", "hackernews", "indiegogo", "itunes_search", "keenable", "lacuna", "linux_do", "npm", "openfda", "openfootball_worldcup", "ossinsight", "osv", "pubmed", "quickchart", "scanmalware", "who_gho", "wttr_in"} {
 		if !strings.Contains(list.Body, service) {
 			t.Fatalf("providers = %s, want %s", list.Body, service)
 		}
@@ -85,7 +85,7 @@ func TestRuntimeAPITokenCannotUseOtherWorkspaceConnection(t *testing.T) {
 
 	wsA := client.Create(factories.Workspace)
 	wsB := client.Create(factories.Workspace)
-	_, plainA, err := services.IssueRuntimeToken(client.Context(), wsA.ID, services.IssueRuntimeTokenInput{Name: "a"})
+	_, plainA, err := runtime.IssueRuntimeToken(client.Context(), wsA.ID, runtime.IssueRuntimeTokenInput{Name: "a"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

@@ -103,7 +103,7 @@ func ConnectionForWorkspace(workspaceID int64) func(q *model.Builder[Connection]
 2. `go build ./...` 與 `go vet ./...` 無錯誤。
 3. 每個 module 都有對應的 gap inventory：與 `_reference` 對照後，逐項標記已整合 / 明確延後 / 不適用，並附理由。
 4. 每個新子系統都有跨 Workspace 隔離測試。
-5. 既有 multi-user 與 RBAC 功能測試（`tests/feature/rbac_test.go`、`auth_test.go`、`super_admin_test.go` 等）在整合後仍全綠。
+5. 既有 multi-user 與 RBAC 功能測試（`tests/feature/rbac_test.go`、`auth_test.go`、`console_super_admin_test.go` 等）在整合後仍全綠。
 6. 新增的 domain 決策已寫入 GLOSSARY.md 或 ADR-0012。
 
 ## Out of Scope (Deferred)

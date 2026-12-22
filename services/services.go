@@ -2,40 +2,54 @@ package services
 
 import (
 	"context"
-	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+
+	"app/services/catalog"
+	"app/services/connections"
+	"app/services/credentials"
+	"app/services/files"
+	"app/services/runs"
+	"app/services/runtime"
+	"app/services/saas"
+	"app/services/triggers"
 )
 
 type Services struct {
-	Runtime *Runtime
-	Catalog *Catalog
-	Files   *FileService
+	Runtime *runtime.Runtime
+	Catalog *catalog.Catalog
+	Files   *files.Service
 	// Connections owns Connection identity, requests and retirement.
-	Connections *ConnectionService
+	Connections *connections.Service
 	// Saas owns the hosted OAuth flow and remote cleanup.
-	Saas *SaasService
+	Saas *saas.Service
 	// Runs decides how long Run audit rows are kept.
-	Runs RunRetention
+	Runs runs.Retention
+	// Triggers owns trigger subscription, execution, polling and webhooks.
+	Triggers *triggers.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	catalog := DefaultCatalog()
-	files := DefaultFileService()
-	if env != nil {
-		if hours := env.Int("OWL_TRANSIT_FILE_RETENTION_HOURS", 0); hours > 0 {
-			files.TransitRetention = time.Duration(hours) * time.Hour
-		}
-	}
+	fileService := files.NewFileService(nil)
+	fileService.TransitRetention = files.TransitRetentionFromEnv(env)
+
+	// The catalog's providers store artifacts and mail attachments through the
+	// same file service, so transit retention applies to every uploader.
+	cat := catalog.NewDefaultCatalog(fileService.UploadTransit)
+
+	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
+	retention := runs.RunRetentionFromEnv(env)
+	runRecorder := runs.NewRunRecorder(runs.NewRetentionPruner(retention), connectionsService)
 
 	return Services{
-		Runtime:     NewRuntime(catalog),
-		Catalog:     catalog,
-		Files:       files,
-		Connections: NewConnectionService(),
-		Saas:        NewSaasService(),
-		Runs:        RunRetentionFromEnv(env),
+		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder),
+		Catalog:     cat,
+		Files:       fileService,
+		Connections: connectionsService,
+		Saas:        saas.NewSaasService(),
+		Runs:        retention,
+		Triggers:    triggers.NewTriggerService(cat, runRecorder),
 	}
 }
 

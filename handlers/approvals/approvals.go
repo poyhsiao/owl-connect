@@ -9,7 +9,7 @@ import (
 
 	"app/models"
 	"app/policies"
-	"app/services"
+	"app/services/workspace"
 )
 
 type decision struct {
@@ -52,7 +52,7 @@ func Decide(r *web.Request) *web.Response {
 
 	switch decision.Decision {
 	case "approve":
-		if _, err := services.ProvisionPersonalWorkspace(r, &target); err != nil {
+		if _, err := workspace.ProvisionPersonalWorkspace(r, &target); err != nil {
 			return web.Fail(err)
 		}
 		if err := model.Update(r, &target, db.Values{"status": models.UserStatusActive}); err != nil {

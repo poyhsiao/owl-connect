@@ -11,7 +11,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/tests"
 )
 
@@ -36,7 +36,7 @@ func TestRuntimeAccessTokenCanOnlyUseAllowedConnections(t *testing.T) {
 	accessConnection(t, client, ws, "allowed")
 	accessConnection(t, client, ws, "other")
 
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
 		Name:               "agent",
 		AllowedConnections: []string{"allowed"},
 	})
@@ -73,7 +73,7 @@ func TestRuntimeAccessWorkspacePolicyBlocksTokenGrant(t *testing.T) {
 		t.Fatalf("policy: %v", err)
 	}
 
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
 		Name:           "agent",
 		AllowedActions: []string{"example.echo"},
 	})
@@ -105,11 +105,11 @@ func TestRuntimeAccessRevokedTokenIsRejectedBeforeRun(t *testing.T) {
 	ws := client.Create(factories.Workspace)
 	accessConnection(t, client, ws, "default")
 
-	token, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	token, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
-	if err := services.RevokeRuntimeToken(client.Context(), ws.ID, token.ID); err != nil {
+	if err := runtime.RevokeRuntimeToken(client.Context(), ws.ID, token.ID); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
 
@@ -132,7 +132,7 @@ func TestRuntimeAccessExpiredTokenIsRejectedBeforeRun(t *testing.T) {
 	accessConnection(t, client, ws, "default")
 
 	past := time.Now().Add(-time.Hour)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
 		Name:      "agent",
 		ExpiresAt: &past,
 	})
@@ -169,7 +169,7 @@ func TestRuntimeAccessPageListsPolicyAndTokenScopes(t *testing.T) {
 	if err := model.Create(client.Context(), &policy); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
-	if _, _, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+	if _, _, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
 		Name:               "scoped-agent",
 		AllowedConnections: []string{"conn-a"},
 		AllowedProxies:     []string{"github"},
@@ -184,7 +184,7 @@ func TestRuntimeAccessPageListsPolicyAndTokenScopes(t *testing.T) {
 	if err := model.Create(client.Context(), &otherPolicy); err != nil {
 		t.Fatalf("other policy: %v", err)
 	}
-	if _, _, err := services.IssueRuntimeToken(client.Context(), otherWS.ID, services.IssueRuntimeTokenInput{Name: "other-agent"}); err != nil {
+	if _, _, err := runtime.IssueRuntimeToken(client.Context(), otherWS.ID, runtime.IssueRuntimeTokenInput{Name: "other-agent"}); err != nil {
 		t.Fatalf("other issue: %v", err)
 	}
 

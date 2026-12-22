@@ -10,6 +10,8 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/mcp"
+	"app/services/runtime"
 )
 
 // MCPServe serves the same tool set over MCP stdio.
@@ -36,8 +38,8 @@ func (c *MCPServe) Run(ctx context.Context, _ *console.Console) error {
 	svc := services.From(ctx)
 	var token *models.RuntimeToken
 	if plain != "" {
-		token, _ = services.AuthenticateRuntimeToken(ctx, plain)
+		token, _ = runtime.AuthenticateRuntimeToken(ctx, plain)
 	}
 
-	return services.NewMCPServer(svc.Runtime, svc.Catalog, token).Run(ctx, &sdkmcp.StdioTransport{})
+	return mcp.NewMCPServer(svc.Runtime, svc.Catalog, token).Run(ctx, &sdkmcp.StdioTransport{})
 }

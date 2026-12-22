@@ -1,4 +1,4 @@
-package services_test
+package mail_test
 
 import (
 	"context"
@@ -9,16 +9,17 @@ import (
 	"time"
 
 	"app/models"
-	"app/services"
+	"app/services/contract"
+	"app/services/mail"
 )
 
 // BDD misc-services.feature scenario 1: IMAP reads use the Connection credential
 // and never echo the plaintext authorization code.
 func TestMailProviderListsFoldersWithConnectionCredential(t *testing.T) {
 	var gotCredential string
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onValidateIMAP: func(credential services.MailCredential) error {
+			onValidateIMAP: func(credential mail.Credential) error {
 				gotCredential = credential.AuthorizationCode
 				return nil
 			},
@@ -26,7 +27,7 @@ func TestMailProviderListsFoldersWithConnectionCredential(t *testing.T) {
 	})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com","smtpHost":"smtp.example.com"}`
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -44,7 +45,7 @@ func TestMailProviderListsFoldersWithConnectionCredential(t *testing.T) {
 // The provider exposes each policy-relevant operation as its own action, so a
 // workspace policy can block sending or deleting without blocking reads.
 func TestMailProviderActionsHavePolicyRelevantOperationTypes(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 	for id, want := range map[string]string{
 		"mail.send_email":          "write",
 		"mail.list_folders":        "read",
@@ -67,28 +68,28 @@ func TestMailProviderActionsHavePolicyRelevantOperationTypes(t *testing.T) {
 
 // Missing credentials never reach the protocol.
 func TestMailProviderRejectsMissingCredential(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders"})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders"})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" {
 		t.Fatalf("err = %v, want connection_credential_invalid", err)
 	}
 }
 
 func TestMailProviderSendsEmailThroughSMTP(t *testing.T) {
-	var sent services.MailSendInput
-	provider := services.MailProvider(services.MailProviderOptions{
+	var sent mail.SendInput
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+			onSend: func(_ mail.Credential, in mail.SendInput) (mail.SendResult, error) {
 				sent = in
-				return services.MailSendResult{Accepted: []string{"bob@example.com"}}, nil
+				return mail.SendResult{Accepted: []string{"bob@example.com"}}, nil
 			},
 		},
 	})
 	credentials := `{"email":"agent@example.com","authorizationCode":"smtp-secret","imapHost":"imap.example.com","smtpHost":"smtp.example.com"}`
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.send_email", Credentials: credentials, Input: map[string]any{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.send_email", Credentials: credentials, Input: map[string]any{
 		"to":      []any{"bob@example.com"},
 		"subject": "Hello",
 		"text":    "Body",
@@ -105,27 +106,27 @@ func TestMailProviderSendsEmailThroughSMTP(t *testing.T) {
 }
 
 func TestMailProviderRejectsMalformedCredential(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: "not-json"})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: "not-json"})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" {
 		t.Fatalf("err = %v, want connection_credential_invalid", err)
 	}
 }
 
 func TestMailProviderSearchEmailsParsesFilters(t *testing.T) {
-	var got services.MailSearchInput
-	provider := services.MailProvider(services.MailProviderOptions{
+	var got mail.SearchInput
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onSearch: func(in services.MailSearchInput) (services.MailSearchResult, error) {
+			onSearch: func(in mail.SearchInput) (mail.SearchResult, error) {
 				got = in
-				return services.MailSearchResult{Folder: in.Folder, Emails: []services.MailMessageSummary{{UID: 4}}}, nil
+				return mail.SearchResult{Folder: in.Folder, Emails: []mail.MessageSummary{{UID: 4}}}, nil
 			},
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.search_emails", Credentials: mailCredentials(), Input: map[string]any{
 			"folder": "Archive", "unseen": true, "from": "alice@example.com",
 			"since": "2025-01-02", "limit": float64(5), "beforeUid": float64(9),
@@ -138,61 +139,61 @@ func TestMailProviderSearchEmailsParsesFilters(t *testing.T) {
 		got.Since != "2025-01-02" || got.Limit != 5 || got.BeforeUID != 9 {
 		t.Fatalf("search input = %+v", got)
 	}
-	result, ok := out.(services.MailSearchResult)
+	result, ok := out.(mail.SearchResult)
 	if !ok || result.Folder != "Archive" || len(result.Emails) != 1 || result.Emails[0].UID != 4 {
 		t.Fatalf("output = %+v", out)
 	}
 }
 
 func TestMailProviderRejectsInvalidSearchDate(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.search_emails", Credentials: mailCredentials(), Input: map[string]any{"since": "02/01/2025"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "invalid_input" {
 		t.Fatalf("err = %v, want invalid_input", err)
 	}
 }
 
 func TestMailProviderGetEmailReturnsMessage(t *testing.T) {
-	var gotRef services.MailMessageRef
+	var gotRef mail.MessageRef
 	var gotMax int
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onFetch: func(ref services.MailMessageRef, maxBytes int) (services.MailFetchedMessage, error) {
+			onFetch: func(ref mail.MessageRef, maxBytes int) (mail.FetchedMessage, error) {
 				gotRef, gotMax = ref, maxBytes
 
-				return services.MailFetchedMessage{MailMessage: services.MailMessage{
+				return mail.FetchedMessage{Message: mail.Message{
 					Folder: ref.Folder, UID: ref.UID, Subject: "Report", Text: "Body",
 				}}, nil
 			},
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.get_email", Credentials: mailCredentials(), Input: map[string]any{"folder": "INBOX", "uid": float64(7)},
 	})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	if gotRef.Folder != "INBOX" || gotRef.UID != 7 || gotMax != services.MailMessageFetchByteLimit {
+	if gotRef.Folder != "INBOX" || gotRef.UID != 7 || gotMax != mail.MailMessageFetchByteLimit {
 		t.Fatalf("ref = %+v max = %d", gotRef, gotMax)
 	}
-	message, ok := out.(services.MailMessage)
+	message, ok := out.(mail.Message)
 	if !ok || message.UID != 7 || message.Subject != "Report" || message.Text != "Body" {
 		t.Fatalf("output = %+v", out)
 	}
 }
 
 func TestMailProviderRejectsInvalidUID(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 	for _, value := range []any{float64(0), float64(-1), float64(1.5), "1"} {
-		_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "mail.get_email", Credentials: mailCredentials(), Input: map[string]any{"uid": value},
 		})
-		var re *services.RuntimeError
+		var re *contract.RuntimeError
 		if !errors.As(err, &re) || re.Code != "invalid_input" {
 			t.Fatalf("uid %v: err = %v, want invalid_input", value, err)
 		}
@@ -206,14 +207,14 @@ func TestMailProviderDownloadAttachmentStoresTransitFile(t *testing.T) {
 		token      *models.RuntimeToken
 	}
 	token := &models.RuntimeToken{WorkspaceID: 12}
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onDownload: func(ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
+			onDownload: func(ref mail.MessageRef, attachmentID string) (mail.AttachmentContent, error) {
 				if ref.UID != 3 || attachmentID != "2" {
 					t.Fatalf("ref = %+v attachment = %q", ref, attachmentID)
 				}
 
-				return services.MailAttachmentContent{AttachmentID: "2", Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
+				return mail.AttachmentContent{AttachmentID: "2", Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
 			},
 		},
 		UploadTransit: func(_ context.Context, gotToken *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
@@ -223,7 +224,7 @@ func TestMailProviderDownloadAttachmentStoresTransitFile(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(), Token: token,
 		Input: map[string]any{"uid": float64(3), "attachmentId": "2"},
 	})
@@ -233,17 +234,17 @@ func TestMailProviderDownloadAttachmentStoresTransitFile(t *testing.T) {
 	if uploaded.name != "report.pdf" || uploaded.mime != "application/pdf" || string(uploaded.body) != "pdf" || uploaded.token != token {
 		t.Fatalf("uploaded = %+v", uploaded)
 	}
-	result, ok := out.(services.MailDownloadResult)
+	result, ok := out.(mail.DownloadResult)
 	if !ok || result.File.FileID != 44 || result.File.DownloadURL != "/v1/files/44" || result.Size == nil || *result.Size != 3 {
 		t.Fatalf("output = %+v", out)
 	}
 }
 
 func TestMailProviderDownloadAttachmentRejectsEmptyContent(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onDownload: func(services.MailMessageRef, string) (services.MailAttachmentContent, error) {
-				return services.MailAttachmentContent{AttachmentID: "1", Filename: "empty.txt"}, nil
+			onDownload: func(mail.MessageRef, string) (mail.AttachmentContent, error) {
+				return mail.AttachmentContent{AttachmentID: "1", Filename: "empty.txt"}, nil
 			},
 		},
 		UploadTransit: func(context.Context, *models.RuntimeToken, string, []byte, string) (*models.FileRecord, error) {
@@ -253,30 +254,30 @@ func TestMailProviderDownloadAttachmentRejectsEmptyContent(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(), Token: &models.RuntimeToken{WorkspaceID: 1},
 		Input: map[string]any{"uid": float64(1), "attachmentId": "1"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "file_invalid" {
 		t.Fatalf("err = %v, want file_invalid", err)
 	}
 }
 
 func TestMailProviderDownloadAttachmentNeedsToken(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onDownload: func(services.MailMessageRef, string) (services.MailAttachmentContent, error) {
-				return services.MailAttachmentContent{AttachmentID: "1", Body: []byte("x")}, nil
+			onDownload: func(mail.MessageRef, string) (mail.AttachmentContent, error) {
+				return mail.AttachmentContent{AttachmentID: "1", Body: []byte("x")}, nil
 			},
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(),
 		Input: map[string]any{"uid": float64(1), "attachmentId": "1"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
 	}
@@ -291,9 +292,9 @@ func TestMailProviderMarkReadAndUnread(t *testing.T) {
 		{"mail.mark_email_unread", false},
 	} {
 		var gotSeen bool
-		provider := services.MailProvider(services.MailProviderOptions{
+		provider := mail.MailProvider(mail.ProviderOptions{
 			Protocol: &fakeMailProtocol{
-				onSetSeen: func(ref services.MailMessageRef, seen bool) error {
+				onSetSeen: func(ref mail.MessageRef, seen bool) error {
 					if ref.UID != 5 {
 						t.Fatalf("ref = %+v", ref)
 					}
@@ -303,7 +304,7 @@ func TestMailProviderMarkReadAndUnread(t *testing.T) {
 				},
 			},
 		})
-		out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: mailCredentials(), Input: map[string]any{"uid": float64(5)},
 		})
 		if err != nil {
@@ -320,9 +321,9 @@ func TestMailProviderMarkReadAndUnread(t *testing.T) {
 
 func TestMailProviderMoveEmail(t *testing.T) {
 	var gotTarget string
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onMove: func(ref services.MailMessageRef, target string) error {
+			onMove: func(ref mail.MessageRef, target string) error {
 				if ref.UID != 8 {
 					t.Fatalf("ref = %+v", ref)
 				}
@@ -333,7 +334,7 @@ func TestMailProviderMoveEmail(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.move_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(8), "targetFolder": "Archive"},
 	})
 	if err != nil {
@@ -348,12 +349,12 @@ func TestMailProviderMoveEmail(t *testing.T) {
 }
 
 func TestMailProviderMoveEmailRequiresTarget(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.move_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(1)},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "invalid_input" {
 		t.Fatalf("err = %v, want invalid_input", err)
 	}
@@ -361,13 +362,13 @@ func TestMailProviderMoveEmailRequiresTarget(t *testing.T) {
 
 func TestMailProviderDeleteEmail(t *testing.T) {
 	var deleted int
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onDelete: func(ref services.MailMessageRef) error { deleted = ref.UID; return nil },
+			onDelete: func(ref mail.MessageRef) error { deleted = ref.UID; return nil },
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.delete_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(6)},
 	})
 	if err != nil {
@@ -382,44 +383,44 @@ func TestMailProviderDeleteEmail(t *testing.T) {
 }
 
 func TestMailProviderFolderStatus(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onStatus: func(folder string) (services.MailFolderStatus, error) {
+			onStatus: func(folder string) (mail.FolderStatus, error) {
 				messages := 3
 				uidValidity := "99"
 
-				return services.MailFolderStatus{Folder: folder, Messages: &messages, UIDValidity: &uidValidity}, nil
+				return mail.FolderStatus{Folder: folder, Messages: &messages, UIDValidity: &uidValidity}, nil
 			},
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.get_folder_status", Credentials: mailCredentials(), Input: map[string]any{"folder": "INBOX"},
 	})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	status, ok := out.(services.MailFolderStatus)
+	status, ok := out.(mail.FolderStatus)
 	if !ok || status.Messages == nil || *status.Messages != 3 || status.UIDValidity == nil || *status.UIDValidity != "99" {
 		t.Fatalf("output = %+v", out)
 	}
 }
 
 func TestMailProviderReplyEmailBuildsThreadHeaders(t *testing.T) {
-	var sent services.MailSendInput
+	var sent mail.SendInput
 	original := sampleFetchedMessage()
-	provider := services.MailProvider(services.MailProviderOptions{
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onFetch: func(services.MailMessageRef, int) (services.MailFetchedMessage, error) { return original, nil },
-			onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+			onFetch: func(mail.MessageRef, int) (mail.FetchedMessage, error) { return original, nil },
+			onSend: func(_ mail.Credential, in mail.SendInput) (mail.SendResult, error) {
 				sent = in
 
-				return services.MailSendResult{Accepted: in.To}, nil
+				return mail.SendResult{Accepted: in.To}, nil
 			},
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.reply_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "text": "Thanks",
 		},
@@ -445,21 +446,21 @@ func TestMailProviderReplyEmailBuildsThreadHeaders(t *testing.T) {
 }
 
 func TestMailProviderReplyAllAddsOriginalRecipients(t *testing.T) {
-	var sent services.MailSendInput
-	provider := services.MailProvider(services.MailProviderOptions{
+	var sent mail.SendInput
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onFetch: func(services.MailMessageRef, int) (services.MailFetchedMessage, error) {
+			onFetch: func(mail.MessageRef, int) (mail.FetchedMessage, error) {
 				return sampleFetchedMessage(), nil
 			},
-			onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+			onSend: func(_ mail.Credential, in mail.SendInput) (mail.SendResult, error) {
 				sent = in
 
-				return services.MailSendResult{}, nil
+				return mail.SendResult{}, nil
 			},
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.reply_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "replyAll": true, "text": "Thanks",
 		},
@@ -476,21 +477,21 @@ func TestMailProviderReplyAllAddsOriginalRecipients(t *testing.T) {
 }
 
 func TestMailProviderForwardEmailQuotesOriginal(t *testing.T) {
-	var sent services.MailSendInput
-	provider := services.MailProvider(services.MailProviderOptions{
+	var sent mail.SendInput
+	provider := mail.MailProvider(mail.ProviderOptions{
 		Protocol: &fakeMailProtocol{
-			onFetch: func(services.MailMessageRef, int) (services.MailFetchedMessage, error) {
+			onFetch: func(mail.MessageRef, int) (mail.FetchedMessage, error) {
 				return sampleFetchedMessage(), nil
 			},
-			onSend: func(_ services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+			onSend: func(_ mail.Credential, in mail.SendInput) (mail.SendResult, error) {
 				sent = in
 
-				return services.MailSendResult{}, nil
+				return mail.SendResult{}, nil
 			},
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.forward_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "to": []any{"bob@example.com"}, "text": "See below",
 		},
@@ -515,17 +516,17 @@ func mailCredentials() string {
 	return `{"email":"agent@example.com","authorizationCode":"secret","imapHost":"imap.example.com","smtpHost":"smtp.example.com"}`
 }
 
-func sampleFetchedMessage() services.MailFetchedMessage {
+func sampleFetchedMessage() mail.FetchedMessage {
 	date := time.Date(2025, 12, 1, 10, 0, 0, 0, time.UTC)
 
-	return services.MailFetchedMessage{
-		MailMessage: services.MailMessage{
+	return mail.FetchedMessage{
+		Message: mail.Message{
 			Folder: "INBOX", UID: 2, MessageID: "<original@example.com>", Subject: "Quarterly report",
-			From: &services.MailAddress{Name: "Alice", Email: "alice@example.com"},
-			To:   []services.MailAddress{{Email: "agent@example.com"}},
-			Cc:   []services.MailAddress{{Email: "carol@example.com"}},
+			From: &mail.Address{Name: "Alice", Email: "alice@example.com"},
+			To:   []mail.Address{{Email: "agent@example.com"}},
+			Cc:   []mail.Address{{Email: "carol@example.com"}},
 			Date: &date, Text: "Hello from Alice",
-			Flags: []string{}, Attachments: []services.MailAttachmentMeta{},
+			Flags: []string{}, Attachments: []mail.AttachmentMeta{},
 		},
 		References: []string{"<root@example.com>"},
 	}
@@ -534,15 +535,15 @@ func sampleFetchedMessage() services.MailFetchedMessage {
 // BDD misc-services.feature scenario 6: an IMAP authentication failure maps to
 // mail_protocol_error without echoing the credential.
 func TestMailProviderMapsTransportError(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
-		onValidateIMAP: func(services.MailCredential) error {
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(mail.Credential) error {
 			return errors.New("imap: a1 NO [AUTHENTICATIONFAILED] Invalid credentials")
 		},
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -554,15 +555,15 @@ func TestMailProviderMapsTransportError(t *testing.T) {
 // BDD misc-services.feature scenario 7: an unreachable mail server maps to
 // mail_protocol_error without echoing the credential.
 func TestMailProviderMapsUnreachableServer(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
-		onValidateIMAP: func(services.MailCredential) error {
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(mail.Credential) error {
 			return errors.New("dial tcp 127.0.0.1:1: connect: connection refused")
 		},
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -574,18 +575,18 @@ func TestMailProviderMapsUnreachableServer(t *testing.T) {
 // BDD misc-services.feature scenario 5: an SMTP authentication failure maps to
 // a clear mail_protocol_error without echoing the credential.
 func TestMailProviderMapsSMTPAuthenticationFailure(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
-		onSend: func(services.MailCredential, services.MailSendInput) (services.MailSendResult, error) {
-			return services.MailSendResult{}, errors.New("smtp authentication failed: 535 5.7.8 Authentication credentials invalid")
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{
+		onSend: func(mail.Credential, mail.SendInput) (mail.SendResult, error) {
+			return mail.SendResult{}, errors.New("smtp authentication failed: 535 5.7.8 Authentication credentials invalid")
 		},
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"smtp-secret","smtpHost":"smtp.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.send_email", Credentials: credentials,
 		Input: map[string]any{"to": []any{"bob@example.com"}, "subject": "hi", "text": "body"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -600,15 +601,15 @@ func TestMailProviderMapsSMTPAuthenticationFailure(t *testing.T) {
 // A protocol error that is already a RuntimeError keeps its own code and
 // status instead of being flattened into mail_protocol_error.
 func TestMailProviderKeepsProtocolRuntimeError(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
-		onValidateIMAP: func(services.MailCredential) error {
-			return &services.RuntimeError{Code: "connection_credential_invalid", Status: 422, Message: "bad host"}
+	provider := mail.MailProvider(mail.ProviderOptions{Protocol: &fakeMailProtocol{
+		onValidateIMAP: func(mail.Credential) error {
+			return &contract.RuntimeError{Code: "connection_credential_invalid", Status: 422, Message: "bad host"}
 		},
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
 		t.Fatalf("err = %v, want the protocol's connection_credential_invalid/422", err)
 	}
@@ -616,17 +617,17 @@ func TestMailProviderKeepsProtocolRuntimeError(t *testing.T) {
 
 // A credential without imapHost fails before any network I/O.
 func TestMailProviderRejectsMissingIMAPHost(t *testing.T) {
-	provider := services.MailProvider(services.MailProviderOptions{})
+	provider := mail.MailProvider(mail.ProviderOptions{})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
 		t.Fatalf("err = %v, want connection_credential_invalid/422", err)
 	}
 }
 
-func findAction(t *testing.T, provider *services.Provider, id string) services.ActionDefinition {
+func findAction(t *testing.T, provider *contract.Provider, id string) contract.ActionDefinition {
 	t.Helper()
 	for _, action := range provider.Actions {
 		if action.ID == id {
@@ -634,86 +635,86 @@ func findAction(t *testing.T, provider *services.Provider, id string) services.A
 		}
 	}
 	t.Fatalf("action %s not found in %+v", id, provider.Actions)
-	return services.ActionDefinition{}
+	return contract.ActionDefinition{}
 }
 
 type fakeMailProtocol struct {
-	onValidateIMAP func(credential services.MailCredential) error
-	onSend         func(credential services.MailCredential, in services.MailSendInput) (services.MailSendResult, error)
-	onSearch       func(in services.MailSearchInput) (services.MailSearchResult, error)
-	onFetch        func(ref services.MailMessageRef, maxBytes int) (services.MailFetchedMessage, error)
-	onDownload     func(ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error)
-	onSetSeen      func(ref services.MailMessageRef, seen bool) error
-	onMove         func(ref services.MailMessageRef, targetFolder string) error
-	onDelete       func(ref services.MailMessageRef) error
-	onStatus       func(folder string) (services.MailFolderStatus, error)
+	onValidateIMAP func(credential mail.Credential) error
+	onSend         func(credential mail.Credential, in mail.SendInput) (mail.SendResult, error)
+	onSearch       func(in mail.SearchInput) (mail.SearchResult, error)
+	onFetch        func(ref mail.MessageRef, maxBytes int) (mail.FetchedMessage, error)
+	onDownload     func(ref mail.MessageRef, attachmentID string) (mail.AttachmentContent, error)
+	onSetSeen      func(ref mail.MessageRef, seen bool) error
+	onMove         func(ref mail.MessageRef, targetFolder string) error
+	onDelete       func(ref mail.MessageRef) error
+	onStatus       func(folder string) (mail.FolderStatus, error)
 }
 
-func (f *fakeMailProtocol) ValidateIMAP(_ context.Context, credential services.MailCredential) error {
+func (f *fakeMailProtocol) ValidateIMAP(_ context.Context, credential mail.Credential) error {
 	if f.onValidateIMAP != nil {
 		return f.onValidateIMAP(credential)
 	}
 	return nil
 }
 
-func (f *fakeMailProtocol) ValidateSMTP(context.Context, services.MailCredential) error { return nil }
+func (f *fakeMailProtocol) ValidateSMTP(context.Context, mail.Credential) error { return nil }
 
-func (f *fakeMailProtocol) ListFolders(context.Context, services.MailCredential) ([]services.MailFolder, error) {
-	return []services.MailFolder{{Path: "INBOX", Name: "INBOX"}}, nil
+func (f *fakeMailProtocol) ListFolders(context.Context, mail.Credential) ([]mail.Folder, error) {
+	return []mail.Folder{{Path: "INBOX", Name: "INBOX"}}, nil
 }
 
-func (f *fakeMailProtocol) SendMail(_ context.Context, credential services.MailCredential, in services.MailSendInput) (services.MailSendResult, error) {
+func (f *fakeMailProtocol) SendMail(_ context.Context, credential mail.Credential, in mail.SendInput) (mail.SendResult, error) {
 	if f.onSend != nil {
 		return f.onSend(credential, in)
 	}
-	return services.MailSendResult{}, nil
+	return mail.SendResult{}, nil
 }
 
-func (f *fakeMailProtocol) SearchEmails(_ context.Context, _ services.MailCredential, in services.MailSearchInput) (services.MailSearchResult, error) {
+func (f *fakeMailProtocol) SearchEmails(_ context.Context, _ mail.Credential, in mail.SearchInput) (mail.SearchResult, error) {
 	if f.onSearch != nil {
 		return f.onSearch(in)
 	}
-	return services.MailSearchResult{Folder: in.Folder, Emails: []services.MailMessageSummary{}}, nil
+	return mail.SearchResult{Folder: in.Folder, Emails: []mail.MessageSummary{}}, nil
 }
 
-func (f *fakeMailProtocol) FetchMessage(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, maxBytes int) (services.MailFetchedMessage, error) {
+func (f *fakeMailProtocol) FetchMessage(_ context.Context, _ mail.Credential, ref mail.MessageRef, maxBytes int) (mail.FetchedMessage, error) {
 	if f.onFetch != nil {
 		return f.onFetch(ref, maxBytes)
 	}
-	return services.MailFetchedMessage{MailMessage: services.MailMessage{Folder: ref.Folder, UID: ref.UID}}, nil
+	return mail.FetchedMessage{Message: mail.Message{Folder: ref.Folder, UID: ref.UID}}, nil
 }
 
-func (f *fakeMailProtocol) DownloadAttachment(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, attachmentID string) (services.MailAttachmentContent, error) {
+func (f *fakeMailProtocol) DownloadAttachment(_ context.Context, _ mail.Credential, ref mail.MessageRef, attachmentID string) (mail.AttachmentContent, error) {
 	if f.onDownload != nil {
 		return f.onDownload(ref, attachmentID)
 	}
-	return services.MailAttachmentContent{AttachmentID: attachmentID}, nil
+	return mail.AttachmentContent{AttachmentID: attachmentID}, nil
 }
 
-func (f *fakeMailProtocol) SetSeen(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, seen bool) error {
+func (f *fakeMailProtocol) SetSeen(_ context.Context, _ mail.Credential, ref mail.MessageRef, seen bool) error {
 	if f.onSetSeen != nil {
 		return f.onSetSeen(ref, seen)
 	}
 	return nil
 }
 
-func (f *fakeMailProtocol) MoveEmail(_ context.Context, _ services.MailCredential, ref services.MailMessageRef, targetFolder string) error {
+func (f *fakeMailProtocol) MoveEmail(_ context.Context, _ mail.Credential, ref mail.MessageRef, targetFolder string) error {
 	if f.onMove != nil {
 		return f.onMove(ref, targetFolder)
 	}
 	return nil
 }
 
-func (f *fakeMailProtocol) DeleteEmail(_ context.Context, _ services.MailCredential, ref services.MailMessageRef) error {
+func (f *fakeMailProtocol) DeleteEmail(_ context.Context, _ mail.Credential, ref mail.MessageRef) error {
 	if f.onDelete != nil {
 		return f.onDelete(ref)
 	}
 	return nil
 }
 
-func (f *fakeMailProtocol) FolderStatus(_ context.Context, _ services.MailCredential, folder string) (services.MailFolderStatus, error) {
+func (f *fakeMailProtocol) FolderStatus(_ context.Context, _ mail.Credential, folder string) (mail.FolderStatus, error) {
 	if f.onStatus != nil {
 		return f.onStatus(folder)
 	}
-	return services.MailFolderStatus{Folder: folder}, nil
+	return mail.FolderStatus{Folder: folder}, nil
 }

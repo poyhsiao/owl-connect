@@ -22,7 +22,8 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/mail"
+	"app/services/runtime"
 	"app/tests"
 )
 
@@ -185,7 +186,7 @@ func TestMailSendUpgradesPlaintextSMTPWithSTARTTLS(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent", AllowedActions: []string{"mail.send_email"}})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent", AllowedActions: []string{"mail.send_email"}})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -193,7 +194,7 @@ func TestMailSendUpgradesPlaintextSMTPWithSTARTTLS(t *testing.T) {
 	credentials := `{"email":"agent@example.com","authorizationCode":"secret","smtpHost":"` + host + `","smtpPort":` + strconv.Itoa(port) + `}`
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
-		c.Provider = services.MailService
+		c.Provider = mail.MailService
 		c.Name = "default"
 		c.AuthType = models.AuthCustomCredential
 		c.Status = models.ConnectionActive
