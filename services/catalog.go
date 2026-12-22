@@ -227,6 +227,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("appledb", newAppledbExecutor()),
 		mustImportedProvider("arxiv", newArxivExecutor()),
 		mustImportedProvider("ashby", newAshbyExecutor()),
+		mustImportedProviderWithProxy("avochato", newAvochatoExecutor(), newAvochatoProxy()),
 		mustImportedProvider("beebole", newBeeboleExecutor()),
 		mustImportedProvider("bigpicture_io", newBigPictureIOExecutor()),
 		mustImportedProvider("biorxiv_medrxiv", newBiorxivMedrxivExecutor()),

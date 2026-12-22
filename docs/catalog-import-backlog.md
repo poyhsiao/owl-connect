@@ -20,6 +20,7 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | AppleDB | `appledb` | no_auth | 4 | 0 |
 | arXiv | `arxiv` | no_auth | 8 | 0 |
 | Ashby | `ashby` | api_key | 4 | 0 |
+| Avochato | `avochato` | custom_credential | 7 | 0 |
 | Beebole | `beebole` | api_key | 1 | 0 |
 | BigPicture.io | `bigpicture_io` | api_key | 2 | 0 |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | 6 | 0 |
@@ -293,7 +294,6 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | Autom | `autom` | api_key | 4 | 0 |
 | Autotask | `autotask` | api_key | 4 | 0 |
 | Aviationstack | `aviationstack` | api_key | 9 | 0 |
-| Avochato | `avochato` | custom_credential | 7 | 0 |
 | Avoma | `avoma` | api_key | 9 | 0 |
 | AWS S3 | `aws_s3` | custom_credential | 7 | 0 |
 | AWS STS | `aws_sts` | custom_credential | 1 | 0 |
