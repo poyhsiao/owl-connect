@@ -8,6 +8,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/connections"
 	"app/services/contract"
 
 	"go.laravel.com/db"
@@ -33,14 +34,14 @@ func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (co
 	return v.identity, v.err
 }
 
-func newValidatingConnectionService(validator *stubCredentialValidator) *services.ConnectionService {
-	return services.NewConnectionService(validator)
+func newValidatingConnectionService(validator *stubCredentialValidator) *connections.ConnectionService {
+	return connections.NewConnectionService(validator)
 }
 
-func startLocalRequest(t *testing.T, service *services.ConnectionService, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {
+func startLocalRequest(t *testing.T, service *connections.ConnectionService, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {
 	t.Helper()
 
-	request, err := service.StartRequest(fixture.client.Context(), services.RequestInput{
+	request, err := service.StartRequest(fixture.client.Context(), connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        name,
@@ -141,7 +142,7 @@ func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
 		identity: contract.CredentialIdentity{AccountID: "handler-account", Queried: true},
 	}
 	value := "secret"
-	request, err := services.From(ctx).Connections.StartRequest(ctx, services.RequestInput{
+	request, err := services.From(ctx).Connections.StartRequest(ctx, connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "handler",

@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"app/services"
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 )
 
@@ -20,7 +20,7 @@ func TestRiveterConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "riveter", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

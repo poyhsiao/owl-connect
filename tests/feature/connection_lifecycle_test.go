@@ -10,6 +10,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 	"app/tests"
 
@@ -92,7 +93,7 @@ func allPermissions(t *testing.T, client *laraveltest.Client) []string {
 func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	updated, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, 1, "rotated")
 	if err != nil {
@@ -125,7 +126,7 @@ func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {
 		t.Fatalf("stored revision = %d, want 2", current.Revision)
 	}
 
-	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, 1, "stale"); err != services.ErrConnectionStaleRevision {
+	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, 1, "stale"); err != connections.ErrConnectionStaleRevision {
 		t.Fatalf("stale update err = %v, want ErrConnectionStaleRevision", err)
 	}
 }
@@ -134,10 +135,10 @@ func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {
 func TestConnectionRequestBelongsToWorkspaceAndCompletes(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	value := "secret"
-	request, err := service.StartRequest(ctx, services.RequestInput{
+	request, err := service.StartRequest(ctx, connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "second",
@@ -162,7 +163,7 @@ func TestConnectionRequestBelongsToWorkspaceAndCompletes(t *testing.T) {
 	}
 
 	other := fixture.client.Create(factories.Workspace)
-	if _, err := service.GetRequest(ctx, other.ID, request.State); err != services.ErrConnectionRecordNotFound {
+	if _, err := service.GetRequest(ctx, other.ID, request.State); err != connections.ErrConnectionRecordNotFound {
 		t.Fatalf("cross-workspace read err = %v, want not found", err)
 	}
 }
@@ -176,7 +177,7 @@ func TestConnectionRequestValueIsCiphertextAtRest(t *testing.T) {
 	ctx := fixture.client.Context()
 
 	value := "request-credential-value"
-	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
+	request, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "encrypted",
@@ -215,7 +216,7 @@ func TestExpireConnectionRequestsClearsValue(t *testing.T) {
 	fixture.client.Freeze()
 
 	value := "abandoned-secret"
-	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
+	request, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "abandoned",
@@ -248,10 +249,10 @@ func TestExpireConnectionRequestsClearsValue(t *testing.T) {
 func TestExpiredConnectionRequestCannotComplete(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	value := "secret"
-	request, err := service.StartRequest(ctx, services.RequestInput{
+	request, err := service.StartRequest(ctx, connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "expired",
@@ -266,7 +267,7 @@ func TestExpiredConnectionRequestCannotComplete(t *testing.T) {
 		t.Fatalf("expire request: %v", err)
 	}
 
-	if _, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State); err != services.ErrConnectionRequestExpired {
+	if _, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, request.State); err != connections.ErrConnectionRequestExpired {
 		t.Fatalf("complete err = %v, want ErrConnectionRequestExpired", err)
 	}
 
@@ -305,7 +306,7 @@ func TestRetiredConnectionIsInactiveAndKeepsAudit(t *testing.T) {
 		c.AuthType = models.AuthNoAuth
 	})
 
-	retirement, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.owner.ID, "rotated")
+	retirement, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.owner.ID, "rotated")
 	if err != nil {
 		t.Fatalf("retire: %v", err)
 	}
@@ -380,10 +381,10 @@ func TestConnectionMutationsRequireWorkspaceMembership(t *testing.T) {
 func TestConnectionResourcesAreIsolatedAcrossWorkspaces(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	value := "secret"
-	request, err := service.StartRequest(ctx, services.RequestInput{WorkspaceID: fixture.workspace.ID, Provider: "example", Name: "isolation", Value: &value})
+	request, err := service.StartRequest(ctx, connections.RequestInput{WorkspaceID: fixture.workspace.ID, Provider: "example", Name: "isolation", Value: &value})
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -392,10 +393,10 @@ func TestConnectionResourcesAreIsolatedAcrossWorkspaces(t *testing.T) {
 	}
 
 	other := fixture.client.Create(factories.Workspace)
-	if _, err := service.GetRequest(ctx, other.ID, request.State); err != services.ErrConnectionRecordNotFound {
+	if _, err := service.GetRequest(ctx, other.ID, request.State); err != connections.ErrConnectionRecordNotFound {
 		t.Fatalf("request read err = %v, want not found", err)
 	}
-	if _, err := service.UpdateConnection(ctx, other.ID, fixture.connection.ID, 1, "x"); err != services.ErrConnectionRecordNotFound {
+	if _, err := service.UpdateConnection(ctx, other.ID, fixture.connection.ID, 1, "x"); err != connections.ErrConnectionRecordNotFound {
 		t.Fatalf("connection update err = %v, want not found", err)
 	}
 	retirements, err := service.ListRetirements(ctx, other.ID)

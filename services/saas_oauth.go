@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/connections"
 )
 
 // SaasRequestInput starts a hosted OAuth authorization for one Workspace.
@@ -85,7 +85,7 @@ func (s *SaasService) StartRequest(ctx context.Context, in SaasRequestInput) (*S
 		ReturnURI:        in.ReturnURI,
 		ExpiresAt:        now.Add(in.TTL),
 	}
-	if err := requestTransitions.create(ctx, request); err != nil {
+	if err := connections.NewHostedFlow().Start(ctx, request); err != nil {
 		return nil, err
 	}
 
@@ -107,7 +107,7 @@ func (s *SaasService) StartRequest(ctx context.Context, in SaasRequestInput) (*S
 	if parsed, parseErr := time.Parse(time.RFC3339, remote.ExpiresAt); parseErr == nil {
 		expiresAt = parsed
 	}
-	advanced, err := requestTransitions.hostedCreated(ctx, request, leaseID, remote.ID, expiresAt, now.Add(2*time.Second))
+	advanced, err := connections.NewHostedFlow().LinkCreated(ctx, request, leaseID, remote.ID, expiresAt, now.Add(2*time.Second))
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 
 	now := time.Now()
 	leaseID := uuid.NewString()
-	claimed, err := requestTransitions.claimLease(ctx, request, workspaceID, leaseID, now)
+	claimed, err := connections.NewHostedFlow().Claim(ctx, request, workspaceID, leaseID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -159,16 +159,16 @@ func (s *SaasService) PollRequest(ctx context.Context, workspaceID int64, state 
 // safe to call repeatedly: a settled request is returned unchanged and a lease
 // held by another poller makes the poll a no-op.
 func (s *SaasService) CompleteByState(ctx context.Context, state string) (*models.ConnectionRequest, error) {
-	request, err := requestTransitions.find(ctx, state)
+	request, err := connections.NewHostedFlow().Find(ctx, state)
 	if err != nil {
 		return nil, err
 	}
 	if request.Kind != models.ConnectionRequestSaas {
-		return nil, ErrConnectionRecordNotFound
+		return nil, connections.ErrConnectionRecordNotFound
 	}
 	if request.Status == models.ConnectionRequestInitiated {
 		now := time.Now()
-		if err := requestTransitions.makeDue(ctx, request.ID, now); err != nil {
+		if err := connections.NewHostedFlow().MakeDue(ctx, request.ID, now); err != nil {
 			return nil, err
 		}
 		if _, err := s.PollRequest(ctx, request.WorkspaceID, state); err != nil {
@@ -277,7 +277,7 @@ func (s *SaasService) advance(ctx context.Context, request *models.ConnectionReq
 
 			return &SaasPollResult{Request: failed}, failErr
 		}
-		marked, err := requestTransitions.markCandidate(ctx, request, leaseID, account.ConnectedAccountID)
+		marked, err := connections.NewHostedFlow().MarkCandidate(ctx, request, leaseID, account.ConnectedAccountID)
 		if err != nil {
 			return nil, err
 		}
@@ -317,11 +317,11 @@ func (s *SaasService) pollFailed(ctx context.Context, request *models.Connection
 }
 
 func (s *SaasService) request(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
-	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
+	return connections.NewHostedFlow().FindInWorkspace(ctx, workspaceID, state)
 }
 
 func (s *SaasService) release(ctx context.Context, request *models.ConnectionRequest, leaseID string, next time.Time, failed bool) (*models.ConnectionRequest, error) {
-	if _, err := requestTransitions.release(ctx, request, leaseID, next, failed); err != nil {
+	if _, err := connections.NewHostedFlow().Release(ctx, request, leaseID, next, failed); err != nil {
 		return nil, err
 	}
 
@@ -329,7 +329,7 @@ func (s *SaasService) release(ctx context.Context, request *models.ConnectionReq
 }
 
 func (s *SaasService) failRequest(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (*models.ConnectionRequest, error) {
-	if _, err := requestTransitions.failHosted(ctx, request, leaseID, code, message); err != nil {
+	if _, err := connections.NewHostedFlow().Fail(ctx, request, leaseID, code, message); err != nil {
 		return nil, err
 	}
 
@@ -339,32 +339,7 @@ func (s *SaasService) failRequest(ctx context.Context, request *models.Connectio
 // completeRequest turns a candidate request into a hosted Connection that
 // holds only remote references. No credential is copied locally.
 func (s *SaasService) completeRequest(ctx context.Context, request *models.ConnectionRequest, leaseID string, providerAccountID *string) (*models.Connection, *models.ConnectionRequest, error) {
-	var connection *models.Connection
-	err := db.Transaction(ctx, func(ctx context.Context) error {
-		active, err := requestTransitions.extendLease(ctx, request, leaseID, time.Now().Add(45*time.Second))
-		if err != nil {
-			return err
-		}
-		if !active {
-			return nil
-		}
-
-		written, replaced, err := connectionStates.hosted(ctx, request, providerAccountID)
-		if err != nil {
-			return err
-		}
-		connection = written
-
-		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replaced)
-		if err != nil {
-			return err
-		}
-		if !completed {
-			return ErrConnectionRequestSettled
-		}
-
-		return nil
-	})
+	connection, err := connections.NewHostedFlow().Complete(ctx, request, leaseID, providerAccountID)
 	if err != nil {
 		return nil, nil, err
 	}
