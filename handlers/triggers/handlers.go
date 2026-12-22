@@ -12,6 +12,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/contract"
+	triggersvc "app/services/triggers"
 )
 
 type subscribeRequest struct {
@@ -39,7 +40,7 @@ func Subscribe(r *web.Request) *web.Response {
 	if id == "" {
 		id = body.TriggerID
 	}
-	trigger, err := services.DefaultTriggerService().Subscribe(r, token, services.SubscribeTriggerInput{
+	trigger, err := services.From(r).Triggers.Subscribe(r, token, triggersvc.SubscribeTriggerInput{
 		TriggerID:  id,
 		Operation:  body.Operation,
 		Connection: body.Connection,
@@ -58,13 +59,13 @@ func Execute(r *web.Request) *web.Response {
 	token := r.User[models.RuntimeToken]()
 	id, err := strconv.ParseInt(r.PathValue("triggerId"), 10, 64)
 	if err != nil {
-		return failTrigger(services.ErrTriggerNotFound)
+		return failTrigger(triggersvc.ErrTriggerNotFound)
 	}
 	trigger, err := model.Query[models.Trigger]().
 		Scope(models.TriggerForWorkspace(token.WorkspaceID)).
 		WhereEq("id", id).First(r)
 	if err != nil {
-		return failTrigger(services.ErrTriggerNotFound)
+		return failTrigger(triggersvc.ErrTriggerNotFound)
 	}
 	body, err := r.JSON[executeRequest]()
 	if err != nil && r.ContentLength > 0 {
@@ -74,7 +75,7 @@ func Execute(r *web.Request) *web.Response {
 	if body.Operation != "" {
 		op = body.Operation
 	}
-	out, err := services.DefaultTriggerService().Execute(r, &trigger, op, body.Input, token.ID)
+	out, err := services.From(r).Triggers.Execute(r, &trigger, op, body.Input, token.ID)
 	if err != nil {
 		return failTrigger(err)
 	}
@@ -87,14 +88,14 @@ func Execute(r *web.Request) *web.Response {
 func ReceiveWebhook(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("triggerId"), 10, 64)
 	if err != nil {
-		return failTrigger(services.ErrTriggerNotFound)
+		return failTrigger(triggersvc.ErrTriggerNotFound)
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		return web.Fail(err)
 	}
 	signature := r.Header.Get("X-Owl-Signature")
-	out, err := services.DefaultTriggerService().ReceiveWebhook(r, id, body, signature)
+	out, err := services.From(r).Triggers.ReceiveWebhook(r, id, body, signature)
 	if err != nil {
 		return failTrigger(err)
 	}

@@ -22,6 +22,7 @@ import (
 	"app/services/contract"
 	"app/services/providers"
 	"app/services/runtime"
+	"app/services/triggers"
 	"app/tests"
 )
 
@@ -39,7 +40,7 @@ func triggerToken(t *testing.T, client *laraveltest.Client, ws models.Workspace,
 
 func subscribeTrigger(t *testing.T, client *laraveltest.Client, token *models.RuntimeToken, op models.TriggerOperation, secret string, config map[string]any) *models.Trigger {
 	t.Helper()
-	trigger, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{
+	trigger, err := services.From(client.Context()).Triggers.Subscribe(client.Context(), token, triggers.SubscribeTriggerInput{
 		TriggerID:  "example.event",
 		Operation:  op,
 		Connection: "default",
@@ -177,7 +178,7 @@ func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
 	token, _ := triggerToken(t, client, ws, []string{})
-	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
+	_, err := services.From(client.Context()).Triggers.Subscribe(client.Context(), token, triggers.SubscribeTriggerInput{TriggerID: "example.event"})
 	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
@@ -232,7 +233,7 @@ func TestTriggerWorkspacePolicyBlockedSubscription(t *testing.T) {
 		t.Fatalf("policy: %v", err)
 	}
 
-	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
+	_, err := services.From(client.Context()).Triggers.Subscribe(client.Context(), token, triggers.SubscribeTriggerInput{TriggerID: "example.event"})
 	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
@@ -379,7 +380,7 @@ func TestTriggerRunDoesNotPersistCredentialShapedData(t *testing.T) {
 
 	provider := providers.ExampleProvider()
 	provider.TriggerExecutor = leakingTriggerExecutor{}
-	svc := services.NewTriggerService(catalog.NewCatalog(provider))
+	svc := triggers.NewTriggerService(catalog.NewCatalog(provider), services.From(client.Context()).Runtime.Runs)
 	if _, err := svc.Execute(client.Context(), trigger, models.TriggerReceive, map[string]any{
 		"password": "trigger-secret-value",
 	}, token.ID); err == nil {

@@ -14,6 +14,7 @@ import (
 	"app/services/runs"
 	"app/services/runtime"
 	"app/services/saas"
+	"app/services/triggers"
 )
 
 type Services struct {
@@ -26,6 +27,8 @@ type Services struct {
 	Saas *saas.SaasService
 	// Runs decides how long Run audit rows are kept.
 	Runs runs.RunRetention
+	// Triggers owns trigger subscription, execution, polling and webhooks.
+	Triggers *triggers.TriggerService
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -39,14 +42,16 @@ func New(env *config.Env, app *laravel.App) Services {
 
 	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 	retention := runs.RunRetentionFromEnv(env)
+	runRecorder := runs.NewRunRecorder(runs.RetentionPruner{Retention: retention}, connectionsService)
 
 	return Services{
-		Runtime:     runtime.NewRuntime(cat, fileService, runs.NewRunRecorder(runs.RetentionPruner{Retention: retention}, connectionsService)),
+		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder),
 		Catalog:     cat,
 		Files:       fileService,
 		Connections: connectionsService,
 		Saas:        saas.NewSaasService(),
 		Runs:        retention,
+		Triggers:    triggers.NewTriggerService(cat, runRecorder),
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/mcp"
 	"app/services/runtime"
 )
 
@@ -40,5 +41,5 @@ func (c *MCPServe) Run(ctx context.Context, _ *console.Console) error {
 		token, _ = runtime.AuthenticateRuntimeToken(ctx, plain)
 	}
 
-	return services.NewMCPServer(svc.Runtime, svc.Catalog, token).Run(ctx, &sdkmcp.StdioTransport{})
+	return mcp.NewMCPServer(svc.Runtime, svc.Catalog, token).Run(ctx, &sdkmcp.StdioTransport{})
 }
