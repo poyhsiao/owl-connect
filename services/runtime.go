@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/catalog"
 	"app/services/contract"
 	"app/services/runs"
 )
@@ -35,17 +36,17 @@ type ExecuteActionResult struct {
 }
 
 type Runtime struct {
-	Catalog *Catalog
+	Catalog *catalog.Catalog
 }
 
 // NewRuntime builds the runtime pipeline over a catalog.
-func NewRuntime(c *Catalog) *Runtime {
+func NewRuntime(c *catalog.Catalog) *Runtime {
 	return &Runtime{Catalog: c}
 }
 
 // DefaultRuntime is the Phase 0 runtime.
 func DefaultRuntime() *Runtime {
-	return NewRuntime(DefaultCatalog())
+	return NewRuntime(catalog.DefaultCatalog())
 }
 
 // ExecuteAction runs one action for a workspace under a runtime token:

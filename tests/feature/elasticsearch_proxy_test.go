@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
-	"app/services"
+	"app/services/catalog"
 	"app/services/contract"
 )
 
@@ -19,7 +19,7 @@ func TestElasticsearchProxyForwardsCredential(t *testing.T) {
 	fake := httpclienttest.New(client).
 		Respond("93.184.216.34/*", httpclienttest.JSON(map[string]any{"echo": "Basic dXNlcjpwYXNz"}))
 
-	provider, ok := services.DefaultCatalog().Provider("elasticsearch")
+	provider, ok := catalog.DefaultCatalog().Provider("elasticsearch")
 	if !ok || provider.Proxy == nil {
 		t.Fatalf("elasticsearch proxy is not registered")
 	}

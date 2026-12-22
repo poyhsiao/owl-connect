@@ -1,4 +1,4 @@
-package services
+package catalog
 
 import (
 	"embed"
@@ -15,7 +15,7 @@ import (
 // catalogAssetFS holds generated provider metadata only. Executors are Go
 // code attached through DefaultCatalog after a migration and feature test.
 //
-//go:embed catalog/*.json
+//go:embed *.json
 var catalogAssetFS embed.FS
 
 type importedCatalogAction struct {
@@ -51,13 +51,13 @@ type importedCatalogProvider struct {
 // Go executor. DefaultCatalog uses it for providers listed as ready in
 // docs/provider-readiness.md.
 func ImportedProvider(service string, executor contract.Executor) (*contract.Provider, error) {
-	raw, err := catalogAssetFS.ReadFile("catalog/" + service + ".json")
+	raw, err := catalogAssetFS.ReadFile(service + ".json")
 	if err != nil {
-		return nil, fmt.Errorf("read catalog/%s.json: %w", service, err)
+		return nil, fmt.Errorf("read %s.json: %w", service, err)
 	}
 	provider, err := ParseImportedCatalogProvider(raw)
 	if err != nil {
-		return nil, fmt.Errorf("parse catalog/%s.json: %w", service, err)
+		return nil, fmt.Errorf("parse %s.json: %w", service, err)
 	}
 	provider.Executor = executor
 
@@ -68,7 +68,7 @@ func ImportedProvider(service string, executor contract.Executor) (*contract.Pro
 // The result is metadata only: no executor is attached and no provider is
 // published until it is migrated and listed in docs/provider-readiness.md.
 func ImportedCatalogProviders() ([]*contract.Provider, error) {
-	files, err := fs.Glob(catalogAssetFS, "catalog/*.json")
+	files, err := fs.Glob(catalogAssetFS, "*.json")
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +76,9 @@ func ImportedCatalogProviders() ([]*contract.Provider, error) {
 	providers := make([]*contract.Provider, 0, len(files))
 	seen := make(map[string]bool, len(files))
 	for _, file := range files {
+		if file == providerManifestFile {
+			continue
+		}
 		raw, err := catalogAssetFS.ReadFile(file)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", file, err)

@@ -11,6 +11,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/tests"
 )
 
@@ -51,7 +52,7 @@ func mcpSession(t *testing.T) *sdkmcp.ClientSession {
 	})
 
 	serverTransport, clientTransport := stdioTransports()
-	server := services.NewMCPServer(services.DefaultRuntime(), services.DefaultCatalog(), token)
+	server := services.NewMCPServer(services.DefaultRuntime(), catalog.DefaultCatalog(), token)
 	go func() { _ = server.Run(ctx, serverTransport) }()
 
 	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "stdio-test", Version: "0.1.0"}, nil)

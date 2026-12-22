@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 )
 
@@ -89,7 +90,7 @@ func TestCallerapiConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "callerapi", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

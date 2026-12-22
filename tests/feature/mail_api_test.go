@@ -10,6 +10,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/files"
 	"app/services/mail"
 	"app/services/providers"
@@ -88,14 +89,14 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 func mailActionClient(t *testing.T, protocol mail.MailProtocol) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
-	catalog := services.NewCatalog(providers.ExampleProvider(), mail.MailProvider(mail.MailProviderOptions{
+	cat := catalog.NewCatalog(providers.ExampleProvider(), mail.MailProvider(mail.MailProviderOptions{
 		Protocol: protocol,
 		UploadTransit: func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, _ string) (*models.FileRecord, error) {
 			return &models.FileRecord{ID: 77, Filename: filename, Size: int64(len(body))}, nil
 		},
 	}))
-	services.From(client.Context()).Catalog = catalog
-	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
+	services.From(client.Context()).Catalog = cat
+	services.From(client.Context()).Runtime = services.NewRuntime(cat)
 
 	return client
 }
@@ -194,7 +195,7 @@ func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 	client := tests.New(t)
 	fileService := files.NewFileService(store)
 	services.From(client.Context()).Files = fileService
-	catalog := services.NewCatalog(mail.MailProvider(mail.MailProviderOptions{
+	cat := catalog.NewCatalog(mail.MailProvider(mail.MailProviderOptions{
 		Protocol: &featureMailProtocol{
 			onDownload: func(_ mail.MailMessageRef, attachmentID string) (mail.MailAttachmentContent, error) {
 				return mail.MailAttachmentContent{AttachmentID: attachmentID, Filename: "report.pdf", ContentType: "application/pdf", Body: []byte("pdf")}, nil
@@ -202,8 +203,8 @@ func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 		},
 		UploadTransit: fileService.UploadTransit,
 	}))
-	services.From(client.Context()).Catalog = catalog
-	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
+	services.From(client.Context()).Catalog = cat
+	services.From(client.Context()).Runtime = services.NewRuntime(cat)
 
 	a := client.Create(factories.Workspace)
 	b := client.Create(factories.Workspace)

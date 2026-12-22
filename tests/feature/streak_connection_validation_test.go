@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 	"app/services/providers/productivity"
 )
@@ -51,8 +52,8 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 
-	catalog := services.DefaultCatalog()
-	provider, ok := catalog.Provider("streak")
+	cat := catalog.DefaultCatalog()
+	provider, ok := cat.Provider("streak")
 	if !ok {
 		t.Fatal("DefaultCatalog has no streak provider")
 	}
@@ -64,7 +65,7 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
 
-	return services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog))
+	return services.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 }
 
 func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *services.ConnectionService, provider, name, value string) string {

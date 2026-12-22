@@ -1,12 +1,11 @@
-package services
+package catalog
 
 import (
-	"context"
 	"sort"
 	"sync"
 
-	"app/models"
 	"app/services/contract"
+	"app/services/files"
 	"app/services/mail"
 	"app/services/providers"
 	"app/services/providers/ai"
@@ -20,12 +19,6 @@ import (
 	"app/services/providers/security"
 	"app/services/providers/social"
 )
-
-// transitUploader stores mail attachments as transit files. The mail
-// package takes it as a function so it never reaches the service locator.
-func transitUploader(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
-	return From(ctx).Files.UploadTransit(ctx, token, filename, body, mimeType)
-}
 
 // Catalog is the set of migrated providers visible to callers.
 type Catalog struct {
@@ -130,9 +123,14 @@ func DefaultCatalog() *Catalog {
 }
 
 func NewDefaultCatalog() *Catalog {
+	// DefaultCatalog is the assembly point for the default provider set, so it
+	// owns the transit uploader those providers store artifacts and mail
+	// attachments with. The root New keeps its own file service for HTTP file
+	// handling and transit cleanup.
+	transit := files.NewFileService(nil)
 	return NewCatalog(
 		providers.ExampleProvider(),
-		mail.MailProvider(mail.MailProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: transitUploader}),
+		mail.MailProvider(mail.MailProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: transit.UploadTransit}),
 		mustImportedProvider("abstract", knowledge.NewAbstractExecutor()),
 		mustImportedProvider("abuseipdb", security.NewAbuseipdbExecutor()),
 		mustImportedProvider("accuweather", geo.NewAccuweatherExecutor()),
@@ -227,7 +225,7 @@ func NewDefaultCatalog() *Catalog {
 		mustImportedProvider("kling", ai.NewKlingExecutor()),
 		mustImportedProviderWithProxy("krispcall", comms.NewKrispcallExecutor(), comms.NewKrispcallProxy()),
 		mustImportedProvider("lacuna", ai.NewLacunaExecutor()),
-		mustImportedProvider("latchshot", devtools.NewLatchshotExecutor(transitUploader)),
+		mustImportedProvider("latchshot", devtools.NewLatchshotExecutor(transit.UploadTransit)),
 		mustImportedProvider("leadiq", marketing.NewLeadiqExecutor()),
 		mustImportedProvider("linguapop", productivity.NewLinguapopExecutor()),
 		mustImportedProvider("linux_do", social.NewLinuxDoExecutor()),
@@ -261,7 +259,7 @@ func NewDefaultCatalog() *Catalog {
 		mustImportedProvider("parsehub", devtools.NewParsehubExecutor()),
 		mustImportedProvider("passcreator", marketing.NewPasscreatorExecutor()),
 		mustImportedProviderWithProxy("paypal", finance.NewPaypalExecutor(), finance.NewPaypalProxy()),
-		mustImportedProvider("photoroom", ai.NewPhotoroomExecutor(transitUploader)),
+		mustImportedProvider("photoroom", ai.NewPhotoroomExecutor(transit.UploadTransit)),
 		mustImportedProvider("pod_ai", ai.NewPodAIExecutor()),
 		mustImportedProvider("poper", marketing.NewPoperExecutor()),
 		mustImportedProvider("postiz", social.NewPostizExecutor()),

@@ -16,6 +16,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/files"
 	"app/services/providers"
 	"app/tests"
@@ -34,9 +35,9 @@ func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laravel
 		// The fake client never resolves provider.test; treat it as public.
 		Resolve: func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil },
 	}
-	catalog := services.NewCatalog(provider)
-	services.From(client.Context()).Catalog = catalog
-	services.From(client.Context()).Runtime = services.NewRuntime(catalog)
+	cat := catalog.NewCatalog(provider)
+	services.From(client.Context()).Catalog = cat
+	services.From(client.Context()).Runtime = services.NewRuntime(cat)
 
 	return client, httpclienttest.New(client)
 }

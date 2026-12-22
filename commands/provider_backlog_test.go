@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"app/services"
+	"app/services/catalog"
 )
 
 func TestBacklogDocumentIsCurrent(t *testing.T) {
@@ -28,7 +28,7 @@ func TestBacklogDocumentIsCurrent(t *testing.T) {
 }
 
 func TestRenderProviderBacklogClassifiesProviders(t *testing.T) {
-	manifest, err := services.ProviderManifest()
+	manifest, err := catalog.ProviderManifest()
 	if err != nil {
 		t.Fatal(err)
 	}

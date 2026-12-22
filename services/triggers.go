@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/catalog"
 	"app/services/contract"
 	"app/services/runs"
 )
@@ -43,19 +44,19 @@ type SubscribeTriggerInput struct {
 
 // TriggerService owns subscription, execution, polling and webhook receipt.
 type TriggerService struct {
-	Catalog *Catalog
+	Catalog *catalog.Catalog
 }
 
-func NewTriggerService(c *Catalog) *TriggerService {
+func NewTriggerService(c *catalog.Catalog) *TriggerService {
 	if c == nil {
-		c = DefaultCatalog()
+		c = catalog.DefaultCatalog()
 	}
 	return &TriggerService{Catalog: c}
 }
 
 // DefaultTriggerService is the Phase 0 trigger service.
 func DefaultTriggerService() *TriggerService {
-	return NewTriggerService(DefaultCatalog())
+	return NewTriggerService(catalog.DefaultCatalog())
 }
 
 // Subscribe validates the token trigger grant and persists an active trigger.

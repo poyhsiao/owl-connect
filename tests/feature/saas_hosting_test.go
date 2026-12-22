@@ -9,6 +9,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/credentials"
 	"app/tests"
 
@@ -135,7 +136,7 @@ func TestSaasConnectionRequestCarriesManagedProjectReference(t *testing.T) {
 	}
 
 	workspace := client.Create(factories.Workspace)
-	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
+	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
 		WorkspaceID:      workspace.ID,
 		Provider:         "example",
 		Name:             "hosted",

@@ -7,6 +7,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/services/catalog"
 	"app/services/credentials"
 	"app/services/files"
 	"app/services/runs"
@@ -14,7 +15,7 @@ import (
 
 type Services struct {
 	Runtime *Runtime
-	Catalog *Catalog
+	Catalog *catalog.Catalog
 	Files   *files.FileService
 	// Connections owns Connection identity, requests and retirement.
 	Connections *ConnectionService
@@ -25,7 +26,7 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	catalog := DefaultCatalog()
+	cat := catalog.DefaultCatalog()
 	fileService := files.NewFileService(nil)
 	if env != nil {
 		if hours := env.Int("OWL_TRANSIT_FILE_RETENTION_HOURS", 0); hours > 0 {
@@ -34,10 +35,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 
 	return Services{
-		Runtime:     NewRuntime(catalog),
-		Catalog:     catalog,
+		Runtime:     NewRuntime(cat),
+		Catalog:     cat,
 		Files:       fileService,
-		Connections: NewConnectionService(credentials.NewCatalogCredentialValidator(catalog)),
+		Connections: NewConnectionService(credentials.NewCatalogCredentialValidator(cat)),
 		Saas:        NewSaasService(),
 		Runs:        runs.RunRetentionFromEnv(env),
 	}
