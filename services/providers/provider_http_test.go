@@ -1,12 +1,27 @@
 package providers
 
 import (
+	"app/services/contract"
+	"errors"
 	"io"
 	"net/http"
 	"testing"
 
 	"app/services/providers/providertest"
 )
+
+func TestProviderStatusErrorNeverReturnsSuccessStatus(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusNoContent, http.StatusNotModified} {
+		var runtimeError *contract.RuntimeError
+		if err := ProviderStatusError(status, "upstream error payload"); !errors.As(err, &runtimeError) {
+			t.Fatalf("ProviderStatusError(%d) = %v", status, err)
+		} else if runtimeError.Status == status || runtimeError.Status != http.StatusBadGateway {
+			t.Fatalf("ProviderStatusError(%d).Status = %d", status, runtimeError.Status)
+		}
+	}
+}
 
 func TestDoProviderCallBody(t *testing.T) {
 	type request struct {

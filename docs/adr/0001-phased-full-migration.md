@@ -25,3 +25,9 @@
 - 核心交付後即可提供多帳號 + RBAC 平台，Provider 覆蓋率隨批次逐步達到全量。
 - 驗證比對需要可重現的測試憑證與沙箱環境（見後續輪次）。
 - 每一批的範圍與驗證結果應記錄於對應任務中，不以「已移植」籠統宣稱。
+
+## 修訂（2026-12-22，`spec/provider-migration-plan.md`）
+
+- **oauth2 暫緩**：含 oauth2 的 provider（約 114 個）暫停批次遷移。目前沒有任何 ready 的 oauth2 provider，先做 1–2 個 pilot 打通授權、token 更新與測試策略，再另立專案放量。決策 2 的 `no_auth` → `api_key` → `custom_credential` 順序在此之前仍然有效。
+- **blocked 重分類**：`docsend_2_pdf` 與 `imagetranslate_ai` 不再是 blocked。Transit 寫入已存在（`ExecuteRequest.Token`、`FileService.UploadTransit`，前例 `latchshot`、`photoroom`），以既有模式遷移，不需擴充 executor contract。
+- **驗證深度**：單一 provider 的完成定義為 Go executor、fake server feature test、catalog import 與 readiness 列為 ready。逐個與原 TS executor 的輸出等價比對不再作為門檻，取代決策 2 中 Q14 的嚴格解讀。
