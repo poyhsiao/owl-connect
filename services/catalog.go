@@ -347,6 +347,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("quickchart", QuickChartExecutor{}),
 		mustImportedProvider("reversecontact", newReversecontactExecutor()),
 		mustImportedProvider("riveter", newRiveterExecutor()),
+		mustImportedProviderWithProxy("rocket_chat", newRocketChatExecutor(), newRocketChatProxy()),
 		mustImportedProviderWithProxy("sage_sales_management", newSageSalesManagementExecutor(), newSageSalesManagementProxy()),
 		mustImportedProvider("scanmalware", newScanMalwareExecutor()),
 		mustImportedProvider("screenshot_fyi", newScreenshotFyiExecutor()),
