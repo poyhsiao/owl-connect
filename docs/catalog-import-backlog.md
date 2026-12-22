@@ -122,6 +122,7 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | Numverify | `numverify` | api_key | 2 | 0 |
 | Odoo | `odoo` | custom_credential | 9 | 0 |
 | Okta | `okta` | oauth2, custom_credential | 14 | 0 |
+| OnePageCRM | `one_page_crm` | custom_credential | 6 | 0 |
 | openFDA | `openfda` | no_auth, api_key | 2 | 0 |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | 6 | 0 |
 | OpenPageRank | `openpagerank` | api_key | 1 | 0 |
@@ -1080,7 +1081,6 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | Omnisend | `omnisend` | api_key | 9 | 0 |
 | OnceHub | `oncehub` | api_key | 3 | 0 |
 | OneDrive | `one_drive` | oauth2 | 14 | 1 |
-| OnePageCRM | `one_page_crm` | custom_credential | 6 | 0 |
 | 1Password | `one_password` | api_key | 6 | 0 |
 | 1Password Events API | `one_password_events` | api_key | 3 | 0 |
 | OneDesk | `onedesk` | api_key | 5 | 0 |

@@ -329,6 +329,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("numverify", newNumverifyExecutor()),
 		mustImportedProvider("odoo", newOdooExecutor()),
 		mustImportedProviderWithProxy("okta", newOktaExecutor(), newOktaProxy()),
+		mustImportedProviderWithProxy("one_page_crm", newOnePageCrmExecutor(), newOnePageCrmProxy()),
 		mustImportedProvider("openfda", newOpenfdaExecutor()),
 		mustImportedProvider("openfootball_worldcup", newOpenFootballWorldCupExecutor()),
 		mustImportedProvider("openpagerank", newOpenPageRankExecutor()),

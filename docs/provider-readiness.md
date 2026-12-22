@@ -122,6 +122,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Numverify | `numverify` | api_key | ready | `numverify.list_countries`, `numverify.validate_phone_number` |
 | Odoo | `odoo` | custom_credential | ready | `odoo.create`, `odoo.execute_kw`, `odoo.fields_get`, `odoo.read`, `odoo.search`, `odoo.search_count`, `odoo.search_read`, `odoo.unlink`, `odoo.write` |
 | Okta | `okta` | custom_credential | ready | `okta.add_user_to_group`, `okta.create_group`, `okta.create_user`, `okta.delete_group`, `okta.delete_user`, `okta.get_group`, `okta.get_user`, `okta.lifecycle_user`, `okta.list_group_users`, `okta.list_groups`, `okta.list_users`, `okta.remove_user_from_group`, `okta.update_group`, `okta.update_user` |
+| OnePageCRM | `one_page_crm` | custom_credential | ready | `one_page_crm.list_contacts`, `one_page_crm.get_contact`, `one_page_crm.create_contact`, `one_page_crm.list_deals`, `one_page_crm.get_deal`, `one_page_crm.create_deal` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | ready | `openfootball_worldcup.list_groups`, `openfootball_worldcup.list_matches`, `openfootball_worldcup.list_qualification_playoffs`, `openfootball_worldcup.list_squads`, `openfootball_worldcup.list_stadiums`, `openfootball_worldcup.list_teams` |
 | OpenPageRank | `openpagerank` | api_key | ready | `openpagerank.get_page_rank` |
