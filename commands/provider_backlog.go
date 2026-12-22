@@ -136,5 +136,5 @@ func RenderProviderBacklog(readinessDoc string) (string, error) {
 		}
 	}
 
-	return b.String(), nil
+	return strings.TrimRight(b.String(), "\n") + "\n", nil
 }

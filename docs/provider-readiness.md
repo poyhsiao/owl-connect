@@ -197,15 +197,6 @@ callable and do not appear in the public catalog.
 | Provider | Service | Auth | Status | Actions |
 |---|---|---|---|---|
 
-## Blocked providers
-
-These providers cannot be verified yet and are absent from the catalog.
-
-| Provider | Service | Auth | Status | Actions |
-|---|---|---|---|---|
-| DocSend to PDF | `docsend_2_pdf` | no_auth | blocked | file transit / PDF bytes: needs a file-path testing strategy |
-| ImageTranslate.AI | `imagetranslate_ai` | api_key | blocked | binary PNG output / transit storage: the executor needs file-transit service injection, which the provider executor contract does not provide |
-
 ## Rules
 
 - A provider becomes ready only when its executor is migrated and covered
