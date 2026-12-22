@@ -1,6 +1,6 @@
 # ADR-0013：services 套件邊界與測試擺放政策
 
-狀態：提議（2026-12-22；本 ADR 只定決策，經使用者確認後才開始拆分）
+狀態：已接受（2026-12-22；使用者已於同日確認；拆分依「遷移順序」分批進行）
 
 ## 背景
 
@@ -30,17 +30,17 @@
 
 ### 這張票的範圍
 
-只做設計與決策：本票**不搬任何程式碼或測試**。拆分必須等使用者確認本 ADR 後，才依「遷移順序」分批進行。
+只做設計與決策：本票**不搬任何程式碼或測試**。使用者已確認本 ADR，拆分依「遷移順序」分批進行。
 
 ## 決策
 
 ### 1. 基本原則
 
-1. **依賴單向。** 每個子套件只能 import 分層表中在其下方的套件；下層不得 import 上層。
+1. **依賴單向。** 每個子套件只能 import 分層表中在其下方的套件；下層不得 import 上層。（`providers` 同層的單向例外見第 3 節。）
 2. **子套件不得 import 根 `services`。** 根套件只做 facade 與組裝（composition root）。
 3. **子套件不得呼叫 `services.From(ctx)`。** Service locator 只允許出現在 HTTP 層：handlers、middleware、routes、bootstrap，以及 feature 測試。子套件透過建構子與欄位取得協作者。
 4. **由使用方定義介面。** 需要其他套件的能力時，在*使用方*宣告最小介面（例如 `runs.ConnectionRevisionPinner`），由提供方結構化滿足，根套件負責注入。這打破「互相需要」的循環，而不是再造第三個套件。
-5. **共用詞彙只放 `runtimeapi`。** 兩個以上套件共用的型別或錯誤碼才進核心；只有單一領域使用的東西留在該領域。
+5. **共用詞彙只放 `contract`。** 兩個以上套件共用的型別或錯誤碼才進核心；只有單一領域使用的東西留在該領域。
 6. **子套件不提供跨套件的 `DefaultX()`。** 預設組裝集中在根套件的 `New`。子套件只提供純建構子（catalog 的例外見第 2 節）。
 7. **不使用 `init()` 或可變的套件層級全域狀態。** 註冊與快取由建構子明確建立。
 
@@ -49,21 +49,54 @@
 | 套件 | 責任（一句話） | 移入的檔案 | 可 import |
 |---|---|---|---|
 | `services`（根） | Facade：`Services`、`New` 組裝、`From` | `services.go`；組裝用的建構子 | 全部 |
-| `services/runtimeapi` | 跨套件共用的 Runtime 契約與 wire 錯誤詞彙 | `runtime.go` 的 `RuntimeError`、通用 `Err*`；`catalog.go` 的 `Provider`、`ActionDefinition`、`TriggerDefinition`、`Executor`、`TriggerExecutor`、`TriggerExecuteRequest`、`ExecuteRequest`、`ProxyExecutor`、`ProxyFile`、`ProxyRequest`、`ProxyResponse`；`http_proxy.go` 的 proxy 錯誤碼與 `DefaultProxyMaxResponseBytes`；`credential_validation.go` 的 `CredentialIdentity`、`CredentialValidator`、`IdentityQuerier` | `models` |
-| `services/credentials` | 憑證驗證與 Provider 身分查詢 | `credential_validation.go`、`identity_runner.go` 及其測試 | `runtimeapi`、`models` |
-| `services/providers` | Provider executor 與其共用 helper | 183 個 `provider_*.go`、191 個 `provider_*_test.go`、`api_key.go`、`provider_abstract.go`、`cloudflare.go`、`example_provider.go`、`http_proxy.go`、`mcp_client.go`、`uuid.go`、`provider_test_helpers_test.go`、`provider_test_layout_test.go` | `runtimeapi`、`credentials`、`models` |
-| `services/catalog` | Provider registry、嵌入 metadata、市集偏好 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `runtimeapi`、`providers`、`mail`、`models` |
-| `services/connections` | Connection 生命週期、狀態機、Connection Request | `connections.go`、`connection_transitions.go`、`connection_request_transitions.go` | `runtimeapi`、`credentials`、`models` |
-| `services/saas` | 託管 OAuth 流程、遠端 client、清理 | `saas.go`、`saas_oauth.go`、`saas_remote.go`、`saas_cleanup.go` | `runtimeapi`、`connections`、`models` |
-| `services/files` | 檔案上傳、下載、transit 清理 | `files.go` | `runtimeapi`、`models` |
-| `services/mail` | IMAP/SMTP 協定與 mail provider | `mail.go`、`mail_imap.go`、`mail_protocol.go`、`mail_smtp_test.go`、`mail_tls_test.go`、`mail_imap_test.go`、`mail_protocol_test.go`，以及 `services/mail/` 現有外部測試 | `runtimeapi`、`models` |
-| `services/runs` | Run 稽核、摘要、保留政策 | `run_recorder.go`、`run_summary.go`、`run_retention.go` 及其測試 | `runtimeapi`、`models` |
-| `services/runtime` | Action/Proxy 執行管線、policy、Runtime Token | `runtime.go`、`proxy.go`、`runtime_policy.go`、`runtime_tokens.go` 及其測試 | `runtimeapi`、`catalog`、`runs`、`files`、`models` |
-| `services/triggers` | Trigger 訂閱、執行、輪詢、webhook | `triggers.go` | `runtimeapi`、`catalog`、`runtime`、`runs`、`models` |
-| `services/mcp` | MCP server 介面 | `mcp.go` | `runtimeapi`、`catalog`、`runtime`、`models` |
+| `services/contract` | 跨套件共用的 Runtime 契約與 wire 錯誤詞彙 | `runtime.go` 的 `RuntimeError`、通用 `Err*`；`catalog.go` 的 `Provider`、`ActionDefinition`、`TriggerDefinition`、`Executor`、`TriggerExecutor`、`TriggerExecuteRequest`、`ExecuteRequest`、`ProxyExecutor`、`ProxyFile`、`ProxyRequest`、`ProxyResponse`；`http_proxy.go` 的 proxy 錯誤碼與 `DefaultProxyMaxResponseBytes`；`credential_validation.go` 的 `CredentialIdentity`、`CredentialValidator`、`IdentityQuerier` | `models` |
+| `services/credentials` | 憑證驗證與 Provider 身分查詢 | `credential_validation.go`、`identity_runner.go` 及其測試 | `contract`、`models` |
+| `services/providers` | Provider 共用框架：API key 注入、HTTP 呼叫、Cloudflare envelope、MCP client、UUID、proxy helper、example 樣板 | `api_key.go`、`provider_http.go`、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`、`provider_test_helpers_test.go`、`provider_test_layout_test.go` | `contract`、`credentials`、`models` |
+| `services/providers/<domain>` | 10 個依分類拆分的 Provider executor 子套件（見 2.1） | 其餘 `provider_*.go` 與 `provider_*_test.go` 依 2.1 對照表分配 | `providers`、`contract`、`credentials`、`models` |
+| `services/catalog` | Provider registry、嵌入 metadata、市集偏好 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `contract`、`providers`、`providers/<domain>`、`mail`、`models` |
+| `services/connections` | Connection 生命週期、狀態機、Connection Request | `connections.go`、`connection_transitions.go`、`connection_request_transitions.go` | `contract`、`credentials`、`models` |
+| `services/saas` | 託管 OAuth 流程、遠端 client、清理 | `saas.go`、`saas_oauth.go`、`saas_remote.go`、`saas_cleanup.go` | `contract`、`connections`、`models` |
+| `services/files` | 檔案上傳、下載、transit 清理 | `files.go` | `contract`、`models` |
+| `services/mail` | IMAP/SMTP 協定與 mail provider | `mail.go`、`mail_imap.go`、`mail_protocol.go`、`mail_smtp_test.go`、`mail_tls_test.go`、`mail_imap_test.go`、`mail_protocol_test.go`，以及 `services/mail/` 現有外部測試 | `contract`、`models` |
+| `services/runs` | Run 稽核、摘要、保留政策 | `run_recorder.go`、`run_summary.go`、`run_retention.go` 及其測試 | `contract`、`models` |
+| `services/runtime` | Action/Proxy 執行管線、policy、Runtime Token | `runtime.go`、`proxy.go`、`runtime_policy.go`、`runtime_tokens.go` 及其測試 | `contract`、`catalog`、`runs`、`files`、`models` |
+| `services/triggers` | Trigger 訂閱、執行、輪詢、webhook | `triggers.go` | `contract`、`catalog`、`runtime`、`runs`、`models` |
+| `services/mcp` | MCP server 介面 | `mcp.go` | `contract`、`catalog`、`runtime`、`models` |
 | `services/workspace` | Workspace 存取解析與 provision | `workspace_access.go`、`provisioning.go` 及其測試 | `models` |
 
-`uuid.go` 只有 provider 使用，因此歸 `providers`；若未來其他套件需要，再依規則 5 下移到核心。
+`uuid.go` 只有 provider 使用，因此歸 `providers` 根（共用 helper）；若未來其他套件需要，再依規則 5 下移到核心。
+
+### 2.1 `providers` 的子套件拆分（第一階段）
+
+使用者於 2026-12-22 決定：第一階段就按分類拆分，而不是維持單一 `providers` 葉節點。
+
+**根 `providers` 只留共用框架：** `api_key.go`、`provider_http.go`（`providerCall`、`doProviderCall`、JSON/多段解析等）、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`（新 provider 樣板）、`provider_test_helpers_test.go`、`provider_test_layout_test.go`。子套件需要這些 helper 時 import `providers` 根；根不得 import 任何子套件。
+
+**對照表（唯一權威）。** 每個業務 provider 恰好屬於一個子套件：
+
+| 子套件 | Provider（明列） |
+|---|---|
+| `providers/ai`（30） | aivoov, alt_text_generator_ai, api_route, cheaperinference, claid_ai, consensus, deepl, diffbot, doubao_seedream, edenai, gptzero, hamsa, jina_ai, kagi, keenable, kie_ai, kling, lacuna, ocr_web_service, orimon, photoroom, pod_ai, riveter, stack_ai, trent, typesafe_ai, valyu, voicemaker, wejam_ai, writer |
+| `providers/comms`（13） | avochato, callerapi, krispcall, lob, microsoft_teams_bot, ntfy, pushinator, rocket_chat, tpscheck, twilio, veriphone, vonage, whatsable |
+| `providers/devtools`（25） | appledb, bitrise, clickhouse, cloudflare_docs, cloudflare_email_routing, cloudflare_worker, context7, elasticsearch, fivetran, hasdata, html_to_image, latchshot, npm, ossinsight, osv, parsehub, qdrant, quickchart, screenshot_fyi, tailscale, triggercmd, upstash_redis, webvizio, zenscrape, zyte_api |
+| `providers/finance`（12） | allratestoday, bitquery, blocknative, chartmogul, defillama, fxmacrodata, indiegogo, ozon, paypal, snipcart, walmart_marketplace, youzan |
+| `providers/geo`（7） | accuweather, geokeo, google_address_validation, mcdonalds_cn_mcp, meituan, stormglass_io, wttr_in |
+| `providers/knowledge`（26） | abstract, arxiv, biorxiv_medrxiv, captainbi, clinicaltrials_gov, cochrane, collegiate, crossref, datacite, dealroom, europe_pmc, geckoboard, genderize, handelsregister_ai, itunes_search, mediastack, microsoft_clarity, nationalize, numverify, openfda, openfootball_worldcup, openpagerank, pubmed, trawlingweb, unpaywall, who_gho |
+| `providers/marketing`（30） | aeroleads, bigpicture_io, brandfetch, customerio, cutt_ly, dataforseo, dealnews, drimify, dropcontact, encharge, fairing, flexmail, fundzwatch, gatherup, helloleads, hotjar, kickbox, leadiq, livesession, mailboxlayer, mautic, one_page_crm, passcreator, poper, profileapi, reversecontact, sage_sales_management, terminus_app, the_companies_api, tinyurl |
+| `providers/productivity`（19） | api2pdf, ashby, beebole, bookingmood, byteforms, cubox, docraptor, documenso, formstack_documents, gagelist, getform, linguapop, loomio, mindbody, odoo, signaturely, streak, taiga, talenthr |
+| `providers/security`（13） | abuseipdb, bitwarden, censys, crtsh, greynoise, ip2proxy, ip2whois, ipqualityscore, nightfall_ai, okta, scanmalware, threatfox, urlhaus |
+| `providers/social`（6） | hackernews, linux_do, postiz, twitter, twitter_media, twitter_writes |
+
+**歸屬規則：**
+
+- 歸屬只由這張表決定。**不得**從 `catalog/*.json` 的 `categories` 推導：categories 是多值、可隨時調整的 metadata，改 metadata 不得讓程式碼搬家。
+- `example_provider.go` 是新 provider 樣板、不是業務 provider，因此留在根；`provider_http.go` 等檔案是 helper，不是 executor。兩者都不在對照表中。
+- Provider 專用的 helper 留在 `providers` 根，不進 `contract`；只有跨領域的契約與錯誤碼才依規則 5 上移。
+- 新增 provider 的 PR 必須在同一張表加一列；移動 provider 必須同時改表與搬檔。
+- 子套件之間不得互相 import；共用程式碼上移到 `providers` 根，必要時由根套件注入。
+- 結構棘輪（B10）檢查 `providers/*/` 的實際檔案與本表一致：無重複、無遺漏、無未登記的 provider。
+
+**為何是 10 個而不是 181 個：** 每個 provider 一個套件會產生 181 個幾乎只有 1–2 個檔的套件，import 路徑變長、編譯單元碎片化、共用 helper 還要再抽一層，review 成本大於隔離收益。單一 `providers` 則讓 181 個 provider 的測試與 helper 繼續互相衝突。10 個分類子套件（每個 6–30 個 provider）是中間點：同領域檔案與擁有者在一起，又不至於把每個 provider 變成一個套件。代價是分類本身有判斷成分，所以用明列對照表固定，而不是用 catalog 的 categories 自動分類；若某分類日後過大，再依第 7 節另開 ADR 細拆。
 
 ### 3. 分層與允許的 import 方向
 
@@ -72,18 +105,22 @@
 | 層 | 套件 | 依賴 |
 |---|---|---|
 | 6（最上） | `services`（根） | 全部 |
-| 5 | `mcp`、`triggers` | `runtime`、`catalog`、`runs`、`runtimeapi` |
-| 4 | `runtime`、`saas` | `catalog`、`files`、`runs`、`connections`（僅 saas）、`runtimeapi` |
-| 3 | `catalog` | `providers`、`mail`、`runtimeapi` |
-| 2 | `providers`、`connections` | `credentials`、`runtimeapi` |
-| 1 | `workspace`、`files`、`runs`、`mail`、`credentials` | `runtimeapi` |
-| 0（最下） | `runtimeapi` | `models` |
+| 5 | `mcp`、`triggers` | `runtime`、`catalog`、`runs`、`contract` |
+| 4 | `runtime`、`saas` | `catalog`、`files`、`runs`、`connections`（僅 saas）、`contract` |
+| 3 | `catalog` | `providers`、`providers/<domain>`、`mail`、`contract` |
+| 2 | `providers`（共用 helper）、`providers/<domain>`（10 個）、`connections` | `credentials`、`contract` |
+| 1 | `workspace`、`files`、`runs`、`mail`、`credentials` | `contract` |
+| 0（最下） | `contract` | `models` |
 
 `models`（`app/models`）是資料模型詞彙，任何層都可 import；它不是 services 的子套件。表中只限制 `app/` 內部套件；標準庫與 `go.laravel.com/*` 等外部套件不受此表限制。
 
+`providers/<domain>` 只能 import `providers` 根；`providers` 根不得 import 任何子套件，子套件之間也互不 import。共用 helper 一律放根，方向永遠是 `providers/<domain>` → `providers`。
+
+分層表把兩者同列在第 2 層；同層內只允許 `providers/<domain>` → `providers` 的單向 import，反向不允許。
+
 **循環如何避免。** 嚴格分層讓「A 需要 B、B 也需要 A」在編譯期直接失敗。遇到時只允許兩種解法：
 
-1. 把真正共用的型別下移到 `runtimeapi`。
+1. 把真正共用的型別下移到 `contract`。
 2. 由使用方定義介面反轉依賴。
 
 已存在的具體案例（也是遷移時的驗收點）：
@@ -106,13 +143,13 @@
 - `New(env, app)` 組裝，以及 `From(ctx)`。
 - 沒有業務邏輯、沒有 provider 實作、沒有 SQL 查詢。
 
-**`runtimeapi` 保留的共用詞彙：**
+**`contract` 保留的共用詞彙：**
 
 - `RuntimeError` 與跨領域錯誤碼（`action_not_found`、`service_not_found`、`connection_not_found`、`connection_inactive`、`policy_denied`、`invalid_input`、`connection_credential_invalid`、proxy 錯誤碼）。
 - Executor 契約：`Executor`、`TriggerExecutor`、`ProxyExecutor` 與其 request/response 型別。
 - Provider metadata：`Provider`、`ActionDefinition`、`TriggerDefinition`。
 - 憑證契約：`CredentialIdentity`、`CredentialValidator`、`IdentityQuerier`。
-- 錯誤建構 helper（現行 `runtimeErr` 改為匯出名稱，例如 `runtimeapi.Errorf`）。
+- 錯誤建構 helper（現行 `runtimeErr` 改為匯出名稱，例如 `contract.Errorf`）。
 
 **留在領域套件的例子：** mail 專屬錯誤碼（`mail_protocol_error`、`mail_folder_not_found` 等）歸 `mail`；`RunOutcome` 歸 `runs`；`ExecuteActionInput`、`ProxyInput` 歸 `runtime`。
 
@@ -134,7 +171,7 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 |---|---|---|---|---|
 | 單元（白箱） | 被測套件同目錄 | `foo` | 未匯出符號 | `services/runtime/runtime_policy_test.go` |
 | 單元（黑箱） | 被測套件同目錄 | `foo_test` | 僅匯出 API | `services/providers/http_proxy_app_test.go` |
-| Provider executor | `services/providers/` | `providers`（優先）或 `providers_test` | 該 provider 的私有 helper | `provider_<service>_test.go`，由結構棘輪強制 |
+| Provider executor | `services/providers/<domain>/` | `<domain>`（優先）或 `<domain>_test` | 該 provider 的私有 helper | `provider_<service>_test.go`，由結構棘輪強制 |
 | 外部服務整合 | 被測套件同目錄，以環境變數跳過 | `foo_test` | 匯出 API | `services/mail/integration_test.go` |
 | HTTP / feature | `tests/feature/` | `feature_test` | 整個應用（`tests.New(t)`） | `proxy_files_test.go`、`workspace_isolation_test.go` |
 | BDD 規格 | `tests/bdd/features/` | 非 Go 套件（文件） | — | `runtime-access.feature` |
@@ -150,7 +187,7 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 - 在 `tests/feature` 重測已在單元層覆蓋的純函式。
 - 把 BDD 當成已執行的測試套件；BDD 是規格層，聲稱「已驗證」必須指向通過的 Go 測試（見 `tests/bdd/README.md`）。
 
-**Provider 測試的結構棘輪：** 現行 `provider_test_layout_test.go` 要求每個 Provider 有自己的 `provider_<service>_test.go`。拆分後它跟著移到 `providers`，並改為在該目錄檢查；若它需要 `catalog.DefaultCatalog()`，測試改用外部 `providers_test` package，避免 `providers` → `catalog` → `providers` 的測試匯入循環。
+**Provider 測試的結構棘輪：** 現行 `provider_test_layout_test.go` 要求每個 Provider 有自己的 `provider_<service>_test.go`。拆分後它留在 `providers` 根，遞迴檢查 `providers/*/`（或移到 `tests/structure/`）；同時檢查 2.1 對照表與實際目錄一致。若它需要 `catalog.DefaultCatalog()`，測試改用外部 `providers_test` package，避免 `providers` → `catalog` → `providers` 的測試匯入循環。
 
 ### 6. 遷移順序（每批都能獨立保持綠）
 
@@ -158,20 +195,21 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 
 | 批次 | 內容 | 前置 | 為何可獨立綠 |
 |---|---|---|---|
-| B1 | `runtimeapi`：只搬型別、介面、錯誤值與 helper，全面改為限定名稱 | 無 | 純機械式移動，不改行為；先行是因為所有後續套件都要能 import 它而不回頭依賴根套件 |
+| B1 | `contract`：只搬型別、介面、錯誤值與 helper，全面改為限定名稱 | 無 | 純機械式移動，不改行為；使用者已確認接受此批次，review 只看宣告搬移與 import 行。先行是因為所有後續套件都要能 import 它而不回頭依賴根套件 |
 | B2 | 葉節點：`workspace`、`files`、`runs`、`mail`（可拆成 4 個 PR） | B1 | 只依賴核心與 models。`runs` 先把 Connection revision pinning 改為注入介面；`mail` 移除 `UploadTransit` 的 `From(ctx)` 預設值、改由根注入，並把 `services/mail/*_test.go` 改為 `package mail_test` |
 | B3 | `credentials`：驗證器改吃 `ProviderIdentityLookup` 介面 | B1 | 介面反轉後不再 import catalog；連線建構子改為注入 validator，根套件組裝 |
-| B4 | `providers`：executor、helper、測試、結構棘輪 | B1、B3 | 只依賴核心、credentials、models；`catalog` 尚未移動，根套件仍可組裝。少數 provider 內的 `From(ctx).Files`（latchshot、photoroom）改為注入 transit uploader |
-| B5 | `catalog`：registry、metadata JSON、manifest、marketplace | B1、B2（mail）、B4 | catalog 單向 import providers 與 mail；providers 不回頭依賴 catalog |
+| B4 | `providers`：共用 helper 留根，其餘 10 個分類子套件依 2.1 對照表搬移（可每個子套件一個 PR） | B1、B3 | 每個子套件只 import `providers` 根、contract、credentials、models；`catalog` 尚未移動，根套件仍可組裝。少數 provider 內的 `From(ctx).Files`（latchshot、photoroom）改為注入 transit uploader |
+| B5 | `catalog`：registry、metadata JSON、manifest、marketplace | B1、B2（mail）、B4（全部子套件） | catalog 單向 import providers 子套件與 mail；providers 不回頭依賴 catalog |
 | B6 | `connections`：ConnectionService 與兩個狀態機 | B1、B3 | 只依賴 credentials 介面與 models |
 | B7 | `saas` | B6 | SaaS 流程使用 connections 的 transition helper；方向是 saas → connections，不可反向。先定義匯出的 hosted-flow API（或把 `saas_oauth.go` 的本地狀態機移入 connections），再接上遠端 client |
 | B8 | `runtime`：執行管線、proxy、policy、token | B1、B2（files、runs）、B5 | 以介面注入 `FileTransit`、`RunWriter`；不 import connections |
 | B9 | `triggers`、`mcp` | B8 | 兩者都在 runtime 之上，runtime 不引用它們；`triggers` 使用的 `loadRuntimeScope` 在 B8 一併匯出為 `ScopeFor` |
 | B10 | 根套件收尾：`Services` 欄位改型別、刪除殘留 `DefaultX()`、加入 import 方向棘輪 | 全部 | 只改 facade 與測試，不動領域邏輯 |
+| B11 | 型別前綴重複改名：`mail.MailMessage` → `mail.Message`、`connections.ConnectionService` → `connections.Service`（gopls rename） | B10 | 純改名、不搬檔；與 B1–B10 的移動分開，diff 只看識別字改名 |
 
-**依賴推理。** 先核心（B1），再沒有下層依賴的葉節點（B2），再憑證（B3），再 provider（B4）與 registry（B5），再連線（B6）與 SaaS（B7），最後執行期（B8）與其上層（B9）。每一批只往「已存在的下層」搬，因此任何時刻的 import graph 都是 DAG。
+**依賴推理。** 先核心（B1），再沒有下層依賴的葉節點（B2），再憑證（B3），再 provider（B4）與 registry（B5），再連線（B6）與 SaaS（B7），最後執行期（B8）與其上層（B9）、根套件收尾（B10）、改名（B11）。每一批只往「已存在的下層」搬，因此任何時刻的 import graph 都是 DAG。
 
-**B1 的風險。** 這個批次會觸及幾乎所有檔案（`ExecuteRequest` 出現在 373 個檔案、`RuntimeError` 在 87 個）。它是機械式 churn，應在沒有大量 provider 票並行時執行，並用工具（gopls rename / gofmt）而非手改；review 只看「宣告搬移 + import 行」，不得夾帶邏輯修改。
+**B1 的風險。** 這個批次會觸及幾乎所有檔案（`ExecuteRequest` 出現在 373 個檔案、`RuntimeError` 在 87 個）。它是機械式 churn，應在沒有大量 provider 票並行時執行，並用工具（gopls rename / gofmt）而非手改；使用者已確認接受此批次，review 只看「宣告搬移 + import 行」，不得夾帶邏輯修改。
 
 ### 7. 未來的規則
 
@@ -180,7 +218,7 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 1. 能用一句話描述單一責任，且與現有其他套件不重疊。
 2. 有可命名的領域詞彙（不是 `utils`、`common`、`helpers`、`misc`）。
 3. 依賴可單向放入分層表；若需要循環，先證明能用介面反轉。
-4. 預期長期存在，且至少有 5 個檔案或 500 行，或它是像 `runtimeapi` 一樣的契約核心。
+4. 預期長期存在，且至少有 5 個檔案或 500 行，或它是像 `contract` 一樣的契約核心。
 5. 拆出去後，使用方不需要為了取得一個小函式而拖進整個領域依賴。
 
 **不要開新套件的情況：** 只為了減少檔案數、只有 1–2 個檔案、只是把同一領域的檔案換資料夾、或想用第三個套件繞開循環。
@@ -188,13 +226,13 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 **命名：**
 
 - 小寫、單字或簡短複合詞，不加 `services` 前綴（是 `services/mail`，不是 `services/mailservice`）。
-- 不在型別名重複套件名：新程式碼用 `mail.Message`，不是 `mail.MailMessage`；既有名稱的改名另開批次，不與搬移混在一起。
+- 不在型別名重複套件名：新程式碼用 `mail.Message`，不是 `mail.MailMessage`；既有名稱的改名另開批次（B11），不與搬移混在一起。
 - 檔案名 `<domain>_<aspect>.go`；測試 `<subject>_test.go` 同目錄。
 - 不用 `internal/` 當預設；只有在同一子樹才可 import 時才使用，且必須在 ADR 說明。
 
 **新檔案放哪：**
 
-- 新 Provider：`providers/provider_<service>.go` + `providers/provider_<service>_test.go` + `catalog/<service>.json` + `catalog.DefaultCatalog` 註冊一筆。
+- 新 Provider：`providers/<domain>/provider_<service>.go` + `providers/<domain>/provider_<service>_test.go` + `catalog/<service>.json` + `catalog.DefaultCatalog` 註冊一筆；`<domain>` 依 2.1 對照表明列指定，並在同一 PR 更新對照表。
 - 執行管線、policy、token：`runtime`。
 - Connection 建立/輪替/退役/請求：`connections`。
 - 託管 OAuth、遠端 API、清理：`saas`。
@@ -202,16 +240,16 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 - 檔案儲存與 transit：`files`。
 - Run 稽核、摘要、保留：`runs`。
 - Workspace 存取與 provision：`workspace`。
-- 只有當型別被兩個以上子套件使用時，才加到 `runtimeapi`；只被一個套件使用時留在原處。
+- 只有當型別被兩個以上子套件使用時，才加到 `contract`；只被一個套件使用時留在原處。
 
-**Provider 套件的進一步拆分。** 第一階段維持單一 `providers` 套件：183 個 executor 共用同一組契約，彼此不依賴，拆不拆不影響可讀性。若未來出現具體壓力（build 時間、review 衝突、分類擁有者），再另開 ADR；屆時每個 Provider 的歸屬必須是**明列的對照表**，不可從 catalog 的多值 `categories` 自動推導（metadata 更新不得讓程式碼搬家）。
+**Provider 套件的進一步拆分。** 第一階段已依 2.1 拆成 10 個分類子套件。若某分類再出現具體壓力（build 時間、review 衝突、分類擁有者），另開 ADR 細拆；每個 Provider 的歸屬仍必須是**明列的對照表**，不可從 catalog 的多值 `categories` 自動推導（metadata 更新不得讓程式碼搬家）。
 
 ## 後果
 
 ### 正面
 
 - 依賴方向可見、可測試；循環在編譯期或結構測試就失敗。
-- Provider 開發被隔離在 `providers`，runtime/connection/mail 的修改不再與 provider 票衝突。
+- Provider 開發被隔離在 `providers/<domain>`，同領域的 provider 票集中，runtime/connection/mail 的修改不再與 provider 票衝突。
 - 測試分層有明文政策：白箱留在程式旁，HTTP 集中在 `tests/feature`，BDD 只當規格。
 - 新人或 agent 可以從套件名回答「這段程式屬於哪裡」。
 
@@ -220,16 +258,17 @@ Go 的測試是套件的一部分：`go test ./x` 會編譯 `x` 目錄下所有 
 - B1 是一次大規模機械式 diff，期間不適合大量並行 provider 票。
 - 套件邊界會暴露既有的隱性耦合（例如 `From(ctx)`、`DefaultCatalog()` 在領域程式碼內），必須用介面注入修掉，而不是搬檔就好。
 - `go.laravel.com` 的 service container 只認得根 `Services`；子套件不能自行 `From`，組裝全部集中在 `New`，根套件會稍微變大。
-- 測試數量不會變少；`providers` 仍會有近 200 個測試檔。
+- 測試數量不會變少；provider 測試仍近 200 個檔，只是分散在 10 個子套件。
+- 2.1 的對照表需要人工維護；新增或移動 provider 時若忘記改表，結構棘輪會失敗。
 
-## 待使用者確認
+## 已確認的決策（2026-12-22）
 
-1. 核心套件名稱用 `runtimeapi`，還是較泛用的 `contract`？
-2. `providers` 第一階段維持單一葉節點是否可接受，還是要一次按分類拆分？
-3. `catalog.DefaultCatalog()` 留在 `catalog`（本 ADR 目前的假設），或由根套件組裝？
-4. 是否接受 B1 這種橫跨幾乎所有檔案、但純機械的批次？
-5. 既有匯出型別的前綴重複（`mail.MailMessage`、`connections.ConnectionService`）是否在本輪一併改名，或另開批次？
-6. `ConnectionService` 建構子改為必須注入 `CredentialValidator` 是否可接受？
-7. `services/mail/` 現有測試目錄成為 `mail` 套件本體是否可接受？
+1. **核心套件名稱：`contract`。** 使用者決定取代原本的 `runtimeapi`；本 ADR 已全部改名。
+2. **`providers` 第一階段就按分類拆分。** 依 2.1 拆成 10 個子套件；每個 provider 的歸屬是明列對照表，不從 catalog 的 `categories` 推導。
+3. **`catalog.DefaultCatalog()` 留在 `catalog`。** 不移到根套件組裝。
+4. **B1 接受。** 橫跨幾乎所有檔案的純機械批次可執行；review 只看宣告搬移與 import 行。
+5. **型別前綴重複另開批次。** `mail.MailMessage`、`connections.ConnectionService` 的改名放在 B11，不與 B1–B10 的搬移混合。
+6. **`ConnectionService` 建構子必須注入 `CredentialValidator`。** 不由服務自己取得驗證器。
+7. **`services/mail/` 現有測試目錄成為 `mail` 套件本體。** 外部測試保留在該目錄，改為 `package mail_test`。
 
 本票不新增領域詞彙，因此未修改 `GLOSSARY.md`（套件結構與規則屬實作政策，不是領域語言）。
