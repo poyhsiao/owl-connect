@@ -50,6 +50,12 @@ type HTTPProxyExecutor struct {
 	// Resolve resolves a target hostname for the private-address check. It is
 	// nil in production (net.LookupIP) and overridden by tests.
 	Resolve func(host string) ([]net.IP, error)
+	// Authorize derives the credential header from the apiKey. It defaults to
+	// "Authorization: Bearer <apiKey>"; providers with another scheme override it.
+	Authorize func(apiKey string) (name, value string)
+	// Headers adds credential-derived headers after Authorize. Providers that
+	// need several header values use this instead of Authorize.
+	Headers func(apiKey string) map[string]string
 }
 
 // NewHTTPProxyExecutor returns the default bounded executor.
@@ -94,7 +100,18 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 
 	client := httpclient.Headers(proxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
 	if credential.APIKey != "" {
-		client = client.Header("Authorization", "Bearer "+credential.APIKey)
+		switch {
+		case e.Authorize != nil:
+			name, value := e.Authorize(credential.APIKey)
+			client = client.Header(name, value)
+		case e.Headers == nil:
+			client = client.Header("Authorization", "Bearer "+credential.APIKey)
+		}
+	}
+	if e.Headers != nil {
+		for name, value := range e.Headers(credential.APIKey) {
+			client = client.Header(name, value)
+		}
 	}
 	body := req.Body
 	contentType := req.ContentType
@@ -148,6 +165,12 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req ProxyRequest) (*Proxy
 // checkProxyTarget resolves host and rejects loopback, private, link-local,
 // unspecified and multicast addresses. It fails closed: a host that cannot be
 // resolved is not requested.
+// checkPublicProviderTarget resolves host and rejects loopback, private, and
+// link-local targets for provider base URLs.
+func checkPublicProviderTarget(host string) error {
+	return (&HTTPProxyExecutor{}).checkProxyTarget(host)
+}
+
 func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
 	host = strings.TrimSpace(host)
 	if host == "" {

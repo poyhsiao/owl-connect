@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -20,15 +23,63 @@ const (
 	providerRequestTimeout   = 30 * time.Second
 )
 
+// MultipartPart is one part of a multipart/form-data request body.
+type MultipartPart struct {
+	Name        string
+	FileName    string
+	ContentType string
+	Content     []byte
+}
+
+// MultipartBody is an ordered multipart/form-data body.
+type MultipartBody struct {
+	Parts []MultipartPart
+}
+
+func (m *MultipartBody) encode() ([]byte, string, error) {
+	var buffer bytes.Buffer
+	writer := multipart.NewWriter(&buffer)
+	for _, part := range m.Parts {
+		if part.FileName == "" {
+			if err := writer.WriteField(part.Name, string(part.Content)); err != nil {
+				return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+			}
+			continue
+		}
+		header := make(textproto.MIMEHeader)
+		header.Set("Content-Disposition", fmt.Sprintf(`form-data; name=%q; filename=%q`, part.Name, part.FileName))
+		if part.ContentType != "" {
+			header.Set("Content-Type", part.ContentType)
+		}
+		section, err := writer.CreatePart(header)
+		if err != nil {
+			return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+		}
+		if _, err := section.Write(part.Content); err != nil {
+			return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, "", runtimeErr(ErrInvalidInput, "The multipart body is invalid.")
+	}
+
+	return buffer.Bytes(), writer.FormDataContentType(), nil
+}
+
 // providerCall is one bounded HTTP request made by a Go provider executor.
 type providerCall struct {
 	Method string
 	URL    string
 	Body   any
+	// RawBody, when set, is sent verbatim and takes precedence over Body.
+	RawBody string
 	// Form, when set, is sent as an application/x-www-form-urlencoded body and
 	// takes precedence over Body.
-	Form    url.Values
-	Headers map[string]string
+	Form url.Values
+	// Multipart, when set, is sent as a multipart/form-data body. RawBody takes
+	// precedence over it; it takes precedence over Body and Form.
+	Multipart *MultipartBody
+	Headers   map[string]string
 	// Timeout overrides providerRequestTimeout for this call; zero keeps the
 	// shared default.
 	Timeout time.Duration
@@ -54,6 +105,15 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	var body io.Reader
 	contentType := ""
 	switch {
+	case call.RawBody != "":
+		body = strings.NewReader(call.RawBody)
+	case call.Multipart != nil:
+		encoded, boundaryContentType, err := call.Multipart.encode()
+		if err != nil {
+			return nil, 0, err
+		}
+		body = bytes.NewReader(encoded)
+		contentType = boundaryContentType
 	case call.Form != nil:
 		body = strings.NewReader(call.Form.Encode())
 		contentType = "application/x-www-form-urlencoded"
@@ -97,6 +157,17 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	}
 
 	return raw, response.StatusCode, nil
+}
+
+// allowPrivateNetwork reports whether the deployment opts into private-network
+// provider endpoints (OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK).
+func allowPrivateNetwork() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK"))) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
+	}
 }
 
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.

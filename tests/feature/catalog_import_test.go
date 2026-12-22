@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -177,7 +178,13 @@ func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 // the original TypeScript through a subprocess or a JS engine.
 func TestRuntimeDoesNotShellOutToTypeScript(t *testing.T) {
 	roots := []string{"../../services", "../../handlers", "../../commands", "../../models", "../../jobs", "../../routes"}
-	forbidden := []string{"exec.Command", "goja", "otto", "node", "ts-node"}
+	// Match whole words: provider API parameters such as Youzan's
+	// node_kdt_id mention "node" without bridging to a Node runtime.
+	forbidden := []string{`\bexec\.Command\b`, `\bgoja\b`, `\botto\b`, `\bnode\b`, `\bts-node\b`}
+	patterns := make([]*regexp.Regexp, len(forbidden))
+	for i, needle := range forbidden {
+		patterns[i] = regexp.MustCompile(needle)
+	}
 	for _, root := range roots {
 		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
@@ -190,9 +197,9 @@ func TestRuntimeDoesNotShellOutToTypeScript(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			for _, needle := range forbidden {
-				if strings.Contains(string(raw), needle) {
-					t.Errorf("%s contains runtime TypeScript bridge %q", path, needle)
+			for i, pattern := range patterns {
+				if pattern.Match(raw) {
+					t.Errorf("%s contains runtime TypeScript bridge %q", path, forbidden[i])
 				}
 			}
 			return nil

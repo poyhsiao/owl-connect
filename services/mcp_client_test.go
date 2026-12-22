@@ -1,0 +1,77 @@
+package services
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestMCPContentTextUsesFirstTextPart(t *testing.T) {
+	t.Parallel()
+	result := &mcp.CallToolResult{Content: []mcp.Content{
+		&mcp.TextContent{Text: "first"},
+		&mcp.TextContent{Text: "second"},
+	}}
+	if got := mcpContentText(result); got != "first" {
+		t.Fatalf("content = %q, want first", got)
+	}
+	long := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("中", 400)}}}
+	got := mcpContentText(long)
+	if len([]rune(got)) != 300 {
+		t.Fatalf("truncated runes = %d", len([]rune(got)))
+	}
+}
+
+func TestMCPClientMapsConnectFailures(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
+	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+func TestMCPClientTimesOut(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test", Timeout: 50 * time.Millisecond}
+	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	assertRuntimeCode(t, err, "provider_error")
+}
+
+type stubRoundTripper struct{ body string }
+
+func (s stubRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(s.body))}, nil
+}
+
+func TestMCPResponseLimitTransport(t *testing.T) {
+	t.Parallel()
+	request, err := http.NewRequest(http.MethodGet, "http://example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := (mcpResponseLimitTransport{base: stubRoundTripper{body: "0123456789"}, max: 4}).RoundTrip(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(response.Body); err == nil {
+		t.Fatal("want the response limit error")
+	}
+}
