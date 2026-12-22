@@ -44,20 +44,20 @@ type SubscribeTriggerInput struct {
 	Config     map[string]any
 }
 
-// TriggerService owns subscription, execution, polling and webhook receipt.
-type TriggerService struct {
+// Service owns subscription, execution, polling and webhook receipt.
+type Service struct {
 	Catalog *catalog.Catalog
-	Runs    runs.RunWriter
+	Runs    runs.Writer
 }
 
 // NewTriggerService builds the trigger service over a catalog and Run audit
 // writer.
-func NewTriggerService(c *catalog.Catalog, runWriter runs.RunWriter) *TriggerService {
-	return &TriggerService{Catalog: c, Runs: runWriter}
+func NewTriggerService(c *catalog.Catalog, runWriter runs.Writer) *Service {
+	return &Service{Catalog: c, Runs: runWriter}
 }
 
 // Subscribe validates the token trigger grant and persists an active trigger.
-func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeToken, in SubscribeTriggerInput) (*models.Trigger, error) {
+func (s *Service) Subscribe(ctx context.Context, token *models.RuntimeToken, in SubscribeTriggerInput) (*models.Trigger, error) {
 	if token == nil {
 		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to subscribe to a trigger.")
 	}
@@ -109,20 +109,20 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 // Execute runs one operation of a persisted trigger and audits the Run.
 // A subscription is owned by the Runtime Token that created it: another token
 // gets the same not-found answer as another Workspace (reference 0017).
-func (s *TriggerService) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, tokenID int64) (any, error) {
+func (s *Service) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, tokenID int64) (any, error) {
 	if trigger != nil && trigger.TokenID != nil && *trigger.TokenID != tokenID {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
 	return s.execute(ctx, trigger, op, input, models.CallerHTTP, &tokenID)
 }
 
-func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
+func (s *Service) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
 	if trigger == nil {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
-	s.recordAudit(ctx, runs.RunOutcome{
+	s.recordAudit(ctx, runs.Outcome{
 		WorkspaceID:    trigger.WorkspaceID,
 		RuntimeTokenID: tokenID,
 		Caller:         caller,
@@ -141,7 +141,7 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 	return out, nil
 }
 
-func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, *models.Connection, error) {
+func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any) (any, *models.Connection, error) {
 	def, provider, ok := s.Catalog.Trigger(trigger.TriggerID)
 	if !ok || provider.Service != trigger.Provider {
 		return nil, nil, contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
@@ -191,7 +191,7 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 }
 
 // Poll runs the trigger read/reconcile operation and advances its checkpoint.
-func (s *TriggerService) Poll(ctx context.Context, triggerID int64) error {
+func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	trigger, err := findTriggerByID(ctx, triggerID)
 	if err != nil {
 		return err
@@ -217,7 +217,7 @@ func (s *TriggerService) Poll(ctx context.Context, triggerID int64) error {
 // ReceiveWebhook verifies the HMAC signature before any Run is recorded.
 // Webhook calls carry no Runtime Token; the trigger binds both the workspace
 // and the provider (ADR-0008).
-func (s *TriggerService) ReceiveWebhook(ctx context.Context, triggerID int64, body []byte, signature string) (any, error) {
+func (s *Service) ReceiveWebhook(ctx context.Context, triggerID int64, body []byte, signature string) (any, error) {
 	if len(body) > maxWebhookBodyBytes {
 		return nil, contract.Errorf(ErrPayloadTooLarge, "Webhook body exceeds 64 KiB.")
 	}
@@ -265,14 +265,14 @@ func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
 	return trigger, nil
 }
 
-func (s *TriggerService) recordAudit(ctx context.Context, outcome runs.RunOutcome) {
+func (s *Service) recordAudit(ctx context.Context, outcome runs.Outcome) {
 	recordAudit(ctx, slog.Default(), s.Runs, outcome)
 }
 
 // recordAudit writes one outcome and reports a failure through logger.
 // Auditing is best-effort: the execution already happened, so a failed audit
 // is logged and never replaces the real result with an error.
-func recordAudit(ctx context.Context, logger *slog.Logger, rec runs.RunWriter, outcome runs.RunOutcome) {
+func recordAudit(ctx context.Context, logger *slog.Logger, rec runs.Writer, outcome runs.Outcome) {
 	if err := rec.Record(ctx, outcome); err != nil {
 		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
 	}

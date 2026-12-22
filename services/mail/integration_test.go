@@ -109,7 +109,7 @@ func (s mailSmokeServer) credential(t *testing.T, password string) string {
 }
 
 func mailSmokeProvider() *contract.Provider {
-	return mail.MailProvider(mail.MailProviderOptions{})
+	return mail.MailProvider(mail.ProviderOptions{})
 }
 
 func mailSmokeExecute(t *testing.T, provider *contract.Provider, actionID, credential string, input map[string]any) (any, error) {
@@ -132,9 +132,9 @@ func TestMailSmokeListFolders(t *testing.T) {
 	if !ok {
 		t.Fatalf("list_folders output = %T, want a folder map", out)
 	}
-	folders, ok := body["folders"].([]mail.MailFolder)
+	folders, ok := body["folders"].([]mail.Folder)
 	if !ok {
-		t.Fatalf("folders = %T, want []mail.MailFolder", body["folders"])
+		t.Fatalf("folders = %T, want []mail.Folder", body["folders"])
 	}
 	if len(folders) == 0 {
 		t.Fatal("the server returned no folders")
@@ -163,9 +163,9 @@ func TestMailSmokeSendEmailWithChineseSubjectAndMultipart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("send_email against %s: %v", server.smtpHost, err)
 	}
-	result, ok := out.(mail.MailSendResult)
+	result, ok := out.(mail.SendResult)
 	if !ok {
-		t.Fatalf("send_email output = %T, want MailSendResult", out)
+		t.Fatalf("send_email output = %T, want SendResult", out)
 	}
 	if result.MessageID == "" {
 		t.Fatal("send_email returned no Message-ID")

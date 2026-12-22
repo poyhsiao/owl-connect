@@ -15,7 +15,7 @@ func TestAccessResolverMemoizesErrors(t *testing.T) {
 	resolver := NewAccessResolver(auth.WithUser(context.Background(), user))
 	boom := errors.New("boom")
 	calls := 0
-	resolver.load = func(context.Context, *models.User, int64) (*WorkspaceAccess, bool, error) {
+	resolver.load = func(context.Context, *models.User, int64) (*Access, bool, error) {
 		calls++
 		return nil, false, boom
 	}
@@ -33,11 +33,11 @@ func TestAccessResolverMemoizesErrors(t *testing.T) {
 func TestAccessResolverKeepsWorkspacesSeparate(t *testing.T) {
 	user := &models.User{}
 	resolver := NewAccessResolver(auth.WithUser(context.Background(), user))
-	access := func(id int64) *WorkspaceAccess {
-		return &WorkspaceAccess{Workspace: &models.Workspace{ID: id}}
+	access := func(id int64) *Access {
+		return &Access{Workspace: &models.Workspace{ID: id}}
 	}
 	calls := map[int64]int{}
-	resolver.load = func(_ context.Context, _ *models.User, workspaceID int64) (*WorkspaceAccess, bool, error) {
+	resolver.load = func(_ context.Context, _ *models.User, workspaceID int64) (*Access, bool, error) {
 		calls[workspaceID]++
 		return access(workspaceID), true, nil
 	}

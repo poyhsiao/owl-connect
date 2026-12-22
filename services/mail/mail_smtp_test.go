@@ -185,9 +185,9 @@ func TestSMTPSendMailUsesImplicitTLS(t *testing.T) {
 	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
 	secure := true
-	result, err := protocol.SendMail(context.Background(), MailCredential{
+	result, err := protocol.SendMail(context.Background(), Credential{
 		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port, SMTPSecure: &secure,
-	}, MailSendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
+	}, SendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
 	if err != nil {
 		t.Fatalf("send: %v (server saw %q)", err, drain(received))
 	}
@@ -212,9 +212,9 @@ func TestSMTPSendMailUpgradesWithStartTLS(t *testing.T) {
 		authPayload:       smtpAuthPayload("sender@example.com", "secret-app-password"),
 	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
-	result, err := protocol.SendMail(context.Background(), MailCredential{
+	result, err := protocol.SendMail(context.Background(), Credential{
 		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port,
-	}, MailSendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
+	}, SendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -242,9 +242,9 @@ func TestSMTPSendMailFailsOnBadCredential(t *testing.T) {
 	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
 	secure := true
-	_, err := protocol.SendMail(context.Background(), MailCredential{
+	_, err := protocol.SendMail(context.Background(), Credential{
 		Email: "sender@example.com", AuthorizationCode: "wrong-password", SMTPHost: host, SMTPPort: port, SMTPSecure: &secure,
-	}, MailSendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
+	}, SendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
 	if err == nil {
 		t.Fatal("expected an authentication error")
 	}
@@ -268,9 +268,9 @@ func TestSMTPSendMailCcBccAndReplyTo(t *testing.T) {
 	})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
 	secure := true
-	_, err := protocol.SendMail(context.Background(), MailCredential{
+	_, err := protocol.SendMail(context.Background(), Credential{
 		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port, SMTPSecure: &secure,
-	}, MailSendInput{
+	}, SendInput{
 		To:      []string{"to@example.com"},
 		Cc:      []string{"cc@example.com"},
 		Bcc:     []string{"bcc@example.com"},
@@ -301,9 +301,9 @@ func TestSMTPSendMailCcBccAndReplyTo(t *testing.T) {
 func TestSMTPSendMailReportsRejectedSTARTTLSWithoutCredential(t *testing.T) {
 	host, port, _ := startSMTPServer(t, testCertificate(t), smtpServerOptions{advertiseSTARTTLS: true, rejectSTARTTLS: true})
 	protocol := &imapSMTPProtocol{Timeout: 3 * time.Second}
-	_, err := protocol.SendMail(context.Background(), MailCredential{
+	_, err := protocol.SendMail(context.Background(), Credential{
 		Email: "sender@example.com", AuthorizationCode: "secret-app-password", SMTPHost: host, SMTPPort: port,
-	}, MailSendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
+	}, SendInput{To: []string{"rcpt@example.com"}, Subject: "hi", Text: "body"})
 	if err == nil {
 		t.Fatal("expected an error when the server rejects STARTTLS")
 	}

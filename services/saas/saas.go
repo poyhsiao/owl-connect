@@ -20,34 +20,34 @@ import (
 // connections stay self-hosted (ADR-0012).
 var ErrSaasNotConfigured = errors.New("saas: no managed project configured")
 
-// SaasError is a failure at the managed SaaS boundary. Code is stable and is
+// Error is a failure at the managed SaaS boundary. Code is stable and is
 // recorded on Connection Requests and cleanup rows.
-type SaasError struct {
+type Error struct {
 	Code       string
 	Message    string
 	StatusCode int
 	RetryAfter time.Duration
 }
 
-func (e *SaasError) Error() string {
+func (e *Error) Error() string {
 	return fmt.Sprintf("saas %s: %s", e.Code, e.Message)
 }
 
-// SaasService owns the hosted OAuth flow and the cleanup of remote resources.
+// Service owns the hosted OAuth flow and the cleanup of remote resources.
 // The managed project and its key are deployment configuration; every
 // Connection and Connection Request it touches is scoped to one Workspace.
-type SaasService struct {
+type Service struct {
 	// Remote is the managed SaaS boundary. A nil Remote uses the HTTP adapter.
-	Remote SaasRemote
+	Remote Remote
 }
 
-// NewSaasService returns a SaasService that talks to the managed project over
+// NewSaasService returns a Service that talks to the managed project over
 // HTTP.
-func NewSaasService() *SaasService {
-	return &SaasService{Remote: httpSaasRemote{}}
+func NewSaasService() *Service {
+	return &Service{Remote: httpSaasRemote{}}
 }
 
-func (s *SaasService) remote() SaasRemote {
+func (s *Service) remote() Remote {
 	if s.Remote == nil {
 		return httpSaasRemote{}
 	}
@@ -56,7 +56,7 @@ func (s *SaasService) remote() SaasRemote {
 }
 
 // Project returns the configured managed project, or ErrSaasNotConfigured.
-func (s *SaasService) Project(ctx context.Context) (*models.ManagedProject, error) {
+func (s *Service) Project(ctx context.Context) (*models.ManagedProject, error) {
 	project, err := model.Query[models.ManagedProject]().OrderBy("id").First(ctx)
 	if err != nil {
 		if db.IsNotFound(err) {
@@ -71,7 +71,7 @@ func (s *SaasService) Project(ctx context.Context) (*models.ManagedProject, erro
 
 // Source returns the hosted OAuth source for a service, or nil when the
 // service is not hosted.
-func (s *SaasService) Source(ctx context.Context, service string) (*models.OAuthSource, error) {
+func (s *Service) Source(ctx context.Context, service string) (*models.OAuthSource, error) {
 	source, err := model.Query[models.OAuthSource]().WhereEq("service", service).First(ctx)
 	if err != nil {
 		if db.IsNotFound(err) {
@@ -87,7 +87,7 @@ func (s *SaasService) Source(ctx context.Context, service string) (*models.OAuth
 // ExternalUserID is this deployment's identity at the managed service. The
 // instance identity is deployment-level data and is never returned to a
 // Workspace.
-func (s *SaasService) ExternalUserID(ctx context.Context) (string, error) {
+func (s *Service) ExternalUserID(ctx context.Context) (string, error) {
 	identity, err := model.Query[models.InstanceIdentity]().WhereEq("id", 1).First(ctx)
 	if err == nil {
 		return "open-connector:" + identity.InstanceID, nil

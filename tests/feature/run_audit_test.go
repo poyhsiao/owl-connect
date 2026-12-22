@@ -151,14 +151,14 @@ func (f *fakeRunPruner) PruneIfDue(context.Context) (bool, error) {
 	return true, f.err
 }
 
-// RunRecorder asks its injected retention collaborator to prune after it
+// Recorder asks its injected retention collaborator to prune after it
 // persists the Run.
 func TestRunRecorderPrunesThroughInjectedCollaborator(t *testing.T) {
 	client := tests.New(t)
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{}
 
-	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.Outcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",
@@ -181,7 +181,7 @@ func TestRunRecorderKeepsRunWhenRetentionFails(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{err: errors.New("retention store down")}
 
-	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.Outcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",

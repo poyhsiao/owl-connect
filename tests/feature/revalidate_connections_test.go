@@ -30,7 +30,7 @@ func revalidatableConnection(t *testing.T, fixture *connectionLifecycle, status 
 	return connection
 }
 
-// The scheduled job runs the ConnectionService from the application container:
+// The scheduled job runs the Service from the application container:
 // a validator injected there is the one the job uses.
 func TestRevalidateConnectionsJobRuns(t *testing.T) {
 	fixture := newConnectionLifecycle(t)

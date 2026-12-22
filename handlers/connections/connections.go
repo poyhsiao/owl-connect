@@ -102,7 +102,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 	}
 
-	input := saas.SaasRequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
+	input := saas.RequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
 	if form.ReturnURI != "" {
 		input.ReturnURI = &form.ReturnURI
 	}

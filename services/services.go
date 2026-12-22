@@ -19,15 +19,15 @@ import (
 type Services struct {
 	Runtime *runtime.Runtime
 	Catalog *catalog.Catalog
-	Files   *files.FileService
+	Files   *files.Service
 	// Connections owns Connection identity, requests and retirement.
-	Connections *connections.ConnectionService
+	Connections *connections.Service
 	// Saas owns the hosted OAuth flow and remote cleanup.
-	Saas *saas.SaasService
+	Saas *saas.Service
 	// Runs decides how long Run audit rows are kept.
-	Runs runs.RunRetention
+	Runs runs.Retention
 	// Triggers owns trigger subscription, execution, polling and webhooks.
-	Triggers *triggers.TriggerService
+	Triggers *triggers.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {

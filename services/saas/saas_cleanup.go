@@ -23,7 +23,7 @@ const (
 // RunCleanup releases queued remote SaaS resources. Each row is leased, so
 // concurrent runners never release the same account twice. Transient failures
 // stay pending with backoff; unsafe failures become manual with a reason.
-func (s *SaasService) RunCleanup(ctx context.Context) error {
+func (s *Service) RunCleanup(ctx context.Context) error {
 	for range cleanupMaxBatch {
 		project, err := s.Project(ctx)
 		if errors.Is(err, ErrSaasNotConfigured) {
@@ -59,7 +59,7 @@ func (s *SaasService) RunCleanup(ctx context.Context) error {
 	return nil
 }
 
-func (s *SaasService) claimCleanup(ctx context.Context, managedProjectID string) (*models.SaasCleanup, error) {
+func (s *Service) claimCleanup(ctx context.Context, managedProjectID string) (*models.SaasCleanup, error) {
 	leaseID := uuid.NewString()
 	now := time.Now().UnixMilli()
 	var task models.SaasCleanup
@@ -83,7 +83,7 @@ func (s *SaasService) claimCleanup(ctx context.Context, managedProjectID string)
 
 // cleanupOne releases one remote resource and reports whether cleanup must
 // pause (the project key was rejected).
-func (s *SaasService) cleanupOne(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup) (bool, error) {
+func (s *Service) cleanupOne(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup) (bool, error) {
 	accountID := ptrValue(task.RemoteAccountID)
 	if accountID == "" {
 		if task.RemoteRequestID == nil {
@@ -135,8 +135,8 @@ func (s *SaasService) cleanupOne(ctx context.Context, project *models.ManagedPro
 
 // retryCleanupFailure schedules a retry. A mismatch or protocol error is
 // manual: retrying cannot make an unidentifiable resource safe to delete.
-func (s *SaasService) retryCleanupFailure(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup, err error) (bool, error) {
-	var saasErr *SaasError
+func (s *Service) retryCleanupFailure(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup, err error) (bool, error) {
+	var saasErr *Error
 	code := "saas_cleanup_failed"
 	delay := time.Duration(1<<min(task.Attempts, 3)) * time.Minute
 	if delay > 5*time.Minute {
@@ -163,7 +163,7 @@ func (s *SaasService) retryCleanupFailure(ctx context.Context, project *models.M
 	return paused, s.retryCleanup(ctx, task, time.Now().Add(delay), code, manual)
 }
 
-func (s *SaasService) retryCleanup(ctx context.Context, task *models.SaasCleanup, next time.Time, code string, manual bool) error {
+func (s *Service) retryCleanup(ctx context.Context, task *models.SaasCleanup, next time.Time, code string, manual bool) error {
 	status := models.SaasCleanupPending
 	if manual {
 		status = models.SaasCleanupManual
@@ -183,7 +183,7 @@ func (s *SaasService) retryCleanup(ctx context.Context, task *models.SaasCleanup
 	return err
 }
 
-func (s *SaasService) finishCleanup(ctx context.Context, task *models.SaasCleanup) error {
+func (s *Service) finishCleanup(ctx context.Context, task *models.SaasCleanup) error {
 	_, err := model.Query[models.SaasCleanup]().
 		WhereEq("id", task.ID).
 		WhereEq("lease_id", ptrValue(task.LeaseID)).
@@ -192,7 +192,7 @@ func (s *SaasService) finishCleanup(ctx context.Context, task *models.SaasCleanu
 	return err
 }
 
-func (s *SaasService) saveCleanupAccount(ctx context.Context, task *models.SaasCleanup, accountID string) (bool, error) {
+func (s *Service) saveCleanupAccount(ctx context.Context, task *models.SaasCleanup, accountID string) (bool, error) {
 	rows, err := model.Query[models.SaasCleanup]().
 		WhereEq("id", task.ID).
 		WhereEq("lease_id", ptrValue(task.LeaseID)).
@@ -205,7 +205,7 @@ func (s *SaasService) saveCleanupAccount(ctx context.Context, task *models.SaasC
 // was rejected, so every task does not repeat the same unauthorized call. It
 // re-reads the key first: a key already fixed must not be paused, and the task
 // must still be leased by this runner.
-func (s *SaasService) pauseCleanup(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup) error {
+func (s *Service) pauseCleanup(ctx context.Context, project *models.ManagedProject, task *models.SaasCleanup) error {
 	current, err := s.Project(ctx)
 	if err != nil {
 		return err
@@ -228,7 +228,7 @@ func (s *SaasService) pauseCleanup(ctx context.Context, project *models.ManagedP
 }
 
 // resumeCleanup clears an elapsed pause so the next task runs.
-func (s *SaasService) resumeCleanup(ctx context.Context, project *models.ManagedProject) error {
+func (s *Service) resumeCleanup(ctx context.Context, project *models.ManagedProject) error {
 	_, err := model.Query[models.ManagedProject]().
 		WhereEq("id", project.ID).
 		Update(ctx, db.Values{"cleanup_paused": 0})

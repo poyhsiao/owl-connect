@@ -23,8 +23,8 @@ import (
 // OWL_TRANSIT_FILE_RETENTION_HOURS overrides it.
 const DefaultTransitRetention = 24 * time.Hour
 
-// FileStore holds file content; keys always begin with a workspace prefix.
-type FileStore interface {
+// Store holds file content; keys always begin with a workspace prefix.
+type Store interface {
 	Put(ctx context.Context, key string, body []byte, mime string) error
 	Get(ctx context.Context, key string) ([]byte, string, error)
 	Delete(ctx context.Context, key string) error
@@ -56,20 +56,20 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	return s.disk.Delete(ctx, key)
 }
 
-// FileService persists file metadata and keeps every object inside its
+// Service persists file metadata and keeps every object inside its
 // workspace prefix. Cross-workspace IDs are reported as missing.
-type FileService struct {
-	store FileStore
+type Service struct {
+	store Store
 	// TransitRetention is how long transit files live before the cleanup job
 	// removes them.
 	TransitRetention time.Duration
 }
 
-func NewFileService(store FileStore) *FileService {
+func NewFileService(store Store) *Service {
 	if store == nil {
 		store = NewS3Store()
 	}
-	return &FileService{store: store, TransitRetention: DefaultTransitRetention}
+	return &Service{store: store, TransitRetention: DefaultTransitRetention}
 }
 
 // TransitRetentionFromEnv reads OWL_TRANSIT_FILE_RETENTION_HOURS, falling back
@@ -85,13 +85,13 @@ func TransitRetentionFromEnv(env *config.Env) time.Duration {
 	return DefaultTransitRetention
 }
 
-func (s *FileService) Upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+func (s *Service) Upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 	return s.upload(ctx, token, filename, body, mimeType, models.FileStatusActive, nil)
 }
 
 // UploadTransit stores a file that execution can use as input or output. It
 // lives under the workspace transit prefix and expires after TransitRetention.
-func (s *FileService) UploadTransit(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+func (s *Service) UploadTransit(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 	retention := s.TransitRetention
 	if retention <= 0 {
 		retention = DefaultTransitRetention
@@ -101,7 +101,7 @@ func (s *FileService) UploadTransit(ctx context.Context, token *models.RuntimeTo
 	return s.upload(ctx, token, filename, body, mimeType, models.FileStatusTransit, &expires)
 }
 
-func (s *FileService) upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType, status string, expiresAt *time.Time) (*models.FileRecord, error) {
+func (s *Service) upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType, status string, expiresAt *time.Time) (*models.FileRecord, error) {
 	if token == nil {
 		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to upload a file.")
 	}
@@ -135,7 +135,7 @@ func (s *FileService) upload(ctx context.Context, token *models.RuntimeToken, fi
 	return record, nil
 }
 
-func (s *FileService) Download(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, []byte, error) {
+func (s *Service) Download(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, []byte, error) {
 	record, err := s.find(ctx, token, fileID)
 	if err != nil {
 		return nil, nil, err
@@ -153,7 +153,7 @@ func (s *FileService) Download(ctx context.Context, token *models.RuntimeToken, 
 	return record, body, nil
 }
 
-func (s *FileService) Delete(ctx context.Context, token *models.RuntimeToken, fileID int64) error {
+func (s *Service) Delete(ctx context.Context, token *models.RuntimeToken, fileID int64) error {
 	record, err := s.find(ctx, token, fileID)
 	if err != nil {
 		return err
@@ -168,7 +168,7 @@ func (s *FileService) Delete(ctx context.Context, token *models.RuntimeToken, fi
 // CleanupExpiredTransit removes transit files whose retention has passed,
 // deleting both the stored object and its row. It works in bounded batches so
 // a large backlog never loads at once.
-func (s *FileService) CleanupExpiredTransit(ctx context.Context, now time.Time) (int64, error) {
+func (s *Service) CleanupExpiredTransit(ctx context.Context, now time.Time) (int64, error) {
 	const batch = 200
 	var deleted int64
 	for {
@@ -200,7 +200,7 @@ func (s *FileService) CleanupExpiredTransit(ctx context.Context, now time.Time) 
 	}
 }
 
-func (s *FileService) find(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, error) {
+func (s *Service) find(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, error) {
 	if token == nil {
 		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required.")
 	}

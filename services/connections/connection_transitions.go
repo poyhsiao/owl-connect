@@ -87,7 +87,7 @@ var connectionStates connectionTransitions
 
 // apply runs the state machine for t. The validator on s is the only source
 // of provider identity.
-func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t connectionTransition) (connectionTransitionOutcome, error) {
+func (connectionTransitions) apply(ctx context.Context, s *Service, t connectionTransition) (connectionTransitionOutcome, error) {
 	var out connectionTransitionOutcome
 	connection := t.connection
 

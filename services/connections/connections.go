@@ -22,24 +22,24 @@ var (
 	ErrConnectionRetired        = errors.New("connection: retired")
 )
 
-// ConnectionService owns Connection identity/revision, Connection Requests
+// Service owns Connection identity/revision, Connection Requests
 // and Connection Retirement. Every method works inside one Workspace
 // (ADR-0006): the workspace id comes from the caller's access check, never
 // from request input.
-type ConnectionService struct {
+type Service struct {
 	// Validator verifies a credential before it is stored or rotated.
 	Validator contract.CredentialValidator
 }
 
-// NewConnectionService returns a ConnectionService using validator.
-func NewConnectionService(validator contract.CredentialValidator) *ConnectionService {
-	return &ConnectionService{Validator: validator}
+// NewConnectionService returns a Service using validator.
+func NewConnectionService(validator contract.CredentialValidator) *Service {
+	return &Service{Validator: validator}
 }
 
 // validateCredential runs the configured validator. The error is returned
 // unchanged so callers can tell a rejected credential from a transient
 // provider failure.
-func (s *ConnectionService) validateCredential(ctx context.Context, provider, credential string) (contract.CredentialIdentity, error) {
+func (s *Service) validateCredential(ctx context.Context, provider, credential string) (contract.CredentialIdentity, error) {
 	return s.Validator.Validate(ctx, provider, credential)
 }
 
@@ -58,7 +58,7 @@ type RequestInput struct {
 // StartRequest creates a pending Connection Request owned by the Workspace.
 // The state is an opaque random value: it is the only handle a browser flow
 // gets, so it must not be derivable from the owner or the connection name.
-func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (*models.ConnectionRequest, error) {
+func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.ConnectionRequest, error) {
 	if in.Name == "" {
 		in.Name = "default"
 	}
@@ -91,14 +91,14 @@ func (s *ConnectionService) StartRequest(ctx context.Context, in RequestInput) (
 
 // GetRequest reads a request by state inside the Workspace. A request of
 // another Workspace is reported as not found, never as forbidden.
-func (s *ConnectionService) GetRequest(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
+func (s *Service) GetRequest(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
 	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
 }
 
 // CompleteRequest turns a pending local request into a Connection. It is
 // idempotent per request: an expired request is marked expired and creates
 // nothing; a settled request returns its outcome unchanged.
-func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int64, state string) (*models.Connection, *models.ConnectionRequest, error) {
+func (s *Service) CompleteRequest(ctx context.Context, workspaceID int64, state string) (*models.Connection, *models.ConnectionRequest, error) {
 	request, err := s.GetRequest(ctx, workspaceID, state)
 	if err != nil {
 		return nil, nil, err
@@ -175,7 +175,7 @@ func (s *ConnectionService) CompleteRequest(ctx context.Context, workspaceID int
 // ExpireRequests marks pending requests past their expiry as expired and
 // clears their credential, so an abandoned request cannot keep it forever.
 // Settling a hosted request also queues its remote resources for cleanup.
-func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
+func (s *Service) ExpireRequests(ctx context.Context, now time.Time) (int64, error) {
 	var expired []models.ConnectionRequest
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		rows, err := requestTransitions.expireDue(ctx, now)
@@ -196,7 +196,7 @@ func (s *ConnectionService) ExpireRequests(ctx context.Context, now time.Time) (
 // UpdateConnection replaces a Connection credential and bumps the revision.
 // expectedRevision makes the write compare-and-set, so two concurrent
 // updates cannot both win.
-func (s *ConnectionService) UpdateConnection(ctx context.Context, workspaceID, connectionID, expectedRevision int64, credentials string) (*models.Connection, error) {
+func (s *Service) UpdateConnection(ctx context.Context, workspaceID, connectionID, expectedRevision int64, credentials string) (*models.Connection, error) {
 	connection, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(workspaceID)).
 		WhereEq("id", connectionID).
@@ -242,7 +242,7 @@ type RevalidationResult struct {
 // the next pass; a successful check clears reauth_required back to active and
 // converges a stale provider_account_id to the resolved account.
 // Providers without an identity query are skipped: there is nothing to check.
-func (s *ConnectionService) RevalidateConnections(ctx context.Context) (RevalidationResult, error) {
+func (s *Service) RevalidateConnections(ctx context.Context) (RevalidationResult, error) {
 	var result RevalidationResult
 	connections, err := model.Query[models.Connection]().
 		WhereIn("status", []string{string(models.ConnectionActive), string(models.ConnectionReauthRequired)}).
@@ -290,7 +290,7 @@ func (s *ConnectionService) RevalidateConnections(ctx context.Context) (Revalida
 // RetireConnection marks a Connection retired and advances the retirement
 // generation for its name. The retirement row is kept afterwards: it fences
 // stale requests and is the audit record of who retired the connection.
-func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, connectionID, actorID int64, reason string) (*models.ConnectionRetirement, error) {
+func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionID, actorID int64, reason string) (*models.ConnectionRetirement, error) {
 	connection, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(workspaceID)).
 		WhereEq("id", connectionID).
@@ -354,7 +354,7 @@ func (s *ConnectionService) RetireConnection(ctx context.Context, workspaceID, c
 }
 
 // ListRetirements returns the retirement records of a Workspace.
-func (s *ConnectionService) ListRetirements(ctx context.Context, workspaceID int64) ([]models.ConnectionRetirement, error) {
+func (s *Service) ListRetirements(ctx context.Context, workspaceID int64) ([]models.ConnectionRetirement, error) {
 	return model.Query[models.ConnectionRetirement]().
 		Scope(models.ConnectionRetirementForWorkspace(workspaceID)).
 		OrderBy("id").
@@ -364,7 +364,7 @@ func (s *ConnectionService) ListRetirements(ctx context.Context, workspaceID int
 // ReferenceRunRevision pins a Run to the Connection revision it used. The
 // revision is copied, not looked up later, so rotating the credential never
 // rewrites the audit trail.
-func (s *ConnectionService) ReferenceRunRevision(ctx context.Context, runID, connectionID, revision int64) error {
+func (s *Service) ReferenceRunRevision(ctx context.Context, runID, connectionID, revision int64) error {
 	reference := &models.RunConnectionReference{RunID: runID, ConnectionID: connectionID, Revision: revision}
 
 	return model.Create(ctx, reference)

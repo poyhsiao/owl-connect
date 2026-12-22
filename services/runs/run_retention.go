@@ -13,18 +13,18 @@ import (
 	"app/models"
 )
 
-// RunRetention decides which Runs are pruned (issue #23): a run is kept while
+// Retention decides which Runs are pruned (issue #23): a run is kept while
 // it is younger than Days and inside the newest Limit runs of its workspace.
 // Limit 0 disables the count cap.
-type RunRetention struct {
+type Retention struct {
 	Days  int
 	Limit int
 }
 
 // RunRetentionFromEnv reads OWL_RUN_RETENTION_DAYS and OWL_RUN_RETENTION_LIMIT,
 // falling back to the defaults when unset or invalid.
-func RunRetentionFromEnv(env *config.Env) RunRetention {
-	r := RunRetention{Days: models.DefaultRunRetentionDays}
+func RunRetentionFromEnv(env *config.Env) Retention {
+	r := Retention{Days: models.DefaultRunRetentionDays}
 	if env == nil {
 		return r
 	}
@@ -36,7 +36,7 @@ func RunRetentionFromEnv(env *config.Env) RunRetention {
 
 // PruneRuns deletes expired Runs of every workspace, then applies the count
 // cap per workspace, returning how many rows were deleted.
-func PruneRuns(ctx context.Context, retention RunRetention) (int64, error) {
+func PruneRuns(ctx context.Context, retention Retention) (int64, error) {
 	var deleted int64
 	if retention.Days > 0 {
 		cutoff := date.Now(ctx).AddDate(0, 0, -retention.Days)
@@ -78,18 +78,18 @@ func PruneRuns(ctx context.Context, retention RunRetention) (int64, error) {
 // workspace does not rescan the runs table on every call.
 const pruneInterval = 10 * time.Minute
 
-// RetentionPruner applies RunRetention at most once per prune interval. Its
+// RetentionPruner applies Retention at most once per prune interval. Its
 // throttle state belongs to the instance, not the package, so constructing a
 // new pruner never inherits another's last run.
 type RetentionPruner struct {
-	Retention RunRetention
+	Retention Retention
 
 	mu         sync.Mutex
 	lastPruned time.Time
 }
 
 // NewRetentionPruner builds a pruner for the given retention policy.
-func NewRetentionPruner(retention RunRetention) *RetentionPruner {
+func NewRetentionPruner(retention Retention) *RetentionPruner {
 	return &RetentionPruner{Retention: retention}
 }
 
