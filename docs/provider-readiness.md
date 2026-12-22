@@ -83,6 +83,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Handelsregister AI | `handelsregister_ai` | api_key | ready | `handelsregister_ai.search_organizations`, `handelsregister_ai.fetch_organization` |
 | HasData | `hasdata` | api_key | ready | `hasdata.scrape_web`, `hasdata.search_google_serp` |
 | HelloLeads | `helloleads` | api_key | ready | `helloleads.get_web_form_definition`, `helloleads.submit_web_form` |
+| Hotjar | `hotjar` | custom_credential | ready | `hotjar.list_surveys`, `hotjar.get_survey`, `hotjar.list_survey_responses`, `hotjar.submit_user_lookup` |
 | HTML to Image | `html_to_image` | api_key | ready | `html_to_image.convert_html_to_image`, `html_to_image.capture_website_screenshot` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | IP2Proxy | `ip2proxy` | api_key | ready | `ip2proxy.lookup_ip` |

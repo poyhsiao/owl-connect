@@ -291,6 +291,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("handelsregister_ai", newHandelsregisterAIExecutor()),
 		mustImportedProvider("hasdata", newHasdataExecutor()),
 		mustImportedProvider("helloleads", newHelloleadsExecutor()),
+		mustImportedProviderWithProxy("hotjar", newHotjarExecutor(), newHotjarProxy()),
 		mustImportedProvider("html_to_image", newHtmlToImageExecutor()),
 		mustImportedProvider("indiegogo", newIndieGoGoExecutor()),
 		mustImportedProvider("ip2proxy", newIp2proxyExecutor()),
