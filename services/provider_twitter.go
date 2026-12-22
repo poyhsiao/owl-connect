@@ -23,12 +23,19 @@ type twitterCredential struct {
 // read surface: users, posts, timelines, engagements, lists, spaces, archive
 // search, and compliance jobs.
 type twitterExecutor struct {
-	client *http.Client
-	apiURL string
+	client              *http.Client
+	apiURL              string
+	mediaUploadURL      string
+	allowPrivateNetwork bool
 }
 
 func newTwitterExecutor() *twitterExecutor {
-	return &twitterExecutor{client: http.DefaultClient, apiURL: twitterAPIBaseURL}
+	return &twitterExecutor{
+		client:              http.DefaultClient,
+		apiURL:              twitterAPIBaseURL,
+		mediaUploadURL:      twitterMediaUploadURL,
+		allowPrivateNetwork: allowPrivateNetwork(),
+	}
 }
 
 func (e *twitterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
@@ -38,6 +45,9 @@ func (e *twitterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	}
 	userToken := strings.TrimSpace(credential.UserAccessToken)
 	if out, handled, err := e.writeActions(ctx, req, credential); handled {
+		return out, err
+	}
+	if out, handled, err := e.mediaActions(ctx, req, credential); handled {
 		return out, err
 	}
 
@@ -840,4 +850,35 @@ func twitterObjectValue(value any) map[string]any {
 	}
 
 	return record
+}
+
+// twitterProxy forwards caller requests to the X API with the user token (or
+// app bearer token when no user token exists), reusing the bounded proxy.
+type twitterProxy struct {
+	executor *twitterExecutor
+}
+
+func newTwitterProxy() *twitterProxy {
+	return &twitterProxy{executor: newTwitterExecutor()}
+}
+
+func (p *twitterProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+	credential, err := readTwitterCredential(req.Credentials)
+	if err != nil {
+		return nil, err
+	}
+	token := strings.TrimSpace(credential.UserAccessToken)
+	if token == "" {
+		token = strings.TrimSpace(credential.AppBearerToken)
+	}
+	if token == "" {
+		return nil, twitterMissingToken()
+	}
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
+	if err != nil {
+		return nil, runtimeErr(ErrCredentialInvalid, "The Twitter Connection credential is invalid.")
+	}
+	req.Credentials = string(forwarded)
+
+	return (&HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes}).Proxy(ctx, req)
 }

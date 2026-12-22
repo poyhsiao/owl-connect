@@ -365,6 +365,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("trent", newTrentExecutor()),
 		mustImportedProvider("triggercmd", newTriggercmdExecutor()),
 		mustImportedProviderWithProxy("twilio", newTwilioExecutor(), newTwilioProxy()),
+		mustImportedProviderWithProxy("twitter", newTwitterExecutor(), newTwitterProxy()),
 		mustImportedProvider("typesafe_ai", newTypesafeAIExecutor()),
 		mustImportedProviderWithProxy("unpaywall", newUnpaywallExecutor(), newUnpaywallProxy()),
 		mustImportedProviderWithProxy("upstash_redis", newUpstashRedisExecutor(), newUpstashRedisProxy()),
