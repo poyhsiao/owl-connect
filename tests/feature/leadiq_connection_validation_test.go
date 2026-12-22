@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"app/services"
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 	"app/services/providers/marketing"
 
@@ -39,7 +39,7 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	client, baseURL := executor.Client, executor.BaseURL
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
-	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
+	service := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 
 	state := startProviderRequest(t, fixture, service, "leadiq", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

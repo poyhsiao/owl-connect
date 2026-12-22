@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	"app/services"
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 	"app/services/providers/productivity"
 )
@@ -46,7 +46,7 @@ func (s *streakProviderServer) respond(status int, identity string) {
 
 // newStreakValidationService points the real DefaultCatalog's Streak executor
 // at a fake server and returns a ConnectionService validating through it.
-func newStreakValidationService(t *testing.T, server *streakProviderServer) *services.ConnectionService {
+func newStreakValidationService(t *testing.T, server *streakProviderServer) *connections.ConnectionService {
 	t.Helper()
 
 	httpServer := httptest.NewServer(server)
@@ -65,13 +65,13 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
 
-	return services.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
+	return connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
 }
 
-func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *services.ConnectionService, provider, name, value string) string {
+func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *connections.ConnectionService, provider, name, value string) string {
 	t.Helper()
 
-	request, err := service.StartRequest(fixture.client.Context(), services.RequestInput{
+	request, err := service.StartRequest(fixture.client.Context(), connections.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    provider,
 		Name:        name,

@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 	"app/tests"
 
@@ -128,7 +129,7 @@ func TestSaasHostedLifecycleThroughFakeRemote(t *testing.T) {
 
 	workspace := request.WorkspaceID
 	user := client.Create(factories.User)
-	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, workspace, *completed.ConnectionID, user.ID, "retired"); err != nil {
+	if _, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).RetireConnection(ctx, workspace, *completed.ConnectionID, user.ID, "retired"); err != nil {
 		t.Fatalf("retire connection: %v", err)
 	}
 	if err := service.RunCleanup(ctx); err != nil {
@@ -153,7 +154,7 @@ func TestSaasExpiredRequestCleanupThroughFakeRemote(t *testing.T) {
 	if _, err := db.From(ctx).Exec(ctx, "update connection_requests set expires_at = ? where id = ?", time.Now().Add(-time.Minute), request.ID); err != nil {
 		t.Fatalf("expire request: %v", err)
 	}
-	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).ExpireRequests(ctx, time.Now()); err != nil {
+	if _, err := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog.DefaultCatalog())).ExpireRequests(ctx, time.Now()); err != nil {
 		t.Fatalf("expire requests: %v", err)
 	}
 

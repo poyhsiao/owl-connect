@@ -1,4 +1,4 @@
-package services
+package connections
 
 import (
 	"context"
@@ -395,4 +395,113 @@ func (connectionRequestTransitions) queueAccountCleanup(ctx context.Context, man
 	)
 
 	return err
+}
+
+// HostedFlow is the Connections side of a hosted (SaaS OAuth) authorization.
+// The saas package owns the remote protocol; HostedFlow owns every write to
+// the local Connection Request and Connection rows, so request invariants
+// stay in one place instead of being repeated by the caller.
+type HostedFlow struct{}
+
+// NewHostedFlow returns the Connections side of a hosted authorization.
+func NewHostedFlow() HostedFlow {
+	return HostedFlow{}
+}
+
+// Start inserts a new pending hosted request.
+func (HostedFlow) Start(ctx context.Context, request *models.ConnectionRequest) error {
+	return requestTransitions.create(ctx, request)
+}
+
+// Find reads a request by its state handle.
+func (HostedFlow) Find(ctx context.Context, state string) (*models.ConnectionRequest, error) {
+	return requestTransitions.find(ctx, state)
+}
+
+// FindInWorkspace reads a request by state inside a Workspace. A request of
+// another Workspace is reported as not found, never as forbidden.
+func (HostedFlow) FindInWorkspace(ctx context.Context, workspaceID int64, state string) (*models.ConnectionRequest, error) {
+	return requestTransitions.findForWorkspace(ctx, workspaceID, state)
+}
+
+// MakeDue pulls the next poll of a request forward.
+func (HostedFlow) MakeDue(ctx context.Context, requestID int64, now time.Time) error {
+	return requestTransitions.makeDue(ctx, requestID, now)
+}
+
+// Claim takes the poll lease when the request is due and no other poller
+// holds it.
+func (HostedFlow) Claim(ctx context.Context, request *models.ConnectionRequest, workspaceID int64, leaseID string, now time.Time) (bool, error) {
+	return requestTransitions.claimLease(ctx, request, workspaceID, leaseID, now)
+}
+
+// LinkCreated records the remote authorization link and moves the request
+// from creating to pending.
+func (HostedFlow) LinkCreated(ctx context.Context, request *models.ConnectionRequest, leaseID, remoteRequestID string, expiresAt, nextPollAt time.Time) (bool, error) {
+	return requestTransitions.hostedCreated(ctx, request, leaseID, remoteRequestID, expiresAt, nextPollAt)
+}
+
+// MarkCandidate records the connected remote account and moves the request
+// into the candidate phase.
+func (HostedFlow) MarkCandidate(ctx context.Context, request *models.ConnectionRequest, leaseID, remoteAccountID string) (bool, error) {
+	return requestTransitions.markCandidate(ctx, request, leaseID, remoteAccountID)
+}
+
+// Release hands the poll lease back and schedules the next poll.
+func (HostedFlow) Release(ctx context.Context, request *models.ConnectionRequest, leaseID string, next time.Time, failed bool) (bool, error) {
+	return requestTransitions.release(ctx, request, leaseID, next, failed)
+}
+
+// Fail settles a hosted request as failed and queues its remote resources
+// for cleanup.
+func (HostedFlow) Fail(ctx context.Context, request *models.ConnectionRequest, leaseID, code, message string) (bool, error) {
+	return requestTransitions.failHosted(ctx, request, leaseID, code, message)
+}
+
+// Complete turns a candidate request into the hosted Connection it names. It
+// extends the lease, writes the remote references on the Connection and
+// settles the request in one transaction, so a connection is never written
+// for a request whose lease was lost.
+func (HostedFlow) Complete(ctx context.Context, request *models.ConnectionRequest, leaseID string, providerAccountID *string) (*models.Connection, error) {
+	var connection *models.Connection
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		active, err := requestTransitions.extendLease(ctx, request, leaseID, time.Now().Add(45*time.Second))
+		if err != nil {
+			return err
+		}
+		if !active {
+			return nil
+		}
+
+		written, replaced, err := connectionStates.hosted(ctx, request, providerAccountID)
+		if err != nil {
+			return err
+		}
+		connection = written
+
+		completed, err := requestTransitions.completeHosted(ctx, request, leaseID, connection.ID, connection.Revision, replaced)
+		if err != nil {
+			return err
+		}
+		if !completed {
+			return ErrConnectionRequestSettled
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return connection, nil
+}
+
+func ptrValue[T any](value *T) T {
+	if value == nil {
+		var zero T
+
+		return zero
+	}
+
+	return *value
 }

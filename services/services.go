@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/services/catalog"
+	"app/services/connections"
 	"app/services/credentials"
 	"app/services/files"
 	"app/services/runs"
@@ -18,7 +19,7 @@ type Services struct {
 	Catalog *catalog.Catalog
 	Files   *files.FileService
 	// Connections owns Connection identity, requests and retirement.
-	Connections *ConnectionService
+	Connections *connections.ConnectionService
 	// Saas owns the hosted OAuth flow and remote cleanup.
 	Saas *SaasService
 	// Runs decides how long Run audit rows are kept.
@@ -38,7 +39,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Runtime:     NewRuntime(cat),
 		Catalog:     cat,
 		Files:       fileService,
-		Connections: NewConnectionService(credentials.NewCatalogCredentialValidator(cat)),
+		Connections: connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat)),
 		Saas:        NewSaasService(),
 		Runs:        runs.RunRetentionFromEnv(env),
 	}
