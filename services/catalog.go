@@ -352,6 +352,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("screenshot_fyi", newScreenshotFyiExecutor()),
 		mustImportedProvider("signaturely", newSignaturelyExecutor()),
 		mustImportedProvider("snipcart", newSnipcartExecutor()),
+		mustImportedProviderWithProxy("stack_ai", newStackAiExecutor(), newStackAiProxy()),
 		mustImportedProvider("stormglass_io", newStormglassExecutor()),
 		mustImportedProvider("streak", newStreakExecutor()),
 		mustImportedProviderWithProxy("taiga", newTaigaExecutor(), newTaigaProxy()),

@@ -145,6 +145,7 @@ anything else is absent — indistinguishable from nonexistent.
 | screenshot.fyi | `screenshot_fyi` | api_key | ready | `screenshot_fyi.take_screenshot` |
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
+| StackAI | `stack_ai` | custom_credential | ready | `stack_ai.run_flow`, `stack_ai.get_run_metadata` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
 | Streak | `streak` | api_key | ready | `streak.get_current_user`, `streak.list_pipelines`, `streak.get_pipeline`, `streak.get_box` |
 | Taiga | `taiga` | custom_credential | ready | `taiga.create_issue`, `taiga.create_project`, `taiga.create_task`, `taiga.create_user_story`, `taiga.get_issue`, `taiga.get_project`, `taiga.get_task`, `taiga.get_user_story`, `taiga.list_issues`, `taiga.list_projects`, `taiga.list_tasks`, `taiga.list_user_stories`, `taiga.update_issue`, `taiga.update_project`, `taiga.update_task`, `taiga.update_user_story` |
