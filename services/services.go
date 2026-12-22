@@ -12,6 +12,7 @@ import (
 	"app/services/credentials"
 	"app/services/files"
 	"app/services/runs"
+	"app/services/saas"
 )
 
 type Services struct {
@@ -21,7 +22,7 @@ type Services struct {
 	// Connections owns Connection identity, requests and retirement.
 	Connections *connections.ConnectionService
 	// Saas owns the hosted OAuth flow and remote cleanup.
-	Saas *SaasService
+	Saas *saas.SaasService
 	// Runs decides how long Run audit rows are kept.
 	Runs runs.RunRetention
 }
@@ -40,7 +41,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Catalog:     cat,
 		Files:       fileService,
 		Connections: connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat)),
-		Saas:        NewSaasService(),
+		Saas:        saas.NewSaasService(),
 		Runs:        runs.RunRetentionFromEnv(env),
 	}
 }
