@@ -156,6 +156,7 @@ Upstream providers: 1680; ready: 172; pending: 1506; blocked: 2.
 | Stormglass | `stormglass_io` | api_key | 3 | 0 |
 | Streak | `streak` | api_key | 4 | 0 |
 | Taiga | `taiga` | custom_credential | 16 | 0 |
+| Tailscale | `tailscale` | custom_credential | 82 | 0 |
 | TalentHR | `talenthr` | api_key | 1 | 0 |
 | Terminus App | `terminus_app` | api_key | 5 | 0 |
 | The Companies API | `the_companies_api` | api_key | 5 | 0 |
@@ -1459,7 +1460,6 @@ Upstream providers: 1680; ready: 172; pending: 1506; blocked: 2.
 | Systeme.io | `systeme_io` | api_key | 24 | 0 |
 | TabAPI | `tabapi` | api_key | 9 | 0 |
 | Taggun | `taggun` | api_key | 5 | 0 |
-| Tailscale | `tailscale` | custom_credential | 82 | 0 |
 | Talenox | `talenox` | api_key | 9 | 0 |
 | TalentLMS | `talentlms` | api_key | 14 | 0 |
 | Tally | `tally` | api_key | 4 | 1 |
