@@ -278,6 +278,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProviderWithProxy("formstack_documents", newFormstackDocumentsExecutor(), newFormstackDocumentsProxy()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),
+		mustImportedProviderWithProxy("gagelist", newGagelistExecutor(), newGagelistProxy()),
 		mustImportedProviderWithProxy("gatherup", newGatherupExecutor(), newGatherupProxy()),
 		mustImportedProvider("geckoboard", newGeckoboardExecutor()),
 		mustImportedProvider("genderize", newGenderizeExecutor()),
