@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 // streakBaseURL is the Streak API root.
@@ -122,9 +123,9 @@ func (e *StreakExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	return map[string]any{output: record, "raw": payload}, nil
 }
 
-// streakIdentitySpec declares Streak's identity query; identityRunner owns the
+// streakIdentitySpec declares Streak's identity query; IdentityRunner owns the
 // auth, call, classify, parse, extract and redact flow.
-var streakIdentitySpec = identitySpec{
+var streakIdentitySpec = credentials.IdentitySpec{
 	Label:           "Streak",
 	Path:            "/users/me",
 	Injection:       apiKeyBasic(":"),
@@ -137,7 +138,7 @@ var streakIdentitySpec = identitySpec{
 // QueryIdentity resolves the Streak user of an API key. A key Streak rejects
 // is contract.ErrCredentialInvalid; anything else stays a transient provider failure.
 func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client(), baseURL: e.baseURL(), spec: streakIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client(), e.baseURL(), streakIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func streakErrorMessage(raw []byte) string {

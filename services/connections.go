@@ -27,26 +27,20 @@ var (
 // (ADR-0006): the workspace id comes from the caller's access check, never
 // from request input.
 type ConnectionService struct {
-	// Validator verifies a credential before it is stored or rotated. A nil
-	// validator validates against the default catalog.
+	// Validator verifies a credential before it is stored or rotated.
 	Validator contract.CredentialValidator
 }
 
-// NewConnectionService returns a ConnectionService.
-func NewConnectionService() *ConnectionService {
-	return &ConnectionService{Validator: NewCatalogCredentialValidator(DefaultCatalog())}
+// NewConnectionService returns a ConnectionService using validator.
+func NewConnectionService(validator contract.CredentialValidator) *ConnectionService {
+	return &ConnectionService{Validator: validator}
 }
 
 // validateCredential runs the configured validator. The error is returned
 // unchanged so callers can tell a rejected credential from a transient
 // provider failure.
 func (s *ConnectionService) validateCredential(ctx context.Context, provider, credential string) (contract.CredentialIdentity, error) {
-	validator := s.Validator
-	if validator == nil {
-		validator = NewCatalogCredentialValidator(DefaultCatalog())
-	}
-
-	return validator.Validate(ctx, provider, credential)
+	return s.Validator.Validate(ctx, provider, credential)
 }
 
 // RequestInput starts a Connection Request for a provider/name pair.

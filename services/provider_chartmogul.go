@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 // chartMogulBaseURL is the ChartMogul REST API root.
@@ -218,9 +219,9 @@ func (e *chartMogulExecutor) get(
 	return providerJSONObject(raw, "ChartMogul")
 }
 
-// chartMogulIdentitySpec declares ChartMogul's identity query; identityRunner
+// chartMogulIdentitySpec declares ChartMogul's identity query; IdentityRunner
 // owns the auth, call, classify, parse, extract and redact flow.
-var chartMogulIdentitySpec = identitySpec{
+var chartMogulIdentitySpec = credentials.IdentitySpec{
 	Label:           "ChartMogul",
 	Path:            "/v1/account",
 	Injection:       apiKeyBasic(":"),
@@ -233,7 +234,7 @@ var chartMogulIdentitySpec = identitySpec{
 // QueryIdentity resolves the ChartMogul account of an API key. A key
 // ChartMogul rejects is contract.ErrCredentialInvalid; anything else stays transient.
 func (e *chartMogulExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client, baseURL: e.baseURL, spec: chartMogulIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client, e.baseURL, chartMogulIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func chartMogulInclude(input map[string]any) (string, error) {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 )
 
 // A local Riveter Connection is validated against the real catalog: the
@@ -18,7 +19,7 @@ func TestRiveterConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "riveter", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

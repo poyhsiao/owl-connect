@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 // leadiqBaseURL is the LeadIQ GraphQL API root.
@@ -254,9 +255,9 @@ func leadiqAnyArray(input map[string]any, fields ...string) bool {
 	return false
 }
 
-// leadiqIdentitySpec declares LeadIQ's identity query; identityRunner owns the
+// leadiqIdentitySpec declares LeadIQ's identity query; IdentityRunner owns the
 // auth, call, classify, parse, extract and redact flow.
-var leadiqIdentitySpec = identitySpec{
+var leadiqIdentitySpec = credentials.IdentitySpec{
 	Label:                "LeadIQ",
 	Method:               http.MethodPost,
 	Path:                 leadiqGraphQLPath,
@@ -273,7 +274,7 @@ var leadiqIdentitySpec = identitySpec{
 // QueryIdentity resolves the LeadIQ account of an API key. A key LeadIQ
 // rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *LeadiqExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client(), baseURL: e.baseURL(), spec: leadiqIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client(), e.baseURL(), leadiqIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func leadiqIdentityErrorMessage(raw []byte) string {

@@ -7,6 +7,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/services/credentials"
 	"app/services/files"
 	"app/services/runs"
 )
@@ -36,7 +37,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Runtime:     NewRuntime(catalog),
 		Catalog:     catalog,
 		Files:       fileService,
-		Connections: NewConnectionService(),
+		Connections: NewConnectionService(credentials.NewCatalogCredentialValidator(catalog)),
 		Saas:        NewSaasService(),
 		Runs:        runs.RunRetentionFromEnv(env),
 	}

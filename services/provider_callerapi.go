@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 const callerapiBaseURL = "https://api.callerapi.com"
@@ -73,9 +74,9 @@ func (e *callerapiExecutor) request(ctx context.Context, req contract.ExecuteReq
 	return record, nil
 }
 
-// callerapiIdentitySpec declares CallerAPI's identity query; identityRunner
+// callerapiIdentitySpec declares CallerAPI's identity query; IdentityRunner
 // owns the auth, call, classify, parse, extract and redact flow.
-var callerapiIdentitySpec = identitySpec{
+var callerapiIdentitySpec = credentials.IdentitySpec{
 	Label:           "CallerAPI",
 	Path:            "/api/me",
 	Injection:       apiKeyHeader("x-auth", ""),
@@ -89,7 +90,7 @@ var callerapiIdentitySpec = identitySpec{
 // QueryIdentity resolves the CallerAPI account of an API key. A key CallerAPI
 // rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *callerapiExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client, baseURL: e.baseURL, spec: callerapiIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client, e.baseURL, callerapiIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func callerapiErrorMessage(raw []byte) string {
