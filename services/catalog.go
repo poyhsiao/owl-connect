@@ -374,6 +374,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("writer", newWriterExecutor()),
 		mustImportedProvider("zyte_api", newZyteAPIExecutor()),
 		mustImportedProvider("wttr_in", newWttrInExecutor()),
+		mustImportedProviderWithProxy("youzan", newYouzanExecutor(), newYouzanProxy()),
 		mustImportedProvider("zenscrape", newZenscrapeExecutor()),
 	)
 }
