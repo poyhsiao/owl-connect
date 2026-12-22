@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestFivetranActions(t *testing.T) {
@@ -43,7 +45,7 @@ func TestFivetranActions(t *testing.T) {
 	credentials := `{"apiKey":"key","apiSecret":"secret"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "fivetran.list_transformation_projects",
 		Input:       map[string]any{"limit": float64(1), "cursor": "c0"},
 		Credentials: credentials,
@@ -61,21 +63,21 @@ func TestFivetranActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "fivetran.get_transformation_project", Input: map[string]any{"projectId": "p1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fivetran.get_transformation_project", Input: map[string]any{"projectId": "p1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("get project: %v", err)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "fivetran.list_hybrid_deployment_agents", Input: map[string]any{"groupId": "g1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fivetran.list_hybrid_deployment_agents", Input: map[string]any{"groupId": "g1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("list agents: %v", err)
 	}
 	if lastQuery != "groupId=g1" {
 		t.Fatalf("query = %q", lastQuery)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fivetran.get_log_service", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fivetran.get_log_service", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "fivetran.list_log_services", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fivetran.list_log_services", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 

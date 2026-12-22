@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"app/services/contract"
 )
 
 const (
@@ -28,7 +30,7 @@ func newArxivExecutor() *arxivExecutor {
 	return &arxivExecutor{client: http.DefaultClient, baseURL: "https://export.arxiv.org/api"}
 }
 
-func (e *arxivExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *arxivExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "arxiv.search_papers":
 		return e.searchPapers(ctx, req.Input)
@@ -47,7 +49,7 @@ func (e *arxivExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	case "arxiv.list_recent_papers":
 		return e.listRecentPapers(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -104,7 +106,7 @@ func (e *arxivExecutor) searchByAllFields(ctx context.Context, input map[string]
 		}
 	}
 	if len(parts) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "At least one search field is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "At least one search field is required.")
 	}
 
 	options, err := arxivSearchOptions(input)
@@ -202,7 +204,7 @@ func arxivStart(input map[string]any) (int, error) {
 		return 0, nil
 	}
 	if value < 0 || value > arxivMaxStartIndex {
-		return 0, runtimeErr(ErrInvalidInput, "start must be between 0 and %d.", arxivMaxStartIndex)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "start must be between 0 and %d.", arxivMaxStartIndex)
 	}
 
 	return value, nil
@@ -217,7 +219,7 @@ func arxivMaxResults(input map[string]any, fallback int) (int, error) {
 		return fallback, nil
 	}
 	if value < 1 || value > arxivMaxResultCount {
-		return 0, runtimeErr(ErrInvalidInput, "maxResults must be between 1 and %d.", arxivMaxResultCount)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "maxResults must be between 1 and %d.", arxivMaxResultCount)
 	}
 
 	return value, nil
@@ -248,25 +250,25 @@ func arxivStringArray(input map[string]any, name string) ([]string, error) {
 		for _, item := range value {
 			text, ok := item.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty array of strings.", name)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty array of strings.", name)
 			}
 			items = append(items, strings.TrimSpace(text))
 		}
 	case []string:
 		for _, text := range value {
 			if strings.TrimSpace(text) == "" {
-				return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty array of strings.", name)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty array of strings.", name)
 			}
 			items = append(items, strings.TrimSpace(text))
 		}
 	default:
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty array of strings.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty array of strings.", name)
 	}
 	if len(items) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty array of strings.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty array of strings.", name)
 	}
 	if len(items) > arxivMaxResultCount {
-		return nil, runtimeErr(ErrInvalidInput, "%s must contain at most %d entries.", name, arxivMaxResultCount)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at most %d entries.", name, arxivMaxResultCount)
 	}
 
 	return items, nil
@@ -369,7 +371,7 @@ type arxivAtomLink struct {
 func parseArxivFeed(raw []byte) (map[string]any, error) {
 	var feed arxivFeedXML
 	if err := xml.Unmarshal(raw, &feed); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "arxiv returned malformed atom feed")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "arxiv returned malformed atom feed")
 	}
 
 	totalResults, err := arxivFeedNumber(feed.TotalResults)
@@ -389,7 +391,7 @@ func parseArxivFeed(raw []byte) (map[string]any, error) {
 	for _, entry := range feed.Entries {
 		paper := arxivPaper(entry)
 		if paper["id"] == "" || paper["title"] == "" || paper["abstractUrl"] == "" {
-			return nil, runtimeErr(ErrProviderRequest, "arxiv returned malformed paper entry")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "arxiv returned malformed paper entry")
 		}
 		papers = append(papers, paper)
 	}
@@ -409,7 +411,7 @@ func arxivFeedNumber(text string) (any, error) {
 	}
 	value, err := strconv.ParseFloat(trimmed, 64)
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
-		return nil, runtimeErr(ErrProviderRequest, "arxiv returned malformed atom feed")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "arxiv returned malformed atom feed")
 	}
 	if value == math.Trunc(value) {
 		return int(value), nil

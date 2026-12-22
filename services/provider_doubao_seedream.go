@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,9 +45,9 @@ func (e *DoubaoSeedreamExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *DoubaoSeedreamExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *DoubaoSeedreamExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "doubao_seedream.generate_image" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Doubao Seedream", apiKeyHeader("Authorization", "Bearer "))
@@ -94,16 +96,16 @@ func doubaoSeedreamRequestBody(input map[string]any) (map[string]any, error) {
 	if value, ok := input["images"]; ok && value != nil {
 		list, ok := value.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "images must be an array of strings.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "images must be an array of strings.")
 		}
 		if len(list) > 10 {
-			return nil, runtimeErr(ErrInvalidInput, "images accepts at most 10 items.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "images accepts at most 10 items.")
 		}
 		images = make([]any, 0, len(list))
 		for _, item := range list {
 			text, ok := item.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return nil, runtimeErr(ErrInvalidInput, "images must contain non-empty strings.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "images must contain non-empty strings.")
 			}
 			images = append(images, text)
 		}
@@ -116,14 +118,14 @@ func doubaoSeedreamRequestBody(input map[string]any) (map[string]any, error) {
 		maxImages = value
 	}
 	if maxImages < 1 || maxImages > doubaoSeedreamMaxImageCount {
-		return nil, runtimeErr(ErrInvalidInput, "maxImages must be between 1 and 15.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "maxImages must be between 1 and 15.")
 	}
 	if remaining := doubaoSeedreamMaxImageCount - len(images); maxImages > remaining {
 		maxImages = remaining
 	}
 	supportsSequential := model != doubaoSeedreamNoSequential
 	if !supportsSequential && maxImages > 1 {
-		return nil, runtimeErr(ErrInvalidInput, "The selected model does not support multiple image generation.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The selected model does not support multiple image generation.")
 	}
 
 	size, err := doubaoSeedreamSize(input["size"])
@@ -169,7 +171,7 @@ func doubaoSeedreamSize(value any) (string, error) {
 
 	dimensions, ok := value.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "size must be a preset or dimensions object.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "size must be a preset or dimensions object.")
 	}
 	width, _, err := providerOptionalInt(dimensions, "width")
 	if err != nil {
@@ -180,10 +182,10 @@ func doubaoSeedreamSize(value any) (string, error) {
 		return "", err
 	}
 	if width <= 0 || height <= 0 {
-		return "", runtimeErr(ErrInvalidInput, "size width and height must be positive integers.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "size width and height must be positive integers.")
 	}
 	if width*height < doubaoSeedreamMinPixels {
-		return "", runtimeErr(ErrInvalidInput, "Custom image dimensions must contain at least %d pixels.", doubaoSeedreamMinPixels)
+		return "", contract.Errorf(contract.ErrInvalidInput, "Custom image dimensions must contain at least %d pixels.", doubaoSeedreamMinPixels)
 	}
 
 	return strconv.Itoa(width) + "x" + strconv.Itoa(height), nil
@@ -226,49 +228,49 @@ func doubaoSeedreamErrorMessage(payload any) string {
 func doubaoSeedreamNormalize(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream returned an invalid JSON response.")
 	}
 	usage, ok := record["usage"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream response usage must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream response usage must be an object.")
 	}
 
 	model, ok := record["model"].(string)
 	if !ok || strings.TrimSpace(model) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream model must be a string.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream model must be a string.")
 	}
 	created, ok := doubaoSeedreamInteger(record["created"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream created must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream created must be an integer.")
 	}
 	data, ok := record["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream data must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream data must be an array.")
 	}
 	images := make([]any, 0, len(data))
 	for _, item := range data {
 		image, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream data must contain objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream data must contain objects.")
 		}
 		url, _ := image["url"].(string)
 		size, _ := image["size"].(string)
 		if strings.TrimSpace(url) == "" || strings.TrimSpace(size) == "" {
-			return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream data.url and data.size must be strings.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream data.url and data.size must be strings.")
 		}
 		images = append(images, map[string]any{"url": url, "size": size})
 	}
 	generated, ok := doubaoSeedreamInteger(usage["generated_images"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream usage.generated_images must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream usage.generated_images must be an integer.")
 	}
 	outputTokens, ok := doubaoSeedreamInteger(usage["output_tokens"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream usage.output_tokens must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream usage.output_tokens must be an integer.")
 	}
 	totalTokens, ok := doubaoSeedreamInteger(usage["total_tokens"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Doubao Seedream usage.total_tokens must be an integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Doubao Seedream usage.total_tokens must be an integer.")
 	}
 
 	return map[string]any{

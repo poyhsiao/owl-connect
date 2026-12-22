@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const qdrantHostnameSuffix = ".cloud.qdrant.io"
@@ -35,7 +37,7 @@ func newQdrantExecutor() *qdrantExecutor {
 	return &qdrantExecutor{client: http.DefaultClient}
 }
 
-func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *qdrantExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	clusterURL, apiKey, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -81,7 +83,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 			return nil, err
 		}
 		if !qdrantDistances[distance] {
-			return nil, runtimeErr(ErrInvalidInput, "distance must be Cosine, Euclid, Dot, or Manhattan.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "distance must be Cosine, Euclid, Dot, or Manhattan.")
 		}
 		result, err := e.request(ctx, clusterURL, apiKey, "/collections/"+url.PathEscape(name), http.MethodPut,
 			map[string]any{"vectors": map[string]any{"size": size, "distance": distance}}, false)
@@ -90,7 +92,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		created, ok := result.(bool)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Qdrant returned an invalid create collection result.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant returned an invalid create collection result.")
 		}
 		return map[string]any{"created": created}, nil
 	case "qdrant.upsert_points":
@@ -113,7 +115,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		status, ok := record["status"].(string)
 		if !ok || !qdrantWriteStatus[status] {
-			return nil, runtimeErr(ErrProviderRequest, "Qdrant returned an invalid write status.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant returned an invalid write status.")
 		}
 		return map[string]any{"operationId": qdrantNullableInteger(record["operation_id"], "operation_id"), "status": status}, nil
 	case "qdrant.get_point":
@@ -121,7 +123,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		if err != nil {
 			return nil, err
 		}
-		pointID, err := qdrantPointID(req.Input["id"], ErrInvalidInput)
+		pointID, err := qdrantPointID(req.Input["id"], contract.ErrInvalidInput)
 		if err != nil {
 			return nil, err
 		}
@@ -134,7 +136,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		if err != nil {
 			return nil, err
 		}
-		if _, err := qdrantPointID(point["id"], ErrProviderRequest); err != nil {
+		if _, err := qdrantPointID(point["id"], contract.ErrProviderRequest); err != nil {
 			return nil, err
 		}
 		return map[string]any{"point": point}, nil
@@ -171,7 +173,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		body := map[string]any{}
 		if raw, ok := req.Input["offset"]; ok && raw != nil {
-			pointID, err := qdrantPointID(raw, ErrInvalidInput)
+			pointID, err := qdrantPointID(raw, contract.ErrInvalidInput)
 			if err != nil {
 				return nil, err
 			}
@@ -198,7 +200,7 @@ func (e *qdrantExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		return map[string]any{"points": points, "nextOffset": nextOffset, "complete": nextOffset == nil}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -217,11 +219,11 @@ func (e *qdrantExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func (e *qdrantExecutor) readCredential(credentials string) (*url.URL, string, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return nil, "", runtimeErr(ErrCredentialInvalid, "The Qdrant Connection credential is required.")
+		return nil, "", contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection credential is required.")
 	}
 	var credential qdrantCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return nil, "", runtimeErr(ErrCredentialInvalid, "The Qdrant Connection credential must be a JSON object.")
+		return nil, "", contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection credential must be a JSON object.")
 	}
 	clusterURL, err := e.normalizeClusterURL(credential.ClusterURL)
 	if err != nil {
@@ -229,7 +231,7 @@ func (e *qdrantExecutor) readCredential(credentials string) (*url.URL, string, e
 	}
 	apiKey := strings.TrimSpace(credential.APIKey)
 	if apiKey == "" {
-		return nil, "", runtimeErr(ErrCredentialInvalid, "The Qdrant Connection credential needs apiKey.")
+		return nil, "", contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection credential needs apiKey.")
 	}
 
 	return clusterURL, apiKey, nil
@@ -244,26 +246,26 @@ func (e *qdrantExecutor) normalizeClusterURL(value string) (*url.URL, error) {
 	}
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection credential needs clusterUrl.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection credential needs clusterUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must be an absolute https URL.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must be an absolute https URL.")
 	}
 	host := strings.ToLower(parsed.Hostname())
 	switch {
 	case parsed.Scheme != "https":
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use https.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use https.")
 	case parsed.User != nil:
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include credentials.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include credentials.")
 	case parsed.Port() != "" && parsed.Port() != "6333":
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use port 443 or 6333.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use port 443 or 6333.")
 	case parsed.Path != "" && parsed.Path != "/":
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include a path.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include a path.")
 	case parsed.RawQuery != "" || parsed.Fragment != "":
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include a query or fragment.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must not include a query or fragment.")
 	case !strings.HasSuffix(host, suffix) || host == strings.TrimPrefix(suffix, "."):
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use an official cloud.qdrant.io endpoint.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection clusterUrl must use an official cloud.qdrant.io endpoint.")
 	}
 	parsed.Path = ""
 
@@ -271,7 +273,7 @@ func (e *qdrantExecutor) normalizeClusterURL(value string) (*url.URL, error) {
 }
 
 // request calls Qdrant and unwraps its {status, result} envelope. validate maps
-// a rejected key onto ErrCredentialInvalid for the identity query.
+// a rejected key onto contract.ErrCredentialInvalid for the identity query.
 func (e *qdrantExecutor) request(ctx context.Context, clusterURL *url.URL, apiKey, path, method string, body map[string]any, validate bool) (any, error) {
 	target := clusterURL.String() + path
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{
@@ -291,27 +293,27 @@ func (e *qdrantExecutor) request(ctx context.Context, clusterURL *url.URL, apiKe
 			message = fmt.Sprintf("Qdrant request failed with status %d.", status)
 		}
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Qdrant returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant returned invalid JSON.")
 	}
 	if record == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Qdrant response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant response must be an object.")
 	}
 	if statusRecord, ok := record["status"].(map[string]any); ok {
 		if message, ok := statusRecord["error"].(string); ok && message != "" {
-			return nil, runtimeErr(ErrProviderRequest, "%s", message)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 		}
 	}
 	if message, ok := record["error"].(string); ok && message != "" {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	result, ok := record["result"]
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Qdrant response is missing result.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant response is missing result.")
 	}
 
 	return result, nil
@@ -335,10 +337,10 @@ func qdrantErrorMessage(record map[string]any) string {
 func qdrantCollectionName(input map[string]any) (string, error) {
 	name := providerOptionalString(input, "collectionName")
 	if name == "" {
-		return "", runtimeErr(ErrInvalidInput, "collectionName is required.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "collectionName is required.")
 	}
 	if name == "." || name == ".." {
-		return "", runtimeErr(ErrInvalidInput, "collectionName must not be . or ..")
+		return "", contract.Errorf(contract.ErrInvalidInput, "collectionName must not be . or ..")
 	}
 
 	return name, nil
@@ -347,18 +349,18 @@ func qdrantCollectionName(input map[string]any) (string, error) {
 func qdrantVector(value any, fieldName string) ([]any, error) {
 	components, ok := value.([]any)
 	if !ok || len(components) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty numeric array.", fieldName)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty numeric array.", fieldName)
 	}
 	for _, component := range components {
 		if _, ok := component.(float64); !ok {
-			return nil, runtimeErr(ErrInvalidInput, "%s must be a non-empty numeric array.", fieldName)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty numeric array.", fieldName)
 		}
 	}
 
 	return components, nil
 }
 
-func qdrantPointID(value any, sentinel *RuntimeError) (string, error) {
+func qdrantPointID(value any, sentinel *contract.RuntimeError) (string, error) {
 	switch typed := value.(type) {
 	case string:
 		if qdrantUUIDPattern.MatchString(typed) {
@@ -370,16 +372,16 @@ func qdrantPointID(value any, sentinel *RuntimeError) (string, error) {
 		}
 	}
 
-	return "", runtimeErr(sentinel, "id must be a non-negative safe integer or UUID.")
+	return "", contract.Errorf(sentinel, "id must be a non-negative safe integer or UUID.")
 }
 
 func qdrantNullablePointID(value any) (any, error) {
 	if value == nil {
 		return nil, nil
 	}
-	pointID, err := qdrantPointID(value, ErrProviderRequest)
+	pointID, err := qdrantPointID(value, contract.ErrProviderRequest)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Qdrant returned an invalid next_page_offset.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant returned an invalid next_page_offset.")
 	}
 
 	return pointID, nil
@@ -392,8 +394,8 @@ func qdrantPointRecords(value any, operation string) ([]any, error) {
 	}
 	for _, point := range points {
 		record, _ := point.(map[string]any)
-		if _, err := qdrantPointID(record["id"], ErrProviderRequest); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Qdrant returned an invalid %s point ID.", operation)
+		if _, err := qdrantPointID(record["id"], contract.ErrProviderRequest); err != nil {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Qdrant returned an invalid %s point ID.", operation)
 		}
 	}
 
@@ -403,20 +405,20 @@ func qdrantPointRecords(value any, operation string) ([]any, error) {
 func qdrantPoints(value any) ([]any, error) {
 	points, ok := value.([]any)
 	if !ok || len(points) == 0 || len(points) > 1000 {
-		return nil, runtimeErr(ErrInvalidInput, "points must contain between 1 and 1000 points.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "points must contain between 1 and 1000 points.")
 	}
 	out := make([]any, 0, len(points))
 	for _, point := range points {
 		record, ok := point.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "each point must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "each point must be an object.")
 		}
 		for key := range record {
 			if key != "id" && key != "vector" && key != "payload" {
-				return nil, runtimeErr(ErrInvalidInput, "point contains unsupported fields: %s.", key)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "point contains unsupported fields: %s.", key)
 			}
 		}
-		id, err := qdrantPointID(record["id"], ErrInvalidInput)
+		id, err := qdrantPointID(record["id"], contract.ErrInvalidInput)
 		if err != nil {
 			return nil, err
 		}
@@ -427,7 +429,7 @@ func qdrantPoints(value any) ([]any, error) {
 		normalized := map[string]any{"id": id, "vector": vector}
 		if payload, ok := record["payload"]; ok {
 			if _, ok := payload.(map[string]any); !ok {
-				return nil, runtimeErr(ErrInvalidInput, "point.payload must be a JSON object.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "point.payload must be a JSON object.")
 			}
 			normalized["payload"] = payload
 		}
@@ -445,7 +447,7 @@ func qdrantCommonQueryBody(input map[string]any, body map[string]any) error {
 		return err
 	} else if ok {
 		if limit < 1 || limit > 1000 {
-			return runtimeErr(ErrInvalidInput, "limit must be between 1 and 1000.")
+			return contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 1000.")
 		}
 		body["limit"] = limit
 	}
@@ -453,7 +455,7 @@ func qdrantCommonQueryBody(input map[string]any, body map[string]any) error {
 		return err
 	} else if ok {
 		if offset < 0 {
-			return runtimeErr(ErrInvalidInput, "offset must be non-negative.")
+			return contract.Errorf(contract.ErrInvalidInput, "offset must be non-negative.")
 		}
 		body["offset"] = offset
 	}
@@ -474,7 +476,7 @@ func qdrantCommonQueryBody(input map[string]any, body map[string]any) error {
 func qdrantObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an object.", label)
 	}
 
 	return record, nil
@@ -483,7 +485,7 @@ func qdrantObject(value any, label string) (map[string]any, error) {
 func qdrantPositiveInteger(value any, fieldName string) (int, error) {
 	number, ok := value.(float64)
 	if !ok || number < 1 || number != float64(int(number)) {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", fieldName)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", fieldName)
 	}
 
 	return int(number), nil
@@ -509,14 +511,14 @@ type qdrantProxy struct {
 
 func newQdrantProxy() *qdrantProxy {
 	return &qdrantProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "api-key", apiKey
 		},
 	}}
 }
 
-func (p *qdrantProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *qdrantProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	executor := &qdrantExecutor{}
 	clusterURL, apiKey, err := executor.readCredential(req.Credentials)
 	if err != nil {
@@ -524,7 +526,7 @@ func (p *qdrantProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": clusterURL.String(), "apiKey": apiKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Qdrant Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Qdrant Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

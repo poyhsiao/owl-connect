@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const livesessionTestCredentials = `{"apiKey":"secret"}`
@@ -49,7 +51,7 @@ func TestLivesessionListSessions(t *testing.T) {
 		}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "livesession.list_sessions",
 		Credentials: livesessionTestCredentials,
 		Input: map[string]any{
@@ -104,7 +106,7 @@ func TestLivesessionOmitsEmptyQuery(t *testing.T) {
 		_, _ = w.Write([]byte(`{"total":0,"page":{"num":0,"size":25},"sessions":[]}`))
 	})
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "livesession.list_sessions",
 		Credentials: livesessionTestCredentials,
 		Input:       map[string]any{"email": "  "},
@@ -127,7 +129,7 @@ func TestLivesessionInputValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "livesession.list_sessions",
 				Credentials: livesessionTestCredentials,
 				Input:       input,
@@ -145,7 +147,7 @@ func TestLivesessionCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "livesession.list_sessions",
 			Credentials: credentials,
 		})
@@ -178,7 +180,7 @@ func TestLivesessionUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "livesession.list_sessions",
 				Credentials: livesessionTestCredentials,
 			})
@@ -211,7 +213,7 @@ func TestLivesessionInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "livesession.list_sessions",
 				Credentials: livesessionTestCredentials,
 			})
@@ -227,6 +229,6 @@ func TestLivesessionUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "livesession.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "livesession.other"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

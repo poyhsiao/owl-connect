@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
@@ -28,7 +30,7 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 		t.Helper()
 		out, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: action, Input: input},
+			contract.ExecuteRequest{ActionID: action, Input: input},
 		)
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
@@ -129,7 +131,7 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 		t.Fatalf("recent query = %v", lastQuery)
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "arxiv.unknown"}); err != nil {
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "arxiv.unknown"}); err != nil {
 		assertRuntimeCode(t, err, "action_not_found")
 	}
 }
@@ -149,7 +151,7 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 		t.Helper()
 		_, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: action, Input: input},
+			contract.ExecuteRequest{ActionID: action, Input: input},
 		)
 		return err
 	}
@@ -181,7 +183,7 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 	status, body = http.StatusUnauthorized, "no"
 	err := call("arxiv.search_papers", map[string]any{"query": "x"})
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("status = %v, want 502", err)
 	}

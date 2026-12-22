@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTypesafeAIExecutor(t *testing.T) {
@@ -28,7 +30,7 @@ func TestTypesafeAIExecutor(t *testing.T) {
 	executor := newTypesafeAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "typesafe_ai.list_models",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -40,7 +42,7 @@ func TestTypesafeAIExecutor(t *testing.T) {
 		t.Fatalf("models = %#v", models)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "typesafe_ai.evaluate",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"questions": map[string]any{"q1": map[string]any{"type": "noul"}}},
@@ -56,24 +58,24 @@ func TestTypesafeAIExecutor(t *testing.T) {
 		t.Fatalf("usage = %#v", usage)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "typesafe_ai.evaluate",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"questions": "nope"},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "typesafe_ai.list_models"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "typesafe_ai.list_models"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "typesafe_ai.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "typesafe_ai.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	mismatchServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"model":"jev","answers":{"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{}}},"usage":{"input_tokens":1,"output_tokens":1}}`)
 	})
 	executor.client, executor.baseURL = mismatchServer.Client(), mismatchServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "typesafe_ai.evaluate",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"questions": map[string]any{"q1": map[string]any{"type": "noul"}}},
@@ -85,6 +87,6 @@ func TestTypesafeAIExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"slow"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "typesafe_ai.list_models", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "typesafe_ai.list_models", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "rate_limited")
 }

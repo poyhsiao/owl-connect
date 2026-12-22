@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 var (
@@ -30,13 +32,13 @@ func newFXMacroDataExecutor() *fxmacrodataExecutor {
 	return &fxmacrodataExecutor{client: http.DefaultClient, baseURL: "https://api.fxmacrodata.com"}
 }
 
-func (e *fxmacrodataExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *fxmacrodataExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "FXMacroData", false)
 	if err != nil {
 		return nil, err
 	}
 	if apiKey != "" && !fxmacrodataAPIKeyPattern.MatchString(apiKey) {
-		return nil, runtimeErr(ErrInvalidInput, "The FXMacroData API key contains characters that are not valid in an HTTP header.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The FXMacroData API key contains characters that are not valid in an HTTP header.")
 	}
 
 	query := url.Values{}
@@ -105,7 +107,7 @@ func (e *fxmacrodataExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 			return nil, err
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	target := e.baseURL + path
@@ -135,7 +137,7 @@ func fxmacrodataCurrency(input map[string]any, name string) (string, error) {
 	}
 	code := strings.ToLower(strings.TrimSpace(value))
 	if !fxmacrodataCurrencyPattern.MatchString(code) {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a three-letter currency code.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a three-letter currency code.", name)
 	}
 
 	return code, nil
@@ -144,11 +146,11 @@ func fxmacrodataCurrency(input map[string]any, name string) (string, error) {
 func fxmacrodataIndicator(value any) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "indicator must be a slug such as inflation or policy_rate.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "indicator must be a slug such as inflation or policy_rate.")
 	}
 	slug := strings.ToLower(strings.TrimSpace(text))
 	if !fxmacrodataIndicatorPattern.MatchString(slug) {
-		return "", runtimeErr(ErrInvalidInput, "indicator must be a slug such as inflation or policy_rate.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "indicator must be a slug such as inflation or policy_rate.")
 	}
 
 	return slug, nil
@@ -161,7 +163,7 @@ func fxmacrodataCurrencyAndIndicator(input map[string]any) (string, string, erro
 	}
 	value, exists := input["indicator"]
 	if !exists {
-		return "", "", runtimeErr(ErrInvalidInput, "indicator must be a non-empty string.")
+		return "", "", contract.Errorf(contract.ErrInvalidInput, "indicator must be a non-empty string.")
 	}
 	indicator, err := fxmacrodataIndicator(value)
 	if err != nil {
@@ -177,7 +179,7 @@ func fxmacrodataDate(input map[string]any, name, parameter string, query url.Val
 		return nil
 	}
 	if !fxmacrodataDatePattern.MatchString(value) {
-		return runtimeErr(ErrInvalidInput, "%s must be a date as YYYY-MM-DD.", name)
+		return contract.Errorf(contract.ErrInvalidInput, "%s must be a date as YYYY-MM-DD.", name)
 	}
 	query.Set(parameter, value)
 
@@ -195,7 +197,7 @@ func fxmacrodataDateWindow(input map[string]any, query url.Values) error {
 		return err
 	} else if ok {
 		if limit < 1 || limit > 100 {
-			return runtimeErr(ErrInvalidInput, "limit must be between 1 and 100.")
+			return contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 100.")
 		}
 		query.Set("limit", strconv.Itoa(limit))
 	}
@@ -203,7 +205,7 @@ func fxmacrodataDateWindow(input map[string]any, query url.Values) error {
 		return err
 	} else if ok {
 		if offset < 0 {
-			return runtimeErr(ErrInvalidInput, "offset must not be negative.")
+			return contract.Errorf(contract.ErrInvalidInput, "offset must not be negative.")
 		}
 		query.Set("offset", strconv.Itoa(offset))
 	}
@@ -240,7 +242,7 @@ func fxmacrodataStatusError(raw []byte, status int, apiKey string) error {
 	}
 
 	if (status == http.StatusUnauthorized || status == http.StatusForbidden) && code == "api_key_required" {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)

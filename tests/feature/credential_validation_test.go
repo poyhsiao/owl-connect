@@ -8,6 +8,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -17,7 +18,7 @@ import (
 // decide whether the credential resolves to an account, has no identity
 // query, or is rejected.
 type stubCredentialValidator struct {
-	identity services.CredentialIdentity
+	identity contract.CredentialIdentity
 	err      error
 	calls    int
 	// inTransaction records whether the last validation ran inside a
@@ -25,7 +26,7 @@ type stubCredentialValidator struct {
 	inTransaction bool
 }
 
-func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (services.CredentialIdentity, error) {
+func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (contract.CredentialIdentity, error) {
 	v.calls++
 	v.inTransaction = db.InTransaction(ctx)
 
@@ -69,7 +70,7 @@ func storedConnection(t *testing.T, fixture *connectionLifecycle, provider, name
 // before the transaction opens, so a slow provider never holds row locks.
 func TestCompleteRequestValidatesOutsideTheTransaction(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
-	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-1"}}
+	validator := &stubCredentialValidator{identity: contract.CredentialIdentity{AccountID: "account-1"}}
 	service := newValidatingConnectionService(validator)
 
 	request := startLocalRequest(t, service, fixture, "outside-transaction", "secret")
@@ -86,7 +87,7 @@ func TestCompleteRequestValidatesOutsideTheTransaction(t *testing.T) {
 func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-1"}}
+	validator := &stubCredentialValidator{identity: contract.CredentialIdentity{AccountID: "account-1"}}
 	service := newValidatingConnectionService(validator)
 
 	request := startLocalRequest(t, service, fixture, "validated", "secret")
@@ -98,7 +99,7 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 		t.Fatalf("provider account = %v, want account-1", connection.ProviderAccountID)
 	}
 
-	validator.identity = services.CredentialIdentity{AccountID: "account-2"}
+	validator.identity = contract.CredentialIdentity{AccountID: "account-2"}
 	request = startLocalRequest(t, service, fixture, "validated", "rotated")
 	connection, _, err = service.CompleteRequest(ctx, fixture.workspace.ID, request.State)
 	if err != nil {
@@ -116,7 +117,7 @@ func TestValidatedCredentialWritesProviderAccountID(t *testing.T) {
 	if err := model.Save(ctx, &flagged); err != nil {
 		t.Fatalf("flag connection: %v", err)
 	}
-	validator.identity = services.CredentialIdentity{AccountID: "account-3"}
+	validator.identity = contract.CredentialIdentity{AccountID: "account-3"}
 	connection, err = service.UpdateConnection(ctx, fixture.workspace.ID, connection.ID, 2, "third")
 	if err != nil {
 		t.Fatalf("update credential: %v", err)
@@ -140,7 +141,7 @@ func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
 	services.From(ctx).Connections.Validator = &stubCredentialValidator{
-		identity: services.CredentialIdentity{AccountID: "handler-account", Queried: true},
+		identity: contract.CredentialIdentity{AccountID: "handler-account", Queried: true},
 	}
 	value := "secret"
 	request, err := services.From(ctx).Connections.StartRequest(ctx, services.RequestInput{
@@ -171,7 +172,7 @@ func TestCompleteRequestHandlerUsesContainerConnectionService(t *testing.T) {
 func TestRejectedCredentialDoesNotCreateOrUpdateConnection(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	validator := &stubCredentialValidator{err: services.ErrCredentialInvalid}
+	validator := &stubCredentialValidator{err: contract.ErrCredentialInvalid}
 	service := newValidatingConnectionService(validator)
 
 	request := startLocalRequest(t, service, fixture, "rejected", "secret")
@@ -248,7 +249,7 @@ func TestCredentialWithoutIdentityQueryStoresNullAccountID(t *testing.T) {
 }
 
 func isCredentialInvalid(err error) bool {
-	var runtimeError *services.RuntimeError
+	var runtimeError *contract.RuntimeError
 
-	return errors.As(err, &runtimeError) && runtimeError.Code == services.ErrCredentialInvalid.Code
+	return errors.As(err, &runtimeError) && runtimeError.Code == contract.ErrCredentialInvalid.Code
 }

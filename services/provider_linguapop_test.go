@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const linguapopTestCredentials = `{"apiKey":"secret"}`
@@ -30,7 +32,7 @@ func TestLinguapopListAvailableLanguages(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"name":"English","code":"eng"},{"name":"Italian","code":"ita"}]`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "linguapop.list_available_languages",
 		Credentials: linguapopTestCredentials,
 	})
@@ -64,7 +66,7 @@ func TestLinguapopSendInvitation(t *testing.T) {
 		_, _ = io.WriteString(w, `{"invitationId":42,"externalIdentifier":"crm-1","url":"https://app.linguapop.eu/t/42","emailSent":true,"kioskCode":null}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "linguapop.send_invitation",
 		Credentials: linguapopTestCredentials,
 		Input: map[string]any{
@@ -119,12 +121,12 @@ func TestLinguapopInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "linguapop.send_invitation",
 				Credentials: linguapopTestCredentials,
 				Input:       test.input,
 			})
-			requireRuntimeStatus(t, err, ErrInvalidInput.Code, ErrInvalidInput.Status)
+			requireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 		})
 	}
 }
@@ -137,7 +139,7 @@ func TestLinguapopCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "linguapop.list_available_languages",
 			Credentials: credentials,
 		})
@@ -168,7 +170,7 @@ func TestLinguapopUpstreamErrors(t *testing.T) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "linguapop.list_available_languages",
 				Credentials: linguapopTestCredentials,
 			})
@@ -196,11 +198,11 @@ func TestLinguapopMalformedResponses(t *testing.T) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "linguapop.list_available_languages",
 				Credentials: linguapopTestCredentials,
 			})
-			requireRuntimeStatus(t, err, ErrProviderRequest.Code, ErrProviderRequest.Status)
+			requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 		})
 	}
 }
@@ -210,6 +212,6 @@ func TestLinguapopUnknownAction(t *testing.T) {
 
 	executor := newLinguapopTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "linguapop.nope"})
-	requireRuntimeStatus(t, err, ErrActionNotFound.Code, ErrActionNotFound.Status)
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "linguapop.nope"})
+	requireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

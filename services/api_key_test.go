@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestResolveAPIKeyInjection(t *testing.T) {
@@ -158,12 +160,12 @@ func TestResolveAPIKeyCredentialErrors(t *testing.T) {
 				if err == nil {
 					t.Fatal("resolveAPIKey() error = nil, want a credential error")
 				}
-				var runtimeError *RuntimeError
+				var runtimeError *contract.RuntimeError
 				if !errors.As(err, &runtimeError) {
-					t.Fatalf("error = %v, want a RuntimeError", err)
+					t.Fatalf("error = %v, want a contract.RuntimeError", err)
 				}
-				if runtimeError.Code != ErrCredentialInvalid.Code || runtimeError.Status != ErrCredentialInvalid.Status {
-					t.Fatalf("error = %s/%d, want %s/%d", runtimeError.Code, runtimeError.Status, ErrCredentialInvalid.Code, ErrCredentialInvalid.Status)
+				if runtimeError.Code != contract.ErrCredentialInvalid.Code || runtimeError.Status != contract.ErrCredentialInvalid.Status {
+					t.Fatalf("error = %s/%d, want %s/%d", runtimeError.Code, runtimeError.Status, contract.ErrCredentialInvalid.Code, contract.ErrCredentialInvalid.Status)
 				}
 			})
 		}

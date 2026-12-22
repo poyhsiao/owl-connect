@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const twilioAPIBaseURL = "https://api.twilio.com/2010-04-01"
@@ -28,7 +30,7 @@ func newTwilioExecutor() *twilioExecutor {
 	return &twilioExecutor{client: http.DefaultClient, apiURL: twilioAPIBaseURL}
 }
 
-func (e *twilioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *twilioExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readTwilioCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -165,7 +167,7 @@ func (e *twilioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		callURL, hasURL := twilioOptionalString(req.Input, "url")
 		twiml, hasTwiml := twilioOptionalString(req.Input, "twiml")
 		if hasURL == hasTwiml {
-			return nil, runtimeErr(ErrInvalidInput, "Exactly one of url or twiml is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Exactly one of url or twiml is required")
 		}
 		if hasURL {
 			form.Set("Url", callURL)
@@ -193,7 +195,7 @@ func (e *twilioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		return twilioCall(payload), nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -216,16 +218,16 @@ func (e *twilioExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func readTwilioCredential(credentials string) (twilioCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return twilioCredential{}, runtimeErr(ErrCredentialInvalid, "The Twilio Connection credential is required.")
+		return twilioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twilio Connection credential is required.")
 	}
 	var credential twilioCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return twilioCredential{}, runtimeErr(ErrCredentialInvalid, "The Twilio Connection credential must be a JSON object.")
+		return twilioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twilio Connection credential must be a JSON object.")
 	}
 	credential.AccountSID = strings.TrimSpace(credential.AccountSID)
 	credential.AuthToken = strings.TrimSpace(credential.AuthToken)
 	if credential.AccountSID == "" || credential.AuthToken == "" {
-		return twilioCredential{}, runtimeErr(ErrCredentialInvalid, "The Twilio Connection credential needs accountSid and authToken.")
+		return twilioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twilio Connection credential needs accountSid and authToken.")
 	}
 
 	return credential, nil
@@ -254,15 +256,15 @@ func (e *twilioExecutor) request(ctx context.Context, credential twilioCredentia
 	if status < 200 || status >= 300 {
 		message := twilioErrorMessage(record, status)
 		if status == http.StatusTooManyRequests {
-			return nil, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+			return nil, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 		}
 		if validate && status == http.StatusUnauthorized {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
 	if parseErr != nil || record == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Twilio returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Twilio returned invalid JSON.")
 	}
 
 	return record, nil
@@ -302,7 +304,7 @@ func twilioOptionalPositiveInteger(input map[string]any, field string) (int, boo
 		return 0, false, err
 	}
 	if value < 1 {
-		return 0, false, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", field)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", field)
 	}
 
 	return value, true, nil
@@ -400,14 +402,14 @@ type twilioProxy struct {
 
 func newTwilioProxy() *twilioProxy {
 	return &twilioProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "Authorization", "Basic " + apiKey
 		},
 	}}
 }
 
-func (p *twilioProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *twilioProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readTwilioCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -417,7 +419,7 @@ func (p *twilioProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.AccountSID + ":" + credential.AuthToken)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Twilio Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Twilio Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

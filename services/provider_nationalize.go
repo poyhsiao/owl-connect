@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const nationalizeBaseURL = "https://api.nationalize.io"
@@ -18,18 +20,18 @@ func newNationalizeExecutor() *nationalizeExecutor {
 	return &nationalizeExecutor{client: http.DefaultClient, baseURL: nationalizeBaseURL}
 }
 
-func (e *nationalizeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *nationalizeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "nationalize.predict_nationality":
 		return e.predict(ctx, req, false)
 	case "nationalize.predict_nationality_batch":
 		return e.predict(ctx, req, true)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *nationalizeExecutor) predict(ctx context.Context, req ExecuteRequest, batch bool) (any, error) {
+func (e *nationalizeExecutor) predict(ctx context.Context, req contract.ExecuteRequest, batch bool) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Nationalize", apiKeyQuery("apikey"))
 	if err != nil {
 		return nil, err
@@ -72,13 +74,13 @@ func (e *nationalizeExecutor) predict(ctx context.Context, req ExecuteRequest, b
 
 	items, ok := payload.([]any)
 	if !ok || len(items) != len(names) {
-		return nil, runtimeErr(ErrProviderRequest, "Nationalize returned an incomplete prediction batch.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Nationalize returned an incomplete prediction batch.")
 	}
 	predictions := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Nationalize returned an invalid prediction.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Nationalize returned an invalid prediction.")
 		}
 		predictions = append(predictions, record)
 	}
@@ -89,13 +91,13 @@ func (e *nationalizeExecutor) predict(ctx context.Context, req ExecuteRequest, b
 func nationalizeInputNames(input map[string]any) ([]string, error) {
 	values, ok := input["names"].([]any)
 	if !ok || len(values) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "names must be a non-empty array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "names must be a non-empty array.")
 	}
 	names := make([]string, 0, len(values))
 	for _, value := range values {
 		name, ok := value.(string)
 		if !ok || strings.TrimSpace(name) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "names must contain non-empty strings.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "names must contain non-empty strings.")
 		}
 		names = append(names, name)
 	}
@@ -109,7 +111,7 @@ func nationalizePayload(raw []byte, status int, apiKey string) (any, error) {
 	payload, err := providerJSONValue(raw)
 	if err != nil {
 		if status >= 200 && status < 300 {
-			return nil, runtimeErr(ErrProviderRequest, "Nationalize returned a non-JSON response (HTTP %d).", status)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Nationalize returned a non-JSON response (HTTP %d).", status)
 		}
 		return nil, providerStatusError(status, "Nationalize request failed with HTTP "+http.StatusText(status)+".")
 	}

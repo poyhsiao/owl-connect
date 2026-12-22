@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const twitterAPIBaseURL = "https://api.x.com/2"
@@ -38,7 +40,7 @@ func newTwitterExecutor() *twitterExecutor {
 	}
 }
 
-func (e *twitterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *twitterExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readTwitterCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -385,7 +387,7 @@ func (e *twitterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		}
 		return out, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -408,7 +410,7 @@ func (e *twitterExecutor) QueryIdentity(ctx context.Context, credential string) 
 	id, _ := account["id"].(string)
 	username, _ := account["username"].(string)
 	if id == "" || username == "" {
-		return "", runtimeErr(ErrProviderRequest, "twitter current user response is missing id or username")
+		return "", contract.Errorf(contract.ErrProviderRequest, "twitter current user response is missing id or username")
 	}
 
 	return id, nil
@@ -416,27 +418,27 @@ func (e *twitterExecutor) QueryIdentity(ctx context.Context, credential string) 
 
 func readTwitterCredential(credentials string) (twitterCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return twitterCredential{}, runtimeErr(ErrCredentialInvalid, "The Twitter Connection credential is required.")
+		return twitterCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential is required.")
 	}
 	var credential twitterCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return twitterCredential{}, runtimeErr(ErrCredentialInvalid, "The Twitter Connection credential must be a JSON object.")
+		return twitterCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential must be a JSON object.")
 	}
 	if strings.TrimSpace(credential.UserAccessToken) == "" && strings.TrimSpace(credential.AppBearerToken) == "" {
-		return twitterCredential{}, runtimeErr(ErrCredentialInvalid, "The Twitter Connection credential needs userAccessToken or appBearerToken.")
+		return twitterCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential needs userAccessToken or appBearerToken.")
 	}
 
 	return credential, nil
 }
 
 func twitterMissingToken() error {
-	return runtimeErr(ErrProviderRequest, "twitter request token is missing")
+	return contract.Errorf(contract.ErrProviderRequest, "twitter request token is missing")
 }
 
 func twitterAppToken(credential twitterCredential) (string, error) {
 	token := strings.TrimSpace(credential.AppBearerToken)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "twitter app bearer token is required")
+		return "", contract.Errorf(contract.ErrProviderRequest, "twitter app bearer token is required")
 	}
 
 	return token, nil
@@ -466,7 +468,7 @@ func (e *twitterExecutor) requestJSON(ctx context.Context, token, method, path s
 	}
 	raw, status, err := doProviderCall(ctx, e.client, providerCall{Method: method, URL: target, Body: body, Headers: headers})
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "twitter request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "twitter request failed: %s", err)
 	}
 	payload, parseErr := twitterPayload(raw)
 	if status < 200 || status >= 300 {
@@ -477,7 +479,7 @@ func (e *twitterExecutor) requestJSON(ctx context.Context, token, method, path s
 	}
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "twitter returned an invalid response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "twitter returned an invalid response")
 	}
 
 	return envelope, nil
@@ -490,7 +492,7 @@ func twitterPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return text, runtimeErr(ErrProviderRequest, "twitter returned invalid JSON response")
+		return text, contract.Errorf(contract.ErrProviderRequest, "twitter returned invalid JSON response")
 	}
 
 	return payload, nil
@@ -526,15 +528,15 @@ func twitterAPIError(status int, payload any, validate bool) error {
 	switch status {
 	case http.StatusUnauthorized:
 		if validate {
-			return runtimeErr(ErrCredentialInvalid, "%s", message)
+			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return providerStatusError(http.StatusUnauthorized, message)
 	case http.StatusForbidden:
 		return providerStatusError(http.StatusForbidden, message+". Check that the Twitter OAuth grant includes these scopes: "+twitterRequiredAuthorizationScopes)
 	case http.StatusTooManyRequests:
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	default:
-		return runtimeErr(ErrProviderRequest, "%s", message)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 }
 
@@ -582,7 +584,7 @@ func twitterNormalizeUsername(value string) string {
 func twitterRequiredString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -862,7 +864,7 @@ func newTwitterProxy() *twitterProxy {
 	return &twitterProxy{executor: newTwitterExecutor()}
 }
 
-func (p *twitterProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *twitterProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readTwitterCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -876,9 +878,9 @@ func (p *twitterProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespo
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Twitter Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 
-	return (&HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes}).Proxy(ctx, req)
+	return (&HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes}).Proxy(ctx, req)
 }

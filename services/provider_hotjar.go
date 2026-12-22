@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -31,7 +33,7 @@ func newHotjarExecutor() *hotjarExecutor {
 	return &hotjarExecutor{client: http.DefaultClient, apiURL: hotjarAPIBaseURL, tokenURL: hotjarAPIBaseURL + hotjarTokenPath}
 }
 
-func (e *hotjarExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *hotjarExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readHotjarCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -76,7 +78,7 @@ func (e *hotjarExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		survey, ok := payload.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Hotjar get survey returned an invalid response.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Hotjar get survey returned an invalid response.")
 		}
 		return map[string]any{"survey": survey}, nil
 	case "hotjar.list_survey_responses":
@@ -109,7 +111,7 @@ func (e *hotjarExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		deleteAllHits, ok := req.Input["deleteAllHits"].(bool)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "deleteAllHits is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "deleteAllHits is required")
 		}
 		if err := hotjarValidateUserLookup(req.Input); err != nil {
 			return nil, err
@@ -131,22 +133,22 @@ func (e *hotjarExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		return map[string]any{"accepted": true}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
 func readHotjarCredential(credentials string) (hotjarCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return hotjarCredential{}, runtimeErr(ErrCredentialInvalid, "The Hotjar Connection credential is required.")
+		return hotjarCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Hotjar Connection credential is required.")
 	}
 	var credential hotjarCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return hotjarCredential{}, runtimeErr(ErrCredentialInvalid, "The Hotjar Connection credential must be a JSON object.")
+		return hotjarCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Hotjar Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	if credential.ClientID == "" || credential.ClientSecret == "" {
-		return hotjarCredential{}, runtimeErr(ErrCredentialInvalid, "The Hotjar Connection credential needs clientId and clientSecret.")
+		return hotjarCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Hotjar Connection credential needs clientId and clientSecret.")
 	}
 
 	return credential, nil
@@ -171,15 +173,15 @@ func (e *hotjarExecutor) accessToken(ctx context.Context, credential hotjarCrede
 		return "", hotjarError(status, payload, "access token exchange", validate)
 	}
 	if !valid {
-		return "", runtimeErr(ErrProviderRequest, "Hotjar access token response is invalid JSON.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Hotjar access token response is invalid JSON.")
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Hotjar access token response must be an object.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Hotjar access token response must be an object.")
 	}
 	token, _ := record["access_token"].(string)
 	if strings.TrimSpace(token) == "" {
-		return "", runtimeErr(ErrProviderRequest, "Hotjar access token is missing.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Hotjar access token is missing.")
 	}
 
 	return strings.TrimSpace(token), nil
@@ -204,7 +206,7 @@ func (e *hotjarExecutor) request(ctx context.Context, token, method, path string
 		return nil, hotjarError(status, payload, operation, false)
 	}
 	if !valid {
-		return nil, runtimeErr(ErrProviderRequest, "Hotjar %s returned malformed JSON.", operation)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hotjar %s returned malformed JSON.", operation)
 	}
 
 	return payload, nil
@@ -247,17 +249,17 @@ func hotjarPayload(raw []byte) (payload any, valid bool) {
 func hotjarPage(payload any, label string) ([]any, any, error) {
 	body, ok := payload.(map[string]any)
 	if !ok {
-		return nil, nil, runtimeErr(ErrProviderRequest, "Hotjar %s returned an invalid response.", label)
+		return nil, nil, contract.Errorf(contract.ErrProviderRequest, "Hotjar %s returned an invalid response.", label)
 	}
 	results, ok := body["results"].([]any)
 	if !ok {
-		return nil, nil, runtimeErr(ErrProviderRequest, "Hotjar %s response is missing results.", label)
+		return nil, nil, contract.Errorf(contract.ErrProviderRequest, "Hotjar %s response is missing results.", label)
 	}
 	var nextCursor any
 	if value := body["next_cursor"]; value != nil {
 		text, ok := value.(string)
 		if !ok {
-			return nil, nil, runtimeErr(ErrProviderRequest, "Hotjar %s response has an invalid next_cursor.", label)
+			return nil, nil, contract.Errorf(contract.ErrProviderRequest, "Hotjar %s response has an invalid next_cursor.", label)
 		}
 		nextCursor = text
 	}
@@ -273,7 +275,7 @@ func hotjarValidateUserLookup(input map[string]any) error {
 		return nil
 	}
 
-	return runtimeErr(ErrInvalidInput, "At least one of dataSubjectEmail or dataSubjectSiteIdToUserIdMap is required.")
+	return contract.Errorf(contract.ErrInvalidInput, "At least one of dataSubjectEmail or dataSubjectSiteIdToUserIdMap is required.")
 }
 
 func hotjarOptionalStringRecord(value any) (map[string]string, error) {
@@ -282,14 +284,14 @@ func hotjarOptionalStringRecord(value any) (map[string]string, error) {
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "dataSubjectSiteIdToUserIdMap must be an object")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "dataSubjectSiteIdToUserIdMap must be an object")
 	}
 	out := make(map[string]string, len(record))
 	for key, child := range record {
 		text, ok := child.(string)
 		text = strings.TrimSpace(text)
 		if !ok || text == "" {
-			return nil, runtimeErr(ErrInvalidInput, "%s is required", "dataSubjectSiteIdToUserIdMap."+key)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", "dataSubjectSiteIdToUserIdMap."+key)
 		}
 		out[key] = text
 	}
@@ -303,7 +305,7 @@ func hotjarError(status int, payload any, operation string, validate bool) error
 		message = "Hotjar " + operation + " failed with status " + strconv.Itoa(status) + "."
 	}
 	if validate && (status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status < 400 {
 		status = http.StatusBadGateway
@@ -339,11 +341,11 @@ type hotjarProxy struct {
 func newHotjarProxy() *hotjarProxy {
 	return &hotjarProxy{
 		executor: newHotjarExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *hotjarProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *hotjarProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readHotjarCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -354,7 +356,7 @@ func (p *hotjarProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Hotjar Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Hotjar Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

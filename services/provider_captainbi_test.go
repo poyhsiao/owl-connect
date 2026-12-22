@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCaptainBiActions(t *testing.T) {
@@ -52,7 +54,7 @@ func TestCaptainBiActions(t *testing.T) {
 	credentials := `{"clientId":"id","clientSecret":"secret"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "captainbi.list_stores",
 		Input:       map[string]any{"page": float64(2), "rows": float64(10), "startModifiedTime": float64(1000), "endModifiedTime": float64(2000)},
 		Credentials: credentials,
@@ -74,24 +76,24 @@ func TestCaptainBiActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "captainbi.list_products", Input: map[string]any{"openChannelId": "channel-1"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_products", Input: map[string]any{"openChannelId": "channel-1"}, Credentials: credentials}); err != nil {
 		t.Fatalf("list products: %v", err)
 	}
 	if lastChannel != "channel-1" {
 		t.Fatalf("open channel = %q", lastChannel)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "captainbi.list_products", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_products", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "captainbi.get_store_profit_report",
 		Input:       map[string]any{"period": "month", "accountingBasis": "order", "reportDate": "20260101", "openChannelId": "channel-1"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "captainbi.list_stores",
 		Input:       map[string]any{"startModifiedTime": float64(3000), "endModifiedTime": float64(2000)},
 		Credentials: credentials,
@@ -99,11 +101,11 @@ func TestCaptainBiActions(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 
 	apiStatus = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	apiStatus = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 
@@ -135,9 +137,9 @@ func TestCaptainBiIdentityAndProxy(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	proxy := newCaptainBiProxy()
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "captainbi", Method: http.MethodPost, Path: "/v1/open_user/get_channel_list"})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "captainbi", Method: http.MethodPost, Path: "/v1/open_user/get_channel_list"})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "captainbi", Method: http.MethodGet, Path: "/v1/unknown"})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "captainbi", Method: http.MethodGet, Path: "/v1/unknown"})
 	assertRuntimeCode(t, err, "invalid_input")
 }
 
@@ -373,7 +375,7 @@ func TestCaptainBiReadActionRequests(t *testing.T) {
 			})
 			executor := &captainBiExecutor{client: server.Client(), apiURL: server.URL}
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.actionID,
 				Input:       tc.input,
 				Credentials: `{"clientId":"id","clientSecret":"secret"}`,

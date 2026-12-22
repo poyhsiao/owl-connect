@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func screenshotFyiTestExecutor(t *testing.T, handler http.HandlerFunc) *screenshotFyiExecutor {
@@ -20,7 +22,7 @@ func screenshotFyiTestExecutor(t *testing.T, handler http.HandlerFunc) *screensh
 }
 
 func screenshotFyiExecute(executor *screenshotFyiExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "screenshot_fyi.take_screenshot",
 		Input:       input,
 		Credentials: credentials,
@@ -81,7 +83,7 @@ func TestScreenshotFyiExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "screenshot_fyi.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "screenshot_fyi.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -141,7 +143,7 @@ func TestScreenshotFyiExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := screenshotFyiExecute(executor, map[string]any{"url": "https://example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

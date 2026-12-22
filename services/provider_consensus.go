@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+
+	"app/services/contract"
 )
 
 const consensusBaseURL = "https://api.consensus.app"
@@ -22,9 +24,9 @@ func newConsensusExecutor() *consensusExecutor {
 	return &consensusExecutor{client: http.DefaultClient, baseURL: consensusBaseURL}
 }
 
-func (e *consensusExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *consensusExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "consensus.search_papers" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Consensus", apiKeyHeader("x-api-key", ""))
@@ -58,7 +60,7 @@ func (e *consensusExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus returned invalid JSON.")
 	}
 
 	return consensusNormalizeSearch(payload)
@@ -102,7 +104,7 @@ func consensusValidateInput(input map[string]any) error {
 			return err
 		}
 		if hasMinimum && hasMaximum && minimum > maximum {
-			return runtimeErr(ErrInvalidInput, "%s must be less than or equal to %s.", pair[0], pair[1])
+			return contract.Errorf(contract.ErrInvalidInput, "%s must be less than or equal to %s.", pair[0], pair[1])
 		}
 	}
 	for _, pair := range [][2]string{
@@ -110,7 +112,7 @@ func consensusValidateInput(input map[string]any) error {
 		{"month_max", "year_max"},
 	} {
 		if input[pair[0]] != nil && input[pair[1]] == nil {
-			return runtimeErr(ErrInvalidInput, "%s requires %s.", pair[0], pair[1])
+			return contract.Errorf(contract.ErrInvalidInput, "%s requires %s.", pair[0], pair[1])
 		}
 	}
 
@@ -120,29 +122,29 @@ func consensusValidateInput(input map[string]any) error {
 func consensusNormalizeSearch(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
 	}
 	results, ok := record["results"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
 	}
 	page, ok := consensusInteger(record["page"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
 	}
 	pageSize, ok := consensusInteger(record["page_size"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
 	}
 	isEnd, ok := record["is_end"].(bool)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response did not include valid results and pagination.")
 	}
 	var nextPage any
 	if record["next_page"] != nil {
 		value, ok := consensusInteger(record["next_page"])
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Consensus search response included invalid next_page.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Consensus search response included invalid next_page.")
 		}
 		nextPage = value
 	}

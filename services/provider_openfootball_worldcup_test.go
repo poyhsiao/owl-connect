@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
@@ -38,7 +40,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	out, err := executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_teams", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_teams", Input: map[string]any{"season": float64(2018)}},
 	)
 	if err != nil {
 		t.Fatalf("teams: %v", err)
@@ -57,7 +59,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_stadiums", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_stadiums", Input: map[string]any{"season": float64(2018)}},
 	)
 	if err != nil {
 		t.Fatalf("stadiums: %v", err)
@@ -73,7 +75,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "openfootball_worldcup.list_qualification_playoffs",
 			Input:    map[string]any{"season": float64(2018)},
 		},
@@ -93,7 +95,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
 	)
 	if err != nil {
 		t.Fatalf("matches: %v", err)
@@ -113,10 +115,10 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	before := len(requested)
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
 		t.Fatalf("404 error = %v, want a 400 provider_error", err)
 	}
@@ -130,7 +132,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
 	)
 	if err != nil {
 		t.Fatalf("groups: %v", err)
@@ -142,7 +144,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	responses["/jsdelivr/2018/worldcup.json"] = mirrorResponse{http.StatusOK, `[]`}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
@@ -151,14 +153,14 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}},
+		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	for _, input := range []map[string]any{nil, {"season": "2018"}, {"season": float64(2018.5)}} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: input})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: input})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "openfootball_worldcup.missing"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "openfootball_worldcup.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

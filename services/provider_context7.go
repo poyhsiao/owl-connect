@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const context7BaseURL = "https://context7.com/api"
@@ -35,7 +37,7 @@ func (e *Context7Executor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *Context7Executor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *Context7Executor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Context7", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -70,7 +72,7 @@ func (e *Context7Executor) Execute(ctx context.Context, req ExecuteRequest) (any
 		values.Set("query", query)
 		values.Set("type", "json")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	if fast, ok := req.Input["fast"].(bool); ok {
 		values.Set("fast", boolText(fast))

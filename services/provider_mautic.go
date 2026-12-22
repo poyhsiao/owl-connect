@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const mauticMaxResponseBytes = 10 * 1024 * 1024
@@ -29,7 +31,7 @@ func newMauticExecutor() *mauticExecutor {
 	return &mauticExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *mauticExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mauticExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -122,11 +124,11 @@ func (e *mauticExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 			return nil, err
 		}
 		if !mauticSuccess(payload["success"]) {
-			return nil, runtimeErr(ErrProviderRequest, "Mautic did not confirm the segment membership %s operation.", operation)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic did not confirm the segment membership %s operation.", operation)
 		}
 		return map[string]any{"success": true, "segmentId": segmentID, "contactId": contactID}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -162,11 +164,11 @@ func (e *mauticExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return mauticCredential{}, runtimeErr(ErrCredentialInvalid, "The Mautic Connection credential is required.")
+		return mauticCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential is required.")
 	}
 	var credential mauticCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return mauticCredential{}, runtimeErr(ErrCredentialInvalid, "The Mautic Connection credential must be a JSON object.")
+		return mauticCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential must be a JSON object.")
 	}
 	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -175,7 +177,7 @@ func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, e
 	credential.BaseURL = baseURL
 	credential.Username = strings.TrimSpace(credential.Username)
 	if credential.Username == "" || credential.Password == "" {
-		return mauticCredential{}, runtimeErr(ErrCredentialInvalid, "The Mautic Connection credential needs username and password.")
+		return mauticCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential needs username and password.")
 	}
 
 	return credential, nil
@@ -185,21 +187,21 @@ func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, e
 func (e *mauticExecutor) normalizeBaseURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection credential needs baseUrl.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential needs baseUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must be an absolute URL.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must be an absolute URL.")
 	}
 	if parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must use https because Mautic Basic Auth sends reusable credentials.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must use https because Mautic Basic Auth sends reusable credentials.")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must not include credentials.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must not include credentials.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must not target a private address.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must not target a private address.")
 		}
 	}
 	path := strings.TrimRight(parsed.Path, "/")
@@ -241,15 +243,15 @@ func (e *mauticExecutor) request(ctx context.Context, credential mauticCredentia
 func mauticPayload(raw []byte) (map[string]any, error) {
 	text := strings.TrimSpace(string(raw))
 	if text == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Mautic returned an empty response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned an empty response.")
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Mautic returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned invalid JSON.")
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mautic returned a non-object JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned a non-object JSON response.")
 	}
 
 	return record, nil
@@ -261,7 +263,7 @@ func mauticError(status int, payload map[string]any, validate bool) error {
 		message = "Mautic request failed with HTTP " + strconv.Itoa(status) + "."
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "Mautic username or password is invalid, Basic Auth is disabled, or the user cannot access the API.")
+		return contract.Errorf(contract.ErrCredentialInvalid, "Mautic username or password is invalid, Basic Auth is disabled, or the user cannot access the API.")
 	}
 	if status == http.StatusUnauthorized {
 		return providerStatusError(status, message)
@@ -270,10 +272,10 @@ func mauticError(status int, payload map[string]any, validate bool) error {
 		return providerStatusError(status, "The connected Mautic user does not have permission to perform this action")
 	}
 	if validate && status >= 400 && status < 500 {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 	if status == http.StatusNotFound {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 	return providerStatusError(status, message)
 }
@@ -311,7 +313,7 @@ func mauticObjectValue(payload map[string]any, key string) any {
 func mauticResponseObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mautic returned invalid %s data.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned invalid %s data.", label)
 	}
 
 	return record, nil
@@ -324,7 +326,7 @@ func mauticEntityCollection(value any, label string) ([]any, error) {
 	} else {
 		record, ok := value.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Mautic returned invalid %s data.", label)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned invalid %s data.", label)
 		}
 		items = make([]any, 0, len(record))
 		for _, item := range record {
@@ -334,7 +336,7 @@ func mauticEntityCollection(value any, label string) ([]any, error) {
 	out := make([]any, 0, len(items))
 	for _, item := range items {
 		if _, ok := item.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Mautic returned invalid %s data.", label)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mautic returned invalid %s data.", label)
 		}
 		out = append(out, item)
 	}
@@ -353,7 +355,7 @@ func mauticCollectionTotal(payload map[string]any, fallback int) int {
 func mauticEntityID(value any, field string) (string, error) {
 	number, ok := value.(float64)
 	if !ok || number < 1 || number != float64(int64(number)) {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a positive integer.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", field)
 	}
 
 	return strconv.FormatInt(int64(number), 10), nil
@@ -362,7 +364,7 @@ func mauticEntityID(value any, field string) (string, error) {
 func mauticInputFields(value any) (map[string]any, error) {
 	fields, ok := value.(map[string]any)
 	if !ok || len(fields) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "fields must contain at least one contact field.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "fields must contain at least one contact field.")
 	}
 
 	return fields, nil
@@ -412,7 +414,7 @@ func newMauticProxy() *mauticProxy {
 	return &mauticProxy{
 		executor: newMauticExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "Basic " + apiKey
 			},
@@ -420,7 +422,7 @@ func newMauticProxy() *mauticProxy {
 	}
 }
 
-func (p *mauticProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *mauticProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := p.executor.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -430,7 +432,7 @@ func (p *mauticProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.Username + ":" + credential.Password)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Mautic Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

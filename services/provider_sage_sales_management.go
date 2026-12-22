@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const sageSalesManagementAPIBaseURL = "https://api.forcemanager.com/api/v4"
@@ -39,7 +41,7 @@ func newSageSalesManagementExecutor() *sageSalesManagementExecutor {
 	return &sageSalesManagementExecutor{client: http.DefaultClient, apiURL: sageSalesManagementAPIBaseURL}
 }
 
-func (e *sageSalesManagementExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *sageSalesManagementExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readSageSalesManagementCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -136,7 +138,7 @@ func (e *sageSalesManagementExecutor) Execute(ctx context.Context, req ExecuteRe
 		}
 		return map[string]any{"ok": true, "status": status, "raw": payload}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -167,19 +169,19 @@ func (e *sageSalesManagementExecutor) QueryIdentity(ctx context.Context, credent
 
 func readSageSalesManagementCredential(credentials string) (sageSalesManagementCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return sageSalesManagementCredential{}, runtimeErr(ErrCredentialInvalid, "The Sage Sales Management Connection credential is required.")
+		return sageSalesManagementCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Sage Sales Management Connection credential is required.")
 	}
 	var credential sageSalesManagementCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return sageSalesManagementCredential{}, runtimeErr(ErrCredentialInvalid, "The Sage Sales Management Connection credential must be a JSON object.")
+		return sageSalesManagementCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Sage Sales Management Connection credential must be a JSON object.")
 	}
 	credential.PublicAPIKey = strings.TrimSpace(credential.PublicAPIKey)
 	credential.PrivateAPIKey = strings.TrimSpace(credential.PrivateAPIKey)
 	if credential.PublicAPIKey == "" {
-		return sageSalesManagementCredential{}, runtimeErr(ErrCredentialInvalid, "publicApiKey is required")
+		return sageSalesManagementCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "publicApiKey is required")
 	}
 	if credential.PrivateAPIKey == "" {
-		return sageSalesManagementCredential{}, runtimeErr(ErrCredentialInvalid, "privateApiKey is required")
+		return sageSalesManagementCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "privateApiKey is required")
 	}
 
 	return credential, nil
@@ -195,12 +197,12 @@ func (e *sageSalesManagementExecutor) login(ctx context.Context, credential sage
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Sage Sales Management login response missing token")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Sage Sales Management login response missing token")
 	}
 	token, _ := record["token"].(string)
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "Sage Sales Management login response missing token")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Sage Sales Management login response missing token")
 	}
 
 	return token, nil
@@ -257,7 +259,7 @@ func sagePayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Sage Sales Management returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Sage Sales Management returned invalid JSON")
 	}
 
 	return payload, nil
@@ -269,13 +271,13 @@ func sageError(status int, payload any, validate bool) error {
 		message = "Sage Sales Management request failed with status " + strconv.Itoa(status)
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if validate && status >= 400 && status < 500 {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusConflict || status == http.StatusUnprocessableEntity {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -322,7 +324,7 @@ func sageResource(actionID string) (sageResourceConfig, string, error) {
 	case strings.HasPrefix(name, "delete_"):
 		verb = "delete"
 	default:
-		return sageResourceConfig{}, "", runtimeErr(ErrActionNotFound, "Action %s is not supported.", actionID)
+		return sageResourceConfig{}, "", contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", actionID)
 	}
 
 	return config, verb, nil
@@ -331,7 +333,7 @@ func sageResource(actionID string) (sageResourceConfig, string, error) {
 func sageObject(value any, field string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Sage Sales Management %s response was not an object", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Sage Sales Management %s response was not an object", field)
 	}
 
 	return record, nil
@@ -383,7 +385,7 @@ func sageList(payload any, outputKey string) ([]any, error) {
 		return mapItems(array)
 	}
 
-	return nil, runtimeErr(ErrProviderRequest, "Sage Sales Management %s response missing list data", outputKey)
+	return nil, contract.Errorf(contract.ErrProviderRequest, "Sage Sales Management %s response missing list data", outputKey)
 }
 
 func sageRecord(payload any, outputKey string) (map[string]any, error) {
@@ -411,7 +413,7 @@ func sageID(value any) (string, error) {
 		}
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "id must be a positive integer")
+	return "", contract.Errorf(contract.ErrInvalidInput, "id must be a positive integer")
 }
 
 func sageTruthyFlag(value any) string {
@@ -441,7 +443,7 @@ func newSageSalesManagementProxy() *sageSalesManagementProxy {
 	return &sageSalesManagementProxy{executor: newSageSalesManagementExecutor()}
 }
 
-func (p *sageSalesManagementProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *sageSalesManagementProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readSageSalesManagementCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -451,14 +453,14 @@ func (p *sageSalesManagementProxy) Proxy(ctx context.Context, req ProxyRequest) 
 		return nil, err
 	}
 	forward := &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Headers: func(string) map[string]string {
 			return map[string]string{"x-session-key": sessionKey}
 		},
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": sessionKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Sage Sales Management Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Sage Sales Management Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

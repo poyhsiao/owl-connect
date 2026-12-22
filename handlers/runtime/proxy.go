@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 type proxyRequest struct {
@@ -28,7 +29,7 @@ func Proxy(r *web.Request) *web.Response {
 	token := r.User[models.RuntimeToken]()
 	body, err := r.JSON[proxyRequest]()
 	if err != nil {
-		return failRuntime(&services.RuntimeError{Code: "invalid_input", Status: 422, Message: "Request body must be a JSON object."})
+		return failRuntime(&contract.RuntimeError{Code: "invalid_input", Status: 422, Message: "Request body must be a JSON object."})
 	}
 
 	payload, contentType := proxyBody(body.Body)

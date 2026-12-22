@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const signaturelyBaseURL = "https://api.signaturely.com/api/v1"
@@ -39,11 +41,11 @@ func (e *SignaturelyExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *SignaturelyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *SignaturelyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "signaturely.list_folders", "signaturely.get_folder", "signaturely.create_folder", "signaturely.rename_folder":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Signaturely", apiKeyHeader("Authorization", "Api-Key "))
@@ -60,7 +62,7 @@ func (e *SignaturelyExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 				return nil, err
 			}
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "%s is required", name)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", name)
 			}
 			query.Set(name, strconv.Itoa(value))
 		}
@@ -78,13 +80,13 @@ func (e *SignaturelyExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	case "signaturely.get_folder":
 		value, ok := req.Input["id"]
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "id is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "id is required")
 		}
 		segment := "null"
 		if value != nil {
 			text, ok := value.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return nil, runtimeErr(ErrInvalidInput, "id is required")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "id is required")
 			}
 			segment = strings.TrimSpace(text)
 		}
@@ -103,7 +105,7 @@ func (e *SignaturelyExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 		if value, ok := req.Input["parentId"]; ok {
 			text, ok := value.(string)
 			if !ok || strings.TrimSpace(text) == "" {
-				return nil, runtimeErr(ErrInvalidInput, "parentId is required")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "parentId is required")
 			}
 			body["parentId"] = strings.TrimSpace(text)
 		}
@@ -147,7 +149,7 @@ func (e *SignaturelyExecutor) request(ctx context.Context, auth apiKeyAuth, meth
 	var payload any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Signaturely returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Signaturely returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -184,7 +186,7 @@ func signaturelyList(payload any) (map[string]any, error) {
 	}
 	items, ok := record["items"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Signaturely folder items are missing")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Signaturely folder items are missing")
 	}
 	normalized := make([]any, 0, len(items))
 	for _, item := range items {
@@ -263,7 +265,7 @@ func signaturelyFolder(payload any) (map[string]any, error) {
 func signaturelyRecord(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s is missing", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is missing", label)
 	}
 
 	return record, nil
@@ -272,7 +274,7 @@ func signaturelyRecord(value any, label string) (map[string]any, error) {
 func signaturelyString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrProviderRequest, "%s is missing", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s is missing", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -288,5 +290,5 @@ func signaturelyInteger(value any, field string) (int, error) {
 		}
 	}
 
-	return 0, runtimeErr(ErrProviderRequest, "Signaturely %s is missing", field)
+	return 0, contract.Errorf(contract.ErrProviderRequest, "Signaturely %s is missing", field)
 }

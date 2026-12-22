@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const stormglassTestCredentials = `{"apiKey":"secret"}`
@@ -74,7 +76,7 @@ func TestStormglassActions(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: stormglassTestCredentials,
 				Input:       test.input,
@@ -118,7 +120,7 @@ func TestStormglassInputErrors(t *testing.T) {
 		{"stormglass_io.get_weather_point", map[string]any{"lat": 1.0, "lng": 1.0, "params": []any{"windSpeed"}, "source": []any{}}},
 		{"stormglass_io.get_tide_extremes", map[string]any{"lat": 1.0, "lng": 1.0, "start": 1.5}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: stormglassTestCredentials,
 			Input:       test.input,
@@ -153,7 +155,7 @@ func TestStormglassErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "stormglass_io.get_weather_point",
 				Credentials: stormglassTestCredentials,
 				Input:       map[string]any{"lat": 1.0, "lng": 1.0, "params": []any{"windSpeed"}},
@@ -171,7 +173,7 @@ func TestStormglassCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "stormglass_io.get_tide_extremes",
 			Credentials: credentials,
 			Input:       map[string]any{"lat": 1.0, "lng": 1.0},
@@ -186,6 +188,6 @@ func TestStormglassUnknownAction(t *testing.T) {
 	executor := newStormglassTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "stormglass_io.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "stormglass_io.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

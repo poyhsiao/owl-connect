@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const enchargeTestCredentials = `{"apiKey":"test-key"}`
@@ -35,7 +37,7 @@ func TestEnchargeSendEmail(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"email-1"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "encharge.send_email",
 		Input: map[string]any{
 			"contentType":        "html",
@@ -80,7 +82,7 @@ func TestEnchargeSendEmailEmptyResponse(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "encharge.send_email",
 		Input:       map[string]any{"contentType": "template", "content": "welcome", "to": "a@example.com", "from": "b@example.com"},
 		Credentials: enchargeTestCredentials,
@@ -111,7 +113,7 @@ func TestEnchargeInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "encharge.send_email",
 				Input:       test.input,
 				Credentials: enchargeTestCredentials,
@@ -143,7 +145,7 @@ func TestEnchargeUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "encharge.send_email",
 				Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 				Credentials: enchargeTestCredentials,
@@ -160,7 +162,7 @@ func TestEnchargeMalformedSuccessResponse(t *testing.T) {
 		executor := newEnchargeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, body)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "encharge.send_email",
 			Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 			Credentials: enchargeTestCredentials,
@@ -177,7 +179,7 @@ func TestEnchargeCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "encharge.send_email",
 			Input:       map[string]any{"contentType": "text", "content": "x", "subject": "s"},
 			Credentials: credentials,
@@ -190,6 +192,6 @@ func TestEnchargeUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newEnchargeExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "encharge.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "encharge.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 // TestDefillamaEquitiesRoutes exercises every route of the equities definition
@@ -170,7 +172,7 @@ func TestDefillamaEquitiesRoutes(t *testing.T) {
 			}
 
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err := executor.Execute(ctx, ExecuteRequest{
+			out, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Input:       tc.input,
 				Credentials: `{"apiKey":"test-key"}`,
@@ -191,7 +193,7 @@ func TestDefillamaEquitiesRoutes(t *testing.T) {
 			assertDefillamaWrapped(t, out, tc.wrap)
 
 			requestPath, requests = "", 0
-			_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+			_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 			assertRuntimeCode(t, err, "invalid_input")
 			if requests != 0 {
 				t.Fatalf("keyed-only route reached the network without a key")
@@ -242,7 +244,7 @@ func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
 			}
 
 			requestQuery, requests = nil, 0
-			if _, err := executor.Execute(ctx, ExecuteRequest{
+			if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Input:       input,
 				Credentials: `{"apiKey":"test-key"}`,
@@ -254,7 +256,7 @@ func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
 			}
 
 			requestQuery, requests = nil, 0
-			if _, err := executor.Execute(ctx, ExecuteRequest{
+			if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Credentials: `{"apiKey":"test-key"}`,
 			}); err != nil {
@@ -279,7 +281,7 @@ func TestDefillamaEquitiesCredentialErrors(t *testing.T) {
 	})
 
 	executor := newTestDefillamaExecutor(server)
-	request := ExecuteRequest{
+	request := contract.ExecuteRequest{
 		ActionID: "defillama.get_equities_v1_summary",
 		Input:    map[string]any{"ticker": "AAPL", "country": "US"},
 	}

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // theCompaniesAPIBaseURL is The Companies API root.
@@ -42,7 +44,7 @@ func (e *TheCompaniesAPIExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *TheCompaniesAPIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *TheCompaniesAPIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "the_companies_api.get_company",
 		"the_companies_api.get_company_by_email",
@@ -50,7 +52,7 @@ func (e *TheCompaniesAPIExecutor) Execute(ctx context.Context, req ExecuteReques
 		"the_companies_api.search_companies",
 		"the_companies_api.count_companies":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "The Companies API", apiKeyHeader("Authorization", "Basic "))
@@ -81,7 +83,7 @@ func (e *TheCompaniesAPIExecutor) Execute(ctx context.Context, req ExecuteReques
 		path = "/v2/companies/by-email"
 	case "the_companies_api.get_company_by_social":
 		if !theCompaniesAPIHasSocial(req.Input) {
-			return nil, runtimeErr(ErrInvalidInput, "provide at least one social profile URL.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "provide at least one social profile URL.")
 		}
 		path = "/v2/companies/by-social"
 	case "the_companies_api.search_companies":
@@ -120,7 +122,7 @@ func (e *TheCompaniesAPIExecutor) Execute(ctx context.Context, req ExecuteReques
 	if status < 200 || status >= 300 {
 		message := theCompaniesAPIErrorMessage(payload)
 		if message == "tokenNotFound" {
-			return nil, &RuntimeError{Code: "authorization_failed", Status: status, Message: message}
+			return nil, &contract.RuntimeError{Code: "authorization_failed", Status: status, Message: message}
 		}
 		return nil, providerStatusError(status, message)
 	}

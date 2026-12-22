@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const helloleadsDefinitionPayload = `{
@@ -37,7 +39,7 @@ func helloleadsTestExecutor(t *testing.T, handler http.HandlerFunc) *helloleadsE
 }
 
 func helloleadsExecute(executor *helloleadsExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -303,7 +305,7 @@ func TestHelloleadsExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := helloleadsExecute(executor, "helloleads.get_web_form_definition", map[string]any{}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

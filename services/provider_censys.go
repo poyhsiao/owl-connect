@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	"app/services/contract"
 )
 
 const censysAPIBaseURL = "https://api.platform.censys.io/v3"
@@ -18,7 +20,7 @@ func newCensysExecutor() *censysExecutor {
 	return &censysExecutor{client: http.DefaultClient, baseURL: censysAPIBaseURL}
 }
 
-func (e *censysExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *censysExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Censys", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -48,7 +50,7 @@ func (e *censysExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		path, outputField = "/global/asset/webproperty/"+url.PathEscape(webPropertyID), "webProperty"
 		censysAssetQuery(query, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	requestURL := e.baseURL + path
@@ -69,7 +71,7 @@ func (e *censysExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		if status < 200 || status >= 300 {
 			payload = string(raw)
 		} else {
-			return nil, runtimeErr(ErrProviderRequest, "Censys returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Censys returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -78,7 +80,7 @@ func (e *censysExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 			message = "Censys request failed."
 		}
 		if status >= 400 && status < 500 && status != http.StatusTooManyRequests {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -86,7 +88,7 @@ func (e *censysExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Censys returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Censys returned an invalid JSON response.")
 	}
 
 	return map[string]any{outputField: censysNormalizeAsset(record)}, nil

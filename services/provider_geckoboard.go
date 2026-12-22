@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // geckoboardBaseURL is the Geckoboard Datasets API root.
@@ -36,14 +38,14 @@ func (e *GeckoboardExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *GeckoboardExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *GeckoboardExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "geckoboard.find_or_create_dataset",
 		"geckoboard.append_dataset_data",
 		"geckoboard.replace_dataset_data",
 		"geckoboard.delete_dataset":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Geckoboard", apiKeyBasic(":"))
@@ -62,7 +64,7 @@ func (e *GeckoboardExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "geckoboard.find_or_create_dataset":
 		fields, ok := req.Input["fields"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "fields must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "fields must be an object.")
 		}
 		request := map[string]any{"fields": fields}
 		if uniqueBy, ok := req.Input["uniqueBy"].([]any); ok {
@@ -123,7 +125,7 @@ func (e *GeckoboardExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 func geckoboardRecords(input map[string]any) ([]any, error) {
 	records, ok := input["records"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "records must be an array.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "records must be an array.")
 	}
 
 	return records, nil
@@ -132,11 +134,11 @@ func geckoboardRecords(input map[string]any) ([]any, error) {
 func geckoboardDataset(payload map[string]any) (map[string]any, error) {
 	id, ok := payload["id"].(string)
 	if !ok || strings.TrimSpace(id) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Geckoboard response is missing id.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Geckoboard response is missing id.")
 	}
 	fields, ok := payload["fields"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Geckoboard response is missing fields.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Geckoboard response is missing fields.")
 	}
 
 	var uniqueBy any

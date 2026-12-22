@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"app/services/contract"
 )
 
 const pubmedTestXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -97,7 +99,7 @@ func TestPubmedExecutorSearchAndFetch(t *testing.T) {
 
 	executor := newPubmedExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "pubmed.search_articles",
 		Credentials: `{"apiKey":"secret"}`,
 		Input: map[string]any{
@@ -226,7 +228,7 @@ func TestPubmedExecutorArticleAndLinkedActions(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 	ctx := context.Background()
 
-	for name, request := range map[string]ExecuteRequest{
+	for name, request := range map[string]contract.ExecuteRequest{
 		"related":  {ActionID: "pubmed.find_related_articles", Input: map[string]any{"pmid": "111", "limit": float64(1)}},
 		"citing":   {ActionID: "pubmed.get_citing_articles", Input: map[string]any{"pmid": "111"}},
 		"refs":     {ActionID: "pubmed.get_article_references", Input: map[string]any{"pmid": "111"}},
@@ -297,7 +299,7 @@ func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
 
 	out, err := executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "pubmed.match_citation",
 			Input:    map[string]any{"citation": "Doe J. Alpha study. 2024"},
 		},
@@ -316,7 +318,7 @@ func TestPubmedExecutorCitationAndIDConversion(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "pubmed.convert_article_ids", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "pubmed.convert_article_ids", Input: map[string]any{
 			"ids": []any{"10.1/x", "unknown"}, "idType": "doi",
 		}},
 	)
@@ -374,7 +376,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	execute := func() error {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}},
+			contract.ExecuteRequest{ActionID: "pubmed.get_article", Input: map[string]any{"pmid": "111"}},
 		)
 		return err
 	}
@@ -402,7 +404,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	attempts = 0
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "nope" {
 		t.Fatalf("401 error = %v", err)
@@ -425,7 +427,7 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "pubmed.get_article",
 		Credentials: `{"apiKey":"transport-secret"}`,
 		Input:       map[string]any{"pmid": "111"},
@@ -439,10 +441,10 @@ func TestPubmedExecutorRetriesAndMapsErrors(t *testing.T) {
 func TestPubmedExecutorValidatesInput(t *testing.T) {
 	t.Parallel()
 	executor := newPubmedExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "pubmed.missing"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pubmed.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
-	for name, request := range map[string]ExecuteRequest{
+	for name, request := range map[string]contract.ExecuteRequest{
 		"missing query":   {ActionID: "pubmed.search_articles", Input: map[string]any{}},
 		"bad sort":        {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "sort": "bogus"}},
 		"negative offset": {ActionID: "pubmed.search_articles", Input: map[string]any{"query": "x", "offset": float64(-1)}},

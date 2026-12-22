@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const avochatoBaseURL = "https://www.avochato.com"
@@ -30,7 +32,7 @@ func newAvochatoExecutor() *avochatoExecutor {
 	return &avochatoExecutor{client: http.DefaultClient, baseURL: avochatoBaseURL}
 }
 
-func (e *avochatoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *avochatoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readAvochatoCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -144,7 +146,7 @@ func (e *avochatoExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		value := avochatoData(payload)
 		return map[string]any{"message": avochatoObjectOr(value["message"], value)}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -169,16 +171,16 @@ func (e *avochatoExecutor) QueryIdentity(ctx context.Context, credential string)
 
 func readAvochatoCredential(credentials string) (avochatoCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return avochatoCredential{}, runtimeErr(ErrCredentialInvalid, "The Avochato Connection credential is required.")
+		return avochatoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Avochato Connection credential is required.")
 	}
 	var credential avochatoCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return avochatoCredential{}, runtimeErr(ErrCredentialInvalid, "The Avochato Connection credential must be a JSON object.")
+		return avochatoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Avochato Connection credential must be a JSON object.")
 	}
 	credential.AuthID = strings.TrimSpace(credential.AuthID)
 	credential.AuthSecret = strings.TrimSpace(credential.AuthSecret)
 	if credential.AuthID == "" || credential.AuthSecret == "" {
-		return avochatoCredential{}, runtimeErr(ErrCredentialInvalid, "The Avochato Connection credential needs authId and authSecret.")
+		return avochatoCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Avochato Connection credential needs authId and authSecret.")
 	}
 
 	return credential, nil
@@ -189,7 +191,7 @@ func readAvochatoCredential(credentials string) (avochatoCredential, error) {
 func (e *avochatoExecutor) request(ctx context.Context, credential avochatoCredential, path, method string, query map[string]any, body map[string]any, validate bool) (any, error) {
 	target, err := url.Parse(strings.TrimRight(e.baseURL, "/") + path)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The Avochato request URL is invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Avochato request URL is invalid.")
 	}
 
 	call := providerCall{Method: method, URL: target.String()}
@@ -224,7 +226,7 @@ func (e *avochatoExecutor) request(ctx context.Context, credential avochatoCrede
 			message = fmt.Sprintf("Avochato request failed with HTTP %d", status)
 		}
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -240,7 +242,7 @@ func avochatoJSON(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Avochato returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Avochato returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -387,21 +389,21 @@ func avochatoQueryValue(value any) string {
 func avochatoStringArray(value any) ([]string, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "ids must be an array of strings.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ids must be an array of strings.")
 	}
 	ids := make([]string, 0, len(array))
 	for _, item := range array {
 		text, ok := item.(string)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "ids must be an array of strings.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "ids must be an array of strings.")
 		}
 		if strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "ids must contain non-empty identifiers.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "ids must contain non-empty identifiers.")
 		}
 		ids = append(ids, text)
 	}
 	if len(ids) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "ids must contain at least one identifier.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ids must contain at least one identifier.")
 	}
 
 	return ids, nil
@@ -435,7 +437,7 @@ func newAvochatoProxy() *avochatoProxy {
 
 // Proxy forwards a caller request to Avochato, adding the credential to the
 // query string for reads and to the JSON body for writes.
-func (p *avochatoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *avochatoProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readAvochatoCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -446,7 +448,7 @@ func (p *avochatoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 	}
 	target, err := url.Parse(strings.TrimRight(p.executor.baseURL, "/") + endpoint)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The proxy endpoint is invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy endpoint is invalid.")
 	}
 	query := target.Query()
 	for name, values := range req.Query {
@@ -469,11 +471,11 @@ func (p *avochatoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 		if len(req.Body) > 0 {
 			var body any
 			if err := json.Unmarshal(req.Body, &body); err != nil {
-				return nil, runtimeErr(ErrInvalidInput, "Avochato proxy auth requires a JSON object body")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "Avochato proxy auth requires a JSON object body")
 			}
 			record, ok := body.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "Avochato proxy auth requires a JSON object body")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "Avochato proxy auth requires a JSON object body")
 			}
 			payload = record
 		}
@@ -494,7 +496,7 @@ func (p *avochatoProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 	raw = bytes.ReplaceAll(raw, []byte(credential.AuthSecret), []byte("[redacted]"))
 	raw = bytes.ReplaceAll(raw, []byte(credential.AuthID), []byte("[redacted]"))
 
-	return &ProxyResponse{
+	return &contract.ProxyResponse{
 		Status:      status,
 		ContentType: responseHeader.Get("Content-Type"),
 		Body:        raw,

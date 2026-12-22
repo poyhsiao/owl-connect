@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestClickhouseExecuteQuery(t *testing.T) {
@@ -28,7 +30,7 @@ func TestClickhouseExecuteQuery(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	executor := &clickhouseExecutor{client: server.Client(), allowPrivateNetwork: true}
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.execute_query",
 		Input: map[string]any{
 			"query": "SELECT {pattern:String}", "database": "analytics",
@@ -81,7 +83,7 @@ func TestClickhouseListTables(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	executor := &clickhouseExecutor{client: server.Client(), allowPrivateNetwork: true}
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "clickhouse.list_tables",
 		Input:       map[string]any{"includeColumns": true, "includePrimaryKey": true, "includeViews": false},
 		Credentials: `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`,
@@ -138,7 +140,7 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 		t.Fatalf("identity = %q, %v", identity, err)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.get_table_schema", Input: map[string]any{"table": "events"}, Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
@@ -147,7 +149,7 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 	}
 
 	tableFound = true
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.get_table_schema", Input: map[string]any{"table": "events"}, Credentials: credentials,
 	})
 	if err != nil {
@@ -159,7 +161,7 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "clickhouse.execute_query", Input: map[string]any{"query": "SELECT 1"}, Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "rate_limited")

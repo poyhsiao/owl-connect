@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCustomerioRequests(t *testing.T) {
@@ -24,7 +26,7 @@ func TestCustomerioRequests(t *testing.T) {
 	executor := &customerioExecutor{client: server.Client(), baseURL: server.URL}
 	credentials := `{"siteId":"site","apiKey":"key"}`
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.identify_customer",
 		Input:       map[string]any{"identifier": "abc", "attributes": map[string]any{"email": "a@example.com"}},
 		Credentials: credentials,
@@ -40,14 +42,14 @@ func TestCustomerioRequests(t *testing.T) {
 		t.Fatalf("body = %q", body)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.track_customer_event",
 		Input:       map[string]any{"identifier": "abc", "name": "seen", "type": "screen"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.track_customer_event",
 		Input:       map[string]any{"identifier": "abc", "name": "seen", "anonymousId": "anon", "timestamp": float64(1700000000)},
 		Credentials: credentials,
@@ -63,7 +65,7 @@ func TestCustomerioRequests(t *testing.T) {
 		t.Fatalf("path = %s event = %#v", path, event)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "customerio.merge_customers",
 		Input: map[string]any{
 			"primary":   map[string]any{"id": "1"},
@@ -73,7 +75,7 @@ func TestCustomerioRequests(t *testing.T) {
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "customerio.merge_customers",
 		Input: map[string]any{
 			"primary":   map[string]any{"id": "1"},
@@ -112,7 +114,7 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.delete_customer",
 		Input:       map[string]any{"identifier": "abc"},
 		Credentials: credentials,
@@ -121,7 +123,7 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusOK
 	response = `not json`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.delete_customer",
 		Input:       map[string]any{"identifier": "abc"},
 		Credentials: credentials,

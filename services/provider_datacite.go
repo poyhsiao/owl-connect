@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // dataCiteExecutor implements the DataCite JSON:API DOI actions.
@@ -22,18 +24,18 @@ func newDataCiteExecutor() *dataCiteExecutor {
 	return &dataCiteExecutor{client: http.DefaultClient, baseURL: "https://api.datacite.org"}
 }
 
-func (e *dataCiteExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dataCiteExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "datacite.get_doi":
 		return e.getDOI(ctx, req)
 	case "datacite.list_dois":
 		return e.listDOIs(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *dataCiteExecutor) getDOI(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dataCiteExecutor) getDOI(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	doi, err := providerInputString(req.Input, "doi")
 	if err != nil {
 		return nil, err
@@ -63,7 +65,7 @@ func (e *dataCiteExecutor) getDOI(ctx context.Context, req ExecuteRequest) (any,
 	return e.request(ctx, "/dois/"+url.PathEscape(normalized), params, apiKey)
 }
 
-func (e *dataCiteExecutor) listDOIs(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dataCiteExecutor) listDOIs(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "DataCite", true)
 	if err != nil {
 		return nil, err
@@ -97,7 +99,7 @@ func (e *dataCiteExecutor) request(ctx context.Context, path string, params url.
 	}
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DataCite returned an invalid payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DataCite returned an invalid payload.")
 	}
 
 	return record, nil
@@ -199,7 +201,7 @@ func dataCiteOptionalBool(input map[string]any, name string) (bool, bool, error)
 	case bool:
 		return value, true, nil
 	default:
-		return false, false, runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 }
 
@@ -211,7 +213,7 @@ func dataCiteNormalizeDOI(value string) (string, error) {
 		if strings.HasPrefix(lower, prefix) {
 			decoded, err := url.PathUnescape(trimmed[len(prefix):])
 			if err != nil {
-				return "", runtimeErr(ErrInvalidInput, "doi contains invalid percent encoding.")
+				return "", contract.Errorf(contract.ErrInvalidInput, "doi contains invalid percent encoding.")
 			}
 
 			return decoded, nil

@@ -9,6 +9,7 @@ import (
 	"app/middleware"
 	"app/models"
 	"app/services"
+	"app/services/contract"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -245,8 +246,8 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func connectionError(err error) error {
-	var runtimeError *services.RuntimeError
-	if errors.As(err, &runtimeError) && runtimeError.Code == services.ErrCredentialInvalid.Code {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) && runtimeError.Code == contract.ErrCredentialInvalid.Code {
 		var invalid validation.Errors
 		invalid.Add("credentials", runtimeError.Error())
 

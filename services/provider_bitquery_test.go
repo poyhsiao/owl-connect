@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const bitqueryTestCredentials = `{"apiKey":"secret"}`
@@ -33,7 +35,7 @@ func TestBitqueryRunQuery(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":{"EVM":{"Blocks":[]}}}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bitquery.run_query",
 		Credentials: bitqueryTestCredentials,
 		Input: map[string]any{
@@ -73,7 +75,7 @@ func TestBitqueryOmitsAbsentFields(t *testing.T) {
 		_, _ = w.Write([]byte(`{"errors":[{"message":"bad"}]}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "bitquery.run_query",
 		Credentials: bitqueryTestCredentials,
 		Input:       map[string]any{"query": "{ EVM { Blocks { Block { Number } } } }"},
@@ -113,7 +115,7 @@ func TestBitqueryInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "bitquery.run_query",
 				Credentials: bitqueryTestCredentials,
 				Input:       tc.input,
@@ -131,7 +133,7 @@ func TestBitqueryCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "bitquery.run_query",
 			Credentials: credentials,
 			Input:       map[string]any{"query": "{ x }"},
@@ -164,7 +166,7 @@ func TestBitqueryUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "bitquery.run_query",
 				Credentials: bitqueryTestCredentials,
 				Input:       map[string]any{"query": "{ x }"},
@@ -194,7 +196,7 @@ func TestBitqueryInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "bitquery.run_query",
 				Credentials: bitqueryTestCredentials,
 				Input:       map[string]any{"query": "{ x }"},
@@ -211,6 +213,6 @@ func TestBitqueryUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "bitquery.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bitquery.other"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 // newTestDefillamaExecutor points a fresh executor at a test server. Free
@@ -36,7 +38,7 @@ func TestDefillamaExecutorUsesKeyedPathAndRedactsKey(t *testing.T) {
 	})
 
 	executor := newTestDefillamaExecutor(server)
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: `{"apiKey":"secret-key"}`,
@@ -64,7 +66,7 @@ func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 	executor := newTestDefillamaExecutor(server)
 	out, err := executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "defillama.get_protocols"},
+		contract.ExecuteRequest{ActionID: "defillama.get_protocols"},
 	)
 	if err != nil {
 		t.Fatalf("execute: %v", err)
@@ -78,7 +80,7 @@ func TestDefillamaExecutorUsesFreeRouteWithoutCredential(t *testing.T) {
 
 	// A keyed-only route cannot run without a key and never reaches the network.
 	requestURI = ""
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "defillama.get_token_protocols_by_symbol",
 		Input:    map[string]any{"symbol": "uniswap"},
 	})
@@ -97,7 +99,7 @@ func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 	})
 
 	executor := newTestDefillamaExecutor(server)
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "defillama.get_v2_chart_tvl_protocol_by_protocol_token_breakdown",
 		Input: map[string]any{
 			"protocol": "a/b c",
@@ -115,7 +117,7 @@ func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 	}
 
 	for _, value := range []string{".", ".."} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "defillama.get_tvl_by_protocol",
 			Input:    map[string]any{"protocol": value},
 		})
@@ -124,7 +126,7 @@ func TestDefillamaExecutorEscapesSegmentsAndAppendsQuery(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "defillama.get_tvl_by_protocol"},
+		contract.ExecuteRequest{ActionID: "defillama.get_tvl_by_protocol"},
 	)
 	assertRuntimeCode(t, err, "invalid_input")
 }
@@ -136,14 +138,14 @@ func TestDefillamaExecutorCredentialParsing(t *testing.T) {
 	})
 
 	executor := newTestDefillamaExecutor(server)
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: "not-json",
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: `{"apiKey":""}`,
@@ -160,7 +162,7 @@ func TestDefillamaExecutorUsageRoute(t *testing.T) {
 	})
 
 	executor := newTestDefillamaExecutor(server)
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_usage",
 		Credentials: `{"apiKey":"abc"}`,
 	})
@@ -174,7 +176,7 @@ func TestDefillamaExecutorUsageRoute(t *testing.T) {
 		t.Fatalf("output = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "defillama.get_usage"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "defillama.get_usage"})
 	assertRuntimeCode(t, err, "invalid_input")
 }
 
@@ -190,7 +192,7 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	const key = "secret-key"
 	executor := newTestDefillamaExecutor(server)
 	credentials := `{"apiKey":"secret-key"}`
-	request := ExecuteRequest{
+	request := contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: credentials,
@@ -199,7 +201,7 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 	status, body = http.StatusTooManyRequests, `{"code":"RATE","message":"slow down secret-key"}`
 	_, err := executor.Execute(context.Background(), request)
 	assertRuntimeCode(t, err, "rate_limited")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusTooManyRequests {
 		t.Fatalf("429 error = %v", err)
 	}
@@ -234,12 +236,12 @@ func TestDefillamaExecutorMapsErrors(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "defillama.not_an_action"},
+		contract.ExecuteRequest{ActionID: "defillama.not_an_action"},
 	)
 	assertRuntimeCode(t, err, "action_not_found")
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "other.get_token_protocols_by_symbol"},
+		contract.ExecuteRequest{ActionID: "other.get_token_protocols_by_symbol"},
 	)
 	assertRuntimeCode(t, err, "action_not_found")
 }
@@ -253,7 +255,7 @@ func TestDefillamaExecutorRedactsTransportErrors(t *testing.T) {
 	const key = "secret-key"
 	executor := newDefillamaExecutor()
 	executor.baseURL = closedURL
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "defillama.get_token_protocols_by_symbol",
 		Input:       map[string]any{"symbol": "uniswap"},
 		Credentials: `{"apiKey":"secret-key"}`,

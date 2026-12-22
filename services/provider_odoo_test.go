@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 type odooRPC struct {
@@ -113,7 +115,7 @@ func TestOdooActions(t *testing.T) {
 
 	run := func(action string, input map[string]any) any {
 		t.Helper()
-		out, err := executor.Execute(ctx, ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+		out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -150,7 +152,7 @@ func TestOdooActions(t *testing.T) {
 		t.Fatalf("call = %#v", calls[len(calls)-1])
 	}
 
-	_, err := executor.Execute(ctx, ExecuteRequest{
+	_, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "odoo.read",
 		Input:       map[string]any{"model": "res.partner", "ids": []any{}},
 		Credentials: credentials,
@@ -192,7 +194,7 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 	})
 	errorExecutor := &odooExecutor{client: errorServer.Client(), allowPrivateNetwork: true}
 	errorCredentials := `{"baseUrl":"` + errorServer.URL + `","database":"db","username":"user","password":"pass"}`
-	_, err = errorExecutor.Execute(context.Background(), ExecuteRequest{
+	_, err = errorExecutor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "odoo.unlink",
 		Input:       map[string]any{"model": "res.partner", "ids": []any{float64(1)}},
 		Credentials: errorCredentials,

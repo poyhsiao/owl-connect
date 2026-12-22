@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const kagiTestCredentials = `{"apiKey":"secret"}`
@@ -39,7 +41,7 @@ func TestKagiSummarize(t *testing.T) {
 		_, _ = io.WriteString(w, `{"meta":{"request_id":"r1"},"data":{"output":"Summary","tokens":12},"extra":true}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kagi.summarize",
 		Credentials: kagiTestCredentials,
 		Input: map[string]any{
@@ -92,7 +94,7 @@ func TestKagiInputValidation(t *testing.T) {
 			executor := newKagiTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 				t.Error("invalid input must not reach the upstream")
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kagi.summarize",
 				Credentials: kagiTestCredentials,
 				Input:       test.input,
@@ -125,7 +127,7 @@ func TestKagiUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kagi.summarize",
 				Credentials: kagiTestCredentials,
 				Input:       map[string]any{"text": "hello"},
@@ -156,7 +158,7 @@ func TestKagiInvalidResponses(t *testing.T) {
 			executor := newKagiTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kagi.summarize",
 				Credentials: kagiTestCredentials,
 				Input:       map[string]any{"text": "hello"},
@@ -174,7 +176,7 @@ func TestKagiCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "kagi.summarize",
 			Credentials: credentials,
 			Input:       map[string]any{"text": "hello"},
@@ -189,6 +191,6 @@ func TestKagiUnknownAction(t *testing.T) {
 	executor := newKagiTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "kagi.other", Credentials: kagiTestCredentials})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kagi.other", Credentials: kagiTestCredentials})
 	assertRuntimeCode(t, err, "action_not_found")
 }

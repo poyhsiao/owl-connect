@@ -10,6 +10,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 // BDD misc-services.feature scenario 1: IMAP reads use the Connection credential
@@ -26,7 +27,7 @@ func TestMailProviderListsFoldersWithConnectionCredential(t *testing.T) {
 	})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com","smtpHost":"smtp.example.com"}`
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -69,8 +70,8 @@ func TestMailProviderActionsHavePolicyRelevantOperationTypes(t *testing.T) {
 func TestMailProviderRejectsMissingCredential(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders"})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders"})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" {
 		t.Fatalf("err = %v, want connection_credential_invalid", err)
 	}
@@ -88,7 +89,7 @@ func TestMailProviderSendsEmailThroughSMTP(t *testing.T) {
 	})
 	credentials := `{"email":"agent@example.com","authorizationCode":"smtp-secret","imapHost":"imap.example.com","smtpHost":"smtp.example.com"}`
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.send_email", Credentials: credentials, Input: map[string]any{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.send_email", Credentials: credentials, Input: map[string]any{
 		"to":      []any{"bob@example.com"},
 		"subject": "Hello",
 		"text":    "Body",
@@ -107,8 +108,8 @@ func TestMailProviderSendsEmailThroughSMTP(t *testing.T) {
 func TestMailProviderRejectsMalformedCredential(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: "not-json"})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: "not-json"})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" {
 		t.Fatalf("err = %v, want connection_credential_invalid", err)
 	}
@@ -125,7 +126,7 @@ func TestMailProviderSearchEmailsParsesFilters(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.search_emails", Credentials: mailCredentials(), Input: map[string]any{
 			"folder": "Archive", "unseen": true, "from": "alice@example.com",
 			"since": "2025-01-02", "limit": float64(5), "beforeUid": float64(9),
@@ -147,10 +148,10 @@ func TestMailProviderSearchEmailsParsesFilters(t *testing.T) {
 func TestMailProviderRejectsInvalidSearchDate(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.search_emails", Credentials: mailCredentials(), Input: map[string]any{"since": "02/01/2025"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "invalid_input" {
 		t.Fatalf("err = %v, want invalid_input", err)
 	}
@@ -171,7 +172,7 @@ func TestMailProviderGetEmailReturnsMessage(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.get_email", Credentials: mailCredentials(), Input: map[string]any{"folder": "INBOX", "uid": float64(7)},
 	})
 	if err != nil {
@@ -189,10 +190,10 @@ func TestMailProviderGetEmailReturnsMessage(t *testing.T) {
 func TestMailProviderRejectsInvalidUID(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
 	for _, value := range []any{float64(0), float64(-1), float64(1.5), "1"} {
-		_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "mail.get_email", Credentials: mailCredentials(), Input: map[string]any{"uid": value},
 		})
-		var re *services.RuntimeError
+		var re *contract.RuntimeError
 		if !errors.As(err, &re) || re.Code != "invalid_input" {
 			t.Fatalf("uid %v: err = %v, want invalid_input", value, err)
 		}
@@ -223,7 +224,7 @@ func TestMailProviderDownloadAttachmentStoresTransitFile(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(), Token: token,
 		Input: map[string]any{"uid": float64(3), "attachmentId": "2"},
 	})
@@ -253,11 +254,11 @@ func TestMailProviderDownloadAttachmentRejectsEmptyContent(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(), Token: &models.RuntimeToken{WorkspaceID: 1},
 		Input: map[string]any{"uid": float64(1), "attachmentId": "1"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "file_invalid" {
 		t.Fatalf("err = %v, want file_invalid", err)
 	}
@@ -272,11 +273,11 @@ func TestMailProviderDownloadAttachmentNeedsToken(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.download_attachment", Credentials: mailCredentials(),
 		Input: map[string]any{"uid": float64(1), "attachmentId": "1"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
 	}
@@ -303,7 +304,7 @@ func TestMailProviderMarkReadAndUnread(t *testing.T) {
 				},
 			},
 		})
-		out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+		out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: mailCredentials(), Input: map[string]any{"uid": float64(5)},
 		})
 		if err != nil {
@@ -333,7 +334,7 @@ func TestMailProviderMoveEmail(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.move_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(8), "targetFolder": "Archive"},
 	})
 	if err != nil {
@@ -350,10 +351,10 @@ func TestMailProviderMoveEmail(t *testing.T) {
 func TestMailProviderMoveEmailRequiresTarget(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{}})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.move_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(1)},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "invalid_input" {
 		t.Fatalf("err = %v, want invalid_input", err)
 	}
@@ -367,7 +368,7 @@ func TestMailProviderDeleteEmail(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.delete_email", Credentials: mailCredentials(), Input: map[string]any{"uid": float64(6)},
 	})
 	if err != nil {
@@ -393,7 +394,7 @@ func TestMailProviderFolderStatus(t *testing.T) {
 		},
 	})
 
-	out, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	out, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.get_folder_status", Credentials: mailCredentials(), Input: map[string]any{"folder": "INBOX"},
 	})
 	if err != nil {
@@ -419,7 +420,7 @@ func TestMailProviderReplyEmailBuildsThreadHeaders(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.reply_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "text": "Thanks",
 		},
@@ -459,7 +460,7 @@ func TestMailProviderReplyAllAddsOriginalRecipients(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.reply_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "replyAll": true, "text": "Thanks",
 		},
@@ -490,7 +491,7 @@ func TestMailProviderForwardEmailQuotesOriginal(t *testing.T) {
 		},
 	})
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.forward_email", Credentials: mailCredentials(), Input: map[string]any{
 			"uid": float64(2), "to": []any{"bob@example.com"}, "text": "See below",
 		},
@@ -541,8 +542,8 @@ func TestMailProviderMapsTransportError(t *testing.T) {
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -561,8 +562,8 @@ func TestMailProviderMapsUnreachableServer(t *testing.T) {
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -581,11 +582,11 @@ func TestMailProviderMapsSMTPAuthenticationFailure(t *testing.T) {
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"smtp-secret","smtpHost":"smtp.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "mail.send_email", Credentials: credentials,
 		Input: map[string]any{"to": []any{"bob@example.com"}, "subject": "hi", "text": "body"},
 	})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "mail_protocol_error" || re.Status != 502 {
 		t.Fatalf("err = %v, want mail_protocol_error/502", err)
 	}
@@ -602,13 +603,13 @@ func TestMailProviderMapsSMTPAuthenticationFailure(t *testing.T) {
 func TestMailProviderKeepsProtocolRuntimeError(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{Protocol: &fakeMailProtocol{
 		onValidateIMAP: func(services.MailCredential) error {
-			return &services.RuntimeError{Code: "connection_credential_invalid", Status: 422, Message: "bad host"}
+			return &contract.RuntimeError{Code: "connection_credential_invalid", Status: 422, Message: "bad host"}
 		},
 	}})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret","imapHost":"imap.example.com"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
 		t.Fatalf("err = %v, want the protocol's connection_credential_invalid/422", err)
 	}
@@ -619,14 +620,14 @@ func TestMailProviderRejectsMissingIMAPHost(t *testing.T) {
 	provider := services.MailProvider(services.MailProviderOptions{})
 	credentials := `{"email":"agent@example.com","authorizationCode":"imap-secret"}`
 
-	_, err := provider.Executor.Execute(context.Background(), services.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
-	var re *services.RuntimeError
+	_, err := provider.Executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mail.list_folders", Credentials: credentials})
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "connection_credential_invalid" || re.Status != 422 {
 		t.Fatalf("err = %v, want connection_credential_invalid/422", err)
 	}
 }
 
-func findAction(t *testing.T, provider *services.Provider, id string) services.ActionDefinition {
+func findAction(t *testing.T, provider *contract.Provider, id string) contract.ActionDefinition {
 	t.Helper()
 	for _, action := range provider.Actions {
 		if action.ID == id {
@@ -634,7 +635,7 @@ func findAction(t *testing.T, provider *services.Provider, id string) services.A
 		}
 	}
 	t.Fatalf("action %s not found in %+v", id, provider.Actions)
-	return services.ActionDefinition{}
+	return contract.ActionDefinition{}
 }
 
 type fakeMailProtocol struct {

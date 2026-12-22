@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func genderizeTestExecutor(t *testing.T, handler http.HandlerFunc) *genderizeExecutor {
@@ -20,7 +22,7 @@ func genderizeTestExecutor(t *testing.T, handler http.HandlerFunc) *genderizeExe
 }
 
 func genderizeExecute(executor *genderizeExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -120,7 +122,7 @@ func TestGenderizeExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "genderize.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "genderize.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -195,7 +197,7 @@ func TestGenderizeExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := genderizeExecute(executor, "genderize.predict_gender", map[string]any{"name": "peter"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

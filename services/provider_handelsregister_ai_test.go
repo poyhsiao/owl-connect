@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const handelsregisterAITestCredentials = `{"apiKey":"test-key"}`
@@ -33,7 +35,7 @@ func TestHandelsregisterAISearch(t *testing.T) {
 		_, _ = io.WriteString(w, `{"results":[{"entity_id":"e1"}],"total":1,"meta":{"request_credit_cost":1}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "handelsregister_ai.search_organizations",
 		Input: map[string]any{
 			"q":       "Acme",
@@ -69,7 +71,7 @@ func TestHandelsregisterAIFetch(t *testing.T) {
 		_, _ = io.WriteString(w, `{"entity_id":"e1","name":"Acme","meta":{"credits_remaining":"10"}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "handelsregister_ai.fetch_organization",
 		Input: map[string]any{
 			"q": "Acme", "features": []any{"financial_kpi", "shareholders"}, "ai_search": "on-default",
@@ -104,7 +106,7 @@ func TestHandelsregisterAIInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "handelsregister_ai.fetch_organization", Input: test.input, Credentials: handelsregisterAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -118,7 +120,7 @@ func TestHandelsregisterAIMalformedResponses(t *testing.T) {
 	executor := newHandelsregisterAITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `nope`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: handelsregisterAITestCredentials,
 	})
 	requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -145,7 +147,7 @@ func TestHandelsregisterAIUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: handelsregisterAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -161,7 +163,7 @@ func TestHandelsregisterAICredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "handelsregister_ai.search_organizations", Input: map[string]any{"q": "x"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -172,6 +174,6 @@ func TestHandelsregisterAIUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newHandelsregisterAIExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "handelsregister_ai.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "handelsregister_ai.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

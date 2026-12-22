@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const podAITestCredentials = `{"apiKey":"test-key"}`
@@ -35,7 +37,7 @@ func TestPodAICreateOutboundCall(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"call-1","status":"queued"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "pod_ai.create_outbound_call",
 		Input: map[string]any{
 			"target_phone_number": "+12025550100",
@@ -81,7 +83,7 @@ func TestPodAIInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "pod_ai.create_outbound_call", Input: test.input, Credentials: podAITestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -112,7 +114,7 @@ func TestPodAIUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "pod_ai.create_outbound_call",
 				Input: map[string]any{
 					"target_phone_number": "+1", "from_phone_number": "+2", "agent_id": "a",
@@ -140,7 +142,7 @@ func TestPodAIMalformedResponses(t *testing.T) {
 			executor := newPodAITestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "pod_ai.create_outbound_call",
 				Input: map[string]any{
 					"target_phone_number": "+1", "from_phone_number": "+2", "agent_id": "a",
@@ -160,7 +162,7 @@ func TestPodAICredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "pod_ai.create_outbound_call",
 			Input: map[string]any{
 				"target_phone_number": "+1", "from_phone_number": "+2", "agent_id": "a",
@@ -175,6 +177,6 @@ func TestPodAIUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newPodAIExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "pod_ai.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pod_ai.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

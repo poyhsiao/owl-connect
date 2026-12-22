@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const beeboleBaseURL = "https://app.beebole.com"
@@ -18,9 +20,9 @@ func newBeeboleExecutor() *beeboleExecutor {
 	return &beeboleExecutor{client: http.DefaultClient, baseURL: beeboleBaseURL}
 }
 
-func (e *beeboleExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *beeboleExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "beebole.execute_graphql" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Beebole", apiKeyHeader("apikey", ""))
@@ -36,7 +38,7 @@ func (e *beeboleExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	if variables, ok := req.Input["variables"]; ok && variables != nil {
 		object, ok := variables.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "variables must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "variables must be an object.")
 		}
 		body["variables"] = object
 	}
@@ -61,7 +63,7 @@ func (e *beeboleExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Beebole GraphQL returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL returned invalid JSON.")
 	}
 
 	return beeboleNormalizePayload(payload)
@@ -74,7 +76,7 @@ func beeboleOptionalInputString(input map[string]any, name string) (string, bool
 	}
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", false, runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return strings.TrimSpace(text), true, nil
@@ -83,7 +85,7 @@ func beeboleOptionalInputString(input map[string]any, name string) (string, bool
 func beeboleNormalizePayload(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Beebole GraphQL returned an invalid payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL returned an invalid payload.")
 	}
 
 	normalized := make(map[string]any, 3)
@@ -93,12 +95,12 @@ func beeboleNormalizePayload(payload any) (map[string]any, error) {
 	if errorsValue, ok := record["errors"]; ok {
 		entries, ok := errorsValue.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Beebole GraphQL errors must be an array.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL errors must be an array.")
 		}
 		for _, item := range entries {
 			entry, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "Beebole GraphQL error entries must be objects.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error entries must be objects.")
 			}
 			if err := beeboleValidateErrorEntry(entry); err != nil {
 				return nil, err
@@ -108,7 +110,7 @@ func beeboleNormalizePayload(payload any) (map[string]any, error) {
 	}
 	if extensions, ok := record["extensions"]; ok {
 		if _, ok := extensions.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Beebole GraphQL extensions must be an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL extensions must be an object.")
 		}
 		normalized["extensions"] = extensions
 	}
@@ -119,24 +121,24 @@ func beeboleNormalizePayload(payload any) (map[string]any, error) {
 func beeboleValidateErrorEntry(entry map[string]any) error {
 	if message, ok := entry["message"]; ok && message != nil {
 		if _, ok := message.(string); !ok {
-			return runtimeErr(ErrProviderRequest, "Beebole GraphQL error message must be a string.")
+			return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error message must be a string.")
 		}
 	}
 	if locations, ok := entry["locations"]; ok && locations != nil {
 		items, ok := locations.([]any)
 		if !ok {
-			return runtimeErr(ErrProviderRequest, "Beebole GraphQL error locations must be an array.")
+			return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error locations must be an array.")
 		}
 		for _, item := range items {
 			location, ok := item.(map[string]any)
 			if !ok {
-				return runtimeErr(ErrProviderRequest, "Beebole GraphQL error locations must contain objects.")
+				return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error locations must contain objects.")
 			}
 			for _, field := range []string{"line", "column"} {
 				if value, ok := location[field]; ok && value != nil {
 					number, ok := value.(float64)
 					if !ok || number != float64(int(number)) {
-						return runtimeErr(ErrProviderRequest, "Beebole GraphQL error location %s must be an integer.", field)
+						return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error location %s must be an integer.", field)
 					}
 				}
 			}
@@ -144,12 +146,12 @@ func beeboleValidateErrorEntry(entry map[string]any) error {
 	}
 	if path, ok := entry["path"]; ok && path != nil {
 		if _, ok := path.([]any); !ok {
-			return runtimeErr(ErrProviderRequest, "Beebole GraphQL error path must be an array.")
+			return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error path must be an array.")
 		}
 	}
 	if extensions, ok := entry["extensions"]; ok && extensions != nil {
 		if _, ok := extensions.(map[string]any); !ok {
-			return runtimeErr(ErrProviderRequest, "Beebole GraphQL error extensions must be an object.")
+			return contract.Errorf(contract.ErrProviderRequest, "Beebole GraphQL error extensions must be an object.")
 		}
 	}
 

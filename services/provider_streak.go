@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // streakBaseURL is the Streak API root.
@@ -36,11 +38,11 @@ func (e *StreakExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *StreakExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *StreakExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "streak.get_current_user", "streak.list_pipelines", "streak.get_pipeline", "streak.get_box":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Streak", apiKeyBasic(":"))
@@ -98,13 +100,13 @@ func (e *StreakExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	if output == "pipelines" {
 		list, ok := payload.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Streak pipelines response must be an array.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Streak pipelines response must be an array.")
 		}
 		pipelines := make([]any, 0, len(list))
 		for _, item := range list {
 			record, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "Streak returned an invalid pipeline.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Streak returned an invalid pipeline.")
 			}
 			pipelines = append(pipelines, record)
 		}
@@ -114,7 +116,7 @@ func (e *StreakExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Streak returned an invalid %s response.", output)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Streak returned an invalid %s response.", output)
 	}
 
 	return map[string]any{output: record, "raw": payload}, nil
@@ -133,7 +135,7 @@ var streakIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the Streak user of an API key. A key Streak rejects
-// is ErrCredentialInvalid; anything else stays a transient provider failure.
+// is contract.ErrCredentialInvalid; anything else stays a transient provider failure.
 func (e *StreakExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client(), baseURL: e.baseURL(), spec: streakIdentitySpec}.QueryIdentity(ctx, credential)
 }

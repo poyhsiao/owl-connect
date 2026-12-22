@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const passcreatorTestCredentials = `{"apiKey":"secret"}`
@@ -139,7 +141,7 @@ func TestPasscreatorActions(t *testing.T) {
 			if test.name == "list passes next page" {
 				input = map[string]any{"nextPage": executor.BaseURL + "/api/v3/pass?cursor=abc"}
 			}
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: passcreatorTestCredentials,
 				Input:       input,
@@ -164,7 +166,7 @@ func TestPasscreatorNextPageQuery(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"success":true,"data":[]}`))
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "passcreator.list_passes",
 		Credentials: passcreatorTestCredentials,
 		Input:       map[string]any{"nextPage": executor.BaseURL + "/api/v3/pass?cursor=abc"},
@@ -189,7 +191,7 @@ func TestPasscreatorInputErrors(t *testing.T) {
 		{"segmentId": "seg", "query": map[string]any{}},
 		{"fields": []any{" "}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "passcreator.list_passes",
 			Credentials: passcreatorTestCredentials,
 			Input:       input,
@@ -197,7 +199,7 @@ func TestPasscreatorInputErrors(t *testing.T) {
 		requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "passcreator.create_pass",
 		Credentials: passcreatorTestCredentials,
 		Input:       map[string]any{},
@@ -230,7 +232,7 @@ func TestPasscreatorErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = w.Write([]byte(test.payload))
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "passcreator.list_pass_templates",
 				Credentials: passcreatorTestCredentials,
 			})
@@ -247,7 +249,7 @@ func TestPasscreatorCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "passcreator.list_pass_templates",
 			Credentials: credentials,
 		})
@@ -261,6 +263,6 @@ func TestPasscreatorUnknownAction(t *testing.T) {
 	executor := newPasscreatorTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "passcreator.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "passcreator.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

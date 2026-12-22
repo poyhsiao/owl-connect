@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // catalogAssetFS holds generated provider metadata only. Executors are Go
@@ -49,7 +50,7 @@ type importedCatalogProvider struct {
 // ImportedProvider reads one embedded generated provider file and attaches a
 // Go executor. DefaultCatalog uses it for providers listed as ready in
 // docs/provider-readiness.md.
-func ImportedProvider(service string, executor Executor) (*Provider, error) {
+func ImportedProvider(service string, executor contract.Executor) (*contract.Provider, error) {
 	raw, err := catalogAssetFS.ReadFile("catalog/" + service + ".json")
 	if err != nil {
 		return nil, fmt.Errorf("read catalog/%s.json: %w", service, err)
@@ -66,13 +67,13 @@ func ImportedProvider(service string, executor Executor) (*Provider, error) {
 // ImportedCatalogProviders reads every embedded generated provider file.
 // The result is metadata only: no executor is attached and no provider is
 // published until it is migrated and listed in docs/provider-readiness.md.
-func ImportedCatalogProviders() ([]*Provider, error) {
+func ImportedCatalogProviders() ([]*contract.Provider, error) {
 	files, err := fs.Glob(catalogAssetFS, "catalog/*.json")
 	if err != nil {
 		return nil, err
 	}
 
-	providers := make([]*Provider, 0, len(files))
+	providers := make([]*contract.Provider, 0, len(files))
 	seen := make(map[string]bool, len(files))
 	for _, file := range files {
 		raw, err := catalogAssetFS.ReadFile(file)
@@ -95,7 +96,7 @@ func ImportedCatalogProviders() ([]*Provider, error) {
 
 // ParseImportedCatalogProvider validates and normalizes one generated
 // apps/<service>.json document into the runtime catalog metadata shape.
-func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
+func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 	var raw importedCatalogProvider
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("decode provider: %w", err)
@@ -119,7 +120,7 @@ func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
 		authTypes = append(authTypes, converted)
 	}
 
-	actions := make([]ActionDefinition, 0, len(raw.Actions))
+	actions := make([]contract.ActionDefinition, 0, len(raw.Actions))
 	actionIDs := make(map[string]bool, len(raw.Actions))
 	for _, action := range raw.Actions {
 		expected := raw.Service + "." + action.Name
@@ -130,7 +131,7 @@ func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
 			return nil, fmt.Errorf("duplicate action %s", action.ID)
 		}
 		actionIDs[action.ID] = true
-		actions = append(actions, ActionDefinition{
+		actions = append(actions, contract.ActionDefinition{
 			ID:             action.ID,
 			Service:        raw.Service,
 			Name:           action.Name,
@@ -143,7 +144,7 @@ func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
 	}
 	sort.Slice(actions, func(i, j int) bool { return actions[i].ID < actions[j].ID })
 
-	triggers := make([]TriggerDefinition, 0, len(raw.Triggers))
+	triggers := make([]contract.TriggerDefinition, 0, len(raw.Triggers))
 	triggerIDs := make(map[string]bool, len(raw.Triggers))
 	for _, trigger := range raw.Triggers {
 		expected := raw.Service + "." + trigger.Name
@@ -162,7 +163,7 @@ func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
 			}
 			operations = append(operations, operation)
 		}
-		triggers = append(triggers, TriggerDefinition{
+		triggers = append(triggers, contract.TriggerDefinition{
 			ID:          trigger.ID,
 			Service:     raw.Service,
 			Name:        trigger.Name,
@@ -172,7 +173,7 @@ func ParseImportedCatalogProvider(data []byte) (*Provider, error) {
 	}
 	sort.Slice(triggers, func(i, j int) bool { return triggers[i].ID < triggers[j].ID })
 
-	return &Provider{
+	return &contract.Provider{
 		Service:     raw.Service,
 		DisplayName: raw.DisplayName,
 		Description: raw.Description,

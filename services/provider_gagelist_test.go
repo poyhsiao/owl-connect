@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestGagelistActions(t *testing.T) {
@@ -152,7 +154,7 @@ func TestGagelistActions(t *testing.T) {
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			responses[test.path] = test.response
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Input:       test.input,
 				Credentials: credentials,
@@ -204,42 +206,42 @@ func TestGagelistErrors(t *testing.T) {
 	credentials := `{"clientId":"cid","clientSecret":"secret"}`
 	ctx := context.Background()
 
-	_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: ""})
+	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: ""})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: `{"clientId":"cid"}`})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: `{"clientId":"cid"}`})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.unknown", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.unknown", Credentials: credentials})
 	assertRuntimeCode(t, err, "action_not_found")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.create_manufacturer", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.create_manufacturer", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.update_manufacturer", Input: map[string]any{"id": float64(0), "name": "N"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.update_manufacturer", Input: map[string]any{"id": float64(0), "name": "N"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": "7"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": "7"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	apiStatus = http.StatusUnauthorized
 	apiBody = `{"message":"unauthorized"}`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	apiStatus = http.StatusForbidden
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	apiStatus = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 	apiStatus = http.StatusOK
 	apiBody = `{"success":false,"message":"nope"}`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	apiBody = `not json`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	apiBody = `{"success":true,"data":"x"}`
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": float64(1)}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_gage_record", Input: map[string]any{"id": float64(1)}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	tokenStatus = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "gagelist.get_account_status", Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 	_, err = executor.QueryIdentity(ctx, credentials)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
@@ -269,14 +271,14 @@ func TestGagelistIdentityAndProxy(t *testing.T) {
 
 	proxy := &gagelistProxy{
 		executor: executor,
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
 	assertRuntimeCode(t, err, "proxy_target_blocked")
 	proxy.executor.apiURL = "http://8.8.8.8"
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "no-slash", Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = proxy.Proxy(context.Background(), ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "/anything", Credentials: ""})
+	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "gagelist", Method: http.MethodGet, Path: "/anything", Credentials: ""})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }
 

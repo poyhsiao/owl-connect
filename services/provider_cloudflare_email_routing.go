@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const cloudflareAPIV4BaseURL = "https://api.cloudflare.com/client/v4"
@@ -30,7 +32,7 @@ func newCloudflareEmailRoutingExecutor() *cloudflareEmailRoutingExecutor {
 	return &cloudflareEmailRoutingExecutor{client: http.DefaultClient, apiURL: cloudflareAPIV4BaseURL}
 }
 
-func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readCloudflareEmailRoutingCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 		explicitAccount := strings.TrimSpace(providerOptionalString(req.Input, "accountId"))
 		explicitZone := strings.TrimSpace(providerOptionalString(req.Input, "zoneId"))
 		if explicitAccount != "" && explicitZone != "" {
-			return nil, runtimeErr(ErrInvalidInput, "accountId and zoneId are mutually exclusive")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "accountId and zoneId are mutually exclusive")
 		}
 		zone := explicitZone
 		if explicitAccount == "" && zone == "" {
@@ -59,7 +61,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 			scope = "zones/" + url.PathEscape(zone)
 		default:
 			if account == "" {
-				return nil, runtimeErr(ErrInvalidInput, "accountId is required")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "accountId is required")
 			}
 			scope = "accounts/" + url.PathEscape(account)
 		}
@@ -87,7 +89,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 			zone = credential.ZoneID
 		}
 		if zone == "" {
-			return nil, runtimeErr(ErrInvalidInput, "zoneId is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "zoneId is required")
 		}
 		bodyInput := req.Input
 		if method == http.MethodPut {
@@ -97,7 +99,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 			}
 			for _, field := range []string{"actions", "matchers"} {
 				if _, ok := copied[field].([]any); !ok {
-					return nil, runtimeErr(ErrInvalidInput, "%s is required", field)
+					return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 				}
 			}
 			bodyInput = copied
@@ -118,7 +120,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 			zone = credential.ZoneID
 		}
 		if zone == "" {
-			return nil, runtimeErr(ErrInvalidInput, "zoneId is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "zoneId is required")
 		}
 		ruleID, err := providerInputString(req.Input, "ruleId")
 		if err != nil {
@@ -134,7 +136,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 			account = credential.AccountID
 		}
 		if account == "" {
-			return nil, runtimeErr(ErrInvalidInput, "accountId is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "accountId is required")
 		}
 		envelope, err := e.request(ctx, credential, http.MethodGet, "/accounts/"+url.PathEscape(account)+"/email/routing/addresses", cloudflareAddressQuery(req.Input), nil, false)
 		if err != nil {
@@ -146,7 +148,7 @@ func (e *cloudflareEmailRoutingExecutor) Execute(ctx context.Context, req Execut
 		}
 		return map[string]any{"addresses": addresses, "resultInfo": cloudflareResultInfo(envelope["result_info"])}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -187,22 +189,22 @@ func (e *cloudflareEmailRoutingExecutor) QueryIdentity(ctx context.Context, cred
 
 func readCloudflareEmailRoutingCredential(credentials string) (cloudflareEmailRoutingCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return cloudflareEmailRoutingCredential{}, runtimeErr(ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential is required.")
+		return cloudflareEmailRoutingCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential is required.")
 	}
 	var credential cloudflareEmailRoutingCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return cloudflareEmailRoutingCredential{}, runtimeErr(ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential must be a JSON object.")
+		return cloudflareEmailRoutingCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.Email = strings.TrimSpace(credential.Email)
 	if credential.APIKey == "" {
-		return cloudflareEmailRoutingCredential{}, runtimeErr(ErrCredentialInvalid, "apiKey is required")
+		return cloudflareEmailRoutingCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "apiKey is required")
 	}
 	if strings.HasPrefix(credential.APIKey, "cfat_") || strings.HasPrefix(credential.APIKey, "cfpat_") {
-		return cloudflareEmailRoutingCredential{}, runtimeErr(ErrCredentialInvalid, "Cloudflare Email Routing does not accept cfat_ Account API Tokens; use a cfut_ User API Token with Email Routing permissions, or a Global API Key with the account email.")
+		return cloudflareEmailRoutingCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "Cloudflare Email Routing does not accept cfat_ Account API Tokens; use a cfut_ User API Token with Email Routing permissions, or a Global API Key with the account email.")
 	}
 	if !strings.HasPrefix(credential.APIKey, "cfut_") && credential.Email == "" {
-		return cloudflareEmailRoutingCredential{}, runtimeErr(ErrCredentialInvalid, "email is required")
+		return cloudflareEmailRoutingCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "email is required")
 	}
 
 	return credential, nil
@@ -249,7 +251,7 @@ func (e *cloudflareEmailRoutingExecutor) request(ctx context.Context, credential
 func cloudflareNormalizeRules(value any, label string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed %s response", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed %s response", label)
 	}
 	out := make([]any, 0, len(array))
 	for _, item := range array {
@@ -303,7 +305,7 @@ func cloudflareNormalizeRule(value any, label string) (map[string]any, error) {
 func cloudflareNormalizeAddresses(value any, label string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed %s response", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed %s response", label)
 	}
 	out := make([]any, 0, len(array))
 	for _, item := range array {
@@ -335,7 +337,7 @@ func cloudflareNormalizeRecords(value any) ([]any, error) {
 	for _, item := range array {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "malformed cloudflare nested object")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "malformed cloudflare nested object")
 		}
 		out = append(out, record)
 	}
@@ -409,13 +411,13 @@ func newCloudflareEmailRoutingProxy() *cloudflareEmailRoutingProxy {
 	return &cloudflareEmailRoutingProxy{executor: newCloudflareEmailRoutingExecutor()}
 }
 
-func (p *cloudflareEmailRoutingProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *cloudflareEmailRoutingProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readCloudflareEmailRoutingCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	forward := &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Headers: func(string) map[string]string {
 			headers := cloudflareEmailRoutingHeaders(credential, false)
 			if _, ok := headers["content-type"]; !ok && req.Body != nil {
@@ -427,7 +429,7 @@ func (p *cloudflareEmailRoutingProxy) Proxy(ctx context.Context, req ProxyReques
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": credential.APIKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Cloudflare Email Routing Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -42,7 +44,7 @@ func newOcrWebServiceExecutor() *ocrWebServiceExecutor {
 	}
 }
 
-func (e *ocrWebServiceExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ocrWebServiceExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readOcrWebServiceCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -58,7 +60,7 @@ func (e *ocrWebServiceExecutor) Execute(ctx context.Context, req ExecuteRequest)
 		return ocrWebServiceAccountInformation(payload)
 	case "ocr_web_service.process_document_from_url":
 		if req.Input["returnText"] != true && req.Input["outputFormats"] == nil {
-			return nil, runtimeErr(ErrInvalidInput, "returnText must be true or outputFormats must be provided")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "returnText must be true or outputFormats must be provided")
 		}
 		fileURL, err := providerInputString(req.Input, "fileUrl")
 		if err != nil {
@@ -79,7 +81,7 @@ func (e *ocrWebServiceExecutor) Execute(ctx context.Context, req ExecuteRequest)
 
 		return ocrWebServiceProcessDocument(payload)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -135,10 +137,10 @@ func (e *ocrWebServiceExecutor) request(
 	}
 	if message := ocrWebServiceErrorMessage(payload); message != "" {
 		if phase == "validate" {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return payload, nil
@@ -157,7 +159,7 @@ func ocrWebServiceJSONPayload(raw []byte) (any, error) {
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "OCR Web Service returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OCR Web Service returned invalid JSON")
 	}
 
 	return payload, nil
@@ -172,10 +174,10 @@ func ocrWebServiceStatusError(status int, payload any, phase string) error {
 		return providerStatusError(status, message)
 	}
 	if phase == "validate" && (status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusPaymentRequired) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if phase == "execute" && status == http.StatusBadRequest {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	// 401/403 from a provider mean the provider rejected the request, never
@@ -200,11 +202,11 @@ func ocrWebServiceErrorMessage(payload any) string {
 func (e *ocrWebServiceExecutor) download(ctx context.Context, value string) ([]byte, error) {
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return nil, runtimeErr(ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return nil, runtimeErr(ErrInvalidInput, "fileUrl must not target a private address")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must not target a private address")
 		}
 	}
 
@@ -230,23 +232,23 @@ func (e *ocrWebServiceExecutor) download(ctx context.Context, value string) ([]b
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
 	}
 	request.Header.Set("user-agent", providerUserAgent)
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "failed to fetch fileUrl")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "failed to fetch fileUrl")
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, runtimeErr(ErrInvalidInput, "failed to fetch fileUrl: %d", response.StatusCode)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "failed to fetch fileUrl: %d", response.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, ocrWebServiceMaxInputBytes+1))
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "failed to fetch fileUrl")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "failed to fetch fileUrl")
 	}
 	if len(body) > ocrWebServiceMaxInputBytes {
-		return nil, runtimeErr(ErrInvalidInput, "fileUrl payload exceeded %d bytes", ocrWebServiceMaxInputBytes)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl payload exceeded %d bytes", ocrWebServiceMaxInputBytes)
 	}
 
 	return body, nil
@@ -309,7 +311,7 @@ func ocrWebServiceStringList(value any) ([]string, error) {
 		text, ok := item.(string)
 		text = strings.TrimSpace(text)
 		if !ok || text == "" {
-			return nil, runtimeErr(ErrInvalidInput, "list item is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "list item is required")
 		}
 		out = append(out, text)
 	}
@@ -326,7 +328,7 @@ func ocrWebServiceZones(value any) (*string, error) {
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "zone item must be an object")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "zone item must be an object")
 		}
 		coordinates := make([]string, 0, 4)
 		for _, field := range []string{"top", "left", "height", "width"} {
@@ -358,7 +360,7 @@ func ocrWebServiceInteger(value any, field string) (int, error) {
 		}
 	}
 
-	return 0, runtimeErr(ErrInvalidInput, "%s must be an integer", field)
+	return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be an integer", field)
 }
 
 func ocrWebServiceAccountInformation(payload any) (map[string]any, error) {
@@ -431,7 +433,7 @@ func ocrWebServiceTextMatrix(value any) [][]string {
 func ocrWebServiceResponseObject(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s was malformed", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s was malformed", label)
 	}
 
 	return record, nil
@@ -486,19 +488,19 @@ func ocrWebServiceFirst(values ...any) any {
 
 func readOcrWebServiceCredential(credentials string) (ocrWebServiceCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return ocrWebServiceCredential{}, runtimeErr(ErrCredentialInvalid, "The OCR Web Service Connection credential is required.")
+		return ocrWebServiceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The OCR Web Service Connection credential is required.")
 	}
 	var credential ocrWebServiceCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return ocrWebServiceCredential{}, runtimeErr(ErrCredentialInvalid, "The OCR Web Service Connection credential must be a JSON object.")
+		return ocrWebServiceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The OCR Web Service Connection credential must be a JSON object.")
 	}
 	credential.Username = strings.TrimSpace(credential.Username)
 	credential.LicenseCode = strings.TrimSpace(credential.LicenseCode)
 	if credential.Username == "" {
-		return ocrWebServiceCredential{}, runtimeErr(ErrCredentialInvalid, "username is required")
+		return ocrWebServiceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "username is required")
 	}
 	if credential.LicenseCode == "" {
-		return ocrWebServiceCredential{}, runtimeErr(ErrCredentialInvalid, "licenseCode is required")
+		return ocrWebServiceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "licenseCode is required")
 	}
 
 	return credential, nil
@@ -514,7 +516,7 @@ type ocrWebServiceProxy struct {
 func newOcrWebServiceProxy() *ocrWebServiceProxy {
 	return &ocrWebServiceProxy{
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "Basic " + apiKey
 			},
@@ -523,7 +525,7 @@ func newOcrWebServiceProxy() *ocrWebServiceProxy {
 	}
 }
 
-func (p *ocrWebServiceProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *ocrWebServiceProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readOcrWebServiceCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -537,7 +539,7 @@ func (p *ocrWebServiceProxy) Proxy(ctx context.Context, req ProxyRequest) (*Prox
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.Username + ":" + credential.LicenseCode)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The OCR Web Service Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The OCR Web Service Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

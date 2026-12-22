@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"net/http"
+
+	"app/services/contract"
 )
 
 const (
@@ -21,7 +23,7 @@ func newTypesafeAIExecutor() *typesafeAIExecutor {
 	return &typesafeAIExecutor{client: http.DefaultClient, baseURL: typesafeAIAPIBaseURL}
 }
 
-func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *typesafeAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "TypeSafe AI", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -34,7 +36,7 @@ func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "typesafe_ai.evaluate":
 		value, ok := req.Input["questions"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "questions must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "questions must be an object.")
 		}
 		questions = value
 		model := providerOptionalString(req.Input, "model")
@@ -47,7 +49,7 @@ func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		}
 		call.Method, call.URL, call.Body = http.MethodPost, e.baseURL+"/v1/systemone", body
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client, call)
@@ -59,7 +61,7 @@ func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		if status < 200 || status >= 300 {
 			payload = string(raw)
 		} else {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -71,7 +73,7 @@ func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		}
 		if status == http.StatusBadRequest || status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -92,29 +94,29 @@ func (e *typesafeAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 func typesafeAIModels(payload any) ([]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI models response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI models response must be an object.")
 	}
 	items, ok := record["models"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI models response must include a models array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI models response must include a models array.")
 	}
 	models := make([]any, 0, len(items))
 	for index, item := range items {
 		model, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
 		}
 		name, ok := model["name"].(string)
 		if !ok || name == "" {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
 		}
 		description, ok := model["description"].(string)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
 		}
 		releaseDate, ok := model["release_date"].(string)
 		if !ok || releaseDate == "" {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI model at index %d is malformed.", index)
 		}
 		models = append(models, map[string]any{"name": name, "description": description, "releaseDate": releaseDate})
 	}
@@ -125,19 +127,19 @@ func typesafeAIModels(payload any) ([]any, error) {
 func typesafeAIEvaluation(payload any, questions map[string]any) (any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI evaluation response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI evaluation response must be an object.")
 	}
 	model, ok := record["model"].(string)
 	if !ok || model == "" {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
 	}
 	answers, ok := record["answers"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
 	}
 	usage, ok := record["usage"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI evaluation response is missing model, answers, or usage.")
 	}
 	inputTokens, err := typesafeAITokenCount(usage["input_tokens"], "usage.input_tokens")
 	if err != nil {
@@ -150,11 +152,11 @@ func typesafeAIEvaluation(payload any, questions map[string]any) (any, error) {
 	for questionID, questionValue := range questions {
 		question, ok := questionValue.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe question %s must be an object.", questionID)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe question %s must be an object.", questionID)
 		}
 		answer, ok := answers[questionID].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "TypeSafe AI answer for question %s must be an object.", questionID)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI answer for question %s must be an object.", questionID)
 		}
 		if err := typesafeAIAnswerShape(answer, question, questionID); err != nil {
 			return nil, err
@@ -171,7 +173,7 @@ func typesafeAIEvaluation(payload any, questions map[string]any) (any, error) {
 func typesafeAITokenCount(value any, field string) (int, error) {
 	number, ok := typesafeAINumber(value)
 	if !ok || number != math.Trunc(number) || number < 0 {
-		return 0, runtimeErr(ErrProviderRequest, "TypeSafe AI %s must be a non-negative integer.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "TypeSafe AI %s must be a non-negative integer.", field)
 	}
 
 	return int(number), nil
@@ -181,45 +183,45 @@ func typesafeAIAnswerShape(answer, question map[string]any, questionID string) e
 	label := "TypeSafe AI answer for question " + questionID
 	expectedType, ok := question["type"].(string)
 	if !ok || expectedType == "" {
-		return runtimeErr(ErrProviderRequest, "TypeSafe question %s.type is required.", questionID)
+		return contract.Errorf(contract.ErrProviderRequest, "TypeSafe question %s.type is required.", questionID)
 	}
 	answerType, ok := answer["type"].(string)
 	if !ok || answerType == "" {
-		return runtimeErr(ErrProviderRequest, "%s.type is required.", label)
+		return contract.Errorf(contract.ErrProviderRequest, "%s.type is required.", label)
 	}
 	if answerType != expectedType {
-		return runtimeErr(ErrProviderRequest, "%s.type must match the %s question type.", label, expectedType)
+		return contract.Errorf(contract.ErrProviderRequest, "%s.type must match the %s question type.", label, expectedType)
 	}
 	switch answerType {
 	case "noul":
 		if _, ok := typesafeAINumber(answer["noul"]); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.noul must be a number.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.noul must be a number.", label)
 		}
 	case "choice":
 		if choice, ok := answer["choice"].(string); !ok || choice == "" {
-			return runtimeErr(ErrProviderRequest, "%s.choice is required.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.choice is required.", label)
 		}
 		if _, ok := typesafeAINumber(answer["confidence"]); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.confidence must be a number.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.confidence must be a number.", label)
 		}
 		if _, ok := answer["probabilities"].(map[string]any); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.probabilities must be an object.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.probabilities must be an object.", label)
 		}
 	case "score":
 		if _, ok := typesafeAINumber(answer["score"]); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.score must be a number.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.score must be a number.", label)
 		}
 		if _, ok := typesafeAINumber(answer["confidence"]); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.confidence must be a number.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.confidence must be a number.", label)
 		}
 		if _, ok := answer["legend"].(map[string]any); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.legend must be an object.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.legend must be an object.", label)
 		}
 		if _, ok := answer["probabilities"].(map[string]any); !ok {
-			return runtimeErr(ErrProviderRequest, "%s.probabilities must be an object.", label)
+			return contract.Errorf(contract.ErrProviderRequest, "%s.probabilities must be an object.", label)
 		}
 	default:
-		return runtimeErr(ErrProviderRequest, "%s.type is unsupported: %s.", label, answerType)
+		return contract.Errorf(contract.ErrProviderRequest, "%s.type is unsupported: %s.", label, answerType)
 	}
 
 	return nil

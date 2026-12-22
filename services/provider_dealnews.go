@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -26,7 +28,7 @@ func newDealNewsExecutor() *dealNewsExecutor {
 	return &dealNewsExecutor{client: http.DefaultClient, baseURL: dealNewsBaseURL}
 }
 
-func (e *dealNewsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *dealNewsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	var path string
 	switch req.ActionID {
 	case "dealnews.list_latest_deals":
@@ -43,11 +45,11 @@ func (e *dealNewsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 			return nil, err
 		}
 		if !ok || categoryID < 1 {
-			return nil, runtimeErr(ErrInvalidInput, "categoryId must be a positive integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "categoryId must be a positive integer.")
 		}
 		path = "/rss/c" + strconv.Itoa(categoryID) + "/"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	feedURL := strings.TrimRight(e.baseURL, "/") + path
@@ -135,7 +137,7 @@ func parseDealNewsFeed(raw []byte, feedURL string) (any, error) {
 }
 
 func dealNewsMalformedFeed() error {
-	return runtimeErr(ErrProviderRequest, "DealNews returned malformed RSS.")
+	return contract.Errorf(contract.ErrProviderRequest, "DealNews returned malformed RSS.")
 }
 
 // parseDealNewsXML builds an element tree, reconstructing namespace prefixes
@@ -186,7 +188,7 @@ func parseDealNewsXML(raw []byte) (*dealNewsXMLNode, error) {
 		}
 	}
 	if root == nil {
-		return nil, runtimeErr(ErrProviderRequest, "DealNews returned an empty XML document.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DealNews returned an empty XML document.")
 	}
 
 	return root, nil

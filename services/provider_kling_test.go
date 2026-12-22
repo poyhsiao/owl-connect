@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestKlingExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestKlingExecutor(t *testing.T) {
 	executor := newKlingExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kling.submit_video_generation",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"prompt": "a cat"},
@@ -48,7 +50,7 @@ func TestKlingExecutor(t *testing.T) {
 		t.Fatalf("submit body = %#v", submitBody)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "kling.get_video_generation",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"taskId": "task-1"},
@@ -76,7 +78,7 @@ func TestKlingExecutor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kling.submit_video_generation",
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       input,
@@ -85,13 +87,13 @@ func TestKlingExecutor(t *testing.T) {
 		})
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "kling.submit_video_generation"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.submit_video_generation"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "kling.get_video_generation", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.get_video_generation", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "kling.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
@@ -112,7 +114,7 @@ func TestKlingExecutor(t *testing.T) {
 			})
 			executor := newKlingExecutor()
 			executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "kling.submit_video_generation",
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       map[string]any{"prompt": "x"},

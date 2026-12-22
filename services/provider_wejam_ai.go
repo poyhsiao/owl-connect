@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const wejamAIBaseURL = "https://api.wejam.ai"
@@ -27,9 +29,9 @@ func newWejamAIExecutor() *wejamAIExecutor {
 	return &wejamAIExecutor{client: http.DefaultClient, baseURL: wejamAIBaseURL}
 }
 
-func (e *wejamAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *wejamAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "wejam_ai.export_data" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Jam", apiKeyHeader("x-api-key", ""))
@@ -38,7 +40,7 @@ func (e *wejamAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 	}
 	resource, ok := req.Input["resource"].(string)
 	if !ok || !wejamAIExportResources[resource] {
-		return nil, runtimeErr(ErrInvalidInput, "resource must be a supported Jam data-export resource.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "resource must be a supported Jam data-export resource.")
 	}
 	query := url.Values{}
 	for _, name := range []string{"page", "limit"} {
@@ -120,25 +122,25 @@ func wejamAIErrorMessage(payload any, status int) string {
 
 func wejamAINormalize(resource string, payload any) (map[string]any, error) {
 	if _, ok := payload.(wejamAIInvalidJSON); ok {
-		return nil, runtimeErr(ErrProviderRequest, "invalid Jam JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid Jam JSON response.")
 	}
 	body, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Jam data-export response is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Jam data-export response is invalid.")
 	}
 	meta, ok := body["meta"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Jam data-export response meta is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Jam data-export response meta is invalid.")
 	}
 	rawData, ok := body["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Jam data-export response data is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Jam data-export response data is invalid.")
 	}
 	data := make([]any, 0, len(rawData))
 	for _, item := range rawData {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Jam data-export response data is invalid.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jam data-export response data is invalid.")
 		}
 		data = append(data, record)
 	}
@@ -147,13 +149,13 @@ func wejamAINormalize(resource string, payload any) (map[string]any, error) {
 	for _, name := range []string{"total", "page", "limit"} {
 		number, ok := meta[name].(float64)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Jam meta.%s must be a number.", name)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jam meta.%s must be a number.", name)
 		}
 		normalizedMeta[name] = number
 	}
 	hasNext, ok := meta["hasNext"].(bool)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Jam meta.hasNext must be a boolean.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Jam meta.hasNext must be a boolean.")
 	}
 	normalizedMeta["hasNext"] = hasNext
 

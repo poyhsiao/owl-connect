@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const talentHRTestCredentials = `{"apiKey":"secret"}`
@@ -41,7 +43,7 @@ func TestTalentHRChangeEmployeeRole(t *testing.T) {
 				_, _ = io.WriteString(w, `{"data":{"success":true,"employee_id":42}}`)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "talenthr.change_employee_role",
 				Credentials: talentHRTestCredentials,
 				Input:       map[string]any{"employeeId": 42, "role": test.role},
@@ -81,7 +83,7 @@ func TestTalentHRInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "talenthr.change_employee_role",
 				Credentials: talentHRTestCredentials,
 				Input:       test.input,
@@ -110,7 +112,7 @@ func TestTalentHRMalformedResponse(t *testing.T) {
 			executor := newTalentHRTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "talenthr.change_employee_role",
 				Credentials: talentHRTestCredentials,
 				Input:       map[string]any{"employeeId": 1, "role": "employee"},
@@ -142,7 +144,7 @@ func TestTalentHRUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"error":{"message":"upstream failure"}}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "talenthr.change_employee_role",
 				Credentials: talentHRTestCredentials,
 				Input:       map[string]any{"employeeId": 1, "role": "employee"},
@@ -159,7 +161,7 @@ func TestTalentHRCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling TalentHR")
 	})
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "talenthr.change_employee_role",
 			Credentials: credentials,
 			Input:       map[string]any{"employeeId": 1, "role": "employee"},
@@ -174,7 +176,7 @@ func TestTalentHRUnknownAction(t *testing.T) {
 	executor := newTalentHRTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach TalentHR")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "talenthr.list_employees",
 		Credentials: talentHRTestCredentials,
 	})

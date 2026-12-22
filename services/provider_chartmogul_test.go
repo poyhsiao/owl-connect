@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const chartMogulTestCredentials = `{"apiKey":"secret"}`
@@ -31,7 +33,7 @@ func TestChartMogulExecutorActions(t *testing.T) {
 
 	execute := func(action string, input map[string]any) map[string]any {
 		t.Helper()
-		out, err := executor.Execute(context.Background(), ExecuteRequest{
+		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: chartMogulTestCredentials,
@@ -245,13 +247,13 @@ func TestChartMogulExecutorCredentialErrors(t *testing.T) {
 		"no key":    `{}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "chartmogul.get_account",
 				Credentials: credentials,
 			})
 			assertRuntimeCode(t, err, "connection_credential_invalid")
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Status != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, want 422", runtimeError.Status)
 			}
@@ -279,7 +281,7 @@ func TestChartMogulExecutorInputValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.action,
 				Input:       tc.input,
 				Credentials: chartMogulTestCredentials,
@@ -288,7 +290,7 @@ func TestChartMogulExecutorInputValidation(t *testing.T) {
 		})
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "chartmogul.unknown",
 		Credentials: chartMogulTestCredentials,
 	})
@@ -390,15 +392,15 @@ func TestChartMogulExecutorUpstreamErrors(t *testing.T) {
 			if tc.action == "chartmogul.get_customer" {
 				input["customerUuid"] = "cus-1"
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    tc.action,
 				Input:       input,
 				Credentials: chartMogulTestCredentials,
 			})
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) {
-				t.Fatalf("error = %v, want RuntimeError", err)
+				t.Fatalf("error = %v, want contract.RuntimeError", err)
 			}
 			if runtimeError.Code != tc.wantCode || runtimeError.Status != tc.wantStatus {
 				t.Fatalf("error = %#v, want code %q status %d", runtimeError, tc.wantCode, tc.wantStatus)

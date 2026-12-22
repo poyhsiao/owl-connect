@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const api2pdfTestCredentials = `{"apiKey":"secret"}`
@@ -42,7 +44,7 @@ func TestAPI2PDFMarkdownToPDF(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"pdf":"https://tmp.api2pdf.test/a.pdf","success":true,"responseId":"resp_1","cost":0.02,"mbIn":1.5,"mbOut":2.5,"seconds":3.5}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api2pdf.markdown_to_pdf",
 		Credentials: api2pdfTestCredentials,
 		Input: map[string]any{
@@ -96,7 +98,7 @@ func TestAPI2PDFMarkdownToPDFOmitsAbsentOptions(t *testing.T) {
 		_, _ = io.WriteString(w, `{"pdf":"https://tmp.api2pdf.test/a.pdf"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api2pdf.markdown_to_pdf",
 		Credentials: api2pdfTestCredentials,
 		Input:       map[string]any{"markdown": "hello"},
@@ -148,7 +150,7 @@ func TestAPI2PDFOutputNormalization(t *testing.T) {
 			executor := newAPI2PDFTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "api2pdf.markdown_to_pdf",
 				Credentials: api2pdfTestCredentials,
 				Input:       map[string]any{"markdown": "hello"},
@@ -190,7 +192,7 @@ func TestAPI2PDFInvalidResponses(t *testing.T) {
 			executor := newAPI2PDFTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "api2pdf.markdown_to_pdf",
 				Credentials: api2pdfTestCredentials,
 				Input:       map[string]any{"markdown": "hello"},
@@ -212,7 +214,7 @@ func TestAPI2PDFInputValidation(t *testing.T) {
 		{"markdown": "   "},
 		{"markdown": 42},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "api2pdf.markdown_to_pdf",
 			Credentials: api2pdfTestCredentials,
 			Input:       input,
@@ -220,7 +222,7 @@ func TestAPI2PDFInputValidation(t *testing.T) {
 		requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "api2pdf.unknown",
 		Credentials: api2pdfTestCredentials,
 		Input:       map[string]any{"markdown": "hello"},
@@ -255,14 +257,14 @@ func TestAPI2PDFUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"data":{"message":"`+test.wantMessage+`"}}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "api2pdf.markdown_to_pdf",
 				Credentials: api2pdfTestCredentials,
 				Input:       map[string]any{"markdown": "hello"},
 			})
 			requireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Message != test.wantMessage {
 				t.Errorf("message = %q, want %q", runtimeError.Message, test.wantMessage)
 			}
@@ -278,7 +280,7 @@ func TestAPI2PDFCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "api2pdf.markdown_to_pdf",
 			Credentials: credentials,
 			Input:       map[string]any{"markdown": "hello"},
@@ -290,9 +292,9 @@ func TestAPI2PDFCredentialErrors(t *testing.T) {
 func requireRuntimeStatus(t *testing.T, err error, code string, status int) {
 	t.Helper()
 
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) {
-		t.Fatalf("error = %v, want a RuntimeError", err)
+		t.Fatalf("error = %v, want a contract.RuntimeError", err)
 	}
 	if runtimeError.Code != code || runtimeError.Status != status {
 		t.Fatalf("error = %s/%d, want %s/%d (%s)", runtimeError.Code, runtimeError.Status, code, status, runtimeError.Message)

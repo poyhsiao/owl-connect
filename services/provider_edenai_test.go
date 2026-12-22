@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const edenAITestCredentials = `{"apiKey":"secret"}`
@@ -29,7 +31,7 @@ func TestEdenAIListModels(t *testing.T) {
 		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"openai/gpt-4o-mini"}]}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "edenai.list_models",
 		Credentials: edenAITestCredentials,
 		Input:       map[string]any{},
@@ -57,7 +59,7 @@ func TestEdenAICreateChatCompletion(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"cmpl-1","object":"chat.completion","created":1,"model":"openai/gpt-4o-mini","choices":[],"cost":0.01}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "edenai.create_chat_completion",
 		Credentials: edenAITestCredentials,
 		Input: map[string]any{
@@ -85,7 +87,7 @@ func TestEdenAIRejectsStreaming(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "edenai.create_chat_completion",
 		Credentials: edenAITestCredentials,
 		Input:       map[string]any{"model": "m", "messages": []any{}, "stream": true},
@@ -101,7 +103,7 @@ func TestEdenAICredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "edenai.list_models",
 			Credentials: credentials,
 		})
@@ -134,7 +136,7 @@ func TestEdenAIUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "edenai.list_models",
 				Credentials: edenAITestCredentials,
 			})
@@ -157,7 +159,7 @@ func TestEdenAIInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "edenai.list_models",
 				Credentials: edenAITestCredentials,
 			})
@@ -173,7 +175,7 @@ func TestEdenAIUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "edenai.other",
 		Credentials: edenAITestCredentials,
 	})

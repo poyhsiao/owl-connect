@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func googleAddressValidationTestExecutor(t *testing.T, handler http.HandlerFunc) *googleAddressValidationExecutor {
@@ -21,7 +23,7 @@ func googleAddressValidationTestExecutor(t *testing.T, handler http.HandlerFunc)
 }
 
 func googleAddressValidationExecute(executor *googleAddressValidationExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -124,7 +126,7 @@ func TestGoogleAddressValidationExecutorUnknownAction(t *testing.T) {
 		t.Errorf("unexpected upstream call")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "google_address_validation.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "google_address_validation.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -136,7 +138,7 @@ func TestGoogleAddressValidationExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := googleAddressValidationExecute(executor, "google_address_validation.validate_address", map[string]any{"address": map[string]any{"regionCode": "US"}}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

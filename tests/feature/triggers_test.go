@@ -18,6 +18,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/contract"
 	"app/tests"
 )
 
@@ -174,7 +175,7 @@ func TestTriggerDisallowedTokenCannotSubscribe(t *testing.T) {
 	ws := client.Create(factories.Workspace)
 	token, _ := triggerToken(t, client, ws, []string{})
 	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
 	}
@@ -229,7 +230,7 @@ func TestTriggerWorkspacePolicyBlockedSubscription(t *testing.T) {
 	}
 
 	_, err := services.DefaultTriggerService().Subscribe(client.Context(), token, services.SubscribeTriggerInput{TriggerID: "example.event"})
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if !errors.As(err, &re) || re.Code != "policy_denied" {
 		t.Fatalf("err = %v, want policy_denied", err)
 	}
@@ -361,7 +362,7 @@ func TestTriggerCheckpointIsolatedToWorkspace(t *testing.T) {
 // reach the audit trail verbatim.
 type leakingTriggerExecutor struct{}
 
-func (leakingTriggerExecutor) Execute(context.Context, services.TriggerExecuteRequest) (any, error) {
+func (leakingTriggerExecutor) Execute(context.Context, contract.TriggerExecuteRequest) (any, error) {
 	return nil, errors.New("provider rejected token=trigger-secret-value")
 }
 

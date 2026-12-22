@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -80,14 +82,14 @@ func newTailscaleExecutor() *tailscaleExecutor {
 	return &tailscaleExecutor{client: http.DefaultClient, baseURL: tailscaleAPIBaseURL}
 }
 
-func (e *tailscaleExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *tailscaleExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readTailscaleCredential(req.Credentials)
 	if err != nil {
 		return nil, err
 	}
 	operation, ok := tailscaleOperationByActionID(req.ActionID)
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	if err := operation.validate(req.Input); err != nil {
 		return nil, err
@@ -131,20 +133,20 @@ func (e *tailscaleExecutor) QueryIdentity(ctx context.Context, credential string
 
 func readTailscaleCredential(credentials string) (tailscaleCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return tailscaleCredential{}, runtimeErr(ErrCredentialInvalid, "The Tailscale Connection credential is required.")
+		return tailscaleCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Tailscale Connection credential is required.")
 	}
 	var credential tailscaleCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return tailscaleCredential{}, runtimeErr(ErrCredentialInvalid, "The Tailscale Connection credential must be a JSON object.")
+		return tailscaleCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Tailscale Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	credential.Tailnet = strings.TrimSpace(credential.Tailnet)
 	if credential.ClientID == "" {
-		return tailscaleCredential{}, runtimeErr(ErrCredentialInvalid, "clientId is required")
+		return tailscaleCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientId is required")
 	}
 	if credential.ClientSecret == "" {
-		return tailscaleCredential{}, runtimeErr(ErrCredentialInvalid, "clientSecret is required")
+		return tailscaleCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "clientSecret is required")
 	}
 	if credential.Tailnet == "" {
 		credential.Tailnet = tailscaleDefaultTailnet
@@ -185,7 +187,7 @@ func (e *tailscaleExecutor) requestAccessToken(ctx context.Context, credential t
 	record, _ := payload.(map[string]any)
 	accessToken, _ := record["access_token"].(string)
 	if strings.TrimSpace(accessToken) == "" {
-		return tailscaleAccessToken{}, runtimeErr(ErrProviderRequest, "Tailscale OAuth token response did not include an access token.")
+		return tailscaleAccessToken{}, contract.Errorf(contract.ErrProviderRequest, "Tailscale OAuth token response did not include an access token.")
 	}
 	tokenType, _ := record["token_type"].(string)
 	if strings.TrimSpace(tokenType) == "" {
@@ -256,7 +258,7 @@ func tailscaleJSONPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Tailscale returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Tailscale returned an invalid JSON response.")
 	}
 
 	return payload, nil
@@ -301,7 +303,7 @@ func tailscaleOperationQuery(operation tailscaleOperation, input map[string]any)
 		if parameter.repeated {
 			items, ok := value.([]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "%s must be an array.", parameter.inputName)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array.", parameter.inputName)
 			}
 			for _, item := range items {
 				query.Add(parameter.parameterName, tailscaleQueryValue(item))
@@ -318,7 +320,7 @@ func tailscaleOperationBody(operation tailscaleOperation, input map[string]any) 
 	if operation.bodyInputName != "" {
 		value, ok := input[operation.bodyInputName]
 		if !ok || value == nil {
-			return nil, false, runtimeErr(ErrInvalidInput, "%s is required.", operation.bodyInputName)
+			return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s is required.", operation.bodyInputName)
 		}
 
 		return value, true, nil
@@ -354,7 +356,7 @@ func (o tailscaleOperation) validate(input map[string]any) error {
 	for _, requirement := range o.requiredInputs {
 		value, ok := input[requirement.name]
 		if !ok || value == nil {
-			return runtimeErr(ErrInvalidInput, "%s is required.", requirement.name)
+			return contract.Errorf(contract.ErrInvalidInput, "%s is required.", requirement.name)
 		}
 		switch requirement.kind {
 		case tailscaleInputString:
@@ -363,25 +365,25 @@ func (o tailscaleOperation) validate(input map[string]any) error {
 			}
 		case tailscaleInputText:
 			if _, ok := value.(string); !ok {
-				return runtimeErr(ErrInvalidInput, "%s must be a string.", requirement.name)
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be a string.", requirement.name)
 			}
 		case tailscaleInputBoolean:
 			if _, ok := value.(bool); !ok {
-				return runtimeErr(ErrInvalidInput, "%s must be a boolean.", requirement.name)
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", requirement.name)
 			}
 		case tailscaleInputArray:
 			if _, ok := value.([]any); !ok {
-				return runtimeErr(ErrInvalidInput, "%s must be an array.", requirement.name)
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be an array.", requirement.name)
 			}
 		case tailscaleInputObject:
 			if _, ok := value.(map[string]any); !ok {
-				return runtimeErr(ErrInvalidInput, "%s must be an object.", requirement.name)
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be an object.", requirement.name)
 			}
 		case tailscaleInputScalar:
 			switch value.(type) {
 			case string, float64, bool:
 			default:
-				return runtimeErr(ErrInvalidInput, "%s must be a string, number, or boolean.", requirement.name)
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be a string, number, or boolean.", requirement.name)
 			}
 		}
 	}
@@ -392,7 +394,7 @@ func (o tailscaleOperation) validate(input map[string]any) error {
 		}
 		text, ok := value.(string)
 		if !ok || !tailscaleContains(allowed, text) {
-			return runtimeErr(ErrInvalidInput, "%s must be one of %s.", name, strings.Join(allowed, ", "))
+			return contract.Errorf(contract.ErrInvalidInput, "%s must be one of %s.", name, strings.Join(allowed, ", "))
 		}
 	}
 

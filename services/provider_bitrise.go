@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const bitriseBaseURL = "https://api.bitrise.io/v0.1"
@@ -37,11 +39,11 @@ func (e *BitriseExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *BitriseExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *BitriseExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "bitrise.list_apps", "bitrise.list_builds", "bitrise.get_build", "bitrise.trigger_build":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Bitrise", apiKeyHeader("Authorization", ""))
@@ -155,7 +157,7 @@ func (e *BitriseExecutor) request(ctx context.Context, auth apiKeyAuth, method, 
 	payload := any(nil)
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "bitrise returned invalid JSON")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "bitrise returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -195,7 +197,7 @@ func bitrisePage(field string, items []any, paging any) map[string]any {
 func bitriseObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s is not an object", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is not an object", label)
 	}
 
 	return record, nil
@@ -204,7 +206,7 @@ func bitriseObject(value any, label string) (map[string]any, error) {
 func bitriseArray(value any, label string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s is not an array", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is not an array", label)
 	}
 
 	return items, nil
@@ -252,7 +254,7 @@ func bitriseTriggerBody(input map[string]any) (map[string]any, error) {
 
 	if buildParams["branch"] == nil && buildParams["tag"] == nil && buildParams["commit_hash"] == nil &&
 		buildParams["workflow_id"] == nil && buildParams["pipeline_id"] == nil {
-		return nil, runtimeErr(ErrInvalidInput, "trigger_build requires at least one of branch, tag, commitHash, workflowId, or pipelineId")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "trigger_build requires at least one of branch, tag, commitHash, workflowId, or pipelineId")
 	}
 
 	return map[string]any{"hook_info": map[string]any{"type": "bitrise"}, "build_params": buildParams}, nil
@@ -264,22 +266,22 @@ func bitriseEnvironments(value any) ([]any, error) {
 	}
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "environments must be an array")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "environments must be an array")
 	}
 
 	environments := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "bitrise environment input is not an object")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "bitrise environment input is not an object")
 		}
 		key := strings.TrimSpace(providerOptionalString(record, "key"))
 		if key == "" {
-			return nil, runtimeErr(ErrInvalidInput, "environments.key is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "environments.key is required")
 		}
 		rawValue, ok := record["value"].(string)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "environments.value is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "environments.value is required")
 		}
 		environment := map[string]any{"mapped_to": key, "value": rawValue}
 		if expand, ok := record["isExpand"].(bool); ok {

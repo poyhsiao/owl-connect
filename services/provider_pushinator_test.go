@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestPushinatorExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestPushinatorExecutor(t *testing.T) {
 	executor := newPushinatorExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v2"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "pushinator.create_channel",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"name": "alerts"},
@@ -47,7 +49,7 @@ func TestPushinatorExecutor(t *testing.T) {
 		t.Fatalf("channel = %#v", channel)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "pushinator.send_notification",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"channelId": "channel-1", "content": "hello"},
@@ -59,10 +61,10 @@ func TestPushinatorExecutor(t *testing.T) {
 		t.Fatalf("paths = %#v", paths)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "pushinator.create_channel"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pushinator.create_channel"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "pushinator.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "pushinator.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	failureServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +72,7 @@ func TestPushinatorExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":false,"message":"boom"}`)
 	})
 	executor.client, executor.baseURL = failureServer.Client(), failureServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "pushinator.create_channel",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"name": "alerts"},
@@ -81,7 +83,7 @@ func TestPushinatorExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, "not json")
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "pushinator.create_channel",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"name": "alerts"},

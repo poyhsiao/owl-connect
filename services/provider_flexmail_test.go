@@ -15,6 +15,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+
+	"app/services/contract"
 )
 
 const (
@@ -244,7 +246,7 @@ func TestFlexmailActions(t *testing.T) {
 			if input == nil {
 				input = map[string]any{}
 			}
-			got, err := executor.Execute(context.Background(), ExecuteRequest{
+			got, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: input, Credentials: flexmailTestCredentials,
 			})
 			if err != nil {
@@ -319,7 +321,7 @@ func TestFlexmailInputValidation(t *testing.T) {
 			if credentials == "" && tc.name != "missing credential" {
 				credentials = flexmailTestCredentials
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: credentials,
 			})
 			assertRuntimeCode(t, err, tc.code)
@@ -346,7 +348,7 @@ func TestFlexmailErrorMapping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			capture := &flexmailTestCapture{}
 			executor := newFlexmailTestExecutor(t, tc.status, tc.body, nil, capture)
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "flexmail.list_contacts", Input: map[string]any{}, Credentials: flexmailTestCredentials,
 			})
 			runtimeError := requireRuntimeError(t, err, tc.code)
@@ -378,7 +380,7 @@ func TestFlexmailInvalidResponses(t *testing.T) {
 			if tc.action == "flexmail.get_contact" {
 				input["id"] = float64(1)
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: input, Credentials: flexmailTestCredentials,
 			})
 			assertRuntimeCode(t, err, "provider_error")
@@ -435,7 +437,7 @@ func TestFlexmailProxy(t *testing.T) {
 		"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 	}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
-	response, err := proxy.Proxy(ctx, ProxyRequest{
+	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     "flexmail",
 		Method:      http.MethodPost,
 		Path:        "/contacts",
@@ -467,13 +469,13 @@ func TestFlexmailProxy(t *testing.T) {
 		t.Fatalf("body = %s", capture.body)
 	}
 
-	_, err = proxy.Proxy(ctx, ProxyRequest{Method: http.MethodGet, Path: "/", Credentials: "nope"})
+	_, err = proxy.Proxy(ctx, contract.ProxyRequest{Method: http.MethodGet, Path: "/", Credentials: "nope"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
-func requireRuntimeError(t *testing.T, err error, code string) *RuntimeError {
+func requireRuntimeError(t *testing.T, err error, code string) *contract.RuntimeError {
 	t.Helper()
-	runtimeError, ok := err.(*RuntimeError)
+	runtimeError, ok := err.(*contract.RuntimeError)
 	if !ok || runtimeError.Code != code {
 		t.Fatalf("error = %v, want runtime code %q", err, code)
 	}

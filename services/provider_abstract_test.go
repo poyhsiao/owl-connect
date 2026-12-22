@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const abstractValidationPayload = `{
@@ -35,7 +37,7 @@ func abstractTestExecutor(t *testing.T, handler http.HandlerFunc) *abstractExecu
 }
 
 func abstractExecute(executor *abstractExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "abstract.validate_email",
 		Input:       input,
 		Credentials: credentials,
@@ -106,7 +108,7 @@ func TestAbstractExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "abstract.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "abstract.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -134,7 +136,7 @@ func TestAbstractExecutorUpstreamErrors(t *testing.T) {
 			_, err := abstractExecute(executor, map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
 			assertRuntimeCode(t, err, test.code)
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Message == "" {
 				t.Fatalf("error %v has no upstream message", err)
 			}
@@ -150,7 +152,7 @@ func TestAbstractExecutorSpecialStatuses(t *testing.T) {
 	})
 
 	_, err := abstractExecute(executor, map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Code != "rate_limited" || runtimeError.Status != http.StatusTooManyRequests {
 		t.Fatalf("error = %v, want rate_limited/429", err)
 	}
@@ -189,7 +191,7 @@ func TestAbstractExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := abstractExecute(executor, map[string]any{"email": "user@example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

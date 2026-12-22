@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func elasticsearchTestCredential(serverURL, fields string) string {
@@ -611,7 +613,7 @@ func TestElasticsearchActions(t *testing.T) {
 			if credential == "" {
 				credential = elasticsearchTestCredential(server.URL, `,"apiKey":"test-key"`)
 			}
-			output, err := executor.Execute(context.Background(), ExecuteRequest{
+			output, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    testCase.action,
 				Input:       testCase.input,
 				Credentials: credential,
@@ -633,7 +635,7 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			elasticsearchWriteJSON(w, `{"error":{"type":"rate_limit","reason":"too many requests"}}`)
 		})
 		executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -646,7 +648,7 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			elasticsearchWriteJSON(w, `{"error":{"type":"illegal_argument_exception","reason":"bad query"}}`)
 		})
 		executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.query_index", Input: map[string]any{"indexName": "books"},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -659,7 +661,7 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			elasticsearchWriteJSON(w, `{"error":"unauthorized"}`)
 		})
 		executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -672,7 +674,7 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			elasticsearchWriteJSON(w, `{"error":"forbidden"}`)
 		})
 		executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -715,7 +717,7 @@ func TestElasticsearchValidation(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: testCase.action, Input: testCase.input, Credentials: credential,
 			})
 			assertRuntimeCode(t, err, testCase.code)
@@ -810,7 +812,7 @@ func TestElasticsearchMissingTask(t *testing.T) {
 		elasticsearchWriteJSON(w, `{"error":{"type":"resource_not_found_exception","reason":"task not found"}}`)
 	})
 	executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-	output, err := executor.Execute(context.Background(), ExecuteRequest{
+	output, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.get_task", Input: map[string]any{"taskId": "node:9"},
 		Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 	})
@@ -832,7 +834,7 @@ func TestElasticsearchReindexWithoutTask(t *testing.T) {
 		elasticsearchWriteJSON(w, `{"acknowledged":true}`)
 	})
 	executor := &elasticsearchExecutor{client: server.Client(), allowPrivateNetwork: true}
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.reindex", Input: map[string]any{"sourceIndex": "a", "destIndex": "b"},
 		Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 	})
@@ -841,7 +843,7 @@ func TestElasticsearchReindexWithoutTask(t *testing.T) {
 
 func TestElasticsearchUnknownAction(t *testing.T) {
 	executor := &elasticsearchExecutor{client: http.DefaultClient, allowPrivateNetwork: true}
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.nope", Input: map[string]any{},
 		Credentials: `{"baseUrl":"http://127.0.0.1:9200","apiKey":"k"}`,
 	})

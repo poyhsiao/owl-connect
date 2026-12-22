@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const doubaoSeedreamTestCredentials = `{"apiKey":"secret"}`
@@ -42,7 +44,7 @@ func TestDoubaoSeedreamGenerateImageDefaults(t *testing.T) {
 		_, _ = w.Write([]byte(doubaoSeedreamResponse()))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "doubao_seedream.generate_image",
 		Credentials: doubaoSeedreamTestCredentials,
 		Input:       map[string]any{"prompt": "a cat"},
@@ -99,7 +101,7 @@ func TestDoubaoSeedreamGenerateImageOptions(t *testing.T) {
 		_, _ = w.Write([]byte(doubaoSeedreamResponse()))
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "doubao_seedream.generate_image",
 		Credentials: doubaoSeedreamTestCredentials,
 		Input: map[string]any{
@@ -160,7 +162,7 @@ func TestDoubaoSeedreamInputValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "doubao_seedream.generate_image",
 				Credentials: doubaoSeedreamTestCredentials,
 				Input:       tc.input,
@@ -194,7 +196,7 @@ func TestDoubaoSeedreamInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "doubao_seedream.generate_image",
 				Credentials: doubaoSeedreamTestCredentials,
 				Input:       map[string]any{"prompt": "x"},
@@ -229,7 +231,7 @@ func TestDoubaoSeedreamUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "doubao_seedream.generate_image",
 				Credentials: doubaoSeedreamTestCredentials,
 				Input:       map[string]any{"prompt": "x"},
@@ -247,7 +249,7 @@ func TestDoubaoSeedreamCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "doubao_seedream.generate_image",
 			Credentials: credentials,
 			Input:       map[string]any{"prompt": "x"},
@@ -263,6 +265,6 @@ func TestDoubaoSeedreamUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "doubao_seedream.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "doubao_seedream.other"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

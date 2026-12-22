@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"app/services/contract"
 )
 
 // Mail server defaults mirror the upstream IMAP/SMTP integration.
@@ -257,7 +259,7 @@ func smtpUsesImplicitTLS(port int, secure *bool) bool {
 
 func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential MailCredential) (*smtpClient, error) {
 	if credential.SMTPHost == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The mail Connection needs smtpHost.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection needs smtpHost.")
 	}
 	port := credential.SMTPPort
 	if port == 0 {

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -42,7 +44,7 @@ func (e *PoperExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *PoperExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *PoperExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	path := ""
 	switch req.ActionID {
 	case "poper.list_popups":
@@ -50,7 +52,7 @@ func (e *PoperExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	case "poper.list_popup_responses":
 		path = poperPopupResponsesPath
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Poper", apiKeyFormBody("api_key"))
@@ -83,7 +85,7 @@ func (e *PoperExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Poper returned an invalid JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Poper returned an invalid JSON object.")
 	}
 
 	return record, nil

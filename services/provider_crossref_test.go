@@ -12,6 +12,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+
+	"app/services/contract"
 )
 
 type crossrefRequest struct {
@@ -93,7 +95,7 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	ctx := context.Background()
 	execute := func(action string, input map[string]any) any {
 		t.Helper()
-		out, err := executor.Execute(ctx, ExecuteRequest{ActionID: action, Input: input})
+		out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: action, Input: input})
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -191,7 +193,7 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	}
 
 	// The Metadata Plus key is optional and forwarded as a bearer token.
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "crossref.get_work",
 		Input:       map[string]any{"doi": "10.1000/abc"},
 		Credentials: `{"apiKey":"secret"}`,
@@ -204,7 +206,7 @@ func TestCrossrefExecutorActions(t *testing.T) {
 
 	_, err := executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID:    "crossref.get_work",
 			Input:       map[string]any{"doi": "10.1000/abc"},
 			Credentials: "not-json",
@@ -216,12 +218,12 @@ func TestCrossrefExecutorActions(t *testing.T) {
 		{},
 		{"doi": "https://doi.org/10.1000/%zz"},
 	} {
-		_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "crossref.get_work", Input: input})
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "crossref.get_work", Input: input})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.export_work_citation",
 			Input:    map[string]any{"doi": "10.1000/abc", "style": "apa"},
 		},
@@ -229,7 +231,7 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.export_work_citation",
 			Input:    map[string]any{"doi": "10.1000/abc", "format": "unknown"},
 		},
@@ -237,7 +239,7 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.get_resource",
 			Input:    map[string]any{"resourceType": "banana", "id": "1"},
 		},
@@ -245,13 +247,13 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.list_resources",
 			Input:    map[string]any{"collection": "banana"},
 		},
 	)
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "crossref.missing"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "crossref.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	// Rate limiting is preserved; other auth and server failures are provider errors.
@@ -270,12 +272,12 @@ func TestCrossrefExecutorActions(t *testing.T) {
 		failStatus, failBody = failure.status, failure.body
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{
+			contract.ExecuteRequest{
 				ActionID: "crossref.get_work",
 				Input:    map[string]any{"doi": "10.1000/abc"},
 			},
 		)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != failure.code ||
 			runtimeError.Status != failure.http {
 			t.Fatalf("status %d error = %#v", failure.status, err)
@@ -284,13 +286,13 @@ func TestCrossrefExecutorActions(t *testing.T) {
 	failStatus, failBody = http.StatusOK, `{"status":"failed","message":"bad envelope"}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "crossref.get_work", Input: map[string]any{"doi": "10.1000/abc"}},
+		contract.ExecuteRequest{ActionID: "crossref.get_work", Input: map[string]any{"doi": "10.1000/abc"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 	failStatus, failBody = http.StatusOK, `{"status":"ok","message":"not an object"}`
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "crossref.get_work", Input: map[string]any{"doi": "10.1000/abc"}},
+		contract.ExecuteRequest{ActionID: "crossref.get_work", Input: map[string]any{"doi": "10.1000/abc"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 }
@@ -315,7 +317,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	input := map[string]any{"query": "go", "rows": float64(5), "cursor": "*"}
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "crossref.list_works", Input: input})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "crossref.list_works", Input: input})
 	if err != nil {
 		t.Fatalf("first page: %v", err)
 	}
@@ -328,7 +330,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	}
 
 	input = map[string]any{"query": "go", "rows": float64(5), "cursor": nextCursor}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "crossref.list_works", Input: input}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "crossref.list_works", Input: input}); err != nil {
 		t.Fatalf("second page: %v", err)
 	}
 	if lastCursor != "upstream-next" {
@@ -337,7 +339,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.list_works",
 			Input:    map[string]any{"query": "other", "rows": float64(5), "cursor": nextCursor},
 		},
@@ -345,7 +347,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.list_works",
 			Input:    map[string]any{"query": "go", "rows": float64(5), "cursor": nextCursor + "x"},
 		},
@@ -353,7 +355,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	assertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.list_works",
 			Input:    map[string]any{"query": "go", "cursor": "garbage"},
 		},
@@ -363,7 +365,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	// list_changed_works defaults to the indexed source, 100 rows and the first cursor page.
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crossref.list_changed_works",
 			Input:    map[string]any{"fromDate": "2024-01-01", "untilDate": "2024-01-02T12"},
 		},
@@ -389,7 +391,7 @@ func TestCrossrefCursorEnvelope(t *testing.T) {
 	} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "crossref.list_changed_works", Input: input},
+			contract.ExecuteRequest{ActionID: "crossref.list_changed_works", Input: input},
 		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}

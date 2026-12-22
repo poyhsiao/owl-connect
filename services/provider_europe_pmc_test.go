@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 type europePmcTestResponse struct {
@@ -71,7 +73,7 @@ func (h *europePmcTestHarness) execute(t *testing.T, action string, input map[st
 
 	out, err := h.executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: action, Input: input},
+		contract.ExecuteRequest{ActionID: action, Input: input},
 	)
 	if err != nil {
 		t.Fatalf("%s: %v", action, err)
@@ -337,7 +339,7 @@ func TestEuropePMCExecutorAnnotationActions(t *testing.T) {
 		t.Fatalf("query = %v", h.lastQuery)
 	}
 
-	_, err := h.executor.Execute(context.Background(), ExecuteRequest{
+	_, err := h.executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "europe_pmc.search_annotations_by_section_or_type", Input: map[string]any{},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
@@ -403,12 +405,12 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	h := newEuropePmcTestHarness(t)
 	ctx := context.Background()
 
-	_, err := h.executor.Execute(ctx, ExecuteRequest{ActionID: "europe_pmc.missing"})
+	_, err := h.executor.Execute(ctx, contract.ExecuteRequest{ActionID: "europe_pmc.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	_, err = h.executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{}},
+		contract.ExecuteRequest{ActionID: "europe_pmc.search_publications", Input: map[string]any{}},
 	)
 	assertRuntimeCode(t, err, "invalid_input")
 
@@ -425,14 +427,14 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 		h.respond("/rest/search", testCase.status, testCase.body)
 		_, err = h.executor.Execute(
 			ctx,
-			ExecuteRequest{
+			contract.ExecuteRequest{
 				ActionID: "europe_pmc.search_publications",
 				Input:    map[string]any{"query": "x"},
 			},
 		)
 		assertRuntimeCode(t, err, testCase.code)
 		if testCase.status == http.StatusUnauthorized {
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 				runtimeError.Message != "bad key" {
 				t.Fatalf("401 error = %v", err)
@@ -443,7 +445,7 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	h.respond("/rest/search", http.StatusOK, `not json`)
 	_, err = h.executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "europe_pmc.search_publications",
 			Input:    map[string]any{"query": "x"},
 		},
@@ -453,7 +455,7 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	h.respond("/rest/PMC1/fullTextXML", http.StatusOK, `not xml`)
 	_, err = h.executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "europe_pmc.get_full_text_xml",
 			Input:    map[string]any{"pmcid": "PMC1"},
 		},
@@ -461,7 +463,7 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	assertRuntimeCode(t, err, "provider_error")
 
 	h.respond("/annotations/annotationsByArticleIds", http.StatusOK, `[{"extId": "1"}]`)
-	_, err = h.executor.Execute(ctx, ExecuteRequest{
+	_, err = h.executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "europe_pmc.get_annotations_by_articles",
 		Input:    map[string]any{"articles": []any{map[string]any{"source": "MED", "id": "1"}}},
 	})
@@ -474,7 +476,7 @@ func TestEuropePMCExecutorErrorMapping(t *testing.T) {
 	)
 	_, err = h.executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "europe_pmc.search_grants", Input: map[string]any{"query": "x"}},
+		contract.ExecuteRequest{ActionID: "europe_pmc.search_grants", Input: map[string]any{"query": "x"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 }

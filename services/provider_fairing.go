@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -40,9 +42,9 @@ func (e *FairingExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *FairingExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *FairingExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "fairing.list_responses" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Fairing", apiKeyHeader("Authorization", ""))
@@ -74,7 +76,7 @@ func (e *FairingExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		}
 	}
 	if query.Has("starting_after") && query.Has("ending_before") {
-		return nil, runtimeErr(ErrInvalidInput, "starting_after and ending_before are mutually exclusive.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "starting_after and ending_before are mutually exclusive.")
 	}
 
 	endpoint := e.baseURL() + fairingResponsesPath
@@ -136,18 +138,18 @@ func fairingErrorMessage(payload any, status int) string {
 func fairingNormalizeResponses(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "invalid fairing responses payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid fairing responses payload")
 	}
 	data, ok := record["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "invalid fairing responses payload")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid fairing responses payload")
 	}
 
 	responses := make([]any, 0, len(data))
 	for _, item := range data {
 		response, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "invalid fairing response item")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "invalid fairing response item")
 		}
 		responses = append(responses, response)
 	}

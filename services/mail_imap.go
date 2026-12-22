@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 // Mail limits mirror the upstream IMAP/SMTP integration (see
@@ -65,7 +67,7 @@ type imapResponse struct {
 func (p *imapSMTPProtocol) dialIMAP(ctx context.Context, credential MailCredential) (*imapClient, error) {
 	host := credential.IMAPHost
 	if host == "" {
-		return nil, runtimeErr(ErrCredentialInvalid, "The mail Connection needs imapHost.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The mail Connection needs imapHost.")
 	}
 	port := MailIMAPPort
 	if p.imapPort > 0 {
@@ -861,7 +863,7 @@ func decodeMailTransfer(encoding string, reader io.Reader) io.Reader {
 
 func (p *imapSMTPProtocol) DownloadAttachment(ctx context.Context, credential MailCredential, ref MailMessageRef, attachmentID string) (MailAttachmentContent, error) {
 	if !mailValidPartID(attachmentID) {
-		return MailAttachmentContent{}, runtimeErr(ErrInvalidInput, "attachmentId is not a valid body part id.")
+		return MailAttachmentContent{}, contract.Errorf(contract.ErrInvalidInput, "attachmentId is not a valid body part id.")
 	}
 	client, err := p.dialIMAP(ctx, credential)
 	if err != nil {
@@ -922,7 +924,7 @@ func parseMailAttachmentParts(id string, header, body []byte) (MailAttachmentCon
 		return MailAttachmentContent{}, err
 	}
 	if len(data) > MailAttachmentDownloadByteLimit {
-		return MailAttachmentContent{}, runtimeErr(ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
+		return MailAttachmentContent{}, contract.Errorf(ErrFileTooLarge, "Mail attachment exceeds %d bytes.", MailAttachmentDownloadByteLimit)
 	}
 
 	return MailAttachmentContent{AttachmentID: id, Filename: decodeMailWord(filename), ContentType: mediaType, Body: data}, nil

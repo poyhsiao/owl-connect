@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const googleAddressValidationBaseURL = "https://addressvalidation.googleapis.com"
@@ -20,7 +22,7 @@ func newGoogleAddressValidationExecutor() *googleAddressValidationExecutor {
 	return &googleAddressValidationExecutor{client: http.DefaultClient, baseURL: googleAddressValidationBaseURL}
 }
 
-func (e *googleAddressValidationExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *googleAddressValidationExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	path := ""
 	switch req.ActionID {
 	case "google_address_validation.validate_address":
@@ -28,7 +30,7 @@ func (e *googleAddressValidationExecutor) Execute(ctx context.Context, req Execu
 	case "google_address_validation.provide_validation_feedback":
 		path = "/v1:provideValidationFeedback"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Google Address Validation", apiKeyQuery("key"))
@@ -51,7 +53,7 @@ func (e *googleAddressValidationExecutor) Execute(ctx context.Context, req Execu
 	payload := map[string]any{}
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Google Address Validation returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Google Address Validation returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -61,7 +63,7 @@ func (e *googleAddressValidationExecutor) Execute(ctx context.Context, req Execu
 		}
 		message = providerRedactKey(message, auth.QueryValue)
 		if status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}

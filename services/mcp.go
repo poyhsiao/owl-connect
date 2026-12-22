@@ -7,6 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"app/models"
+	"app/services/contract"
 )
 
 const mcpImplementationVersion = "0.1.0"
@@ -79,14 +80,14 @@ func NewMCPServer(rt *Runtime, cat *Catalog, token *models.RuntimeToken) *mcp.Se
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "describe_action",
 		Description: "Describe one action, including its input and output schemas.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in MCPDescribeActionInput) (*mcp.CallToolResult, ActionDefinition, error) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in MCPDescribeActionInput) (*mcp.CallToolResult, contract.ActionDefinition, error) {
 		if token == nil {
-			return nil, ActionDefinition{}, mcpTokenError()
+			return nil, contract.ActionDefinition{}, mcpTokenError()
 		}
 
 		a, p, ok := cat.Action(in.ActionID)
 		if !ok || p == nil || p.Executor == nil {
-			return nil, ActionDefinition{}, runtimeErr(ErrActionNotFound, "Action %q not found.", in.ActionID)
+			return nil, contract.ActionDefinition{}, contract.Errorf(contract.ErrActionNotFound, "Action %q not found.", in.ActionID)
 		}
 
 		return nil, a, nil

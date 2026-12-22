@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestVeriphoneExecutor(t *testing.T) {
@@ -29,7 +31,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 	executor := newVeriphoneExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "veriphone.get_credits",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -40,7 +42,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 		t.Fatalf("authorization = %q, out = %#v", authorization, out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "veriphone.verify_phone_number",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"phone": "+14155552671", "default_country": "US"},
@@ -55,10 +57,10 @@ func TestVeriphoneExecutor(t *testing.T) {
 		t.Fatalf("query = %q", verifyQuery)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "veriphone.get_credits"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "veriphone.get_credits"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "veriphone.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "veriphone.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
@@ -79,7 +81,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 			})
 			executor := newVeriphoneExecutor()
 			executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "veriphone.get_credits",
 				Credentials: `{"apiKey":"secret"}`,
 			})

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -40,9 +42,9 @@ func (e *LivesessionExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *LivesessionExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *LivesessionExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "livesession.list_sessions" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "LiveSession", apiKeyHeader("Authorization", "Bearer "))
@@ -125,35 +127,35 @@ func livesessionPayload(raw []byte) (any, error) {
 func livesessionNormalize(payload any) (map[string]any, error) {
 	body, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned an invalid session list payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned an invalid session list payload.")
 	}
 	page, ok := body["page"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid pagination metadata.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid pagination metadata.")
 	}
 	sessions, ok := body["sessions"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid sessions.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid sessions.")
 	}
 
 	total, ok := livesessionNonNegative(body["total"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid total.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid total.")
 	}
 	pageNum, ok := livesessionInteger(page["num"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid page.num.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid page.num.")
 	}
 	pageSize, ok := livesessionInteger(page["size"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid page.size.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid page.size.")
 	}
 
 	normalized := make([]any, 0, len(sessions))
 	for _, item := range sessions {
 		session, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid sessions.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid sessions.")
 		}
 		record, err := livesessionSession(session)
 		if err != nil {
@@ -173,13 +175,13 @@ func livesessionNormalize(payload any) (map[string]any, error) {
 func livesessionSession(value map[string]any) (map[string]any, error) {
 	id, ok := value["id"].(string)
 	if !ok || id == "" {
-		return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid session.id.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid session.id.")
 	}
 	var normalizedVisitor any
 	if visitor := value["visitor"]; visitor != nil {
 		object, ok := visitor.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "LiveSession returned invalid nested object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "LiveSession returned invalid nested object.")
 		}
 		normalizedVisitor = object
 	}

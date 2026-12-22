@@ -13,6 +13,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+
+	"app/services/contract"
 )
 
 func stackAiTestExecutor(server *httptest.Server) *stackAiExecutor {
@@ -26,7 +28,7 @@ func stackAiTestCredentials() string {
 func assertRuntimeStatus(t *testing.T, err error, code string, status int) {
 	t.Helper()
 
-	runtimeError, ok := err.(*RuntimeError)
+	runtimeError, ok := err.(*contract.RuntimeError)
 	if !ok || runtimeError.Code != code || runtimeError.Status != status {
 		t.Fatalf("error = %#v, want code %q status %d", err, code, status)
 	}
@@ -48,7 +50,7 @@ func TestStackAiActions(t *testing.T) {
 	credentials := stackAiTestCredentials()
 
 	response = `{"result":{"run_id":"run-1","status":"completed","output":{"answer":"hi"},"text":"hi","extra":1}}`
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.run_flow",
 		Input:       map[string]any{"userId": "user-1", "variables": map[string]any{"topic": "go"}},
 		Credentials: credentials,
@@ -93,7 +95,7 @@ func TestStackAiActions(t *testing.T) {
 	}
 
 	response = `{"run":{"run_id":"run-9","status":"finished","created_at":"2026-01-01T00:00:00Z","finished_at":"2026-01-02T00:00:00Z","user_id":"user-9","conversation_id":"conv-9","output":"done","text":"done","usage":{"tokens":3}}}`
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.get_run_metadata",
 		Input:       map[string]any{"runId": "run-9"},
 		Credentials: credentials,
@@ -129,7 +131,7 @@ func TestStackAiNormalizationFallbacks(t *testing.T) {
 	})
 	executor := stackAiTestExecutor(server)
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.run_flow",
 		Input:       map[string]any{"userId": "user-1"},
 		Credentials: stackAiTestCredentials(),
@@ -146,7 +148,7 @@ func TestStackAiNormalizationFallbacks(t *testing.T) {
 	}
 
 	response = `{"status":"running"}`
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.get_run_metadata",
 		Input:       map[string]any{"runId": "fallback-id"},
 		Credentials: stackAiTestCredentials(),
@@ -168,21 +170,21 @@ func TestStackAiInputAndCredentialValidation(t *testing.T) {
 	executor := stackAiTestExecutor(server)
 	credentials := stackAiTestCredentials()
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.run_flow",
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.get_run_metadata",
 		Input:       map[string]any{"runId": " "},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "stack_ai.unknown", Credentials: credentials})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "stack_ai.unknown", Credentials: credentials})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for _, credential := range []string{
@@ -192,7 +194,7 @@ func TestStackAiInputAndCredentialValidation(t *testing.T) {
 		`{"apiKey":"key","flowId":"flow"}`,
 		`{"apiKey":"key","organizationId":"org"}`,
 	} {
-		_, err = executor.Execute(context.Background(), ExecuteRequest{
+		_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "stack_ai.run_flow",
 			Input:       map[string]any{"userId": "user-1"},
 			Credentials: credential,
@@ -225,7 +227,7 @@ func TestStackAiErrorMapping(t *testing.T) {
 	}
 	for _, tt := range tests {
 		status, response = tt.status, tt.body
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "stack_ai.run_flow",
 			Input:       map[string]any{"userId": "user-1"},
 			Credentials: stackAiTestCredentials(),
@@ -234,7 +236,7 @@ func TestStackAiErrorMapping(t *testing.T) {
 	}
 
 	status, response = http.StatusOK, "not json"
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "stack_ai.run_flow",
 		Input:       map[string]any{"userId": "user-1"},
 		Credentials: stackAiTestCredentials(),
@@ -301,7 +303,7 @@ func TestStackAiProxy(t *testing.T) {
 	}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
 
-	response, err := proxy.Proxy(ctx, ProxyRequest{
+	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     "stack_ai",
 		Method:      http.MethodPost,
 		Path:        "/extra",
@@ -336,6 +338,6 @@ func TestStackAiProxy(t *testing.T) {
 		t.Fatalf("body = %q", body)
 	}
 
-	_, err = proxy.Proxy(ctx, ProxyRequest{Method: http.MethodGet, Path: "/extra"})
+	_, err = proxy.Proxy(ctx, contract.ProxyRequest{Method: http.MethodGet, Path: "/extra"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestWebvizioExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestWebvizioExecutor(t *testing.T) {
 	executor := newWebvizioExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v1"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "webvizio.create_rest_hook_subscription",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com/hook", "event": "task.created"},
@@ -48,7 +50,7 @@ func TestWebvizioExecutor(t *testing.T) {
 		t.Fatalf("created = %#v", created)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "webvizio.delete_rest_hook_subscription",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"id": float64(12)},
@@ -60,17 +62,17 @@ func TestWebvizioExecutor(t *testing.T) {
 		t.Fatalf("out = %#v, path = %q", out, deletedPath)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "webvizio.delete_rest_hook_subscription",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"id": 0},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "webvizio.create_rest_hook_subscription"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "webvizio.create_rest_hook_subscription"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "webvizio.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "webvizio.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +80,7 @@ func TestWebvizioExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/api/v1"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "webvizio.create_rest_hook_subscription",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com/hook", "event": "task.created"},
@@ -89,7 +91,7 @@ func TestWebvizioExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"nope"}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL+"/api/v1"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "webvizio.create_rest_hook_subscription",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com/hook", "event": "task.created"},

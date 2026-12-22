@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // snipcartBaseURL is the Snipcart API root.
@@ -38,11 +40,11 @@ func (e *SnipcartExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *SnipcartExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *SnipcartExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "snipcart.list_orders", "snipcart.get_order", "snipcart.list_customers", "snipcart.get_customer":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Snipcart", apiKeyBasic(""))

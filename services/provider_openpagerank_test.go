@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const openPageRankTestCredentials = `{"apiKey":"test-key"}`
@@ -36,7 +38,7 @@ func TestOpenPageRankGetPageRank(t *testing.T) {
 		]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "openpagerank.get_page_rank",
 		Input:       map[string]any{"domains": []any{" example.com ", "other.com"}},
 		Credentials: openPageRankTestCredentials,
@@ -73,7 +75,7 @@ func TestOpenPageRankInputValidation(t *testing.T) {
 	})
 
 	for _, domains := range []any{"example.com", []any{"ok", " "}, []any{1}} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "openpagerank.get_page_rank",
 			Input:       map[string]any{"domains": domains},
 			Credentials: openPageRankTestCredentials,
@@ -104,7 +106,7 @@ func TestOpenPageRankMalformedResponses(t *testing.T) {
 			executor := newOpenPageRankTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "openpagerank.get_page_rank",
 				Input:       map[string]any{"domains": []any{"x"}},
 				Credentials: openPageRankTestCredentials,
@@ -138,7 +140,7 @@ func TestOpenPageRankUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "openpagerank.get_page_rank",
 				Input:       map[string]any{"domains": []any{"x"}},
 				Credentials: openPageRankTestCredentials,
@@ -156,7 +158,7 @@ func TestOpenPageRankCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "openpagerank.get_page_rank",
 			Input:       map[string]any{"domains": []any{"x"}},
 			Credentials: credentials,
@@ -169,6 +171,6 @@ func TestOpenPageRankUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newOpenPageRankExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "openpagerank.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "openpagerank.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const tpscheckBaseURL = "https://api.tpscheck.uk"
@@ -36,11 +38,11 @@ func (e *TpscheckExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *TpscheckExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *TpscheckExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "tpscheck.get_credits", "tpscheck.check_phone", "tpscheck.batch_check_phones":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "TPSCheck", apiKeyHeader("Authorization", "Token "))
@@ -70,13 +72,13 @@ func (e *TpscheckExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		record := payload.(map[string]any)
 		results, ok := record["results"].([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "results must be an array")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "results must be an array")
 		}
 		normalized := make([]any, 0, len(results))
 		for _, item := range results {
 			result, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "results must be an array of objects")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "results must be an array of objects")
 			}
 			normalized = append(normalized, result)
 		}
@@ -111,7 +113,7 @@ func (e *TpscheckExecutor) request(ctx context.Context, auth apiKeyAuth, method,
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TPSCheck %s returned a non-object response", path)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TPSCheck %s returned a non-object response", path)
 	}
 
 	return record, nil
@@ -120,13 +122,13 @@ func (e *TpscheckExecutor) request(ctx context.Context, auth apiKeyAuth, method,
 func tpscheckPhones(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "phones is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "phones is required")
 	}
 	phones := make([]any, 0, len(items))
 	for _, item := range items {
 		phone, ok := item.(string)
 		if !ok || strings.TrimSpace(phone) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "phones is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "phones is required")
 		}
 		phones = append(phones, strings.TrimSpace(phone))
 	}

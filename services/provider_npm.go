@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"app/services/contract"
 )
 
 const (
@@ -37,7 +39,7 @@ func newNpmExecutor() *npmExecutor {
 	return &npmExecutor{client: http.DefaultClient, baseURL: npmRegistryBaseURL, downloadsURL: npmDownloadsBaseURL}
 }
 
-func (e *npmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *npmExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "npm", false)
 	if err != nil {
 		return nil, err
@@ -61,7 +63,7 @@ func (e *npmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, err
 	case "npm.audit_package_versions":
 		return e.auditPackageVersions(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -78,7 +80,7 @@ var npmIdentitySpec = identitySpec{
 }
 
 // QueryIdentity resolves the npm username of an access token. A token the
-// registry rejects is ErrCredentialInvalid; anything else stays a transient
+// registry rejects is contract.ErrCredentialInvalid; anything else stays a transient
 // failure for the caller to retry.
 func (e *npmExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	return identityRunner{client: e.client, baseURL: e.baseURL, spec: npmIdentitySpec}.QueryIdentity(ctx, credential)
@@ -126,7 +128,7 @@ func (e *npmExecutor) request(ctx context.Context, in npmRequest) (any, error) {
 
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "npm returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "npm returned invalid JSON.")
 	}
 
 	return value, nil
@@ -159,7 +161,7 @@ func npmErrorMessage(raw []byte) string {
 
 func (e *npmExecutor) currentUser(ctx context.Context, apiKey string) (any, error) {
 	if apiKey == "" {
-		return nil, runtimeErr(ErrInvalidInput, "get_current_user requires an npm access token connection.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "get_current_user requires an npm access token connection.")
 	}
 
 	payload, err := e.request(ctx, npmRequest{Path: "/-/whoami", APIKey: apiKey})
@@ -181,10 +183,10 @@ func (e *npmExecutor) currentUser(ctx context.Context, apiKey string) (any, erro
 func (e *npmExecutor) searchPackages(ctx context.Context, input map[string]any, apiKey string) (any, error) {
 	rawText, ok := input["text"].(string)
 	if !ok || strings.TrimSpace(rawText) == "" {
-		return nil, runtimeErr(ErrInvalidInput, "text must be a non-empty string.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "text must be a non-empty string.")
 	}
 	if length := utf8.RuneCountInString(rawText); length < 2 || length > 64 {
-		return nil, runtimeErr(ErrInvalidInput, "text must be between 2 and 64 characters.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "text must be between 2 and 64 characters.")
 	}
 	text := strings.TrimSpace(rawText)
 	size, hasSize, err := providerOptionalInt(input, "size")
@@ -192,14 +194,14 @@ func (e *npmExecutor) searchPackages(ctx context.Context, input map[string]any, 
 		return nil, err
 	}
 	if hasSize && (size < 1 || size > 250) {
-		return nil, runtimeErr(ErrInvalidInput, "size must be between 1 and 250.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "size must be between 1 and 250.")
 	}
 	from, hasFrom, err := providerOptionalInt(input, "from")
 	if err != nil {
 		return nil, err
 	}
 	if hasFrom && from < 0 {
-		return nil, runtimeErr(ErrInvalidInput, "from must be zero or greater.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "from must be zero or greater.")
 	}
 
 	query := "text=" + npmQueryEscape(text)
@@ -343,14 +345,14 @@ func (e *npmExecutor) packageDownloadCounts(ctx context.Context, input map[strin
 	for _, packageName := range packageNames {
 		point, ok := points[packageName]
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "npm returned no download count for %s.", packageName)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "npm returned no download count for %s.", packageName)
 		}
 		ordered = append(ordered, point)
 	}
 	first := ordered[0]
 	for _, point := range ordered {
 		if point.start != first.start || point.end != first.end {
-			return nil, runtimeErr(ErrProviderRequest, "npm returned inconsistent download count periods.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "npm returned inconsistent download count periods.")
 		}
 	}
 
@@ -457,18 +459,18 @@ func npmReadDownloadPeriod(value any) (npmDownloadPeriod, error) {
 	}
 	rangeValue, ok := value.(map[string]any)
 	if !ok {
-		return npmDownloadPeriod{}, runtimeErr(ErrInvalidInput, "period must be a supported preset or date range.")
+		return npmDownloadPeriod{}, contract.Errorf(contract.ErrInvalidInput, "period must be a supported preset or date range.")
 	}
 	startDate, err := npmInputString(rangeValue, "startDate")
 	if err != nil {
-		return npmDownloadPeriod{}, runtimeErr(ErrInvalidInput, "period.startDate must be a non-empty string.")
+		return npmDownloadPeriod{}, contract.Errorf(contract.ErrInvalidInput, "period.startDate must be a non-empty string.")
 	}
 	endDate, err := npmInputString(rangeValue, "endDate")
 	if err != nil {
-		return npmDownloadPeriod{}, runtimeErr(ErrInvalidInput, "period.endDate must be a non-empty string.")
+		return npmDownloadPeriod{}, contract.Errorf(contract.ErrInvalidInput, "period.endDate must be a non-empty string.")
 	}
 	if startDate > endDate {
-		return npmDownloadPeriod{}, runtimeErr(ErrInvalidInput, "endDate must be on or after startDate.")
+		return npmDownloadPeriod{}, contract.Errorf(contract.ErrInvalidInput, "endDate must be on or after startDate.")
 	}
 
 	return npmDownloadPeriod{path: startDate + ":" + endDate, startDate: startDate, endDate: endDate}, nil
@@ -480,15 +482,15 @@ func npmEnforceBulkPeriodLimit(period npmDownloadPeriod, packageCount int) error
 	}
 	start, err := time.Parse("2006-01-02", period.startDate)
 	if err != nil {
-		return runtimeErr(ErrInvalidInput, "period.startDate must use YYYY-MM-DD.")
+		return contract.Errorf(contract.ErrInvalidInput, "period.startDate must use YYYY-MM-DD.")
 	}
 	end, err := time.Parse("2006-01-02", period.endDate)
 	if err != nil {
-		return runtimeErr(ErrInvalidInput, "period.endDate must use YYYY-MM-DD.")
+		return contract.Errorf(contract.ErrInvalidInput, "period.endDate must use YYYY-MM-DD.")
 	}
 	inclusiveDays := int(end.Sub(start).Hours()/24) + 1
 	if inclusiveDays > 365 {
-		return runtimeErr(ErrInvalidInput, "custom periods for multiple packages cannot exceed 365 days.")
+		return contract.Errorf(contract.ErrInvalidInput, "custom periods for multiple packages cannot exceed 365 days.")
 	}
 
 	return nil
@@ -507,10 +509,10 @@ func npmPackageNames(value any) ([]string, error) {
 		}
 	}
 	if len(items) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "packageNames must contain at least one package.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "packageNames must contain at least one package.")
 	}
 	if len(items) > 128 {
-		return nil, runtimeErr(ErrInvalidInput, "packageNames must contain at most 128 packages.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "packageNames must contain at most 128 packages.")
 	}
 
 	seen := make(map[string]bool, len(items))
@@ -519,7 +521,7 @@ func npmPackageNames(value any) ([]string, error) {
 		text, ok := item.(string)
 		text = strings.TrimSpace(text)
 		if !ok || text == "" {
-			return nil, runtimeErr(ErrInvalidInput, "packageNames[%d] must be a non-empty string.", index)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "packageNames[%d] must be a non-empty string.", index)
 		}
 		if seen[text] {
 			continue
@@ -730,7 +732,7 @@ func (e *npmExecutor) auditPackageVersions(ctx context.Context, input map[string
 func npmAuditPackages(value any) ([]npmAuditPackage, error) {
 	record, ok := value.(map[string]any)
 	if !ok || len(record) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "packages must contain at least one package.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "packages must contain at least one package.")
 	}
 
 	names := make([]string, 0, len(record))
@@ -748,17 +750,17 @@ func npmAuditPackages(value any) ([]npmAuditPackage, error) {
 			if label == "" {
 				label = "<empty>"
 			}
-			return nil, runtimeErr(ErrInvalidInput, "packages.%s must contain at least one exact version.", label)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "packages.%s must contain at least one exact version.", label)
 		}
 		versions := make([]string, 0)
 		seen := make(map[string]bool)
 		for index, rawVersion := range npmAnyArray(rawVersions) {
 			version := strings.TrimSpace(npmOptionalString(rawVersion))
 			if version == "" {
-				return nil, runtimeErr(ErrInvalidInput, "packages.%s[%d] must be a non-empty string.", packageName, index)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "packages.%s[%d] must be a non-empty string.", packageName, index)
 			}
 			if !npmIsExactVersion(version) {
-				return nil, runtimeErr(ErrInvalidInput, "packages.%s must contain exact semantic versions, not tags or ranges.", packageName)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "packages.%s must contain exact semantic versions, not tags or ranges.", packageName)
 			}
 			if seen[version] {
 				continue
@@ -833,12 +835,12 @@ func npmCvss(value any) (map[string]any, error) {
 	}
 	score, ok := npmNumber(cvss["score"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "npm returned an invalid advisory CVSS score.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "npm returned an invalid advisory CVSS score.")
 	}
 	var vectorString any
 	rawVector, exists := cvss["vectorString"]
 	if !exists {
-		return nil, runtimeErr(ErrProviderRequest, "npm returned an invalid advisory CVSS vector.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "npm returned an invalid advisory CVSS vector.")
 	}
 	if rawVector != nil {
 		text, err := npmString(rawVector, "advisory CVSS vector")
@@ -877,7 +879,7 @@ func npmReturnedPackageName(value any, expected string) (string, error) {
 		return "", err
 	}
 	if returned != expected {
-		return "", runtimeErr(ErrProviderRequest, "npm returned download data for %s instead of %s.", returned, expected)
+		return "", contract.Errorf(contract.ErrProviderRequest, "npm returned download data for %s instead of %s.", returned, expected)
 	}
 
 	return returned, nil
@@ -886,7 +888,7 @@ func npmReturnedPackageName(value any, expected string) (string, error) {
 func npmObject(value any, message string) (map[string]any, error) {
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return object, nil
@@ -895,7 +897,7 @@ func npmObject(value any, message string) (map[string]any, error) {
 func npmArray(value any, message string) ([]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 
 	return array, nil
@@ -904,7 +906,7 @@ func npmArray(value any, message string) ([]any, error) {
 func npmString(value any, fieldName string) (string, error) {
 	text := strings.TrimSpace(npmOptionalString(value))
 	if text == "" {
-		return "", runtimeErr(ErrProviderRequest, "npm returned an invalid %s.", fieldName)
+		return "", contract.Errorf(contract.ErrProviderRequest, "npm returned an invalid %s.", fieldName)
 	}
 
 	return text, nil
@@ -913,7 +915,7 @@ func npmString(value any, fieldName string) (string, error) {
 func npmInputString(input map[string]any, name string) (string, error) {
 	text := strings.TrimSpace(npmOptionalString(input[name]))
 	if text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a non-empty string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
 	}
 
 	return text, nil
@@ -928,7 +930,7 @@ func npmOptionalString(value any) string {
 func npmNonNegativeInteger(value any, fieldName string) (int, error) {
 	number, ok := npmNumber(value)
 	if !ok || number < 0 || number != math.Trunc(number) {
-		return 0, runtimeErr(ErrProviderRequest, "npm returned an invalid %s.", fieldName)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "npm returned an invalid %s.", fieldName)
 	}
 
 	return int(number), nil

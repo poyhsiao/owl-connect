@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func collegiateTestExecutor(t *testing.T, handler http.HandlerFunc) *collegiateExecutor {
@@ -20,7 +22,7 @@ func collegiateTestExecutor(t *testing.T, handler http.HandlerFunc) *collegiateE
 }
 
 func collegiateExecute(executor *collegiateExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "collegiate.lookup_word",
 		Input:       input,
 		Credentials: credentials,
@@ -111,7 +113,7 @@ func TestCollegiateExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "collegiate.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "collegiate.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -168,7 +170,7 @@ func TestCollegiateExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := collegiateExecute(executor, map[string]any{"term": "test"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

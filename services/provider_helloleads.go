@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -48,11 +50,11 @@ type helloleadsForm struct {
 	fields            []helloleadsField
 }
 
-func (e *helloleadsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *helloleadsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "helloleads.get_web_form_definition", "helloleads.submit_web_form":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "HelloLeads", apiKeyQuery("key"))
@@ -95,11 +97,11 @@ func (e *helloleadsExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	}
 
 	if form.requiresRecaptcha {
-		return nil, runtimeErr(ErrInvalidInput, "HelloLeads forms with reCAPTCHA v2 enabled are not supported by this action.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "HelloLeads forms with reCAPTCHA v2 enabled are not supported by this action.")
 	}
 	values, ok := req.Input["values"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "submit_web_form requires a values object.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "submit_web_form requires a values object.")
 	}
 	body, err := helloleadsSubmitBody(form, values, req.Input["countryCode"])
 	if err != nil {
@@ -116,7 +118,7 @@ func (e *helloleadsExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		message = "HelloLeads returned an unknown submission result"
 	}
 	if strings.ToLower(status) != "success" {
-		return nil, runtimeErr(ErrInvalidInput, "%s", message)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 	data, _ := payload["data"].(map[string]any)
 
@@ -147,7 +149,7 @@ func (e *helloleadsExecutor) loadWebForm(ctx context.Context, apiKey string) (*h
 		if message == "" {
 			message = "Invalid HelloLeads Web Form Key"
 		}
-		return nil, runtimeErr(ErrInvalidInput, "%s", message)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 
 	form := &helloleadsForm{
@@ -191,7 +193,7 @@ func (e *helloleadsExecutor) postForm(ctx context.Context, endpoint, body string
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The HelloLeads request URL is invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The HelloLeads request URL is invalid.")
 	}
 	request.Header.Set("accept", "application/json")
 	request.Header.Set("user-agent", providerUserAgent)
@@ -199,15 +201,15 @@ func (e *helloleadsExecutor) postForm(ctx context.Context, endpoint, body string
 
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "helloleads request failed: %s.", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "helloleads request failed: %s.", err)
 	}
 	defer response.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Reading the HelloLeads response failed.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Reading the HelloLeads response failed.")
 	}
 	if int64(len(raw)) > providerMaxResponseBytes {
-		return nil, runtimeErr(ErrProviderRequest, "The HelloLeads response exceeded %d bytes.", providerMaxResponseBytes)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "The HelloLeads response exceeded %d bytes.", providerMaxResponseBytes)
 	}
 
 	return helloleadsPayload(raw, response.StatusCode, "execute")
@@ -218,7 +220,7 @@ func helloleadsPayload(raw []byte, status int, mode string) (map[string]any, err
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
 			if status >= 200 && status < 300 {
-				return nil, runtimeErr(ErrProviderRequest, "helloleads returned malformed JSON.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "helloleads returned malformed JSON.")
 			}
 			payload = map[string]any{"message": string(raw)}
 		}
@@ -340,7 +342,7 @@ func helloleadsSubmitBody(form *helloleadsForm, values map[string]any, countryCo
 	}
 	for key, value := range values {
 		if _, ok := fieldMap[key]; !ok {
-			return "", runtimeErr(ErrInvalidInput, "Unknown HelloLeads form field '%s'.", key)
+			return "", contract.Errorf(contract.ErrInvalidInput, "Unknown HelloLeads form field '%s'.", key)
 		}
 		if value == nil {
 			continue
@@ -363,15 +365,15 @@ func helloleadsSubmitBody(form *helloleadsForm, values map[string]any, countryCo
 		rawValue, present := values[field.name]
 		if field.fieldType == "file" {
 			if field.required {
-				return "", runtimeErr(ErrInvalidInput, "HelloLeads form field '%s' requires file upload, which is not supported by this action.", field.label)
+				return "", contract.Errorf(contract.ErrInvalidInput, "HelloLeads form field '%s' requires file upload, which is not supported by this action.", field.label)
 			}
 			if present && rawValue != nil {
-				return "", runtimeErr(ErrInvalidInput, "HelloLeads form field '%s' accepts file uploads, which is not supported by this action.", field.label)
+				return "", contract.Errorf(contract.ErrInvalidInput, "HelloLeads form field '%s' accepts file uploads, which is not supported by this action.", field.label)
 			}
 			continue
 		}
 		if field.required && helloleadsMissingValue(rawValue, field.acceptsMultiple) {
-			return "", runtimeErr(ErrInvalidInput, "HelloLeads form field '%s' is required.", field.label)
+			return "", contract.Errorf(contract.ErrInvalidInput, "HelloLeads form field '%s' is required.", field.label)
 		}
 		if rawValue == nil {
 			continue
@@ -446,7 +448,7 @@ func helloleadsStringify(value any, fieldLabel string) (string, error) {
 	case bool:
 		return strconv.FormatBool(typed), nil
 	default:
-		return "", runtimeErr(ErrInvalidInput, "HelloLeads form field '%s' must be a string, number, boolean, or string array.", fieldLabel)
+		return "", contract.Errorf(contract.ErrInvalidInput, "HelloLeads form field '%s' must be a string, number, boolean, or string array.", fieldLabel)
 	}
 }
 

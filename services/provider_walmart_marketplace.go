@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -31,7 +33,7 @@ func newWalmartMarketplaceExecutor() *walmartMarketplaceExecutor {
 	return &walmartMarketplaceExecutor{client: http.DefaultClient, apiURL: walmartMarketplaceAPIBaseURL}
 }
 
-func (e *walmartMarketplaceExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *walmartMarketplaceExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readWalmartMarketplaceCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -108,7 +110,7 @@ func (e *walmartMarketplaceExecutor) Execute(ctx context.Context, req ExecuteReq
 		}
 		amount, ok := req.Input["amount"].(float64)
 		if !ok || amount < 0 || amount != float64(int64(amount)) {
-			return nil, runtimeErr(ErrInvalidInput, "amount must be a non-negative integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "amount must be a non-negative integer.")
 		}
 		body := map[string]any{
 			"sku":      query.Get("sku"),
@@ -121,7 +123,7 @@ func (e *walmartMarketplaceExecutor) Execute(ctx context.Context, req ExecuteReq
 		inventory, err := walmartObject(payload, "inventory")
 		return map[string]any{"inventory": inventory}, err
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -141,16 +143,16 @@ func (e *walmartMarketplaceExecutor) QueryIdentity(ctx context.Context, credenti
 
 func readWalmartMarketplaceCredential(credentials string) (walmartMarketplaceCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return walmartMarketplaceCredential{}, runtimeErr(ErrCredentialInvalid, "The Walmart Marketplace Connection credential is required.")
+		return walmartMarketplaceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Walmart Marketplace Connection credential is required.")
 	}
 	var credential walmartMarketplaceCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return walmartMarketplaceCredential{}, runtimeErr(ErrCredentialInvalid, "The Walmart Marketplace Connection credential must be a JSON object.")
+		return walmartMarketplaceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Walmart Marketplace Connection credential must be a JSON object.")
 	}
 	credential.ClientID = strings.TrimSpace(credential.ClientID)
 	credential.ClientSecret = strings.TrimSpace(credential.ClientSecret)
 	if credential.ClientID == "" || credential.ClientSecret == "" {
-		return walmartMarketplaceCredential{}, runtimeErr(ErrCredentialInvalid, "The Walmart Marketplace Connection credential needs clientId and clientSecret.")
+		return walmartMarketplaceCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Walmart Marketplace Connection credential needs clientId and clientSecret.")
 	}
 
 	return credential, nil
@@ -180,11 +182,11 @@ func (e *walmartMarketplaceExecutor) accessToken(ctx context.Context, credential
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "walmart marketplace token response must be an object.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "walmart marketplace token response must be an object.")
 	}
 	token, _ := record["access_token"].(string)
 	if token == "" {
-		return "", runtimeErr(ErrProviderRequest, "walmart marketplace token response is missing access_token.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "walmart marketplace token response is missing access_token.")
 	}
 
 	return token, nil
@@ -240,7 +242,7 @@ func walmartPayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "walmart marketplace returned non-JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "walmart marketplace returned non-JSON.")
 	}
 
 	return payload, nil
@@ -254,15 +256,15 @@ func walmartError(status int, payload any, validate bool) error {
 	switch {
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		if validate {
-			return runtimeErr(ErrCredentialInvalid, "%s", message)
+			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return providerStatusError(status, message)
 	case status == http.StatusTooManyRequests:
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	case status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusConflict:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
-		return runtimeErr(ErrProviderRequest, "%s", message)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 }
 
@@ -315,7 +317,7 @@ func walmartItemListQuery(input map[string]any) (url.Values, error) {
 	query := url.Values{}
 	nextCursor := strings.TrimSpace(providerOptionalString(input, "nextCursor"))
 	if nextCursor != "" && input["offset"] != nil {
-		return nil, runtimeErr(ErrInvalidInput, "nextCursor and offset are alternative Walmart item pagination modes.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "nextCursor and offset are alternative Walmart item pagination modes.")
 	}
 	if nextCursor != "" {
 		query.Set("nextCursor", nextCursor)
@@ -343,11 +345,11 @@ func walmartOrderListQuery(input map[string]any) (string, url.Values, error) {
 	if cursor != "" {
 		for name, value := range input {
 			if name != "nextCursor" && value != nil {
-				return "", nil, runtimeErr(ErrInvalidInput, "nextCursor cannot be combined with Walmart order filters or limit.")
+				return "", nil, contract.Errorf(contract.ErrInvalidInput, "nextCursor cannot be combined with Walmart order filters or limit.")
 			}
 		}
 		if !strings.HasPrefix(cursor, "?") {
-			return "", nil, runtimeErr(ErrInvalidInput, "Walmart order nextCursor must be the query string returned by the previous response.")
+			return "", nil, contract.Errorf(contract.ErrInvalidInput, "Walmart order nextCursor must be the query string returned by the previous response.")
 		}
 		return cursor, nil, nil
 	}
@@ -381,11 +383,11 @@ func walmartItemList(payload any) (map[string]any, error) {
 	}
 	items, ok := rawItems.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "walmart marketplace item list is missing ItemResponse.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "walmart marketplace item list is missing ItemResponse.")
 	}
 	for _, item := range items {
 		if _, ok := item.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "walmart marketplace item list is missing ItemResponse.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "walmart marketplace item list is missing ItemResponse.")
 		}
 	}
 	out := map[string]any{"items": items, "totalItems": nil, "nextCursor": nil}
@@ -409,7 +411,7 @@ func walmartOrderList(payload any) (map[string]any, error) {
 	orders, ok := elements["order"].([]any)
 	meta, metaOK := list["meta"].(map[string]any)
 	if !ok || !metaOK {
-		return nil, runtimeErr(ErrProviderRequest, "walmart marketplace order list is missing list.meta or list.elements.order.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "walmart marketplace order list is missing list.meta or list.elements.order.")
 	}
 
 	return map[string]any{"orders": orders, "meta": meta}, nil
@@ -432,7 +434,7 @@ func walmartInventoryQuery(input map[string]any) (url.Values, error) {
 func walmartObject(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "walmart marketplace returned invalid %s.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "walmart marketplace returned invalid %s.", label)
 	}
 
 	return record, nil
@@ -448,7 +450,7 @@ type walmartMarketplaceProxy struct {
 func newWalmartMarketplaceProxy() *walmartMarketplaceProxy {
 	proxy := &walmartMarketplaceProxy{
 		executor: newWalmartMarketplaceExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 	proxy.forward.Headers = func(apiKey string) map[string]string {
 		return map[string]string{
@@ -463,7 +465,7 @@ func newWalmartMarketplaceProxy() *walmartMarketplaceProxy {
 	return proxy
 }
 
-func (p *walmartMarketplaceProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *walmartMarketplaceProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readWalmartMarketplaceCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -474,7 +476,7 @@ func (p *walmartMarketplaceProxy) Proxy(ctx context.Context, req ProxyRequest) (
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL, "apiKey": token})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Walmart Marketplace Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Walmart Marketplace Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

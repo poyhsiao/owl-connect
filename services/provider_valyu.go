@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const valyuBaseURL = "https://api.valyu.ai"
@@ -19,9 +21,9 @@ func newValyuExecutor() *valyuExecutor {
 	return &valyuExecutor{client: http.DefaultClient, baseURL: valyuBaseURL}
 }
 
-func (e *valyuExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *valyuExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "valyu.search" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Valyu", apiKeyHeader("x-api-key", ""))
@@ -59,7 +61,7 @@ func (e *valyuExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	}
 	response, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "valyu returned an invalid JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "valyu returned an invalid JSON object.")
 	}
 
 	results := []any{}
@@ -106,7 +108,7 @@ func valyuStatusError(status int, message string) error {
 	case status == http.StatusTooManyRequests:
 		return providerStatusError(status, message)
 	case status == http.StatusBadRequest || status == http.StatusUnprocessableEntity:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return providerStatusError(http.StatusBadGateway, message)
 	default:
@@ -135,7 +137,7 @@ func valyuErrorMessage(payload any, status int) string {
 func valyuNormalizeResult(value any) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "valyu returned an invalid JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "valyu returned an invalid JSON object.")
 	}
 	result := make(map[string]any, len(record)+1)
 	for _, name := range []string{"id", "title", "url", "source", "data_type", "source_type", "publication_date", "doi", "citation", "references"} {

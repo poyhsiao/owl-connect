@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -40,9 +42,9 @@ func (e *OrimonExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *OrimonExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *OrimonExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "orimon.send_message" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Orimon", apiKeyHeader("Authorization", "apiKey "))
@@ -102,7 +104,7 @@ func (e *OrimonExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Orimon response is not an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Orimon response is not an object.")
 	}
 
 	return record, nil

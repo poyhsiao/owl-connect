@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const cuboxAPIHost = "cubox.pro"
@@ -28,7 +30,7 @@ func newCuboxExecutor() *cuboxExecutor {
 	return &cuboxExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *cuboxExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cuboxExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiURL, err := readCuboxCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -66,18 +68,18 @@ func (e *cuboxExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 		var payload map[string]any
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &payload); err != nil {
-				return nil, runtimeErr(ErrProviderRequest, "Cubox returned an invalid JSON response.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Cubox returned an invalid JSON response.")
 			}
 		}
 		if status < 200 || status >= 300 {
 			return nil, providerStatusError(status, "Cubox request failed with HTTP "+strconv.Itoa(status)+".")
 		}
 		if code, ok := payload["code"].(float64); !ok || code != 200 {
-			return nil, runtimeErr(ErrProviderRequest, "Cubox did not accept the page.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Cubox did not accept the page.")
 		}
 		return map[string]any{"queued": true}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -94,14 +96,14 @@ func (e *cuboxExecutor) save(ctx context.Context, apiURL string, body map[string
 	var payload map[string]any
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Cubox returned an invalid JSON response.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Cubox returned an invalid JSON response.")
 		}
 	}
 	if status < 200 || status >= 300 {
 		return nil, providerStatusError(status, "Cubox request failed with HTTP "+strconv.Itoa(status)+".")
 	}
 	if code, ok := payload["code"].(float64); !ok || code != 200 {
-		return nil, runtimeErr(ErrProviderRequest, "Cubox did not accept the page.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cubox did not accept the page.")
 	}
 
 	return map[string]any{"queued": true}, nil
@@ -109,11 +111,11 @@ func (e *cuboxExecutor) save(ctx context.Context, apiURL string, body map[string
 
 func readCuboxCredential(credentials string) (string, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The Cubox Connection credential is required.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Cubox Connection credential is required.")
 	}
 	var credential cuboxCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The Cubox Connection credential must be a JSON object.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Cubox Connection credential must be a JSON object.")
 	}
 
 	return normalizeCuboxAPIURL(credential.APIURL)
@@ -124,23 +126,23 @@ func readCuboxCredential(credentials string) (string, error) {
 func normalizeCuboxAPIURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl is required")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl is required")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl must be an absolute URL")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl must be an absolute URL")
 	}
 	if parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl must use https")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl must use https")
 	}
 	if parsed.Hostname() != cuboxAPIHost || parsed.Port() != "" {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl must use https://cubox.pro")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl must use https://cubox.pro")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl must not include URL credentials")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl must not include URL credentials")
 	}
 	if !cuboxSavePath.MatchString(parsed.Path) || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", runtimeErr(ErrCredentialInvalid, "apiUrl must be a Cubox API Extension save URL")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "apiUrl must be a Cubox API Extension save URL")
 	}
 
 	return parsed.String(), nil
@@ -151,15 +153,15 @@ func (e *cuboxExecutor) publicURL(value any) (string, error) {
 	text, ok := value.(string)
 	text = strings.TrimSpace(text)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrInvalidInput, "url is required")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url is required")
 	}
 	parsed, err := url.Parse(text)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", runtimeErr(ErrInvalidInput, "url must be an absolute http(s) URL")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrInvalidInput, "url must not target a private address")
+			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address")
 		}
 	}
 

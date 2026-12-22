@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const formstackDocumentsAPIBaseURL = "https://www.webmerge.me/api"
@@ -28,7 +30,7 @@ func newFormstackDocumentsExecutor() *formstackDocumentsExecutor {
 	return &formstackDocumentsExecutor{client: http.DefaultClient, baseURL: formstackDocumentsAPIBaseURL}
 }
 
-func (e *formstackDocumentsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *formstackDocumentsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readFormstackDocumentsCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -126,7 +128,7 @@ func (e *formstackDocumentsExecutor) Execute(ctx context.Context, req ExecuteReq
 		}
 		return map[string]any{"deleted": formstackSuccess(record["success"])}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -151,16 +153,16 @@ func (e *formstackDocumentsExecutor) QueryIdentity(ctx context.Context, credenti
 
 func readFormstackDocumentsCredential(credentials string) (formstackDocumentsCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return formstackDocumentsCredential{}, runtimeErr(ErrCredentialInvalid, "The Formstack Documents Connection credential is required.")
+		return formstackDocumentsCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Formstack Documents Connection credential is required.")
 	}
 	var credential formstackDocumentsCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return formstackDocumentsCredential{}, runtimeErr(ErrCredentialInvalid, "The Formstack Documents Connection credential must be a JSON object.")
+		return formstackDocumentsCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Formstack Documents Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.APISecret = strings.TrimSpace(credential.APISecret)
 	if credential.APIKey == "" || credential.APISecret == "" {
-		return formstackDocumentsCredential{}, runtimeErr(ErrCredentialInvalid, "The Formstack Documents Connection credential needs apiKey and apiSecret.")
+		return formstackDocumentsCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Formstack Documents Connection credential needs apiKey and apiSecret.")
 	}
 
 	return credential, nil
@@ -186,13 +188,13 @@ func (e *formstackDocumentsExecutor) request(ctx context.Context, credential for
 			message = fmt.Sprintf("Formstack Documents request failed with HTTP %d.", status)
 		}
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Formstack Documents returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Formstack Documents returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -227,18 +229,18 @@ func formstackValidateCreate(input map[string]any) error {
 	_, hasFileURL := input["file_url"]
 	if documentType == "html" {
 		if _, ok := input["html"].(string); !ok {
-			return runtimeErr(ErrInvalidInput, "html is required when type is html.")
+			return contract.Errorf(contract.ErrInvalidInput, "html is required when type is html.")
 		}
 		if hasFileURL {
-			return runtimeErr(ErrInvalidInput, "file_url cannot be used when type is html.")
+			return contract.Errorf(contract.ErrInvalidInput, "file_url cannot be used when type is html.")
 		}
 		return nil
 	}
 	if _, ok := input["file_url"].(string); !ok {
-		return runtimeErr(ErrInvalidInput, "file_url is required for non-HTML document types.")
+		return contract.Errorf(contract.ErrInvalidInput, "file_url is required for non-HTML document types.")
 	}
 	if hasHTML {
-		return runtimeErr(ErrInvalidInput, "html can only be used when type is html.")
+		return contract.Errorf(contract.ErrInvalidInput, "html can only be used when type is html.")
 	}
 
 	return nil
@@ -251,13 +253,13 @@ func formstackValidateUpdate(input map[string]any) error {
 		}
 	}
 
-	return runtimeErr(ErrInvalidInput, "At least one document field must be provided.")
+	return contract.Errorf(contract.ErrInvalidInput, "At least one document field must be provided.")
 }
 
 func formstackArray(payload any, name string) ([]any, error) {
 	array, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Formstack Documents %s response must be an array.", name)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Formstack Documents %s response must be an array.", name)
 	}
 
 	return array, nil
@@ -266,7 +268,7 @@ func formstackArray(payload any, name string) ([]any, error) {
 func formstackObject(payload any, name string) (map[string]any, error) {
 	object, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Formstack Documents %s response must be an object.", name)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Formstack Documents %s response must be an object.", name)
 	}
 
 	return object, nil
@@ -318,14 +320,14 @@ type formstackDocumentsProxy struct {
 
 func newFormstackDocumentsProxy() *formstackDocumentsProxy {
 	return &formstackDocumentsProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "Authorization", "Basic " + apiKey
 		},
 	}}
 }
 
-func (p *formstackDocumentsProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *formstackDocumentsProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readFormstackDocumentsCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -335,7 +337,7 @@ func (p *formstackDocumentsProxy) Proxy(ctx context.Context, req ProxyRequest) (
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.APIKey + ":" + credential.APISecret)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Formstack Documents Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Formstack Documents Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

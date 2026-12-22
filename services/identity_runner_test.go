@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 // identitySuite is one provider spec exercised by the shared identity runner
@@ -47,7 +49,7 @@ func TestIdentityRunner(t *testing.T) {
 					name:       "payload unauthorized",
 					status:     http.StatusOK,
 					body:       `{"status":"unauthorized","message":"nope"}`,
-					wantCode:   ErrCredentialInvalid.Code,
+					wantCode:   contract.ErrCredentialInvalid.Code,
 					wantStatus: http.StatusUnprocessableEntity,
 				},
 				{
@@ -102,7 +104,7 @@ func TestIdentityRunner(t *testing.T) {
 					name:       "graphql rejected",
 					status:     http.StatusOK,
 					body:       `{"errors":[{"message":"bad key","extensions":{"response":{"status":401}}}]}`,
-					wantCode:   ErrCredentialInvalid.Code,
+					wantCode:   contract.ErrCredentialInvalid.Code,
 					wantStatus: http.StatusUnprocessableEntity,
 				},
 				{
@@ -211,7 +213,7 @@ func TestIdentityRunnerRejectsUnsupportedInjection(t *testing.T) {
 			}
 
 			_, err := runner.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
-			requireRuntimeStatus(t, err, ErrProviderRequest.Code, http.StatusBadGateway)
+			requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
 		})
 	}
 }

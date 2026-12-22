@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 // TestDefillamaEcosystemRoutes exercises every route of the ecosystem
@@ -203,7 +205,7 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err := executor.Execute(ctx, ExecuteRequest{
+			out, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Input:       tc.input,
 				Credentials: `{"apiKey":"test-key"}`,
@@ -226,7 +228,7 @@ func TestDefillamaEcosystemRoutes(t *testing.T) {
 			// No ecosystem route has an upstream free path: without a key the
 			// action is rejected as invalid input and never reaches the network.
 			requestPath, requestQuery, requests = "", nil, 0
-			_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+			_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 			assertRuntimeCode(t, err, "invalid_input")
 			if requests != 0 {
 				t.Fatalf("keyed-only route made %d request(s) without a key", requests)
@@ -268,7 +270,7 @@ func TestDefillamaEcosystemRequiresPathParameters(t *testing.T) {
 
 	for _, tc := range cases {
 		requests = 0
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "defillama." + tc.action,
 			Input:       tc.input,
 			Credentials: `{"apiKey":"test-key"}`,

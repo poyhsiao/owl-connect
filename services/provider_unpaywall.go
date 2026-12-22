@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const unpaywallAPIBaseURL = "https://api.unpaywall.org/v2"
@@ -29,7 +31,7 @@ func newUnpaywallExecutor() *unpaywallExecutor {
 	return &unpaywallExecutor{client: http.DefaultClient, apiURL: unpaywallAPIBaseURL}
 }
 
-func (e *unpaywallExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *unpaywallExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readUnpaywallCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -66,16 +68,16 @@ func (e *unpaywallExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		}
 		record, ok := payload.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Unpaywall search response is invalid")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Unpaywall search response is invalid")
 		}
 		results, resultsOK := record["results"].([]any)
 		elapsed, elapsedOK := record["elapsed_seconds"].(float64)
 		if !resultsOK || !elapsedOK {
-			return nil, runtimeErr(ErrProviderRequest, "Unpaywall search response is invalid")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Unpaywall search response is invalid")
 		}
 		return map[string]any{"page": page, "elapsedSeconds": elapsed, "results": results}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -94,18 +96,18 @@ func (e *unpaywallExecutor) QueryIdentity(ctx context.Context, credential string
 
 func readUnpaywallCredential(credentials string) (unpaywallCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return unpaywallCredential{}, runtimeErr(ErrCredentialInvalid, "The Unpaywall Connection credential is required.")
+		return unpaywallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Unpaywall Connection credential is required.")
 	}
 	var credential unpaywallCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return unpaywallCredential{}, runtimeErr(ErrCredentialInvalid, "The Unpaywall Connection credential must be a JSON object.")
+		return unpaywallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Unpaywall Connection credential must be a JSON object.")
 	}
 	credential.Email = strings.TrimSpace(credential.Email)
 	if credential.Email == "" {
-		return unpaywallCredential{}, runtimeErr(ErrCredentialInvalid, "email is required")
+		return unpaywallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "email is required")
 	}
 	if !strings.Contains(credential.Email, "@") {
-		return unpaywallCredential{}, runtimeErr(ErrCredentialInvalid, "email must be a valid email address")
+		return unpaywallCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "email must be a valid email address")
 	}
 
 	return credential, nil
@@ -114,7 +116,7 @@ func readUnpaywallCredential(credentials string) (unpaywallCredential, error) {
 func (e *unpaywallExecutor) request(ctx context.Context, credential unpaywallCredential, path string, query url.Values, validate bool) (any, error) {
 	target, err := url.Parse(e.apiURL + path)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Unpaywall API URL is invalid")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Unpaywall API URL is invalid")
 	}
 	values := target.Query()
 	values.Set("email", credential.Email)
@@ -142,10 +144,10 @@ func (e *unpaywallExecutor) request(ctx context.Context, credential unpaywallCre
 			message = text
 		}
 		if status == http.StatusTooManyRequests {
-			return nil, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+			return nil, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 		}
 		if status < 500 {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 		return nil, providerStatusError(http.StatusBadGateway, message)
 	}
@@ -163,11 +165,11 @@ type unpaywallProxy struct {
 func newUnpaywallProxy() *unpaywallProxy {
 	return &unpaywallProxy{
 		executor: newUnpaywallExecutor(),
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *unpaywallProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *unpaywallProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readUnpaywallCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -182,7 +184,7 @@ func (p *unpaywallProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRes
 	req.Query = query
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.executor.apiURL})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Unpaywall Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Unpaywall Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

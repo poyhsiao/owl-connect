@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -24,18 +26,18 @@ func newGetformExecutor() *getformExecutor {
 	return &getformExecutor{client: http.DefaultClient, submitURL: getformSubmitBaseURL, apiURL: getformAPIBaseURL}
 }
 
-func (e *getformExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *getformExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "getform.submit_form":
 		return e.submitForm(ctx, req)
 	case "getform.list_submissions":
 		return e.listSubmissions(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *getformExecutor) submitForm(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *getformExecutor) submitForm(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	formID, err := providerInputString(req.Input, "formId")
 	if err != nil {
 		return nil, err
@@ -43,7 +45,7 @@ func (e *getformExecutor) submitForm(ctx context.Context, req ExecuteRequest) (a
 	if blocks, ok := req.Input["blocks"].([]any); ok {
 		for _, block := range blocks {
 			if record, ok := block.(map[string]any); ok && record["type"] == "file" {
-				return nil, runtimeErr(ErrInvalidInput, "getform submit_form does not support file blocks in the first pass; use non-file JSON blocks only.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "getform submit_form does not support file blocks in the first pass; use non-file JSON blocks only.")
 			}
 		}
 	}
@@ -62,7 +64,7 @@ func (e *getformExecutor) submitForm(ctx context.Context, req ExecuteRequest) (a
 	)
 }
 
-func (e *getformExecutor) listSubmissions(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *getformExecutor) listSubmissions(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	formID, err := providerInputString(req.Input, "formId")
 	if err != nil {
 		return nil, err
@@ -141,11 +143,11 @@ func getformErrorPayload(raw []byte) any {
 
 func getformPayload(raw []byte) (any, error) {
 	if strings.TrimSpace(string(raw)) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "empty getform response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "empty getform response.")
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "invalid getform JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid getform JSON response.")
 	}
 
 	return payload, nil

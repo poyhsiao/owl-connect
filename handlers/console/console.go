@@ -18,6 +18,7 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services"
+	"app/services/contract"
 )
 
 type localeQuery struct {
@@ -380,7 +381,7 @@ func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		return inertia.Props{"providers": []any{}}, nil
 	}
 	enabled := services.EnabledProviders(r, workspaceID)
-	providers := []*services.Provider{}
+	providers := []*contract.Provider{}
 	for _, provider := range catalog.Providers() {
 		if enabled[provider.Service] {
 			providers = append(providers, provider)

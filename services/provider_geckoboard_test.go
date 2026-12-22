@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const geckoboardTestCredentials = `{"apiKey":"secret"}`
@@ -116,7 +118,7 @@ func TestGeckoboardActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: geckoboardTestCredentials,
 				Input:       test.input,
@@ -149,7 +151,7 @@ func TestGeckoboardInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: geckoboardTestCredentials,
 				Input:       test.input,
@@ -180,7 +182,7 @@ func TestGeckoboardUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "geckoboard.delete_dataset",
 				Credentials: geckoboardTestCredentials,
 				Input:       map[string]any{"datasetId": "x"},
@@ -196,7 +198,7 @@ func TestGeckoboardMalformedResponse(t *testing.T) {
 	executor := newGeckoboardTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"fields":{}}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "geckoboard.find_or_create_dataset",
 		Credentials: geckoboardTestCredentials,
 		Input:       map[string]any{"datasetId": "x", "fields": map[string]any{}},
@@ -211,7 +213,7 @@ func TestGeckoboardCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Geckoboard")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "geckoboard.delete_dataset",
 			Credentials: credentials,
 			Input:       map[string]any{"datasetId": "x"},
@@ -226,7 +228,7 @@ func TestGeckoboardUnknownAction(t *testing.T) {
 	executor := newGeckoboardTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Geckoboard")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "geckoboard.list_datasets",
 		Credentials: geckoboardTestCredentials,
 	})

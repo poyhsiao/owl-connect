@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func kickboxTestExecutor(t *testing.T, handler http.HandlerFunc) *kickboxExecutor {
@@ -21,7 +23,7 @@ func kickboxTestExecutor(t *testing.T, handler http.HandlerFunc) *kickboxExecuto
 }
 
 func kickboxExecute(executor *kickboxExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -89,7 +91,7 @@ func TestKickboxExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "kickbox.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kickbox.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -148,7 +150,7 @@ func TestKickboxExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := kickboxExecute(executor, "kickbox.verify_email", map[string]any{"email": "user@example.com"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

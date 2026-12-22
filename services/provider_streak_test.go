@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const streakTestCredentials = `{"apiKey":"secret"}`
@@ -83,7 +85,7 @@ func TestStreakActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: streakTestCredentials,
 				Input:       test.input,
@@ -113,7 +115,7 @@ func TestStreakInputValidation(t *testing.T) {
 		t.Error("the executor must validate input before calling Streak")
 	})
 	for _, action := range []string{"streak.get_pipeline", "streak.get_box"} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    action,
 			Credentials: streakTestCredentials,
 		})
@@ -127,7 +129,7 @@ func TestStreakMalformedResponse(t *testing.T) {
 	executor := newStreakTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"not":"a pipeline list"}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "streak.list_pipelines",
 		Credentials: streakTestCredentials,
 	})
@@ -154,7 +156,7 @@ func TestStreakUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "streak.get_current_user",
 				Credentials: streakTestCredentials,
 			})
@@ -170,7 +172,7 @@ func TestStreakCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Streak")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "streak.get_current_user",
 			Credentials: credentials,
 		})
@@ -184,7 +186,7 @@ func TestStreakUnknownAction(t *testing.T) {
 	executor := newStreakTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Streak")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "streak.create_box",
 		Credentials: streakTestCredentials,
 	})

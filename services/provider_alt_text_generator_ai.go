@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const altTextGeneratorAIBaseURL = "https://alttextgeneratorai.com"
@@ -20,9 +22,9 @@ func newAltTextGeneratorAIExecutor() *altTextGeneratorAIExecutor {
 	return &altTextGeneratorAIExecutor{client: http.DefaultClient, baseURL: altTextGeneratorAIBaseURL}
 }
 
-func (e *altTextGeneratorAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *altTextGeneratorAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "alt_text_generator_ai.generate_alt_text" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	apiKey, err := parseAPIKeyCredential(req.Credentials, "Alt Text Generator AI")
@@ -53,7 +55,7 @@ func (e *altTextGeneratorAIExecutor) Execute(ctx context.Context, req ExecuteReq
 		return nil, providerRedactError(providerStatusError(status, text), apiKey)
 	}
 	if text == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Alt Text Generator AI returned empty text.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Alt Text Generator AI returned empty text.")
 	}
 
 	var parsed any

@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 // Guard authenticates /v1 callers by Bearer runtime token. The token's
@@ -64,7 +65,7 @@ func GetProvider(r *web.Request) *web.Response {
 
 	p, ok := services.DefaultCatalog().Provider(r.PathValue("service"))
 	if !ok {
-		return failRuntime(services.ErrServiceNotFound)
+		return failRuntime(contract.ErrServiceNotFound)
 	}
 
 	return web.JSON(p)
@@ -78,7 +79,7 @@ func ListActions(r *web.Request) *web.Response {
 }
 
 func failRuntime(err error) *web.Response {
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		resp := web.JSON(map[string]any{
 			"errorCode": re.Code,

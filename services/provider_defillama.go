@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"app/services/contract"
 )
 
 const defillamaBaseURL = "https://pro-api.llama.fi"
@@ -70,14 +72,14 @@ func newDefillamaExecutor() *defillamaExecutor {
 	}
 }
 
-func (e *defillamaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *defillamaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	name, ok := strings.CutPrefix(req.ActionID, "defillama.")
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	route, ok := e.routes[name]
 	if !ok {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	apiKey, err := providerAPIKey(req.Credentials, "DeFiLlama", false)
 	if err != nil {
@@ -91,7 +93,7 @@ func (e *defillamaExecutor) request(ctx context.Context, route defillamaRoute, i
 	baseURL, pathTemplate := e.baseURL, route.Path
 	if apiKey == "" {
 		if route.Free == nil {
-			return nil, runtimeErr(ErrInvalidInput, "This DeFiLlama action requires an API plan key.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "This DeFiLlama action requires an API plan key.")
 		}
 		baseURL, pathTemplate = e.freeBaseURL(route.Free.BaseURL), route.Free.Path
 	}
@@ -173,7 +175,7 @@ func defillamaFillPath(template string, input map[string]any) (string, error) {
 		name := part[1 : len(part)-1]
 		value, ok := input[name]
 		if !ok || value == nil {
-			return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 		}
 		segment, err := defillamaEncodeSegment(value)
 		if err != nil {
@@ -190,7 +192,7 @@ func defillamaFillPath(template string, input map[string]any) (string, error) {
 func defillamaEncodeSegment(value any) (string, error) {
 	segment := defillamaStringValue(value)
 	if segment == "." || segment == ".." {
-		return "", runtimeErr(ErrInvalidInput, "Path parameters cannot be dot segments.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "Path parameters cannot be dot segments.")
 	}
 
 	return url.PathEscape(segment), nil

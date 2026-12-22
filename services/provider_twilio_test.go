@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTwilioActions(t *testing.T) {
@@ -62,7 +64,7 @@ func TestTwilioActions(t *testing.T) {
 	credentials := `{"accountSid":"AC1","authToken":"token"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "twilio.get_account", Input: map[string]any{}, Credentials: credentials})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twilio.get_account", Input: map[string]any{}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("get account: %v", err)
 	}
@@ -70,7 +72,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.list_messages",
 		Input:       map[string]any{"to": "+1", "pageSize": float64(5)},
 		Credentials: credentials,
@@ -85,7 +87,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("messages = %#v", messages)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.list_usage_records",
 		Input:       map[string]any{"category": "sms", "startDate": "2026-01-01", "endDate": "2026-02-01", "pageSize": float64(5)},
 		Credentials: credentials,
@@ -111,7 +113,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("usage page = %#v", usage)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.send_message",
 		Input:       map[string]any{"to": "+1", "from": "+2", "body": "hi"},
 		Credentials: credentials,
@@ -125,7 +127,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("content-type = %q", lastContentType)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.get_message",
 		Input:       map[string]any{"messageSid": "SM1"},
 		Credentials: credentials,
@@ -144,19 +146,19 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("message = %#v", message)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.create_call",
 		Input:       map[string]any{"to": "+1", "from": "+2"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.create_call",
 		Input:       map[string]any{"to": "+1", "from": "+2", "url": "https://example.com", "twiml": "<Response/>"},
 		Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "invalid_input")
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.create_call",
 		Input:       map[string]any{"to": "+1", "from": "+2", "twiml": "<Response/>", "statusCallbackEvent": []any{"completed", "failed"}},
 		Credentials: credentials,
@@ -167,7 +169,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("form = %v", lastForm)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.list_calls",
 		Input:       map[string]any{"startTime": "2026-01-01", "endTime": "2026-02-01"},
 		Credentials: credentials,
@@ -178,7 +180,7 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("query = %q", lastQuery)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twilio.get_call",
 		Input:       map[string]any{"callSid": "CA1"},
 		Credentials: credentials,
@@ -198,7 +200,7 @@ func TestTwilioActions(t *testing.T) {
 	}
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twilio.get_account", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twilio.get_account", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 

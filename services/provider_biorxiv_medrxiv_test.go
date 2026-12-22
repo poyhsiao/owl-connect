@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestBiorxivMedrxivExecutorActions(t *testing.T) {
@@ -53,7 +55,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 	executor := newBiorxivMedrxivExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.list_preprints",
 		Input: map[string]any{
 			"server":    "biorxiv",
@@ -75,7 +77,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("path = %s", paths[0])
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_preprint",
 		Input:    map[string]any{"server": "biorxiv", "doi": "10.1101/339747"},
 	})
@@ -90,7 +92,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("path = %s", paths[1])
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.list_published_articles",
 		Input:    map[string]any{"startDate": "2024-01-01", "endDate": "2024-01-31", "cursor": 4},
 	})
@@ -106,7 +108,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("path = %s", paths[2])
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.list_publisher_articles",
 		Input: map[string]any{
 			"startDate":       "2024-01-01",
@@ -124,7 +126,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("path = %s", paths[3])
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_content_statistics",
 		Input:    map[string]any{"interval": "monthly"},
 	})
@@ -136,7 +138,7 @@ func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 		t.Fatalf("rows = %#v", out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_usage_statistics",
 		Input:    map[string]any{"server": "medrxiv", "interval": "yearly"},
 	})
@@ -167,7 +169,7 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 		t.Helper()
 		_, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: "biorxiv_medrxiv.list_preprints", Input: input},
+			contract.ExecuteRequest{ActionID: "biorxiv_medrxiv.list_preprints", Input: input},
 		)
 		return err
 	}
@@ -175,7 +177,7 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 
 	_, err := executor.Execute(
 		context.Background(),
-		ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"},
+		contract.ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"},
 	)
 	assertRuntimeCode(t, err, "action_not_found")
 	assertRuntimeCode(
@@ -200,7 +202,7 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 		),
 		"invalid_input",
 	)
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_preprint",
 		Input:    map[string]any{"server": "biorxiv", "doi": "no-slash"},
 	})
@@ -215,13 +217,13 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 	status, body = http.StatusOK, `{"messages":[{"status":"invalid date"}]}`
 	err = list(valid)
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
 		t.Fatalf("message status mapped to %#v", err)
 	}
 
 	status, body = http.StatusOK, `{"messages":[{"status":"ok"}],"other":{}}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "biorxiv_medrxiv.get_content_statistics",
 		Input:    map[string]any{"interval": "monthly"},
 	})

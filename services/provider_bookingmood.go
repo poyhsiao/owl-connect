@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"app/services/contract"
 )
 
 const bookingmoodAPIBaseURL = "https://api.bookingmood.com/v1"
@@ -19,7 +21,7 @@ func newBookingmoodExecutor() *bookingmoodExecutor {
 	return &bookingmoodExecutor{client: http.DefaultClient, baseURL: bookingmoodAPIBaseURL}
 }
 
-func (e *bookingmoodExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *bookingmoodExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Bookingmood", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -47,7 +49,7 @@ func (e *bookingmoodExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 			}
 		}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	requestURL := e.baseURL + path
@@ -68,7 +70,7 @@ func (e *bookingmoodExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Bookingmood returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Bookingmood returned invalid JSON.")
 	}
 	if payload == nil {
 		payload = map[string]any{}
@@ -140,11 +142,11 @@ func bookingmoodErrorMessage(raw []byte, status int) string {
 func bookingmoodRecords(payload any, message string) ([]any, error) {
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	for _, item := range items {
 		if _, ok := item.(map[string]any); !ok {
-			return nil, runtimeErr(ErrProviderRequest, "%s", message)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 		}
 	}
 
@@ -157,7 +159,7 @@ func bookingmoodAvailability(payload any) ([]any, error) {
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Bookingmood availability response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Bookingmood availability response.")
 	}
 	for _, value := range record {
 		if items, ok := value.([]any); ok {

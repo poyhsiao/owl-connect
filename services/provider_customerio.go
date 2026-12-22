@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -31,7 +33,7 @@ func newCustomerioExecutor() *customerioExecutor {
 	return &customerioExecutor{client: http.DefaultClient, baseURL: customerioTrackAPIBaseURL}
 }
 
-func (e *customerioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *customerioExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readCustomerioCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -45,7 +47,7 @@ func (e *customerioExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		}
 		attributes, ok := req.Input["attributes"].(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "attributes must be a JSON object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "attributes must be a JSON object.")
 		}
 		return e.request(ctx, credential, http.MethodPut, "/api/v1/customers/"+url.PathEscape(identifier), attributes, false)
 	case "customerio.track_customer_event":
@@ -93,7 +95,7 @@ func (e *customerioExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		}
 		return e.request(ctx, credential, http.MethodPost, "/api/v1/merge_customers", map[string]any{"primary": primary, "secondary": secondary}, false)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -109,7 +111,7 @@ func (e *customerioExecutor) QueryIdentity(ctx context.Context, credential strin
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Customer.io region response must be an object.")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Customer.io region response must be an object.")
 	}
 	region := "us"
 	if value, _ := record["region"].(string); value == "eu" || recordURL(record) == customerioTrackEUAPIBaseURL {
@@ -130,16 +132,16 @@ func recordURL(record map[string]any) string {
 
 func readCustomerioCredential(credentials string) (customerioCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return customerioCredential{}, runtimeErr(ErrCredentialInvalid, "The Customer.io Connection credential is required.")
+		return customerioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Customer.io Connection credential is required.")
 	}
 	var credential customerioCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return customerioCredential{}, runtimeErr(ErrCredentialInvalid, "The Customer.io Connection credential must be a JSON object.")
+		return customerioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Customer.io Connection credential must be a JSON object.")
 	}
 	credential.SiteID = strings.TrimSpace(credential.SiteID)
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	if credential.SiteID == "" || credential.APIKey == "" {
-		return customerioCredential{}, runtimeErr(ErrCredentialInvalid, "The Customer.io Connection credential needs siteId and apiKey.")
+		return customerioCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Customer.io Connection credential needs siteId and apiKey.")
 	}
 
 	return credential, nil
@@ -167,7 +169,7 @@ func (e *customerioExecutor) requestPayload(ctx context.Context, credential cust
 	}
 	payload, parseErr := providerJSONValue(raw)
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Customer.io returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Customer.io returned invalid JSON.")
 	}
 	if status < 200 || status >= 300 {
 		message := customerioErrorMessage(payload)
@@ -175,10 +177,10 @@ func (e *customerioExecutor) requestPayload(ctx context.Context, credential cust
 			message = "Customer.io request failed with status " + strconv.Itoa(status) + "."
 		}
 		if status == http.StatusTooManyRequests {
-			return nil, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+			return nil, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 		}
 		if validate && status >= 400 && status < 500 {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
@@ -226,7 +228,7 @@ func customerioEventBody(input map[string]any, anonymous bool) (map[string]any, 
 	body["name"] = name
 	eventType := strings.TrimSpace(providerOptionalString(input, "type"))
 	if eventType == "screen" && body["anonymous_id"] == nil {
-		return nil, runtimeErr(ErrInvalidInput, "anonymousId is required when type is screen.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "anonymousId is required when type is screen.")
 	}
 	for field, name := range map[string]string{"type": "type", "eventId": "id"} {
 		if value := strings.TrimSpace(providerOptionalString(input, field)); value != "" {
@@ -248,7 +250,7 @@ func customerioEventBody(input map[string]any, anonymous bool) (map[string]any, 
 func customerioPersonReference(value any, fieldName string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a JSON object.", fieldName)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a JSON object.", fieldName)
 	}
 	present := 0
 	for _, key := range []string{"id", "email", "cio_id"} {
@@ -257,7 +259,7 @@ func customerioPersonReference(value any, fieldName string) (map[string]any, err
 		}
 	}
 	if present != 1 {
-		return nil, runtimeErr(ErrInvalidInput, "Exactly one of id, email, or cio_id is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Exactly one of id, email, or cio_id is required.")
 	}
 
 	return record, nil
@@ -271,14 +273,14 @@ type customerioProxy struct {
 
 func newCustomerioProxy() *customerioProxy {
 	return &customerioProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "Authorization", "Basic " + apiKey
 		},
 	}}
 }
 
-func (p *customerioProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *customerioProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readCustomerioCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -288,7 +290,7 @@ func (p *customerioProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRe
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.SiteID + ":" + credential.APIKey)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Customer.io Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Customer.io Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

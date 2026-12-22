@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const diffbotBaseURL = "https://api.diffbot.com"
@@ -22,9 +24,9 @@ func newDiffbotExecutor() *diffbotExecutor {
 	return &diffbotExecutor{client: http.DefaultClient, baseURL: diffbotBaseURL, resolve: net.LookupIP}
 }
 
-func (e *diffbotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *diffbotExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "diffbot.extract_article" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Diffbot", apiKeyQuery("token"))
@@ -92,14 +94,14 @@ func (e *diffbotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		}
 		message = providerRedactKey(message, auth.QueryValue)
 		if status == http.StatusBadRequest {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 		return nil, providerStatusError(status, message)
 	}
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Diffbot response is not a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Diffbot response is not a JSON object.")
 	}
 
 	return diffbotNormalizeArticle(record), nil
@@ -110,20 +112,20 @@ func (e *diffbotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 func (e *diffbotExecutor) publicTarget(value any) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "url is required.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url is required.")
 	}
 	parsed, err := url.Parse(strings.TrimSpace(text))
 	if err != nil || parsed.Hostname() == "" {
-		return "", runtimeErr(ErrInvalidInput, "url must be a valid public URL.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must be a valid public URL.")
 	}
 	if parsed.Scheme != "https" || parsed.User != nil {
-		return "", runtimeErr(ErrInvalidInput, "url must use https and must not include credentials.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must use https and must not include credentials.")
 	}
 
 	host := parsed.Hostname()
 	if ip := net.ParseIP(host); ip != nil {
 		if blockedProxyIP(ip) {
-			return "", runtimeErr(ErrInvalidInput, "url must not target a private address.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 		}
 	} else {
 		resolve := e.resolve
@@ -132,11 +134,11 @@ func (e *diffbotExecutor) publicTarget(value any) (string, error) {
 		}
 		ips, err := resolve(host)
 		if err != nil || len(ips) == 0 {
-			return "", runtimeErr(ErrInvalidInput, "url host could not be resolved.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "url host could not be resolved.")
 		}
 		for _, ip := range ips {
 			if blockedProxyIP(ip) {
-				return "", runtimeErr(ErrInvalidInput, "url must not target a private address.")
+				return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 			}
 		}
 	}

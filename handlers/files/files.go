@@ -14,6 +14,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/services/contract"
 )
 
 type multipartUpload struct {
@@ -30,7 +31,7 @@ type jsonUpload struct {
 func Upload(r *web.Request) *web.Response {
 	token := r.User[models.RuntimeToken]()
 	if token == nil {
-		return failRuntime(services.ErrPolicyDenied)
+		return failRuntime(contract.ErrPolicyDenied)
 	}
 
 	var filename, mimeType string
@@ -125,7 +126,7 @@ func runtimeErr(code string, status int, format string, args ...any) error {
 }
 
 func failRuntime(err error) *web.Response {
-	var re *services.RuntimeError
+	var re *contract.RuntimeError
 	if errors.As(err, &re) {
 		resp := web.JSON(map[string]any{"errorCode": re.Code, "error": re.Message})
 		resp.Status = re.Status

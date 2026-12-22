@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const jinaAIBaseURL = "https://api.jina.ai"
@@ -20,18 +22,18 @@ func newJinaAIExecutor() *jinaAIExecutor {
 	return &jinaAIExecutor{client: http.DefaultClient, baseURL: jinaAIBaseURL}
 }
 
-func (e *jinaAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *jinaAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "jina_ai.create_embeddings":
 		return e.post(ctx, req, "/v1/embeddings")
 	case "jina_ai.rerank_documents":
 		return e.post(ctx, req, "/v1/rerank")
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *jinaAIExecutor) post(ctx context.Context, req ExecuteRequest, path string) (any, error) {
+func (e *jinaAIExecutor) post(ctx context.Context, req contract.ExecuteRequest, path string) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Jina AI", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -55,7 +57,7 @@ func (e *jinaAIExecutor) post(ctx context.Context, req ExecuteRequest, path stri
 			message = fmt.Sprintf("Jina AI request failed with HTTP %d.", status)
 		}
 		if status == http.StatusBadRequest || status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -63,7 +65,7 @@ func (e *jinaAIExecutor) post(ctx context.Context, req ExecuteRequest, path stri
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Jina AI returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Jina AI returned invalid JSON.")
 	}
 
 	return payload, nil

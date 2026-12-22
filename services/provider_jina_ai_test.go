@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestJinaAIExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestJinaAIExecutor(t *testing.T) {
 	executor := newJinaAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "jina_ai.create_embeddings",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "jina-embeddings-v3", "input": []any{"hello"}},
@@ -48,7 +50,7 @@ func TestJinaAIExecutor(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "jina_ai.rerank_documents",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "jina-reranker-v2", "query": "q", "documents": []any{"a"}},
@@ -60,20 +62,20 @@ func TestJinaAIExecutor(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "jina_ai.create_embeddings",
 		Input:    map[string]any{"model": "m", "input": []any{"x"}},
 	})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "jina_ai.create_embeddings",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"input": []any{"x"}},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "jina_ai.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "jina_ai.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +83,7 @@ func TestJinaAIExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"detail":"slow down"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "jina_ai.rerank_documents",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "m", "query": "q", "documents": []any{"a"}},
@@ -92,7 +94,7 @@ func TestJinaAIExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, "not json")
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "jina_ai.create_embeddings",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "m", "input": []any{"x"}},

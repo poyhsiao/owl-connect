@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestClaidAIExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestClaidAIExecutor(t *testing.T) {
 	executor := newClaidAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL+"/v1"
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.edit_image",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"input": "https://example.com/a.png", "operations": map[string]any{"resize": map[string]any{}}},
@@ -49,7 +51,7 @@ func TestClaidAIExecutor(t *testing.T) {
 		t.Fatalf("result = %#v", result)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.submit_edit_image",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"input": "https://example.com/a.png", "operations": map[string]any{"resize": map[string]any{}}},
@@ -62,7 +64,7 @@ func TestClaidAIExecutor(t *testing.T) {
 		t.Fatalf("task = %#v", task)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.get_edit_task",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"taskId": float64(7)},
@@ -75,24 +77,24 @@ func TestClaidAIExecutor(t *testing.T) {
 		t.Fatalf("task = %#v", task)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.get_edit_task",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"taskId": "seven"},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.edit_image",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"operations": map[string]any{}},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "claid_ai.edit_image"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "claid_ai.edit_image"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "claid_ai.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "claid_ai.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +102,7 @@ func TestClaidAIExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.edit_image",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"input": "https://example.com/a.png", "operations": map[string]any{}},

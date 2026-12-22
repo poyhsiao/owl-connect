@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 var oktaLifecycleOperations = map[string]bool{
@@ -35,7 +37,7 @@ func newOktaExecutor() *oktaExecutor {
 	return &oktaExecutor{client: http.DefaultClient, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *oktaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *oktaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := e.readAuthority(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -130,7 +132,7 @@ func (e *oktaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 			body["credentials"] = credentials
 		}
 		if len(body) == 0 {
-			return nil, runtimeErr(ErrInvalidInput, "profile or credentials is required")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "profile or credentials is required")
 		}
 		query := url.Values{}
 		oktaSetQuery(query, "strict", req.Input["strict"])
@@ -310,7 +312,7 @@ func (e *oktaExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		}
 		return map[string]any{"groupId": groupID, "userId": userID, key: true}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -331,7 +333,7 @@ func (e *oktaExecutor) QueryIdentity(ctx context.Context, credential string) (st
 	user := oktaUser(raw)
 	userID, _ := user["id"].(string)
 	if userID == "" {
-		return "", runtimeErr(ErrProviderRequest, "Okta field user.id is missing")
+		return "", contract.Errorf(contract.ErrProviderRequest, "Okta field user.id is missing")
 	}
 	host := ""
 	if parsed, err := url.Parse(auth.orgURL); err == nil {
@@ -343,11 +345,11 @@ func (e *oktaExecutor) QueryIdentity(ctx context.Context, credential string) (st
 
 func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return oktaAuth{}, runtimeErr(ErrCredentialInvalid, "The Okta Connection credential is required.")
+		return oktaAuth{}, contract.Errorf(contract.ErrCredentialInvalid, "The Okta Connection credential is required.")
 	}
 	var credential oktaCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return oktaAuth{}, runtimeErr(ErrCredentialInvalid, "The Okta Connection credential must be a JSON object.")
+		return oktaAuth{}, contract.Errorf(contract.ErrCredentialInvalid, "The Okta Connection credential must be a JSON object.")
 	}
 	orgURL, err := e.normalizeOrgURL(credential.OrgURL)
 	if err != nil {
@@ -355,7 +357,7 @@ func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
 	}
 	apiToken := strings.TrimSpace(credential.APIToken)
 	if apiToken == "" {
-		return oktaAuth{}, runtimeErr(ErrCredentialInvalid, "apiToken is required")
+		return oktaAuth{}, contract.Errorf(contract.ErrCredentialInvalid, "apiToken is required")
 	}
 
 	return oktaAuth{orgURL: orgURL, authorization: "SSWS " + apiToken}, nil
@@ -366,7 +368,7 @@ func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
 func (e *oktaExecutor) normalizeOrgURL(value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "orgUrl is required")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl is required")
 	}
 	candidate := raw
 	if !strings.Contains(candidate, "://") {
@@ -374,17 +376,17 @@ func (e *oktaExecutor) normalizeOrgURL(value string) (string, error) {
 	}
 	parsed, err := url.Parse(candidate)
 	if err != nil || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "orgUrl must be a valid URL")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must be a valid URL")
 	}
 	if parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "orgUrl must use https")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must use https")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "orgUrl must not include credentials")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must not include credentials")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "orgUrl must not target a private address")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must not target a private address")
 		}
 	}
 
@@ -411,7 +413,7 @@ func (e *oktaExecutor) request(ctx context.Context, auth oktaAuth, method, path 
 	text := strings.TrimSpace(string(raw))
 	if text != "" {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, nil, runtimeErr(ErrProviderRequest, "Okta returned invalid JSON")
+			return nil, nil, contract.Errorf(contract.ErrProviderRequest, "Okta returned invalid JSON")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -437,13 +439,13 @@ func oktaError(status int, payload any, validate bool) error {
 		message = "Okta request failed with HTTP " + strconv.Itoa(status)
 	}
 	if validate && (status == 400 || status == 401 || status == 403) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == 400 || status == 401 || status == 403 || status == 429 || status >= 500 {
 		return providerStatusError(status, message)
 	}
 
-	return runtimeErr(ErrProviderRequest, "%s", message)
+	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
 func oktaErrorMessage(payload any) string {
@@ -461,7 +463,7 @@ func oktaRequiredString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	text = strings.TrimSpace(text)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return text, nil
@@ -470,7 +472,7 @@ func oktaRequiredString(value any, field string) (string, error) {
 func oktaRequiredRecord(value any, field string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s is required", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required", field)
 	}
 
 	return record, nil
@@ -482,7 +484,7 @@ func oktaLifecycleOperation(value any) (string, error) {
 		return "", err
 	}
 	if !oktaLifecycleOperations[operation] {
-		return "", runtimeErr(ErrInvalidInput, "operation is not supported")
+		return "", contract.Errorf(contract.ErrInvalidInput, "operation is not supported")
 	}
 
 	return operation, nil
@@ -509,7 +511,7 @@ func oktaInputGroupProfile(value any) (map[string]any, error) {
 func oktaResponseObject(value any, field string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Okta returned invalid %s", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Okta returned invalid %s", field)
 	}
 
 	return record, nil
@@ -518,13 +520,13 @@ func oktaResponseObject(value any, field string) (map[string]any, error) {
 func oktaResponseObjectArray(value any, field string) ([]map[string]any, error) {
 	array, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Okta returned invalid %s", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Okta returned invalid %s", field)
 	}
 	out := make([]map[string]any, 0, len(array))
 	for _, item := range array {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Okta returned invalid %s", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Okta returned invalid %s", field)
 		}
 		out = append(out, record)
 	}
@@ -537,7 +539,7 @@ func oktaResponseString(value any, field string) (string, error) {
 		return text, nil
 	}
 
-	return "", runtimeErr(ErrProviderRequest, "Okta field %s is missing", field)
+	return "", contract.Errorf(contract.ErrProviderRequest, "Okta field %s is missing", field)
 }
 
 func oktaUser(raw map[string]any) map[string]any {
@@ -671,7 +673,7 @@ func newOktaProxy() *oktaProxy {
 	return &oktaProxy{
 		executor: newOktaExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "SSWS " + apiKey
 			},
@@ -679,7 +681,7 @@ func newOktaProxy() *oktaProxy {
 	}
 }
 
-func (p *oktaProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *oktaProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	auth, err := p.executor.readAuthority(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -689,7 +691,7 @@ func (p *oktaProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse
 		"apiKey":  strings.TrimPrefix(auth.authorization, "SSWS "),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Okta Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Okta Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

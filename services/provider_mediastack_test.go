@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func mediastackTestExecutor(t *testing.T, handler http.HandlerFunc) *mediastackExecutor {
@@ -20,7 +22,7 @@ func mediastackTestExecutor(t *testing.T, handler http.HandlerFunc) *mediastackE
 }
 
 func mediastackExecute(executor *mediastackExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -104,7 +106,7 @@ func TestMediastackExecutorInputValidation(t *testing.T) {
 	_, err := mediastackExecute(executor, "mediastack.search_live_news", map[string]any{"limit": "10"}, `{"apiKey":"secret"}`)
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "mediastack.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mediastack.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -166,7 +168,7 @@ func TestMediastackExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := mediastackExecute(executor, "mediastack.search_live_news", map[string]any{}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

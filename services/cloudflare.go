@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // Shared helpers for Cloudflare providers: the {success, result, errors}
@@ -55,7 +57,7 @@ func cloudflareErrorMessage(envelope map[string]any) string {
 func cloudflareObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "malformed %s response", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed %s response", label)
 	}
 
 	return record, nil
@@ -83,10 +85,10 @@ func cloudflareError(status int, envelope map[string]any, validate bool) error {
 		message = "cloudflare request failed with " + strconv.Itoa(status)
 	}
 	if status == http.StatusTooManyRequests {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 	if validate && (status == 400 || status == 401 || status == 403 || status == 404) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status >= 500 {
 		return providerStatusError(http.StatusBadGateway, message)
@@ -114,7 +116,7 @@ func cloudflareTokenVerification(envelope map[string]any) (map[string]any, error
 		return nil, err
 	}
 	if status, ok := cloudflareOptionalString(verification["status"]); ok && status != "active" {
-		return nil, runtimeErr(ErrInvalidInput, "cloudflare token is not active: %s", status)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "cloudflare token is not active: %s", status)
 	}
 
 	return verification, nil

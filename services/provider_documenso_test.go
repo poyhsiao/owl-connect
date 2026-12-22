@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const documensoTestCredentials = `{"apiKey":"secret"}`
@@ -109,7 +111,7 @@ func TestDocumensoActions(t *testing.T) {
 				_, _ = w.Write([]byte(test.payload))
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: documensoTestCredentials,
 				Input:       test.input,
@@ -151,7 +153,7 @@ func TestDocumensoErrors(t *testing.T) {
 			if test.payload == `{"data":[]}` {
 				action = "documenso.get_envelope"
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    action,
 				Credentials: documensoTestCredentials,
 				Input:       map[string]any{"envelopeId": "env_1"},
@@ -169,7 +171,7 @@ func TestDocumensoInputAndCredentialErrors(t *testing.T) {
 	})
 
 	for _, action := range []string{"documenso.get_envelope", "documenso.get_template"} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    action,
 			Credentials: documensoTestCredentials,
 		})
@@ -177,7 +179,7 @@ func TestDocumensoInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "documenso.list_envelopes",
 			Credentials: credentials,
 		})
@@ -191,6 +193,6 @@ func TestDocumensoUnknownAction(t *testing.T) {
 	executor := newDocumensoTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "documenso.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "documenso.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"app/services/contract"
 )
 
 const handelsregisterAIBaseURL = "https://handelsregister.ai/api"
@@ -20,7 +22,7 @@ func newHandelsregisterAIExecutor() *handelsregisterAIExecutor {
 	return &handelsregisterAIExecutor{client: http.DefaultClient, baseURL: handelsregisterAIBaseURL}
 }
 
-func (e *handelsregisterAIExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *handelsregisterAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "handelsregister_ai.search_organizations":
 		query := url.Values{}
@@ -31,7 +33,7 @@ func (e *handelsregisterAIExecutor) Execute(ctx context.Context, req ExecuteRequ
 		if filters, ok := req.Input["filters"]; ok {
 			raw, err := json.Marshal(filters)
 			if err != nil {
-				return nil, runtimeErr(ErrInvalidInput, "filters is not JSON serializable.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "filters is not JSON serializable.")
 			}
 			query.Set("filters", string(raw))
 		}
@@ -57,16 +59,16 @@ func (e *handelsregisterAIExecutor) Execute(ctx context.Context, req ExecuteRequ
 		handelsregisterAppendString(query, "realtime_mode", req.Input["realtime_mode"])
 		if req.Input["realtime_mode"] == "handelsregister-default" &&
 			(handelsregisterContains(features, "related_persons") || handelsregisterContains(features, "publications")) {
-			return nil, runtimeErr(ErrInvalidInput, "realtime_mode cannot be combined with related_persons or publications.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "realtime_mode cannot be combined with related_persons or publications.")
 		}
 
 		return e.request(ctx, req, "/v1/fetch-organization", query)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *handelsregisterAIExecutor) request(ctx context.Context, req ExecuteRequest, path string, query url.Values) (any, error) {
+func (e *handelsregisterAIExecutor) request(ctx context.Context, req contract.ExecuteRequest, path string, query url.Values) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Handelsregister AI", apiKeyHeader("x-api-key", ""))
 	if err != nil {
 		return nil, err
@@ -88,7 +90,7 @@ func (e *handelsregisterAIExecutor) request(ctx context.Context, req ExecuteRequ
 	payload := any(map[string]any{})
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "Handelsregister AI returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Handelsregister AI returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {

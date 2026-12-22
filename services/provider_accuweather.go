@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"app/services/contract"
 )
 
 const accuweatherDefaultBaseURL = "https://dataservice.accuweather.com"
@@ -30,7 +32,7 @@ func newAccuweatherExecutor() *accuweatherExecutor {
 	return &accuweatherExecutor{client: http.DefaultClient, baseURL: accuweatherDefaultBaseURL}
 }
 
-func (e *accuweatherExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *accuweatherExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "AccuWeather", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -48,7 +50,7 @@ func (e *accuweatherExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	case "accuweather.get_hourly_forecast":
 		return e.getHourlyForecast(ctx, req.Input, auth)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -70,14 +72,14 @@ func (e *accuweatherExecutor) searchLocations(ctx context.Context, input map[str
 		return nil, err
 	}
 	if hasOffset && offset < 0 {
-		return nil, runtimeErr(ErrInvalidInput, "offset must be a non-negative integer.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "offset must be a non-negative integer.")
 	}
 	alias, hasAlias, err := providerOptionalInt(input, "alias")
 	if err != nil {
 		return nil, err
 	}
 	if hasAlias && (alias < 0 || alias > 2) {
-		return nil, runtimeErr(ErrInvalidInput, "alias must be between 0 and 2.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "alias must be between 0 and 2.")
 	}
 
 	params := url.Values{"q": {query}}
@@ -276,13 +278,13 @@ func accuweatherDuration(input map[string]any, allowed []string) (string, error)
 		}
 	}
 
-	return "", runtimeErr(ErrInvalidInput, "duration must be one of %s.", strings.Join(allowed, ", "))
+	return "", contract.Errorf(contract.ErrInvalidInput, "duration must be one of %s.", strings.Join(allowed, ", "))
 }
 
 func accuweatherLanguage(input map[string]any) (string, error) {
 	language := providerOptionalString(input, "language")
 	if language != "" && utf8.RuneCountInString(language) < 2 {
-		return "", runtimeErr(ErrInvalidInput, "language must be at least 2 characters.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "language must be at least 2 characters.")
 	}
 
 	return language, nil
@@ -295,7 +297,7 @@ func accuweatherOptionalBoolParam(input map[string]any, name string) (string, er
 	case bool:
 		return strconv.FormatBool(value), nil
 	default:
-		return "", runtimeErr(ErrInvalidInput, "%s must be a boolean.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
 	}
 }
 
@@ -305,10 +307,10 @@ func accuweatherRequiredNumber(input map[string]any, name string, minimum, maxim
 		return 0, err
 	}
 	if !ok {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a number.", name)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a number.", name)
 	}
 	if value < minimum || value > maximum {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be between %g and %g.", name, minimum, maximum)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be between %g and %g.", name, minimum, maximum)
 	}
 
 	return value, nil
@@ -481,7 +483,7 @@ func accuweatherNormalizeCondition(value any) (map[string]any, error) {
 func accuweatherObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an object.", label)
 	}
 
 	return record, nil
@@ -490,7 +492,7 @@ func accuweatherObject(value any, label string) (map[string]any, error) {
 func accuweatherArray(value any, label string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s must be an array.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s must be an array.", label)
 	}
 
 	return items, nil
@@ -508,7 +510,7 @@ func accuweatherOptionalObject(value any) map[string]any {
 func accuweatherString(record map[string]any, field string) (string, error) {
 	value, ok := record[field].(string)
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "AccuWeather %s must be a string.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "AccuWeather %s must be a string.", field)
 	}
 
 	return value, nil
@@ -517,7 +519,7 @@ func accuweatherString(record map[string]any, field string) (string, error) {
 func accuweatherInteger(record map[string]any, field string) (int, error) {
 	value, ok := record[field].(float64)
 	if !ok || value != math.Trunc(value) {
-		return 0, runtimeErr(ErrProviderRequest, "AccuWeather %s must be an integer.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "AccuWeather %s must be an integer.", field)
 	}
 
 	return int(value), nil
@@ -526,7 +528,7 @@ func accuweatherInteger(record map[string]any, field string) (int, error) {
 func accuweatherBoolean(record map[string]any, field string) (bool, error) {
 	value, ok := record[field].(bool)
 	if !ok {
-		return false, runtimeErr(ErrProviderRequest, "AccuWeather %s must be a boolean.", field)
+		return false, contract.Errorf(contract.ErrProviderRequest, "AccuWeather %s must be a boolean.", field)
 	}
 
 	return value, nil

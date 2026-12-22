@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestSageSalesManagementActions(t *testing.T) {
@@ -62,7 +64,7 @@ func TestSageSalesManagementActions(t *testing.T) {
 	credentials := `{"publicApiKey":"public","privateApiKey":"private"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "sage_sales_management.list_accounts",
 		Input: map[string]any{
 			"page": float64(2), "where": "name='Acme'", "count": float64(10),
@@ -84,34 +86,34 @@ func TestSageSalesManagementActions(t *testing.T) {
 		t.Fatalf("accounts = %#v", accounts)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.get_accounts_schema", Input: map[string]any{}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.get_accounts_schema", Input: map[string]any{}, Credentials: credentials}); err != nil {
 		t.Fatalf("schema: %v", err)
 	}
 	if lastPath != "/accounts/schema" {
 		t.Fatalf("path = %q", lastPath)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.get_account", Input: map[string]any{"id": float64(5)}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.get_account", Input: map[string]any{"id": float64(5)}, Credentials: credentials}); err != nil {
 		t.Fatalf("get: %v", err)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.create_account", Input: map[string]any{"data": map[string]any{"name": "Acme"}}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.create_account", Input: map[string]any{"data": map[string]any{"name": "Acme"}}, Credentials: credentials}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if lastBody["name"] != "Acme" {
 		t.Fatalf("body = %#v", lastBody)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.update_account", Input: map[string]any{"id": float64(5), "data": map[string]any{"name": "Acme2"}}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.update_account", Input: map[string]any{"id": float64(5), "data": map[string]any{"name": "Acme2"}}, Credentials: credentials}); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.delete_account", Input: map[string]any{"id": float64(5)}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.delete_account", Input: map[string]any{"id": float64(5)}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["status"] != http.StatusNoContent {
 		t.Fatalf("delete = %#v, %v", out, err)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.get_account", Input: map[string]any{"id": "abc"}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.get_account", Input: map[string]any{"id": "abc"}, Credentials: credentials})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 }
 
@@ -140,7 +142,7 @@ func TestSageSalesManagementIdentity(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 }
 
@@ -203,7 +205,7 @@ func TestSageSalesManagementContactAndOpportunityActions(t *testing.T) {
 		t.Run(family.resource, func(t *testing.T) {
 			run := func(t *testing.T, action string, input map[string]any) any {
 				t.Helper()
-				out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management." + action, Input: input, Credentials: credentials})
+				out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management." + action, Input: input, Credentials: credentials})
 				if err != nil {
 					t.Fatalf("%s: %v", action, err)
 				}

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"app/services/contract"
 )
 
 const cloudflareDocsMCPEndpoint = "https://docs.mcp.cloudflare.com/mcp"
@@ -22,7 +24,7 @@ func newCloudflareDocsExecutor() *cloudflareDocsExecutor {
 	return &cloudflareDocsExecutor{client: http.DefaultClient, endpoint: cloudflareDocsMCPEndpoint}
 }
 
-func (e *cloudflareDocsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cloudflareDocsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	toolName := ""
 	arguments := map[string]any{}
 	switch req.ActionID {
@@ -37,7 +39,7 @@ func (e *cloudflareDocsExecutor) Execute(ctx context.Context, req ExecuteRequest
 		toolName = "migrate_pages_to_workers_guide"
 		arguments = req.Input
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	return mcpClient{Client: e.client, Endpoint: e.endpoint, Label: "Cloudflare Docs MCP"}.withSession(
@@ -67,7 +69,7 @@ func newCloudflareDocsProxy() *cloudflareDocsProxy {
 	return &cloudflareDocsProxy{
 		endpoint: cloudflareDocsMCPEndpoint,
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Headers: func(string) map[string]string {
 				// Streamable HTTP MCP servers require both media types.
 				return map[string]string{"accept": "application/json, text/event-stream"}
@@ -76,10 +78,10 @@ func newCloudflareDocsProxy() *cloudflareDocsProxy {
 	}
 }
 
-func (p *cloudflareDocsProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *cloudflareDocsProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.endpoint})
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "The Cloudflare Docs proxy request is invalid.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "The Cloudflare Docs proxy request is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

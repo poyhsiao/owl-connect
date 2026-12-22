@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const tpscheckTestCredentials = `{"apiKey":"secret"}`
@@ -93,7 +95,7 @@ func TestTpscheckActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: tpscheckTestCredentials,
 				Input:       test.input,
@@ -146,7 +148,7 @@ func TestTpscheckErrors(t *testing.T) {
 				action = "tpscheck.batch_check_phones"
 				input = map[string]any{"phones": []any{"01234567890"}}
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    action,
 				Credentials: tpscheckTestCredentials,
 				Input:       input,
@@ -171,7 +173,7 @@ func TestTpscheckInputAndCredentialErrors(t *testing.T) {
 		{"tpscheck.batch_check_phones", map[string]any{}},
 		{"tpscheck.batch_check_phones", map[string]any{"phones": []any{" "}}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: tpscheckTestCredentials,
 			Input:       test.input,
@@ -180,7 +182,7 @@ func TestTpscheckInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "tpscheck.get_credits",
 			Credentials: credentials,
 		})
@@ -194,6 +196,6 @@ func TestTpscheckUnknownAction(t *testing.T) {
 	executor := newTpscheckTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "tpscheck.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tpscheck.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

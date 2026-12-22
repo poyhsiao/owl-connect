@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const byteformsBaseURL = "https://api.forms.bytesuite.io"
@@ -38,11 +40,11 @@ func (e *ByteformsExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *ByteformsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ByteformsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "byteforms.list_forms", "byteforms.get_form", "byteforms.list_form_responses":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "ByteForms", apiKeyHeader("Authorization", ""))
@@ -92,7 +94,7 @@ func (e *ByteformsExecutor) listFormResponses(ctx context.Context, auth apiKeyAu
 		query.Set("limit", strconv.Itoa(limit))
 	}
 	if query.Has("after") && query.Has("before") {
-		return nil, runtimeErr(ErrInvalidInput, "Provide either 'after' or 'before', not both")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Provide either 'after' or 'before', not both")
 	}
 
 	path := "/api/form/responses/" + url.PathEscape(strings.TrimSpace(formID))
@@ -126,7 +128,7 @@ func (e *ByteformsExecutor) request(ctx context.Context, auth apiKeyAuth, path s
 
 	var payload map[string]any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "invalid ByteForms response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid ByteForms response")
 	}
 
 	return payload, nil

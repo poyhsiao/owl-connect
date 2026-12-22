@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestPaypalActions(t *testing.T) {
@@ -54,7 +56,7 @@ func TestPaypalActions(t *testing.T) {
 	credentials := `{"clientId":"id","clientSecret":"secret","environment":"sandbox"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "paypal.list_transactions",
 		Input: map[string]any{
 			"startDate": "2026-01-01T00:00:00Z", "endDate": "2026-01-31T00:00:00Z",
@@ -78,7 +80,7 @@ func TestPaypalActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "paypal.create_order",
 		Input: map[string]any{
 			"intent": "CAPTURE",
@@ -114,7 +116,7 @@ func TestPaypalActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "paypal.get_order",
 		Input:       map[string]any{"orderId": "ORDER1", "includePaymentSource": true},
 		Credentials: credentials,
@@ -126,7 +128,7 @@ func TestPaypalActions(t *testing.T) {
 	}
 
 	apiStatus = http.StatusBadRequest
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "paypal.get_order",
 		Input:       map[string]any{"orderId": "ORDER1"},
 		Credentials: credentials,
@@ -162,7 +164,7 @@ func TestPaypalIdentityAndErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	tokenStatus = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "paypal.get_order", Input: map[string]any{"orderId": "ORDER1"}, Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "rate_limited")

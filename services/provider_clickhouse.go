@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -43,7 +45,7 @@ func newClickhouseExecutor() *clickhouseExecutor {
 	return &clickhouseExecutor{client: http.DefaultClient, timeout: 30 * time.Second, allowPrivateNetwork: allowPrivateNetwork()}
 }
 
-func (e *clickhouseExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *clickhouseExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -115,7 +117,7 @@ func (e *clickhouseExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "clickhouse.get_database_schema":
 		return e.databaseSchema(ctx, credential, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -141,11 +143,11 @@ func (e *clickhouseExecutor) QueryIdentity(ctx context.Context, credential strin
 
 func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseContext, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return clickhouseContext{}, runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection credential is required.")
+		return clickhouseContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential is required.")
 	}
 	var credential clickhouseCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return clickhouseContext{}, runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection credential must be a JSON object.")
+		return clickhouseContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential must be a JSON object.")
 	}
 	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
 	if err != nil {
@@ -154,7 +156,7 @@ func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseConte
 	username := strings.TrimSpace(credential.Username)
 	password := credential.Password
 	if username == "" || password == "" {
-		return clickhouseContext{}, runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection credential needs username and password.")
+		return clickhouseContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential needs username and password.")
 	}
 	database := strings.TrimSpace(credential.DefaultDatabase)
 	if database == "" {
@@ -169,21 +171,21 @@ func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseConte
 func (e *clickhouseExecutor) normalizeBaseURL(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "baseUrl is required.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl is required.")
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection baseUrl must be an absolute URL.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must be an absolute URL.")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection baseUrl must use http or https.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must use http or https.")
 	}
 	if parsed.User != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not include credentials.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not include credentials.")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not target a private address.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not target a private address.")
 		}
 	}
 	parsed.Fragment = ""
@@ -194,7 +196,7 @@ func (e *clickhouseExecutor) normalizeBaseURL(value string) (string, error) {
 func (e *clickhouseExecutor) requestJSON(ctx context.Context, credential clickhouseContext, query, database string, parameters, settings map[string]any, maxExecutionTime int, validate bool) (map[string]any, error) {
 	target, err := url.Parse(credential.baseURL)
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection baseUrl is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl is invalid.")
 	}
 	values := target.Query()
 	values.Set("default_format", "JSON")
@@ -232,20 +234,20 @@ func (e *clickhouseExecutor) requestJSON(ctx context.Context, credential clickho
 			if e.timeout > 0 {
 				message += " after " + e.timeout.String()
 			}
-			return nil, &RuntimeError{Code: "provider_error", Status: http.StatusGatewayTimeout, Message: message}
+			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusGatewayTimeout, Message: message}
 		}
-		return nil, runtimeErr(ErrProviderRequest, "ClickHouse request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClickHouse request failed: %s", err)
 	}
 	text := string(raw)
 	if status < 200 || status >= 300 {
 		return nil, clickhouseError(status, text, validate)
 	}
 	if strings.TrimSpace(text) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "ClickHouse returned an empty response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClickHouse returned an empty response")
 	}
 	var payload map[string]any
 	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "ClickHouse returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ClickHouse returned invalid JSON")
 	}
 
 	return payload, nil
@@ -257,13 +259,13 @@ func clickhouseError(status int, text string, validate bool) error {
 		message = fmt.Sprintf("ClickHouse request failed with %d", status)
 	}
 	if validate && (status == 400 || status == 401 || status == 403) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status == 400 || status == 404 || status == 422 {
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 	if status == 429 {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 
 	return providerStatusError(status, message)
@@ -412,7 +414,7 @@ func clickhouseResponseString(value any, field string) (string, error) {
 		return text, nil
 	}
 
-	return "", runtimeErr(ErrProviderRequest, "ClickHouse field %s is missing", field)
+	return "", contract.Errorf(contract.ErrProviderRequest, "ClickHouse field %s is missing", field)
 }
 
 func clickhouseOptionalString(value any) string {
@@ -584,7 +586,7 @@ func (e *clickhouseExecutor) tableSchema(ctx context.Context, credential clickho
 		return nil, err
 	}
 	if len(tableInfos) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "ClickHouse table not found: %s.%s", database, table)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ClickHouse table not found: %s.%s", database, table)
 	}
 	tableInfo := tableInfos[0].(map[string]any)
 	columnsPayload, err := e.requestJSON(ctx, credential, strings.Join([]string{
@@ -673,7 +675,7 @@ func (e *clickhouseExecutor) databaseSchema(ctx context.Context, credential clic
 		return nil, err
 	}
 	if len(clickhouseRows(existence)) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "ClickHouse database not found: %s", database)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ClickHouse database not found: %s", database)
 	}
 	tablesPayload, err := e.requestJSON(ctx, credential, strings.Join([]string{
 		"SELECT database, name, engine, is_temporary, total_rows, total_bytes,",
@@ -737,7 +739,7 @@ func newClickhouseProxy() *clickhouseProxy {
 	return &clickhouseProxy{
 		executor: newClickhouseExecutor(),
 		forward: &HTTPProxyExecutor{
-			MaxResponseBytes: DefaultProxyMaxResponseBytes,
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 			Authorize: func(apiKey string) (string, string) {
 				return "Authorization", "Basic " + apiKey
 			},
@@ -745,7 +747,7 @@ func newClickhouseProxy() *clickhouseProxy {
 	}
 }
 
-func (p *clickhouseProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *clickhouseProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	executor := p.executor
 	credential, err := executor.readCredential(req.Credentials)
 	if err != nil {
@@ -756,7 +758,7 @@ func (p *clickhouseProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRe
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.username + ":" + credential.password)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The ClickHouse Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

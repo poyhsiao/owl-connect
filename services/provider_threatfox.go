@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const threatfoxBaseURL = "https://threatfox-api.abuse.ch"
@@ -19,9 +21,9 @@ func newThreatfoxExecutor() *threatfoxExecutor {
 	return &threatfoxExecutor{client: http.DefaultClient, baseURL: threatfoxBaseURL}
 }
 
-func (e *threatfoxExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *threatfoxExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "threatfox.lookup_ioc" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "ThreatFox", apiKeyHeader("Auth-Key", ""))
@@ -60,7 +62,7 @@ func (e *threatfoxExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "ThreatFox returned malformed JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ThreatFox returned malformed JSON.")
 	}
 	record, _ := payload.(map[string]any)
 	queryStatus := ""
@@ -71,17 +73,17 @@ func (e *threatfoxExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		return map[string]any{"found": false, "query_status": queryStatus}, nil
 	}
 	if queryStatus != "ok" || record == nil {
-		return nil, runtimeErr(ErrProviderRequest, "ThreatFox returned an unexpected query_status: %s.", threatfoxStatusLabel(queryStatus))
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ThreatFox returned an unexpected query_status: %s.", threatfoxStatusLabel(queryStatus))
 	}
 	entries, ok := record["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "ThreatFox returned ok without an entry array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ThreatFox returned ok without an entry array.")
 	}
 	normalized := make([]any, 0, len(entries))
 	for _, item := range entries {
 		entry, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "ThreatFox array item must be an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "ThreatFox array item must be an object.")
 		}
 		value, err := threatfoxNormalizeIOCEntry(entry)
 		if err != nil {
@@ -104,17 +106,17 @@ func threatfoxStatusLabel(status string) string {
 func threatfoxIOC(value any) (string, error) {
 	text, ok := value.(string)
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "ioc must be a non-empty indicator of compromise.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "ioc must be a non-empty indicator of compromise.")
 	}
 	ioc := strings.TrimSpace(text)
 	if ioc == "" {
-		return "", runtimeErr(ErrInvalidInput, "ioc must be a non-empty indicator of compromise.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "ioc must be a non-empty indicator of compromise.")
 	}
 	if strings.ContainsAny(ioc, " \t\r\n") {
-		return "", runtimeErr(ErrInvalidInput, "ioc must not contain whitespace.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "ioc must not contain whitespace.")
 	}
 	if len(ioc) > 2048 {
-		return "", runtimeErr(ErrInvalidInput, "ioc must not exceed 2048 characters.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "ioc must not exceed 2048 characters.")
 	}
 
 	return ioc, nil
@@ -156,7 +158,7 @@ func threatfoxNormalizeIOCEntry(record map[string]any) (map[string]any, error) {
 		for _, item := range items {
 			sample, ok := item.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "ThreatFox array item must be an object.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "ThreatFox array item must be an object.")
 			}
 			samples = append(samples, threatfoxNormalizeMalwareSample(sample))
 		}

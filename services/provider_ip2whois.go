@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -24,11 +26,11 @@ func newIp2whoisExecutor() *ip2whoisExecutor {
 	return &ip2whoisExecutor{client: http.DefaultClient, baseURL: ip2whoisBaseURL, hostedDomainsBase: ip2whoisHostedDomainsURL}
 }
 
-func (e *ip2whoisExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *ip2whoisExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "ip2whois.lookup_domain", "ip2whois.lookup_hosted_domains":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "IP2WHOIS", apiKeyQuery("key"))
@@ -57,7 +59,7 @@ func (e *ip2whoisExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 			return nil, err
 		} else if ok {
 			if page < 1 {
-				return nil, runtimeErr(ErrInvalidInput, "page must be at least 1.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "page must be at least 1.")
 			}
 			query.Set("page", strconv.Itoa(page))
 		}
@@ -82,7 +84,7 @@ func (e *ip2whoisExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		case 10001, 10002, 10003:
 			return nil, providerStatusError(http.StatusUnauthorized, message)
 		case 10006, 10007, 10008:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(http.StatusBadGateway, message)
 		}

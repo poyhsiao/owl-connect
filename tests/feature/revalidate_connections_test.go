@@ -8,6 +8,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/contract"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -35,7 +36,7 @@ func TestRevalidateConnectionsJobRuns(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
 	services.From(fixture.client.Context()).Connections.Validator = &stubCredentialValidator{
-		identity: services.CredentialIdentity{AccountID: "account-job", Queried: true},
+		identity: contract.CredentialIdentity{AccountID: "account-job", Queried: true},
 	}
 
 	fixture.client.Attempt(jobs.RevalidateConnections{}).AssertSucceeded()
@@ -68,7 +69,7 @@ func TestRevalidateConnectionsRestoresWorkingCredential(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	connection := revalidatableConnection(t, fixture, models.ConnectionReauthRequired)
 	service := newValidatingConnectionService(&stubCredentialValidator{
-		identity: services.CredentialIdentity{AccountID: "account-1", Queried: true},
+		identity: contract.CredentialIdentity{AccountID: "account-1", Queried: true},
 	})
 
 	result, err := service.RevalidateConnections(fixture.client.Context())
@@ -91,7 +92,7 @@ func TestRevalidateConnectionsFlagsRejectedCredential(t *testing.T) {
 	if err := model.Save(fixture.client.Context(), &connection); err != nil {
 		t.Fatalf("save connection: %v", err)
 	}
-	service := newValidatingConnectionService(&stubCredentialValidator{err: services.ErrCredentialInvalid})
+	service := newValidatingConnectionService(&stubCredentialValidator{err: contract.ErrCredentialInvalid})
 
 	result, err := service.RevalidateConnections(fixture.client.Context())
 	if err != nil {
@@ -149,7 +150,7 @@ func TestRevalidateConnectionsKeepsStatusOnTransientError(t *testing.T) {
 func TestRevalidateConnectionsConvergesProviderAccountID(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	validator := &stubCredentialValidator{identity: services.CredentialIdentity{AccountID: "account-old", Queried: true}}
+	validator := &stubCredentialValidator{identity: contract.CredentialIdentity{AccountID: "account-old", Queried: true}}
 	service := newValidatingConnectionService(validator)
 
 	connection := revalidatableConnection(t, fixture, models.ConnectionActive)
@@ -158,7 +159,7 @@ func TestRevalidateConnectionsConvergesProviderAccountID(t *testing.T) {
 		t.Fatalf("update credential: %v", err)
 	}
 
-	validator.identity = services.CredentialIdentity{Queried: true}
+	validator.identity = contract.CredentialIdentity{Queried: true}
 	if _, err := service.UpdateConnection(ctx, fixture.workspace.ID, rotated.ID, rotated.Revision, "second"); err != nil {
 		t.Fatalf("rotate with empty identity: %v", err)
 	}
@@ -170,7 +171,7 @@ func TestRevalidateConnectionsConvergesProviderAccountID(t *testing.T) {
 		t.Fatalf("provider account after empty-identity rotation = %v, want account-old kept", stored.ProviderAccountID)
 	}
 
-	validator.identity = services.CredentialIdentity{AccountID: "account-new", Queried: true}
+	validator.identity = contract.CredentialIdentity{AccountID: "account-new", Queried: true}
 	result, err := service.RevalidateConnections(ctx)
 	if err != nil {
 		t.Fatalf("revalidate: %v", err)
@@ -205,7 +206,7 @@ func TestRevalidateConnectionsDoesNotRewriteUnchangedIdentity(t *testing.T) {
 		t.Fatalf("read row version: %v", err)
 	}
 	service := newValidatingConnectionService(&stubCredentialValidator{
-		identity: services.CredentialIdentity{AccountID: "account-1", Queried: true},
+		identity: contract.CredentialIdentity{AccountID: "account-1", Queried: true},
 	})
 
 	result, err := service.RevalidateConnections(ctx)

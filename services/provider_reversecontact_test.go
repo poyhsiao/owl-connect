@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestReversecontactExecutor(t *testing.T) {
@@ -32,7 +34,7 @@ func TestReversecontactExecutor(t *testing.T) {
 	executor := newReversecontactExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "reversecontact.enrich_person",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"email": " a@example.com "},
@@ -47,7 +49,7 @@ func TestReversecontactExecutor(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "reversecontact.enrich_company",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"domain": " example.com "},
@@ -56,17 +58,17 @@ func TestReversecontactExecutor(t *testing.T) {
 		t.Fatalf("enrich_company: %v body = %#v", err, companyBody)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "reversecontact.enrich_person",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"email": "  "},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "reversecontact.enrich_person"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "reversecontact.enrich_person"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "reversecontact.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "reversecontact.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	errorServer := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +76,7 @@ func TestReversecontactExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"no such person"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "reversecontact.enrich_person",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"email": "a@example.com"},
@@ -91,7 +93,7 @@ func TestReversecontactMalformedJSON(t *testing.T) {
 	executor := newReversecontactExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "reversecontact.enrich_company",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"domain": "example.com"},

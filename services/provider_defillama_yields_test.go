@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+
+	"app/services/contract"
 )
 
 // TestDefillamaYieldsRoutes exercises every route of the yields definition
@@ -162,7 +164,7 @@ func TestDefillamaYieldsRoutes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err := executor.Execute(ctx, ExecuteRequest{
+			out, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + tc.action,
 				Input:       tc.input,
 				Credentials: `{"apiKey":"test-key"}`,
@@ -184,7 +186,7 @@ func TestDefillamaYieldsRoutes(t *testing.T) {
 
 			if tc.freePath == "" {
 				requestPath, requests = "", 0
-				_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+				_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 				assertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("keyed-only route reached the network without a key")
@@ -194,7 +196,7 @@ func TestDefillamaYieldsRoutes(t *testing.T) {
 			}
 
 			requestPath, requestQuery, requests = "", nil, 0
-			out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
+			out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
 			if err != nil {
 				t.Fatalf("free execute: %v", err)
 			}
@@ -234,7 +236,7 @@ func TestDefillamaYieldsPathParameters(t *testing.T) {
 	for _, action := range actions {
 		t.Run(action+"/missing", func(t *testing.T) {
 			requests = 0
-			_, err := executor.Execute(ctx, ExecuteRequest{
+			_, err := executor.Execute(ctx, contract.ExecuteRequest{
 				ActionID:    "defillama." + action,
 				Input:       map[string]any{},
 				Credentials: `{"apiKey":"test-key"}`,
@@ -248,7 +250,7 @@ func TestDefillamaYieldsPathParameters(t *testing.T) {
 
 	t.Run("dot-segment", func(t *testing.T) {
 		requests = 0
-		_, err := executor.Execute(ctx, ExecuteRequest{
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{
 			ActionID:    "defillama.get_yields_v1_chart_by_pool",
 			Input:       map[string]any{"pool": ".."},
 			Credentials: `{"apiKey":"test-key"}`,

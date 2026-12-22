@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
@@ -54,7 +56,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "datacite.get_doi",
 		Input:    map[string]any{"doi": "https://doi.org/10.14454/qdd3-ps68", "affiliation": true},
 	})
@@ -73,7 +75,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		t.Fatalf("get_doi headers = %#v", last)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "datacite.list_dois",
 		Input: map[string]any{
 			"query":           "titles.title:climate",
@@ -107,7 +109,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		}
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "datacite.get_doi",
 		Input:       map[string]any{"doi": "10.14454/qdd3-ps68"},
 		Credentials: `{"apiKey":"DC.secret"}`,
@@ -119,22 +121,22 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		t.Fatalf("authorization = %q", got)
 	}
 
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "  "}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "  "}})
 	assertRuntimeCode(t, err, "invalid_input")
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "datacite.missing", Input: map[string]any{}})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "datacite.missing", Input: map[string]any{}})
 	assertRuntimeCode(t, err, "action_not_found")
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"},
+		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"},
 	)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}},
+		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		!strings.Contains(runtimeError.Message, "bad API key") {
 		t.Fatalf("401 error = %#v", err)
@@ -142,13 +144,13 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}},
+		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}},
 	)
 	assertRuntimeCode(t, err, "rate_limited")
 
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}},
+		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 }

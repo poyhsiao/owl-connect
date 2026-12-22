@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const docRaptorTestCredentials = `{"apiKey":"secret"}`
@@ -44,7 +46,7 @@ func TestDocRaptorCreateHostedDocument(t *testing.T) {
 		_, _ = io.WriteString(w, `{"document_url":"https://docraptor.test/a.pdf","id":"doc_1","number_of_pages":3}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "docraptor.create_hosted_document",
 		Credentials: docRaptorTestCredentials,
 		Input: map[string]any{
@@ -109,7 +111,7 @@ func TestDocRaptorInputValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "docraptor.create_hosted_document",
 				Credentials: docRaptorTestCredentials,
 				Input:       test.input,
@@ -137,7 +139,7 @@ func TestDocRaptorOutputNormalization(t *testing.T) {
 			executor := newDocRaptorTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.payload)
 			})
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "docraptor.create_hosted_document",
 				Credentials: docRaptorTestCredentials,
 				Input:       map[string]any{"name": "report", "documentType": "pdf", "documentContent": "<html/>"},
@@ -154,7 +156,7 @@ func TestDocRaptorOutputNormalization(t *testing.T) {
 	executor := newDocRaptorTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"unexpected":true}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "docraptor.create_hosted_document",
 		Credentials: docRaptorTestCredentials,
 		Input:       map[string]any{"name": "report", "documentType": "pdf", "documentContent": "<html/>"},
@@ -183,7 +185,7 @@ func TestDocRaptorUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "docraptor.create_hosted_document",
 				Credentials: docRaptorTestCredentials,
 				Input:       map[string]any{"name": "report", "documentType": "pdf", "documentContent": "<html/>"},
@@ -200,7 +202,7 @@ func TestDocRaptorCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling DocRaptor")
 	})
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "docraptor.create_hosted_document",
 			Credentials: credentials,
 			Input:       map[string]any{"name": "report", "documentType": "pdf", "documentContent": "<html/>"},
@@ -215,7 +217,7 @@ func TestDocRaptorUnknownAction(t *testing.T) {
 	executor := newDocRaptorTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach DocRaptor")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "docraptor.create_document",
 		Credentials: docRaptorTestCredentials,
 	})

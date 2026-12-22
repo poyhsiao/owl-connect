@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestWalmartMarketplaceActions(t *testing.T) {
@@ -58,7 +60,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 	credentials := `{"clientId":"id","clientSecret":"secret"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "walmart_marketplace.list_items",
 		Input:       map[string]any{"limit": float64(5), "sku": "a"},
 		Credentials: credentials,
@@ -74,7 +76,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "walmart_marketplace.get_item",
 		Input:       map[string]any{"productId": "P1", "productIdType": "SKU"},
 		Credentials: credentials,
@@ -85,7 +87,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 		t.Fatalf("request = %s?%s", lastPath, lastQuery)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "walmart_marketplace.list_orders",
 		Input:       map[string]any{"status": "Created", "limit": float64(2)},
 		Credentials: credentials,
@@ -96,7 +98,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 		t.Fatalf("request = %s?%s", lastPath, lastQuery)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "walmart_marketplace.update_inventory",
 		Input:       map[string]any{"sku": "s", "amount": float64(4)},
 		Credentials: credentials,
@@ -113,7 +115,7 @@ func TestWalmartMarketplaceActions(t *testing.T) {
 	}
 
 	status = http.StatusBadRequest
-	_, err = executor.Execute(ctx, ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "walmart_marketplace.get_inventory",
 		Input:       map[string]any{"sku": "s"},
 		Credentials: credentials,
@@ -139,7 +141,7 @@ func TestWalmartMarketplaceCursorAndValidation(t *testing.T) {
 		{"walmart_marketplace.get_inventory", map[string]any{}},
 	}
 	for _, tt := range tests {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 }
@@ -169,7 +171,7 @@ func TestWalmartMarketplaceIdentityAndErrors(t *testing.T) {
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "walmart_marketplace.get_inventory", Input: map[string]any{"sku": "s"}, Credentials: credentials,
 	})
 	assertRuntimeCode(t, err, "rate_limited")

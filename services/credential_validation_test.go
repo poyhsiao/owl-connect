@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"app/services/contract"
 )
 
 type identityExecutor struct{ err error }
 
-func (identityExecutor) Execute(context.Context, ExecuteRequest) (any, error) { return nil, nil }
+func (identityExecutor) Execute(context.Context, contract.ExecuteRequest) (any, error) {
+	return nil, nil
+}
 
 func (e identityExecutor) QueryIdentity(_ context.Context, credential string) (string, error) {
 	if e.err != nil {
@@ -44,7 +48,7 @@ func TestProviderIdentityPrefersStableFields(t *testing.T) {
 }
 
 func TestCatalogCredentialValidatorQueriesProviderIdentity(t *testing.T) {
-	catalog := NewCatalog(&Provider{Service: "identity", Executor: identityExecutor{}})
+	catalog := NewCatalog(&contract.Provider{Service: "identity", Executor: identityExecutor{}})
 
 	identity, err := NewCatalogCredentialValidator(catalog).Validate(context.Background(), "identity", "secret")
 	if err != nil {
@@ -70,7 +74,7 @@ func TestCatalogCredentialValidatorAllowsProvidersWithoutIdentityQuery(t *testin
 }
 
 func TestCatalogCredentialValidatorReturnsIdentityQueryError(t *testing.T) {
-	catalog := NewCatalog(&Provider{Service: "identity", Executor: identityExecutor{err: errors.New("bad key")}})
+	catalog := NewCatalog(&contract.Provider{Service: "identity", Executor: identityExecutor{err: errors.New("bad key")}})
 
 	if _, err := NewCatalogCredentialValidator(catalog).Validate(context.Background(), "identity", "secret"); err == nil || err.Error() != "bad key" {
 		t.Fatalf("err = %v, want bad key", err)

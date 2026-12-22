@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func trawlingwebTestExecutor(t *testing.T, handler http.HandlerFunc) *trawlingwebExecutor {
@@ -20,7 +22,7 @@ func trawlingwebTestExecutor(t *testing.T, handler http.HandlerFunc) *trawlingwe
 }
 
 func trawlingwebExecute(executor *trawlingwebExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "trawlingweb.search_news",
 		Input:       input,
 		Credentials: credentials,
@@ -84,7 +86,7 @@ func TestTrawlingwebExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "trawlingweb.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trawlingweb.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -145,7 +147,7 @@ func TestTrawlingwebExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := trawlingwebExecute(executor, map[string]any{"query": "go", "countryPreference": "es"}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

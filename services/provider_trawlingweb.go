@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const trawlingwebBaseURL = "https://api.trawlingweb.com"
@@ -20,9 +22,9 @@ func newTrawlingwebExecutor() *trawlingwebExecutor {
 	return &trawlingwebExecutor{client: http.DefaultClient, baseURL: trawlingwebBaseURL}
 }
 
-func (e *trawlingwebExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *trawlingwebExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "trawlingweb.search_news" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "TrawlingWeb", apiKeyQuery("token"))
@@ -67,7 +69,7 @@ func (e *trawlingwebExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	var payload any
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
-			return nil, runtimeErr(ErrProviderRequest, "TrawlingWeb returned invalid JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "TrawlingWeb returned invalid JSON.")
 		}
 	}
 	if status < 200 || status >= 300 {
@@ -77,7 +79,7 @@ func (e *trawlingwebExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 		case status == http.StatusTooManyRequests:
 			return nil, providerStatusError(http.StatusTooManyRequests, message)
 		case status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusUnprocessableEntity:
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providerStatusError(status, message)
 		}
@@ -86,11 +88,11 @@ func (e *trawlingwebExecutor) Execute(ctx context.Context, req ExecuteRequest) (
 	payloadObject, _ := payload.(map[string]any)
 	response, ok := payloadObject["response"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TrawlingWeb response did not include response.data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TrawlingWeb response did not include response.data.")
 	}
 	data, ok := response["data"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TrawlingWeb response did not include response.data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TrawlingWeb response did not include response.data.")
 	}
 	result := map[string]any{"data": data}
 	for _, field := range []string{"requestLeft", "totalResults", "restResults"} {

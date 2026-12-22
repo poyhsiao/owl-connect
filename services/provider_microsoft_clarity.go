@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -51,9 +53,9 @@ func (e *MicrosoftClarityExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *MicrosoftClarityExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *MicrosoftClarityExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "microsoft_clarity.export_live_insights" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Microsoft Clarity", apiKeyHeader("Authorization", "Bearer "))
@@ -85,13 +87,13 @@ func (e *MicrosoftClarityExecutor) Execute(ctx context.Context, req ExecuteReque
 
 	insights, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "microsoft_clarity response must be an array of insight groups.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "microsoft_clarity response must be an array of insight groups.")
 	}
 	normalized := make([]any, 0, len(insights))
 	for _, item := range insights {
 		group, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "microsoft_clarity insights must contain objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "microsoft_clarity insights must contain objects.")
 		}
 		normalized = append(normalized, group)
 	}
@@ -105,7 +107,7 @@ func microsoftClarityQuery(input map[string]any) (url.Values, error) {
 		return nil, err
 	}
 	if !present || days < 1 || days > 3 {
-		return nil, runtimeErr(ErrInvalidInput, "numOfDays must be 1, 2, or 3.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "numOfDays must be 1, 2, or 3.")
 	}
 
 	values := url.Values{"numOfDays": {strconv.Itoa(days)}}
@@ -115,10 +117,10 @@ func microsoftClarityQuery(input map[string]any) (url.Values, error) {
 		strings.TrimSpace(providerOptionalString(input, "dimension3")),
 	}
 	if dimensions[1] != "" && dimensions[0] == "" {
-		return nil, runtimeErr(ErrInvalidInput, "dimension2 requires dimension1.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "dimension2 requires dimension1.")
 	}
 	if dimensions[2] != "" && dimensions[1] == "" {
-		return nil, runtimeErr(ErrInvalidInput, "dimension3 requires dimension2.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "dimension3 requires dimension2.")
 	}
 	seen := map[string]bool{}
 	for index, value := range dimensions {
@@ -127,10 +129,10 @@ func microsoftClarityQuery(input map[string]any) (url.Values, error) {
 		}
 		name := "dimension" + strconv.Itoa(index+1)
 		if seen[value] {
-			return nil, runtimeErr(ErrInvalidInput, "%s duplicates another dimension.", name)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s duplicates another dimension.", name)
 		}
 		if !microsoftClarityDimensions[value] {
-			return nil, runtimeErr(ErrInvalidInput, "%s is not a supported dimension.", name)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s is not a supported dimension.", name)
 		}
 		seen[value] = true
 		values.Set(name, value)

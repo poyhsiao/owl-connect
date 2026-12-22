@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func numverifyTestExecutor(t *testing.T, handler http.HandlerFunc) *numverifyExecutor {
@@ -20,7 +22,7 @@ func numverifyTestExecutor(t *testing.T, handler http.HandlerFunc) *numverifyExe
 }
 
 func numverifyExecute(executor *numverifyExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -92,7 +94,7 @@ func TestNumverifyExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "numverify.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "numverify.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -151,7 +153,7 @@ func TestNumverifyExecutorCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := numverifyExecute(executor, "numverify.list_countries", map[string]any{}, credentials)
-		var runtimeError *RuntimeError
+		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Code != "connection_credential_invalid" || runtimeError.Status != http.StatusUnprocessableEntity {
 			t.Fatalf("credentials %q: error = %v, want connection_credential_invalid/422", credentials, err)
 		}

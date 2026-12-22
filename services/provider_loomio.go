@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const loomioBaseURL = "https://www.loomio.com/api/b2"
@@ -20,11 +22,11 @@ func newLoomioExecutor() *loomioExecutor {
 	return &loomioExecutor{client: http.DefaultClient, baseURL: loomioBaseURL}
 }
 
-func (e *loomioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *loomioExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "loomio.list_polls", "loomio.get_poll":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Loomio", apiKeyQuery("api_key"))
@@ -38,7 +40,7 @@ func (e *loomioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 	if req.ActionID == "loomio.list_polls" {
 		groupID, ok, err := providerOptionalInt(req.Input, "groupId")
 		if err != nil || !ok || groupID <= 0 {
-			return nil, runtimeErr(ErrInvalidInput, "groupId must be a positive integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "groupId must be a positive integer.")
 		}
 		query.Set("group_id", strconv.Itoa(groupID))
 		if status := strings.TrimSpace(providerOptionalString(req.Input, "status")); status != "" {
@@ -48,7 +50,7 @@ func (e *loomioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 			return nil, err
 		} else if ok {
 			if limit <= 0 {
-				return nil, runtimeErr(ErrInvalidInput, "limit must be a positive integer.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be a positive integer.")
 			}
 			query.Set("limit", strconv.Itoa(limit))
 		}
@@ -56,7 +58,7 @@ func (e *loomioExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 			return nil, err
 		} else if ok {
 			if offset < 0 {
-				return nil, runtimeErr(ErrInvalidInput, "offset must be a non-negative integer.")
+				return nil, contract.Errorf(contract.ErrInvalidInput, "offset must be a non-negative integer.")
 			}
 			query.Set("offset", strconv.Itoa(offset))
 		}
@@ -136,7 +138,7 @@ func loomioNormalizePollList(payload any) (any, error) {
 	}
 	items, ok := record["polls"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "loomio poll list polls must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "loomio poll list polls must be an array.")
 	}
 	polls := make([]any, 0, len(items))
 	for _, item := range items {
@@ -182,7 +184,7 @@ func loomioNormalizePollBase(payload any) (map[string]any, error) {
 	}
 	id, ok := loomioInteger(record["id"])
 	if !ok || id <= 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Loomio poll id must be a positive integer.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Loomio poll id must be a positive integer.")
 	}
 
 	return map[string]any{
@@ -234,7 +236,7 @@ func loomioNormalizeOptions(value any) []any {
 func loomioObjectPayload(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s response must be a JSON object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s response must be a JSON object.", label)
 	}
 
 	return record, nil

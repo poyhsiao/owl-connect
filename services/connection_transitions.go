@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // connectionTransitionKind selects what a Connection transition may write.
@@ -37,7 +38,7 @@ type connectionTransition struct {
 	// identity is the credential's already-resolved provider identity. When
 	// set, apply writes it without querying the provider again, so a caller
 	// can validate before opening a transaction.
-	identity *CredentialIdentity
+	identity *contract.CredentialIdentity
 	// validate runs the provider identity query. A hosted credential has no
 	// local value to check.
 	validate bool
@@ -93,7 +94,7 @@ func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t 
 		return out, ErrConnectionRetired
 	}
 
-	var identity CredentialIdentity
+	var identity contract.CredentialIdentity
 	if t.identity != nil {
 		identity = *t.identity
 	} else if t.validate {
@@ -236,7 +237,7 @@ func (connectionTransitions) hosted(ctx context.Context, request *models.Connect
 }
 
 // create inserts the Connection a completed request asked for.
-func (connectionTransitions) create(ctx context.Context, t connectionTransition, identity CredentialIdentity) (*models.Connection, connectionChange, error) {
+func (connectionTransitions) create(ctx context.Context, t connectionTransition, identity contract.CredentialIdentity) (*models.Connection, connectionChange, error) {
 	created := &models.Connection{
 		WorkspaceID: t.workspaceID,
 		Provider:    t.provider,
@@ -255,7 +256,7 @@ func (connectionTransitions) create(ctx context.Context, t connectionTransition,
 }
 
 // rotate stores a new credential and bumps the revision.
-func (connectionTransitions) rotate(ctx context.Context, t connectionTransition, identity CredentialIdentity) (*models.Connection, connectionChange, error) {
+func (connectionTransitions) rotate(ctx context.Context, t connectionTransition, identity contract.CredentialIdentity) (*models.Connection, connectionChange, error) {
 	connection := t.connection
 	expected := t.expectedRevision
 	change := resolveConnectionIdentity(connection, identity)
@@ -282,7 +283,7 @@ func (connectionTransitions) rotate(ctx context.Context, t connectionTransition,
 // recheck writes the identity and status a provider check resolved without
 // bumping the revision: a check is not a credential write. An unchanged
 // identity writes nothing.
-func (connectionTransitions) recheck(ctx context.Context, connection *models.Connection, identity CredentialIdentity) (bool, bool, error) {
+func (connectionTransitions) recheck(ctx context.Context, connection *models.Connection, identity contract.CredentialIdentity) (bool, bool, error) {
 	status, revision := connection.Status, connection.Revision
 	change := resolveConnectionIdentity(connection, identity)
 	if !change.converged && !change.restored {
@@ -324,8 +325,8 @@ func (connectionTransitions) reject(ctx context.Context, connection *models.Conn
 }
 
 // resolveConnectionIdentity folds a validated identity into connection: it
-// records the Provider Account and clears reauth_required.
-func resolveConnectionIdentity(connection *models.Connection, identity CredentialIdentity) connectionChange {
+// records the provider account and clears reauth_required.
+func resolveConnectionIdentity(connection *models.Connection, identity contract.CredentialIdentity) connectionChange {
 	var change connectionChange
 	if accountID := providerAccountID(identity); accountID != nil {
 		change.converged = connection.ProviderAccountID == nil || *connection.ProviderAccountID != *accountID
@@ -342,20 +343,20 @@ func resolveConnectionIdentity(connection *models.Connection, identity Credentia
 }
 
 // credentialError keeps a provider's own error classification: a rejected
-// credential stays ErrCredentialInvalid, and a transient failure stays a
+// credential stays contract.ErrCredentialInvalid, and a transient failure stays a
 // provider error instead of being reported as a bad credential.
 func credentialError(err error) error {
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if errors.As(err, &runtimeError) {
 		return runtimeError
 	}
 
-	return &RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
+	return &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: err.Error()}
 }
 
 // providerAccountID turns a validated identity into the stored column value:
 // providers without an identity query keep it NULL.
-func providerAccountID(identity CredentialIdentity) *string {
+func providerAccountID(identity contract.CredentialIdentity) *string {
 	if identity.AccountID == "" {
 		return nil
 	}

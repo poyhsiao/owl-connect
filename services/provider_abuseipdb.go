@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const abuseipdbBaseURL = "https://api.abuseipdb.com/api/v2"
@@ -23,7 +25,7 @@ func newAbuseipdbExecutor() *abuseipdbExecutor {
 	return &abuseipdbExecutor{client: http.DefaultClient, baseURL: abuseipdbBaseURL}
 }
 
-func (e *abuseipdbExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *abuseipdbExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "AbuseIPDB", apiKeyHeader("Key", ""))
 	if err != nil {
 		return nil, err
@@ -39,7 +41,7 @@ func (e *abuseipdbExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	case "abuseipdb.blacklist":
 		return e.blacklist(ctx, auth, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -243,7 +245,7 @@ func (e *abuseipdbExecutor) blacklist(ctx context.Context, auth apiKeyAuth, inpu
 		generatedAt, _ = body["generated_at"].(string)
 	}
 	if strings.TrimSpace(generatedAt) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB blacklist response is missing generatedAt.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB blacklist response is missing generatedAt.")
 	}
 
 	entries, err := abuseipdbBlacklistEntries(body["data"])
@@ -284,7 +286,7 @@ func (e *abuseipdbExecutor) request(ctx context.Context, auth apiKeyAuth, path s
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB returned invalid JSON.")
 	}
 	if status < 200 || status >= 300 {
 		return nil, abuseipdbStatusError(status, payload)
@@ -292,7 +294,7 @@ func (e *abuseipdbExecutor) request(ctx context.Context, auth apiKeyAuth, path s
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB returned a non-object JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB returned a non-object JSON response.")
 	}
 
 	return record, nil
@@ -304,7 +306,7 @@ func abuseipdbStatusError(status int, payload any) error {
 		message = fmt.Sprintf("AbuseIPDB request failed with status %d.", status)
 	}
 	if status == http.StatusPaymentRequired && abuseipdbRateLimitLike(message) {
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 	}
 
 	return providerStatusError(status, message)
@@ -352,7 +354,7 @@ func abuseipdbInputIPAddress(input map[string]any, field string) (string, error)
 	}
 	value = strings.TrimSpace(value)
 	if net.ParseIP(value) == nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a valid IPv4 or IPv6 address.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid IPv4 or IPv6 address.", field)
 	}
 
 	return value, nil
@@ -365,7 +367,7 @@ func abuseipdbInputCIDR(input map[string]any, field string) (string, error) {
 	}
 	value = strings.TrimSpace(value)
 	if _, _, err := net.ParseCIDR(value); err != nil {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a valid IPv4 or IPv6 CIDR block.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid IPv4 or IPv6 CIDR block.", field)
 	}
 
 	return value, nil
@@ -380,7 +382,7 @@ func abuseipdbOptionalBounds(input map[string]any, field string, minimum, maximu
 		return nil, nil
 	}
 	if value < minimum || value > maximum {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be between %d and %d.", field, minimum, maximum)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be between %d and %d.", field, minimum, maximum)
 	}
 
 	return &value, nil
@@ -395,7 +397,7 @@ func abuseipdbOptionalMin(input map[string]any, field string, minimum int) (*int
 		return nil, nil
 	}
 	if value < minimum {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be at least %d.", field, minimum)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be at least %d.", field, minimum)
 	}
 
 	return &value, nil
@@ -408,7 +410,7 @@ func abuseipdbOptionalBool(input map[string]any, field string) (*bool, error) {
 	}
 	boolean, ok := value.(bool)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be a boolean.", field)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", field)
 	}
 
 	return &boolean, nil
@@ -423,7 +425,7 @@ func abuseipdbOptionalIPVersion(input map[string]any) (*int, error) {
 		return nil, nil
 	}
 	if value != 4 && value != 6 {
-		return nil, runtimeErr(ErrInvalidInput, "ipVersion must be 4 or 6.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "ipVersion must be 4 or 6.")
 	}
 
 	return &value, nil
@@ -447,18 +449,18 @@ func abuseipdbCountryList(input map[string]any, field string) (string, error) {
 			items[index] = item
 		}
 	default:
-		return "", runtimeErr(ErrInvalidInput, "%s must be an array of country codes.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be an array of country codes.", field)
 	}
 
 	codes := make([]string, 0, len(items))
 	for _, item := range items {
 		code, ok := item.(string)
 		if !ok {
-			return "", runtimeErr(ErrInvalidInput, "%s must contain country code strings.", field)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s must contain country code strings.", field)
 		}
 		code = strings.TrimSpace(code)
 		if len(code) != 2 {
-			return "", runtimeErr(ErrInvalidInput, "%s country codes must have two letters.", field)
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s country codes must have two letters.", field)
 		}
 		codes = append(codes, code)
 	}
@@ -469,7 +471,7 @@ func abuseipdbCountryList(input map[string]any, field string) (string, error) {
 func abuseipdbData(body map[string]any, label string) (map[string]any, error) {
 	data, ok := body["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB %s response data must be an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB %s response data must be an object.", label)
 	}
 
 	return data, nil
@@ -514,14 +516,14 @@ func abuseipdbIPSummary(record map[string]any) (map[string]any, error) {
 func abuseipdbReportList(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response reports must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response reports must be an array.")
 	}
 
 	reports := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response reports must contain objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response reports must contain objects.")
 		}
 		report := map[string]any{
 			"reporterCountryCode": abuseipdbNullableString(record, "reporterCountryCode"),
@@ -553,14 +555,14 @@ func abuseipdbReportList(value any) ([]any, error) {
 func abuseipdbReportedAddressList(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response reportedAddress must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response reportedAddress must be an array.")
 	}
 
 	addresses := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response reportedAddress must contain objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response reportedAddress must contain objects.")
 		}
 		address := map[string]any{
 			"mostRecentReport": abuseipdbNullableString(record, "mostRecentReport"),
@@ -587,14 +589,14 @@ func abuseipdbReportedAddressList(value any) ([]any, error) {
 func abuseipdbBlacklistEntries(value any) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB blacklist data must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB blacklist data must be an array.")
 	}
 
 	entries := make([]any, 0, len(items))
 	for _, item := range items {
 		entry, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB blacklist entries must be objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB blacklist entries must be objects.")
 		}
 		entries = append(entries, entry)
 	}
@@ -605,7 +607,7 @@ func abuseipdbBlacklistEntries(value any) ([]any, error) {
 func abuseipdbRequiredString(record map[string]any, field string) (string, error) {
 	text, ok := record[field].(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrProviderRequest, "AbuseIPDB response is missing string field: %s.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response is missing string field: %s.", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -636,13 +638,13 @@ func abuseipdbRequiredInt(record map[string]any, field string) (int, error) {
 		return number, nil
 	}
 
-	return 0, runtimeErr(ErrProviderRequest, "AbuseIPDB response is missing integer field: %s.", field)
+	return 0, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response is missing integer field: %s.", field)
 }
 
 func abuseipdbRequiredBool(record map[string]any, field string) (bool, error) {
 	value, ok := record[field].(bool)
 	if !ok {
-		return false, runtimeErr(ErrProviderRequest, "AbuseIPDB response is missing boolean field: %s.", field)
+		return false, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response is missing boolean field: %s.", field)
 	}
 
 	return value, nil
@@ -654,14 +656,14 @@ func abuseipdbStringArray(value any, field string) ([]string, error) {
 	}
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response field %s must be an array.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response field %s must be an array.", field)
 	}
 
 	out := make([]string, 0, len(items))
 	for _, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response field %s must contain strings.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response field %s must contain strings.", field)
 		}
 		out = append(out, strings.TrimSpace(text))
 	}
@@ -672,7 +674,7 @@ func abuseipdbStringArray(value any, field string) ([]string, error) {
 func abuseipdbIntArray(value any, field string) ([]int, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response field %s must be an array.", field)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response field %s must be an array.", field)
 	}
 
 	out := make([]int, 0, len(items))
@@ -680,13 +682,13 @@ func abuseipdbIntArray(value any, field string) ([]int, error) {
 		switch number := item.(type) {
 		case float64:
 			if math.IsNaN(number) || math.IsInf(number, 0) || number != math.Trunc(number) {
-				return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response field %s must contain integers.", field)
+				return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response field %s must contain integers.", field)
 			}
 			out = append(out, int(number))
 		case int:
 			out = append(out, number)
 		default:
-			return nil, runtimeErr(ErrProviderRequest, "AbuseIPDB response field %s must contain integers.", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "AbuseIPDB response field %s must contain integers.", field)
 		}
 	}
 

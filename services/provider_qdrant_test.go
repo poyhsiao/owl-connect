@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestQdrantNormalizesClusterURL(t *testing.T) {
@@ -104,7 +106,7 @@ func TestQdrantValidatesInput(t *testing.T) {
 		{"qdrant.get_point", map[string]any{"collectionName": "c", "id": "not-a-uuid"}},
 	}
 	for _, tt := range tests {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 }

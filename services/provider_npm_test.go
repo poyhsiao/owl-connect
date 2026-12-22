@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 type npmStubResponse struct {
@@ -102,7 +104,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 
 	out, err := executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"npm_secret"}`},
+		contract.ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"npm_secret"}`},
 	)
 	if err != nil {
 		t.Fatalf("get_current_user: %v", err)
@@ -110,12 +112,12 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 	if out.(map[string]any)["username"] != "octocat" || authorization != "Bearer npm_secret" {
 		t.Fatalf("get_current_user = %#v, authorization = %q", out, authorization)
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_current_user"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "npm.get_current_user"})
 	assertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.search_packages",
 			Input:    map[string]any{"text": "lodash", "size": 5, "from": 10},
 		},
@@ -132,7 +134,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
 	if err != nil {
 		t.Fatalf("get_package: %v", err)
@@ -148,7 +150,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_version",
 			Input:    map[string]any{"packageName": "lodash", "version": "4.17.21"},
 		},
@@ -156,11 +158,11 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 	if err != nil || out.(map[string]any)["version"] != "4.17.21" {
 		t.Fatalf("get_package_version = %#v, %v", out, err)
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.get_package_version", Input: map[string]any{"packageName": "lodash"}}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "npm.get_package_version", Input: map[string]any{"packageName": "lodash"}}); err != nil {
 		t.Fatalf("get_package_version latest: %v", err)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "npm.get_package_download_counts",
 		Input: map[string]any{
 			"packageNames": []any{"a", "@scope/pkg", "a"},
@@ -178,7 +180,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 		t.Fatalf("download counts = %#v", counts)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "npm.get_package_download_counts",
 		Input: map[string]any{
 			"packageNames": []any{"a", "b"},
@@ -191,7 +193,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_download_trend",
 			Input:    map[string]any{"packageName": "a", "period": "last-month"},
 		},
@@ -206,7 +208,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_version_download_counts",
 			Input:    map[string]any{"packageName": "a"},
 		},
@@ -220,7 +222,7 @@ func TestNpmExecutorRegistryDownloadsAndAudit(t *testing.T) {
 		t.Fatalf("version downloads = %#v", out)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "npm.audit_package_versions",
 		Input: map[string]any{
 			"packages": map[string]any{
@@ -292,7 +294,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	executor.client, executor.baseURL, executor.downloadsURL = server.Client(), server.URL, server.URL
 	ctx := context.Background()
 
-	_, err := executor.Execute(ctx, ExecuteRequest{ActionID: "npm.missing"})
+	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "npm.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for _, input := range []map[string]any{
@@ -303,7 +305,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "npm.search_packages", Input: input},
+			contract.ExecuteRequest{ActionID: "npm.search_packages", Input: input},
 		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}
@@ -316,7 +318,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: input},
+			contract.ExecuteRequest{ActionID: "npm.get_package_download_counts", Input: input},
 		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}
@@ -330,7 +332,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{
+			contract.ExecuteRequest{
 				ActionID: "npm.audit_package_versions",
 				Input:    map[string]any{"packages": map[string]any{"lodash": versions}},
 			},
@@ -339,7 +341,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.audit_package_versions",
 			Input:    map[string]any{"packages": map[string]any{}},
 		},
@@ -356,35 +358,35 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.search_packages", Input: map[string]any{"text": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.search_packages", Input: map[string]any{"text": "lodash"}},
 	)
 	assertRuntimeCode(t, err, "rate_limited")
 
 	overrides["/-/whoami"] = npmStubResponse{http.StatusUnauthorized, `{"message":"bad token"}`}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"bad"}`},
+		contract.ExecuteRequest{ActionID: "npm.get_current_user", Credentials: `{"apiKey":"bad"}`},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusInternalServerError, `{"message":"boom"}`}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusNotFound, `{"error":"missing"}`}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
 	overrides["/lodash"] = npmStubResponse{http.StatusOK, "not json"}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
@@ -394,7 +396,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
+		contract.ExecuteRequest{ActionID: "npm.get_package", Input: map[string]any{"packageName": "lodash"}},
 	)
 	assertRuntimeCode(t, err, "provider_error")
 
@@ -402,7 +404,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	overrides["/lodash/latest"] = npmStubResponse{http.StatusOK, `[]`}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_version",
 			Input:    map[string]any{"packageName": "lodash"},
 		},
@@ -415,7 +417,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_download_counts",
 			Input:    map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"},
 		},
@@ -428,7 +430,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_download_counts",
 			Input:    map[string]any{"packageNames": []any{"a", "b"}, "period": "last-week"},
 		},
@@ -442,7 +444,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_package_download_trend",
 			Input:    map[string]any{"packageName": "a", "period": "last-week"},
 		},
@@ -455,7 +457,7 @@ func TestNpmExecutorValidationAndErrors(t *testing.T) {
 	}
 	_, err = executor.Execute(
 		ctx,
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "npm.get_version_download_counts",
 			Input:    map[string]any{"packageName": "a"},
 		},

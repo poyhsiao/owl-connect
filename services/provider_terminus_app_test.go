@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const terminusAppTestCredentials = `{"apiKey":"secret"}`
@@ -118,7 +120,7 @@ func TestTerminusAppActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: terminusAppTestCredentials,
 				Input:       test.input,
@@ -151,7 +153,7 @@ func TestTerminusAppInputValidation(t *testing.T) {
 		{"terminus_app.get_convention", map[string]any{"projectId": "prj_1"}},
 		{"terminus_app.create_link", map[string]any{"projectId": "prj_1"}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: terminusAppTestCredentials,
 			Input:       test.input,
@@ -166,7 +168,7 @@ func TestTerminusAppMalformedResponse(t *testing.T) {
 	executor := newTerminusAppTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"data":"nope","meta":{}}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "terminus_app.list_projects",
 		Credentials: terminusAppTestCredentials,
 	})
@@ -193,7 +195,7 @@ func TestTerminusAppUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "terminus_app.list_projects",
 				Credentials: terminusAppTestCredentials,
 			})
@@ -209,7 +211,7 @@ func TestTerminusAppCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Terminus App")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "terminus_app.list_projects",
 			Credentials: credentials,
 		})
@@ -223,7 +225,7 @@ func TestTerminusAppUnknownAction(t *testing.T) {
 	executor := newTerminusAppTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Terminus App")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "terminus_app.delete_link",
 		Credentials: terminusAppTestCredentials,
 	})

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func altTextTestExecutor(t *testing.T, handler http.HandlerFunc) *altTextGeneratorAIExecutor {
@@ -20,7 +22,7 @@ func altTextTestExecutor(t *testing.T, handler http.HandlerFunc) *altTextGenerat
 }
 
 func altTextExecute(executor *altTextGeneratorAIExecutor, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), ExecuteRequest{
+	return executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "alt_text_generator_ai.generate_alt_text",
 		Input:       input,
 		Credentials: credentials,
@@ -107,7 +109,7 @@ func TestAltTextGeneratorAIExecutorUpstreamErrors(t *testing.T) {
 			_, err := altTextExecute(executor, map[string]any{"imageUrl": "https://example.com/x.png"}, `{"apiKey":"secret"}`)
 			assertRuntimeCode(t, err, test.code)
 
-			var runtimeError *RuntimeError
+			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) {
 				if strings.Contains(runtimeError.Message, "secret") {
 					t.Fatalf("error message leaks the key: %q", runtimeError.Message)
@@ -136,6 +138,6 @@ func TestAltTextGeneratorAIExecutorInputAndCredentialValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "alt_text_generator_ai.unknown"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "alt_text_generator_ai.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const lobTestCredentials = `{"apiKey":"secret"}`
@@ -118,7 +120,7 @@ func TestLobActions(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: lobTestCredentials,
 				Input:       test.input,
@@ -149,7 +151,7 @@ func TestLobInputValidation(t *testing.T) {
 		{"lob.autocomplete_us_addresses", map[string]any{}},
 		{"lob.bulk_verify_us_addresses", map[string]any{"addresses": "nope"}},
 	} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Credentials: lobTestCredentials,
 			Input:       test.input,
@@ -179,7 +181,7 @@ func TestLobUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"error":{"message":"upstream failure"}}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "lob.verify_us_address",
 				Credentials: lobTestCredentials,
 				Input:       map[string]any{"primary_line": "185 Berry St"},
@@ -196,7 +198,7 @@ func TestLobCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Lob")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "lob.verify_us_address",
 			Credentials: credentials,
 			Input:       map[string]any{"primary_line": "185 Berry St"},
@@ -211,7 +213,7 @@ func TestLobUnknownAction(t *testing.T) {
 	executor := newLobTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Lob")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "lob.create_postcard",
 		Credentials: lobTestCredentials,
 	})

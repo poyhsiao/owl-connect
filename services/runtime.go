@@ -14,45 +14,17 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // Runtime errors surfaced to the /v1 wire as errorCode values (ADR-0006).
 var (
-	ErrActionNotFound     = &RuntimeError{Code: "action_not_found", Status: 404}
-	ErrServiceNotFound    = &RuntimeError{Code: "service_not_found", Status: 404}
-	ErrConnectionNotFound = &RuntimeError{Code: "connection_not_found", Status: 404}
-	ErrConnectionInactive = &RuntimeError{Code: "connection_inactive", Status: 403}
-	ErrPolicyDenied       = &RuntimeError{Code: "policy_denied", Status: 403}
-	ErrInvalidInput       = &RuntimeError{Code: "invalid_input", Status: 422}
-	ErrCredentialInvalid  = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
-	ErrMailProtocol       = &RuntimeError{Code: "mail_protocol_error", Status: 502}
+	ErrMailProtocol = &contract.RuntimeError{Code: "mail_protocol_error", Status: 502}
 
-	ErrMailFolderNotFound     = &RuntimeError{Code: "mail_folder_not_found", Status: 404}
-	ErrMailUIDNotFound        = &RuntimeError{Code: "mail_uid_not_found", Status: 404}
-	ErrMailAttachmentNotFound = &RuntimeError{Code: "mail_attachment_not_found", Status: 404}
+	ErrMailFolderNotFound     = &contract.RuntimeError{Code: "mail_folder_not_found", Status: 404}
+	ErrMailUIDNotFound        = &contract.RuntimeError{Code: "mail_uid_not_found", Status: 404}
+	ErrMailAttachmentNotFound = &contract.RuntimeError{Code: "mail_attachment_not_found", Status: 404}
 )
-
-// RuntimeError carries a wire errorCode and HTTP status.
-type RuntimeError struct {
-	Code    string
-	Status  int
-	Message string
-}
-
-// StatusCode lets the web layer map the error to its HTTP status.
-func (e *RuntimeError) StatusCode() int { return e.Status }
-
-func (e *RuntimeError) Error() string {
-	if e.Message != "" {
-		return e.Message
-	}
-
-	return e.Code
-}
-
-func runtimeErr(base *RuntimeError, format string, args ...any) *RuntimeError {
-	return &RuntimeError{Code: base.Code, Status: base.Status, Message: fmt.Sprintf(format, args...)}
-}
 
 // ExecuteActionInput is one POST /v1/actions/{actionId} call.
 type ExecuteActionInput struct {
@@ -97,10 +69,10 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 			return ExecuteActionResult{}, err
 		} else if found {
 			if rec.RequestHash != nil && *rec.RequestHash != reqHash {
-				return ExecuteActionResult{}, &RuntimeError{Code: "idempotency_key_conflict", Status: 409, Message: "Idempotency key already used for a different request."}
+				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_key_conflict", Status: 409, Message: "Idempotency key already used for a different request."}
 			}
 			if rec.ResponseBody == nil || rec.ResponseStatus == nil {
-				return ExecuteActionResult{}, &RuntimeError{Code: "idempotency_request_in_progress", Status: 409, Message: "An identical request is still in progress."}
+				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_request_in_progress", Status: 409, Message: "An identical request is still in progress."}
 			}
 			return ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}, nil
 		}
@@ -138,7 +110,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 	out := RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
-		return out, runtimeErr(ErrActionNotFound, "Action %s does not exist.", in.ActionID)
+		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)
 	}
 
 	scope, err := loadRuntimeScope(ctx, token)
@@ -155,10 +127,10 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 	}
 
 	if provider.Executor == nil {
-		return out, &RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
+		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "contract.Provider " + provider.Service + " has no executor."}
 	}
 
-	output, err := provider.Executor.Execute(ctx, ExecuteRequest{
+	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:       def.ID,
 		Input:          in.Input,
 		Credentials:    conn.CredentialJSON(),
@@ -229,7 +201,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *r
 		First(ctx)
 	if err != nil {
 		if isNotFound(err) {
-			return nil, runtimeErr(ErrConnectionNotFound, "Connection %q for provider %s does not exist.", name, service)
+			return nil, contract.Errorf(contract.ErrConnectionNotFound, "Connection %q for provider %s does not exist.", name, service)
 		}
 		return nil, err
 	}
@@ -239,7 +211,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *r
 	}
 
 	if c.Status != models.ConnectionActive {
-		return nil, runtimeErr(ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
+		return nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
 	}
 
 	return &c, nil

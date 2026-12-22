@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // RunOutcome is the normalized input to RunRecorder.Record: everything one
@@ -32,7 +33,7 @@ type RunOutcome struct {
 // HTTPStatus is the status the outcome is reported to the caller with.
 func (o RunOutcome) HTTPStatus() int {
 	if o.Err != nil {
-		var re *RuntimeError
+		var re *contract.RuntimeError
 		if errors.As(o.Err, &re) {
 			if re.Status != 0 {
 				return re.Status

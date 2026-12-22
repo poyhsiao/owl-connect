@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const enchargeBaseURL = "https://api.encharge.io/v1"
@@ -20,9 +22,9 @@ func newEnchargeExecutor() *enchargeExecutor {
 	return &enchargeExecutor{client: http.DefaultClient, baseURL: enchargeBaseURL}
 }
 
-func (e *enchargeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *enchargeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "encharge.send_email" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Encharge", apiKeyHeader("X-Encharge-Token", ""))
@@ -56,7 +58,7 @@ func (e *enchargeExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Encharge returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Encharge returned an invalid JSON response.")
 	}
 
 	return map[string]any{"ok": true, "response": record}, nil
@@ -73,7 +75,7 @@ func enchargeSendEmailBody(input map[string]any) (map[string]any, error) {
 	}
 	subject := providerOptionalString(input, "subject")
 	if contentType != "template" && strings.TrimSpace(subject) == "" {
-		return nil, runtimeErr(ErrInvalidInput, "subject is required unless contentType is template.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "subject is required unless contentType is template.")
 	}
 
 	body := map[string]any{contentType: content}
@@ -108,7 +110,7 @@ func enchargePayload(raw []byte) (any, error) {
 	}
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Encharge returned an invalid JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Encharge returned an invalid JSON response.")
 	}
 
 	return payload, nil

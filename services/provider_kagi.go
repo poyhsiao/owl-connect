@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -48,9 +50,9 @@ func (e *KagiExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *KagiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *KagiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "kagi.summarize" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Kagi", apiKeyHeader("Authorization", "Bot "))
@@ -66,14 +68,14 @@ func (e *KagiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 	}
 	if _, hasURL := body["url"]; hasURL {
 		if _, hasText := body["text"]; hasText {
-			return nil, runtimeErr(ErrInvalidInput, "url and text are mutually exclusive.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "url and text are mutually exclusive.")
 		}
 	} else if _, hasText := body["text"]; !hasText {
-		return nil, runtimeErr(ErrInvalidInput, "One of url or text is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "One of url or text is required.")
 	}
 	if language := strings.ToUpper(strings.TrimSpace(providerOptionalString(req.Input, "target_language"))); language != "" {
 		if !kagiTargetLanguages[language] {
-			return nil, runtimeErr(ErrInvalidInput, "Unsupported target_language.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Unsupported target_language.")
 		}
 		body["target_language"] = language
 	}
@@ -83,10 +85,10 @@ func (e *KagiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 
 	rawBody, err := json.Marshal(body)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The request body is not JSON serializable.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The request body is not JSON serializable.")
 	}
 	if len(rawBody) > kagiMaxRequestBytes {
-		return nil, runtimeErr(ErrInvalidInput, "Kagi request exceeds the 1 MB limit; use a document URL instead.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Kagi request exceeds the 1 MB limit; use a document URL instead.")
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client(), providerCall{
@@ -105,7 +107,7 @@ func (e *KagiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 		return nil, providerStatusError(status, kagiErrorMessage(payload, apiKey, status))
 	}
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Kagi returned invalid JSON")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kagi returned invalid JSON")
 	}
 
 	record, _ := payload.(map[string]any)
@@ -113,17 +115,17 @@ func (e *KagiExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, er
 	if len(messages) > 0 {
 		message := strings.Join(messages, "; ")
 		message = providerRedactKey(message, apiKey)
-		return nil, runtimeErr(ErrProviderRequest, "%s", message)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 	if record == nil {
-		return nil, runtimeErr(ErrProviderRequest, "Kagi response is not an object")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kagi response is not an object")
 	}
 	data, ok := record["data"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kagi summary data is not an object")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kagi summary data is not an object")
 	}
 	if _, ok := data["output"].(string); !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Kagi response is missing summary text")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Kagi response is missing summary text")
 	}
 
 	return record, nil

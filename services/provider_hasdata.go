@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const hasdataBaseURL = "https://api.hasdata.com"
@@ -22,7 +24,7 @@ func newHasdataExecutor() *hasdataExecutor {
 	return &hasdataExecutor{client: http.DefaultClient, baseURL: hasdataBaseURL}
 }
 
-func (e *hasdataExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *hasdataExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "hasdata.scrape_web":
 		body, err := hasdataWebScrapeBody(req.Input)
@@ -47,11 +49,11 @@ func (e *hasdataExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 		return map[string]any{"payload": payload}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *hasdataExecutor) request(ctx context.Context, req ExecuteRequest, call providerCall) (map[string]any, error) {
+func (e *hasdataExecutor) request(ctx context.Context, req contract.ExecuteRequest, call providerCall) (map[string]any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "HasData", apiKeyHeader("x-api-key", ""))
 	if err != nil {
 		return nil, err
@@ -72,7 +74,7 @@ func (e *hasdataExecutor) request(ctx context.Context, req ExecuteRequest, call 
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "HasData response must be a JSON object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "HasData response must be a JSON object.")
 	}
 
 	return record, nil
@@ -80,11 +82,11 @@ func (e *hasdataExecutor) request(ctx context.Context, req ExecuteRequest, call 
 
 func hasdataPayload(raw []byte) (any, error) {
 	if strings.TrimSpace(string(raw)) == "" {
-		return nil, runtimeErr(ErrProviderRequest, "HasData response returned an empty body.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "HasData response returned an empty body.")
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "HasData response returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "HasData response returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -93,7 +95,7 @@ func hasdataPayload(raw []byte) (any, error) {
 func hasdataWebScrapeBody(input map[string]any) (map[string]any, error) {
 	rawURL, ok := input["url"].(string)
 	if !ok || rawURL == "" {
-		return nil, runtimeErr(ErrInvalidInput, "url is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "url is required.")
 	}
 	body := map[string]any{"url": rawURL}
 
@@ -131,7 +133,7 @@ func hasdataWebScrapeBody(input map[string]any) (map[string]any, error) {
 		if value, ok := input[name]; ok && value != nil {
 			record, ok := value.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrInvalidInput, "%s must be an object.", name)
+				return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an object.", name)
 			}
 			strings := make(map[string]any, len(record))
 			for key, child := range record {
@@ -143,7 +145,7 @@ func hasdataWebScrapeBody(input map[string]any) (map[string]any, error) {
 	if value, ok := input["aiExtractRules"]; ok && value != nil {
 		record, ok := value.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "aiExtractRules must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "aiExtractRules must be an object.")
 		}
 		body["aiExtractRules"] = record
 	}
@@ -155,7 +157,7 @@ func hasdataWebScrapeBody(input map[string]any) (map[string]any, error) {
 	if value, ok := input["jsScenario"]; ok && value != nil {
 		items, ok := value.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "jsScenario must be an array.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "jsScenario must be an array.")
 		}
 		body["jsScenario"] = items
 	}
@@ -166,12 +168,12 @@ func hasdataWebScrapeBody(input map[string]any) (map[string]any, error) {
 func hasdataGoogleSerpPath(input map[string]any) (string, error) {
 	q, ok := input["q"].(string)
 	if !ok || q == "" {
-		return "", runtimeErr(ErrInvalidInput, "q is required.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "q is required.")
 	}
 	tbm := providerOptionalString(input, "tbm")
 	if number, ok := input["start"].(float64); ok {
 		if tbm == "lcl" && math.Mod(number, 20) != 0 {
-			return "", runtimeErr(ErrInvalidInput, "start must be a multiple of 20 when tbm is lcl.")
+			return "", contract.Errorf(contract.ErrInvalidInput, "start must be a multiple of 20 when tbm is lcl.")
 		}
 	}
 
@@ -203,13 +205,13 @@ func hasdataOptionalStringArray(input map[string]any, name string) ([]string, er
 	}
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be an array.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array.", name)
 	}
 	result := make([]string, 0, len(items))
 	for _, item := range items {
 		text, ok := item.(string)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "%s must contain strings.", name)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain strings.", name)
 		}
 		result = append(result, text)
 	}

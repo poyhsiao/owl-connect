@@ -5,24 +5,25 @@ import (
 	"fmt"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // ExampleProvider is the Phase 0 no_auth provider used to prove the runtime
 // pipeline end to end (ADR-0007 step 6). It is listed in
 // docs/provider-readiness.md as the only ready provider.
-func ExampleProvider() *Provider {
-	return &Provider{
+func ExampleProvider() *contract.Provider {
+	return &contract.Provider{
 		Service:     "example",
-		DisplayName: "範例 Provider",
+		DisplayName: "範例 contract.Provider",
 		Description: "Phase 0 示範 provider，無需憑證。",
 		AuthTypes:   []models.ConnectionAuthType{models.AuthNoAuth},
-		Actions: []ActionDefinition{{
+		Actions: []contract.ActionDefinition{{
 			ID:          "example.echo",
 			Service:     "example",
 			Name:        "echo",
 			Description: "Echo the input back.",
 		}},
-		Triggers: []TriggerDefinition{{
+		Triggers: []contract.TriggerDefinition{{
 			ID:          "example.event",
 			Service:     "example",
 			Name:        "event",
@@ -45,7 +46,7 @@ var exampleTriggerOperations = []models.TriggerOperation{
 
 type exampleExecutor struct{}
 
-func (exampleExecutor) Execute(_ context.Context, req ExecuteRequest) (any, error) {
+func (exampleExecutor) Execute(_ context.Context, req contract.ExecuteRequest) (any, error) {
 	return map[string]any{
 		"echo":       req.Input,
 		"action":     req.ActionID,
@@ -55,7 +56,7 @@ func (exampleExecutor) Execute(_ context.Context, req ExecuteRequest) (any, erro
 
 type exampleTriggerExecutor struct{}
 
-func (exampleTriggerExecutor) Execute(_ context.Context, req TriggerExecuteRequest) (any, error) {
+func (exampleTriggerExecutor) Execute(_ context.Context, req contract.TriggerExecuteRequest) (any, error) {
 	switch req.Operation {
 	case models.TriggerReceive:
 		return map[string]any{"trigger": req.TriggerID, "received": req.Input}, nil
@@ -79,6 +80,6 @@ func (exampleTriggerExecutor) Execute(_ context.Context, req TriggerExecuteReque
 	case models.TriggerOptions, models.TriggerResource:
 		return map[string]any{"trigger": req.TriggerID, "operations": exampleTriggerOperations}, nil
 	default:
-		return nil, runtimeErr(ErrTriggerOperationNotFound, "Trigger operation %q is not supported.", req.Operation)
+		return nil, contract.Errorf(ErrTriggerOperationNotFound, "Trigger operation %q is not supported.", req.Operation)
 	}
 }

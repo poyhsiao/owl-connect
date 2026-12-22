@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"app/services"
+	"app/services/contract"
 )
 
 const (
@@ -107,16 +108,16 @@ func (s mailSmokeServer) credential(t *testing.T, password string) string {
 	return string(raw)
 }
 
-func mailSmokeProvider() *services.Provider {
+func mailSmokeProvider() *contract.Provider {
 	return services.MailProvider(services.MailProviderOptions{})
 }
 
-func mailSmokeExecute(t *testing.T, provider *services.Provider, actionID, credential string, input map[string]any) (any, error) {
+func mailSmokeExecute(t *testing.T, provider *contract.Provider, actionID, credential string, input map[string]any) (any, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	return provider.Executor.Execute(ctx, services.ExecuteRequest{ActionID: actionID, Credentials: credential, Input: input})
+	return provider.Executor.Execute(ctx, contract.ExecuteRequest{ActionID: actionID, Credentials: credential, Input: input})
 }
 
 // The real server must complete TLS, LOGIN and LIST.
@@ -204,7 +205,7 @@ func TestMailSmokeMapsNetworkError(t *testing.T) {
 
 func assertMailSmokeProtocolError(t *testing.T, err error, secrets ...string) {
 	t.Helper()
-	var runtimeErr *services.RuntimeError
+	var runtimeErr *contract.RuntimeError
 	if !errors.As(err, &runtimeErr) {
 		t.Fatalf("err = %v (%T), want a RuntimeError", err, err)
 	}

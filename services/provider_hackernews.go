@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -32,7 +34,7 @@ func newHackerNewsExecutor() *hackernewsExecutor {
 	}
 }
 
-func (e *hackernewsExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *hackernewsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "hackernews.get_ask_stories":
 		return e.storyList(ctx, "askstories", req.Input, false)
@@ -63,7 +65,7 @@ func (e *hackernewsExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "hackernews.search_posts":
 		return e.searchPosts(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -74,7 +76,7 @@ func (e *hackernewsExecutor) storyList(ctx context.Context, feed string, input m
 	}
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News %s response must be an array of item IDs.", feed)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News %s response must be an array of item IDs.", feed)
 	}
 	if !includeCount {
 		return map[string]any{"story_ids": list}, nil
@@ -98,7 +100,7 @@ func (e *hackernewsExecutor) getMaxItemID(ctx context.Context, input map[string]
 		return nil, err
 	}
 	if _, ok := value.(float64); !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News maxitem response must be a number.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News maxitem response must be a number.")
 	}
 
 	return map[string]any{"max_item_id": value}, nil
@@ -111,7 +113,7 @@ func (e *hackernewsExecutor) getUpdates(ctx context.Context, input map[string]an
 	}
 	payload, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News updates response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News updates response must be an object.")
 	}
 
 	return payload, nil
@@ -131,7 +133,7 @@ func (e *hackernewsExecutor) getUser(ctx context.Context, input map[string]any) 
 	}
 	user, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News user response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News user response must be an object.")
 	}
 	out := map[string]any{}
 	if id, ok := user["id"].(string); ok {
@@ -184,7 +186,7 @@ func (e *hackernewsExecutor) getItemWithID(ctx context.Context, input map[string
 		return nil, err
 	} else if ok {
 		if value < 0 || value > 10 {
-			return nil, runtimeErr(ErrInvalidInput, "max_depth must be between 0 and 10.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "max_depth must be between 0 and 10.")
 		}
 		maxDepth = value
 	}
@@ -193,7 +195,7 @@ func (e *hackernewsExecutor) getItemWithID(ctx context.Context, input map[string
 		return nil, err
 	} else if ok {
 		if value < 0 || value > 100 {
-			return nil, runtimeErr(ErrInvalidInput, "max_children must be between 0 and 100.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "max_children must be between 0 and 100.")
 		}
 		maxChildren = value
 	}
@@ -201,7 +203,7 @@ func (e *hackernewsExecutor) getItemWithID(ctx context.Context, input map[string
 	if value, exists := input["truncate_text"]; exists {
 		flag, ok := value.(bool)
 		if !ok {
-			return nil, runtimeErr(ErrInvalidInput, "truncate_text must be a boolean.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "truncate_text must be a boolean.")
 		}
 		truncate = flag
 	}
@@ -270,7 +272,7 @@ func (b *hackernewsBudget) take() bool {
 func (e *hackernewsExecutor) buildTreeItem(ctx context.Context, item map[string]any, options hackernewsTreeOptions) (map[string]any, error) {
 	id, ok := hackernewsJSONInt(item["id"])
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News item is missing a numeric id.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News item is missing a numeric id.")
 	}
 	itemType, _ := item["type"].(string)
 
@@ -422,7 +424,7 @@ func (e *hackernewsExecutor) fetchItem(ctx context.Context, id int64) (map[strin
 	}
 	item, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Hacker News item %d is not a JSON object.", id)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Hacker News item %d is not a JSON object.", id)
 	}
 
 	return item, nil
@@ -504,7 +506,7 @@ func hackernewsSearchQuery(input map[string]any, requireQuery bool) (url.Values,
 		return nil, err
 	} else if ok {
 		if value < 0 {
-			return nil, runtimeErr(ErrInvalidInput, "page must not be negative.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "page must not be negative.")
 		}
 		page = value
 	}
@@ -514,7 +516,7 @@ func hackernewsSearchQuery(input map[string]any, requireQuery bool) (url.Values,
 		return nil, err
 	} else if ok {
 		if value < 0 || value > 20 {
-			return nil, runtimeErr(ErrInvalidInput, "size must be between 0 and 20.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "size must be between 0 and 20.")
 		}
 		hitsPerPage = value
 		if hitsPerPage <= 0 {
@@ -557,7 +559,7 @@ func hackernewsPositiveInt(value any, name string) (int64, error) {
 		return number, nil
 	}
 
-	return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer.", name)
+	return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", name)
 }
 
 // hackernewsItemID accepts the positiveId schema: a positive integer or a
@@ -565,11 +567,11 @@ func hackernewsPositiveInt(value any, name string) (int64, error) {
 func hackernewsItemID(value any) (int64, error) {
 	if text, ok := value.(string); ok {
 		if text == "" || strings.Trim(text, "0123456789") != "" {
-			return 0, runtimeErr(ErrInvalidInput, "item_id must be a positive integer or a numeric string.")
+			return 0, contract.Errorf(contract.ErrInvalidInput, "item_id must be a positive integer or a numeric string.")
 		}
 		number, err := strconv.ParseInt(text, 10, 64)
 		if err != nil || number <= 0 {
-			return 0, runtimeErr(ErrInvalidInput, "item_id must be a positive integer or a numeric string.")
+			return 0, contract.Errorf(contract.ErrInvalidInput, "item_id must be a positive integer or a numeric string.")
 		}
 
 		return number, nil

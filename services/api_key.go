@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 // The api_key Connection credential is JSON:
@@ -86,7 +88,7 @@ type apiKeyAuth struct {
 
 // resolveAPIKey parses an api_key credential and resolves it through
 // injection. A missing credential, non-JSON, or blank apiKey is
-// ErrCredentialInvalid (connection_credential_invalid, HTTP 422), the same
+// contract.ErrCredentialInvalid (connection_credential_invalid, HTTP 422), the same
 // error the runtime already maps to the /v1 wire. label names the provider in
 // error messages.
 func resolveAPIKey(credentials, label string, injection apiKeyInjection) (apiKeyAuth, error) {
@@ -129,16 +131,16 @@ func apiKeyPathURL(template string, auth apiKeyAuth) string {
 
 func parseAPIKeyCredential(credentials, label string) (string, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection has no api_key credential.", label)
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection has no api_key credential.", label)
 	}
 
 	var credential apiKeyCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection credential must be JSON with an apiKey.", label)
 	}
 	apiKey := strings.TrimSpace(credential.APIKey)
 	if apiKey == "" {
-		return "", runtimeErr(ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection credential needs an apiKey.", label)
 	}
 
 	return apiKey, nil

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const valyuTestCredentials = `{"apiKey":"test-key"}`
@@ -41,7 +43,7 @@ func TestValyuSearch(t *testing.T) {
 		}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "valyu.search",
 		Input: map[string]any{
 			"query":              "hello",
@@ -94,7 +96,7 @@ func TestValyuNormalizationDefaults(t *testing.T) {
 	executor := newValyuTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"results":[{"description":null}],"results_by_source":"nope"}`)
 	})
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: valyuTestCredentials,
 	})
 	if err != nil {
@@ -120,13 +122,13 @@ func TestValyuInputAndCredentialErrors(t *testing.T) {
 		t.Errorf("unexpected request %s", r.URL.Path)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "valyu.search", Input: map[string]any{"query": " "}, Credentials: valyuTestCredentials,
 	})
 	requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -140,7 +142,7 @@ func TestValyuMalformedResponses(t *testing.T) {
 		executor := newValyuTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.WriteString(w, body)
 		})
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: valyuTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -171,7 +173,7 @@ func TestValyuUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: valyuTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -183,6 +185,6 @@ func TestValyuUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newValyuExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "valyu.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "valyu.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

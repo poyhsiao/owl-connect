@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestTwitterReadActions(t *testing.T) {
@@ -41,7 +43,7 @@ func TestTwitterReadActions(t *testing.T) {
 	credentials := `{"appBearerToken":"app","userAccessToken":"user"}`
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twitter.user_lookup_me",
 		Input:       map[string]any{"userFields": []any{"created_at", "id"}},
 		Credentials: credentials,
@@ -57,14 +59,14 @@ func TestTwitterReadActions(t *testing.T) {
 		t.Fatalf("user = %#v", user)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.user_lookup_by_username", Input: map[string]any{"username": "@User"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_by_username", Input: map[string]any{"username": "@User"}, Credentials: credentials}); err != nil {
 		t.Fatalf("username: %v", err)
 	}
 	if lastPath != "/2/users/by/username/User" {
 		t.Fatalf("path = %q", lastPath)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.get_users_by_ids", Input: map[string]any{"ids": []any{"1", "2"}}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.get_users_by_ids", Input: map[string]any{"ids": []any{"1", "2"}}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("users: %v", err)
 	}
@@ -75,14 +77,14 @@ func TestTwitterReadActions(t *testing.T) {
 		t.Fatalf("meta = %#v", meta)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.recent_search", Input: map[string]any{"query": "golang", "maxResults": float64(10)}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.recent_search", Input: map[string]any{"query": "golang", "maxResults": float64(10)}, Credentials: credentials}); err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if lastQuery != "max_results=10&query=golang" {
 		t.Fatalf("query = %q", lastQuery)
 	}
 
-	out, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.search_recent_counts", Input: map[string]any{"query": "golang"}, Credentials: credentials})
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.search_recent_counts", Input: map[string]any{"query": "golang"}, Credentials: credentials})
 	if err != nil {
 		t.Fatalf("counts: %v", err)
 	}
@@ -90,7 +92,7 @@ func TestTwitterReadActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.get_compliance_jobs", Input: map[string]any{"status": "complete"}, Credentials: credentials}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.get_compliance_jobs", Input: map[string]any{"status": "complete"}, Credentials: credentials}); err != nil {
 		t.Fatalf("jobs: %v", err)
 	}
 	if lastAuth != "Bearer app" || lastQuery != "status=complete" {
@@ -98,19 +100,19 @@ func TestTwitterReadActions(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusForbidden
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.user_lookup_me", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusOK
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "twitter.full_archive_search", Input: map[string]any{"query": "x"}, Credentials: `{"userAccessToken":"user"}`})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.full_archive_search", Input: map[string]any{"query": "x"}, Credentials: `{"userAccessToken":"user"}`})
 	assertRuntimeCode(t, err, "provider_error")
 }
 

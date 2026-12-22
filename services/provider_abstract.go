@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const abstractEmailValidationBaseURL = "https://emailvalidation.abstractapi.com"
@@ -20,9 +22,9 @@ func newAbstractExecutor() *abstractExecutor {
 	return &abstractExecutor{client: http.DefaultClient, baseURL: abstractEmailValidationBaseURL}
 }
 
-func (e *abstractExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *abstractExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "abstract.validate_email" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Abstract", apiKeyQuery("api_key"))
@@ -51,7 +53,7 @@ func (e *abstractExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Abstract returned a non-JSON response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Abstract returned a non-JSON response.")
 	}
 
 	return abstractNormalizeEmailValidation(payload)
@@ -104,7 +106,7 @@ func abstractErrorMessage(raw []byte) string {
 func abstractNormalizeEmailValidation(payload any) (map[string]any, error) {
 	object, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Abstract returned an invalid email validation response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid email validation response.")
 	}
 
 	email, err := abstractReadString(object, "email")
@@ -164,21 +166,21 @@ func abstractNormalizeEmailValidation(payload any) (map[string]any, error) {
 func abstractReadCheckResult(input map[string]any, fieldName string) (map[string]any, error) {
 	object, ok := input[fieldName].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
 	}
 	text, err := abstractReadString(object, "text")
 	if err != nil {
 		return nil, err
 	}
 	if text != "TRUE" && text != "FALSE" && text != "UNKNOWN" {
-		return nil, runtimeErr(ErrProviderRequest, "Abstract returned an invalid %s.text response.", fieldName)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid %s.text response.", fieldName)
 	}
 
 	value := object["value"]
 	switch value.(type) {
 	case bool, nil:
 	default:
-		return nil, runtimeErr(ErrProviderRequest, "Abstract returned an invalid %s.value response.", fieldName)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid %s.value response.", fieldName)
 	}
 
 	return map[string]any{"value": value, "text": text}, nil
@@ -187,7 +189,7 @@ func abstractReadCheckResult(input map[string]any, fieldName string) (map[string
 func abstractReadString(input map[string]any, fieldName string) (string, error) {
 	value, ok := abstractOptionalString(input[fieldName])
 	if !ok {
-		return "", runtimeErr(ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
+		return "", contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
 	}
 
 	return value, nil
@@ -196,7 +198,7 @@ func abstractReadString(input map[string]any, fieldName string) (string, error) 
 func abstractReadNumber(input map[string]any, fieldName string) (float64, error) {
 	value, ok := input[fieldName].(float64)
 	if !ok {
-		return 0, runtimeErr(ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "Abstract returned an invalid %s response.", fieldName)
 	}
 
 	return value, nil

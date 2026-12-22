@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const poperTestCredentials = `{"apiKey":"secret"}`
@@ -39,7 +41,7 @@ func TestPoperListPopups(t *testing.T) {
 		_, _ = io.WriteString(w, `{"popups":[{"id":"p1","name":"Welcome"}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "poper.list_popups",
 		Credentials: poperTestCredentials,
 	})
@@ -72,7 +74,7 @@ func TestPoperListPopupResponses(t *testing.T) {
 		_, _ = io.WriteString(w, `{"responses":[{"id":"r1"}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "poper.list_popup_responses",
 		Credentials: poperTestCredentials,
 		Input:       map[string]any{"popup_id": "p1"},
@@ -92,12 +94,12 @@ func TestPoperInputValidation(t *testing.T) {
 		t.Error("invalid input must not reach the upstream")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "poper.list_popup_responses",
 		Credentials: poperTestCredentials,
 		Input:       map[string]any{},
 	})
-	requireRuntimeStatus(t, err, ErrInvalidInput.Code, ErrInvalidInput.Status)
+	requireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 }
 
 func TestPoperCredentialErrors(t *testing.T) {
@@ -108,7 +110,7 @@ func TestPoperCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "   ", "not json", `{"baseUrl":"https://example.test"}`, `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "poper.list_popups",
 			Credentials: credentials,
 		})
@@ -138,7 +140,7 @@ func TestPoperUpstreamErrors(t *testing.T) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "poper.list_popups",
 				Credentials: poperTestCredentials,
 			})
@@ -154,11 +156,11 @@ func TestPoperMalformedResponse(t *testing.T) {
 		_, _ = io.WriteString(w, `[]`)
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "poper.list_popups",
 		Credentials: poperTestCredentials,
 	})
-	requireRuntimeStatus(t, err, ErrProviderRequest.Code, ErrProviderRequest.Status)
+	requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 }
 
 func TestPoperUnknownAction(t *testing.T) {
@@ -166,6 +168,6 @@ func TestPoperUnknownAction(t *testing.T) {
 
 	executor := newPoperTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "poper.nope"})
-	requireRuntimeStatus(t, err, ErrActionNotFound.Code, ErrActionNotFound.Status)
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "poper.nope"})
+	requireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

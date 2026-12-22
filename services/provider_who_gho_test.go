@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
@@ -20,7 +22,7 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 	executor := newWhoGhoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.list_dimension_values",
 		Input:    map[string]any{"dimensionCode": "COUNTRY", "top": 10},
 	})
@@ -31,7 +33,7 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		t.Fatalf("out=%#v query=%v", out, queries[0])
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.get_indicator_data",
 		Input: map[string]any{
 			"indicatorCode": "WHOSIS_000001",
@@ -49,14 +51,14 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		t.Fatalf("filter = %q", filter)
 	}
 
-	if _, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "who_gho.list_dimensions"}); err != nil {
+	if _, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "who_gho.list_dimensions"}); err != nil {
 		t.Fatalf("list dimensions: %v", err)
 	}
 	if queries[2].Get("$top") != "100" {
 		t.Fatalf("dimensions query = %v", queries[2])
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.search_indicators",
 		Input:    map[string]any{"query": "malaria", "exactMatch": true},
 	})
@@ -67,13 +69,13 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		t.Fatalf("indicator filter = %q", filter)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.get_indicator_data",
 		Input:    map[string]any{"indicatorCode": "A", "startYear": 2022, "endYear": 2021},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.list_dimension_values",
 		Input:    map[string]any{"dimensionCode": "A B"},
 	})
@@ -83,7 +85,7 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		{"field": "Bogus", "operator": "eq", "value": "x"},
 		{"field": "SpatialDim", "operator": "contains", "value": "x"},
 	} {
-		_, err = executor.Execute(context.Background(), ExecuteRequest{
+		_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "who_gho.get_indicator_data",
 			Input:    map[string]any{"indicatorCode": "A", "filters": []any{filter}},
 		})

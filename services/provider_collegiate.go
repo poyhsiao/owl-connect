@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -25,9 +27,9 @@ func newCollegiateExecutor() *collegiateExecutor {
 	return &collegiateExecutor{client: http.DefaultClient, baseURL: collegiateBaseURL}
 }
 
-func (e *collegiateExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *collegiateExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "collegiate.lookup_word" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Merriam-Webster Collegiate", apiKeyQuery("key"))
@@ -56,11 +58,11 @@ func (e *collegiateExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 
 	var payload any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "collegiate returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "collegiate returned invalid JSON.")
 	}
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "collegiate response must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "collegiate response must be an array.")
 	}
 
 	entries := make([]any, 0, len(items))

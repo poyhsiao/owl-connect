@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	"app/services/contract"
 )
 
 // osvExecutor implements the OSV vulnerability database actions.
@@ -16,14 +18,14 @@ func newOSVExecutor() *osvExecutor {
 	return &osvExecutor{client: http.DefaultClient, baseURL: "https://api.osv.dev"}
 }
 
-func (e *osvExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *osvExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "osv.query_vulnerabilities":
 		return e.query(ctx, req.Input)
 	case "osv.get_vulnerability":
 		return e.get(ctx, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -66,11 +68,11 @@ func (e *osvExecutor) query(ctx context.Context, input map[string]any) (any, err
 	if value, exists := payload["vulns"]; exists {
 		list, ok := value.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "OSV query vulnerabilities must be an array of objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "OSV query vulnerabilities must be an array of objects.")
 		}
 		for _, item := range list {
 			if _, ok := item.(map[string]any); !ok {
-				return nil, runtimeErr(ErrProviderRequest, "OSV query vulnerabilities must be an array of objects.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "OSV query vulnerabilities must be an array of objects.")
 			}
 		}
 		vulnerabilities = list

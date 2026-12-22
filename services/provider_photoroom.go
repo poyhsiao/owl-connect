@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/models"
+	"app/services/contract"
 )
 
 const photoroomBaseURL = "https://image-api.photoroom.com"
@@ -33,9 +34,9 @@ func newPhotoroomExecutor() *photoroomExecutor {
 	return &photoroomExecutor{client: http.DefaultClient, baseURL: photoroomBaseURL}
 }
 
-func (e *photoroomExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *photoroomExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "photoroom.edit_product_image" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Photoroom", apiKeyHeader("x-api-key", ""))
@@ -64,17 +65,17 @@ func (e *photoroomExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 		return nil, photoroomStatusError(status, providerRedactKey(photoroomErrorMessage(raw, status), auth.HeaderValue))
 	}
 	if len(raw) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Photoroom response did not include edited image bytes.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Photoroom response did not include edited image bytes.")
 	}
 	mimeType := photoroomImageMimeType(raw)
 	if mimeType == "" {
-		return nil, runtimeErr(ErrProviderRequest, "Photoroom response was not a supported PNG, JPEG, or WebP image.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Photoroom response was not a supported PNG, JPEG, or WebP image.")
 	}
 
 	upload := e.upload
 	if upload == nil {
 		if req.Token == nil {
-			return nil, runtimeErr(ErrPolicyDenied, "Transit file storage is not enabled.")
+			return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
 		}
 		upload = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			return From(ctx).Files.UploadTransit(ctx, token, filename, body, mimeType)
@@ -113,11 +114,11 @@ func photoroomEditURL(baseURL string, input map[string]any) (string, error) {
 
 	background, ok := input["background"].(map[string]any)
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "background is required.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "background is required.")
 	}
 	backgroundType, ok := background["type"].(string)
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "background.type is required.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "background.type is required.")
 	}
 	switch backgroundType {
 	case "keep":
@@ -149,13 +150,13 @@ func photoroomEditURL(baseURL string, input map[string]any) (string, error) {
 		photoroomSetNumber(values, "background.seed", background["seed"])
 		photoroomSetString(values, "background.expandPrompt.mode", background["expandPromptMode"])
 	default:
-		return "", runtimeErr(ErrInvalidInput, "unsupported photoroom background type: %s", backgroundType)
+		return "", contract.Errorf(contract.ErrInvalidInput, "unsupported photoroom background type: %s", backgroundType)
 	}
 
 	if shadowStyle, ok := input["shadowStyle"].(string); ok {
 		shadowMode, ok := photoroomShadowModeByStyle[shadowStyle]
 		if !ok {
-			return "", runtimeErr(ErrInvalidInput, "unsupported photoroom shadow style: %s", shadowStyle)
+			return "", contract.Errorf(contract.ErrInvalidInput, "unsupported photoroom shadow style: %s", shadowStyle)
 		}
 		values.Set("shadow.mode", shadowMode)
 	}
@@ -193,7 +194,7 @@ func photoroomEditURL(baseURL string, input map[string]any) (string, error) {
 func photoroomRequiredTrimmed(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required.", field)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", field)
 	}
 
 	return strings.TrimSpace(text), nil

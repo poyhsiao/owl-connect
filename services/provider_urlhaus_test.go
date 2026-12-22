@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const urlhausTestCredentials = `{"apiKey":"test-key"}`
@@ -37,7 +39,7 @@ func TestUrlhausLookupURL(t *testing.T) {
 			"payloads":[{"firstseen":"2026-01-01","response_size":123,"signature":"Emotet"}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "urlhaus.lookup_url",
 		Input:       map[string]any{"url": " https://example.com/x "},
 		Credentials: urlhausTestCredentials,
@@ -86,7 +88,7 @@ func TestUrlhausNotFoundAndInvalid(t *testing.T) {
 			executor := newUrlhausTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, `{"query_status":"`+test.status+`"}`)
 			})
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
 			if test.code != "" {
@@ -116,7 +118,7 @@ func TestUrlhausInputValidation(t *testing.T) {
 	})
 
 	for _, target := range []any{"", "not a url", "ftp://example.com/x", "/relative", float64(1)} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": target}, Credentials: urlhausTestCredentials,
 		})
 		requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -140,7 +142,7 @@ func TestUrlhausMalformedResponses(t *testing.T) {
 			executor := newUrlhausTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -169,7 +171,7 @@ func TestUrlhausUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
 			requireRuntimeStatus(t, err, test.code, test.want)
@@ -185,7 +187,7 @@ func TestUrlhausCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -196,6 +198,6 @@ func TestUrlhausUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newUrlhausExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "urlhaus.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "urlhaus.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

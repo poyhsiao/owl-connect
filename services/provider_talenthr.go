@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"app/services/contract"
 )
 
 // talentHRBaseURL is the TalentHR public API root.
@@ -36,9 +38,9 @@ func (e *TalentHRExecutor) client() *http.Client {
 	return e.Client
 }
 
-func (e *TalentHRExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *TalentHRExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "talenthr.change_employee_role" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "TalentHR", apiKeyBasic(":"))
@@ -51,11 +53,11 @@ func (e *TalentHRExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		return nil, err
 	}
 	if !ok || employeeID <= 0 {
-		return nil, runtimeErr(ErrInvalidInput, "employeeId must be a positive integer.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "employeeId must be a positive integer.")
 	}
 	role := providerOptionalString(req.Input, "role")
 	if role != "employee" && role != "hr_manager" {
-		return nil, runtimeErr(ErrInvalidInput, "role must be employee or hr_manager.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "role must be employee or hr_manager.")
 	}
 
 	endpoint := "make-employee"
@@ -87,11 +89,11 @@ func (e *TalentHRExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 
 	success, ok := data["success"].(bool)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "TalentHR returned an invalid success payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TalentHR returned an invalid success payload.")
 	}
 	returnedID, ok := talentHRInteger(data["employee_id"])
 	if !ok || returnedID <= 0 {
-		return nil, runtimeErr(ErrProviderRequest, "TalentHR returned an invalid employee_id payload.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "TalentHR returned an invalid employee_id payload.")
 	}
 
 	return map[string]any{

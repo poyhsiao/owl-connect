@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const urlhausBaseURL = "https://urlhaus-api.abuse.ch"
@@ -21,9 +23,9 @@ func newUrlhausExecutor() *urlhausExecutor {
 	return &urlhausExecutor{client: http.DefaultClient, baseURL: urlhausBaseURL}
 }
 
-func (e *urlhausExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *urlhausExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "urlhaus.lookup_url" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "URLhaus", apiKeyHeader("Auth-Key", ""))
@@ -53,7 +55,7 @@ func (e *urlhausExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "URLhaus returned malformed JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "URLhaus returned malformed JSON.")
 	}
 	record, _ := payload.(map[string]any)
 	queryStatus := ""
@@ -64,7 +66,7 @@ func (e *urlhausExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		return map[string]any{"found": false, "query_status": queryStatus}, nil
 	}
 	if queryStatus == "invalid_url" {
-		return nil, runtimeErr(ErrInvalidInput, "URLhaus rejected the url as invalid.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "URLhaus rejected the url as invalid.")
 	}
 	if queryStatus != "ok" || record == nil {
 		label := queryStatus
@@ -72,7 +74,7 @@ func (e *urlhausExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 			label = "missing"
 		}
 
-		return nil, runtimeErr(ErrProviderRequest, "URLhaus returned an unexpected query_status: %s.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "URLhaus returned an unexpected query_status: %s.", label)
 	}
 
 	return map[string]any{"found": true, "query_status": queryStatus, "entry": urlhausNormalizeEntry(record)}, nil
@@ -81,15 +83,15 @@ func (e *urlhausExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 func urlhausTarget(value any) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrInvalidInput, "url must be a valid absolute URL, for example https://example.com/payload.exe.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must be a valid absolute URL, for example https://example.com/payload.exe.")
 	}
 	target := strings.TrimSpace(text)
 	parsed, err := url.Parse(target)
 	if err != nil || !parsed.IsAbs() || parsed.Host == "" {
-		return "", runtimeErr(ErrInvalidInput, "url must be a valid absolute URL, for example https://example.com/payload.exe.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must be a valid absolute URL, for example https://example.com/payload.exe.")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return "", runtimeErr(ErrInvalidInput, "url must use the http or https scheme.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "url must use the http or https scheme.")
 	}
 
 	return target, nil
@@ -103,7 +105,7 @@ func (e *urlhausExecutor) post(ctx context.Context, endpoint, apiKey, form strin
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form))
 	if err != nil {
-		return nil, 0, runtimeErr(ErrInvalidInput, "The provider request URL is invalid.")
+		return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	request.Header.Set("accept", "application/json")
 	request.Header.Set("user-agent", providerUserAgent)
@@ -112,16 +114,16 @@ func (e *urlhausExecutor) post(ctx context.Context, endpoint, apiKey, form strin
 
 	response, err := e.client.Do(request)
 	if err != nil {
-		return nil, 0, runtimeErr(ErrProviderRequest, "Provider request failed: %s.", err)
+		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
 	if err != nil {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "Reading the provider response failed: %s.", err)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
 	if int64(len(raw)) > providerMaxResponseBytes {
-		return nil, response.StatusCode, runtimeErr(ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
 	}
 
 	return raw, response.StatusCode, nil

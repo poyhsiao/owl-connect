@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
@@ -30,7 +32,7 @@ func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
 	executor := newAllRatesTodayExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "allratestoday.get_latest_rates",
 		Input:    map[string]any{"symbols": []any{"EUR"}},
 	})
@@ -42,7 +44,7 @@ func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
 		t.Fatalf("rates = %#v", rates)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "allratestoday.convert",
 		Input:    map[string]any{"from": "usd", "to": "JPY", "amount": float64(2)},
 	})
@@ -53,13 +55,13 @@ func TestAllRatesTodayExecutorLatestAndConvert(t *testing.T) {
 		t.Fatalf("converted = %#v", converted)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "allratestoday.get_latest_rates",
 		Input:    map[string]any{"symbols": []any{"GBP"}},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "allratestoday.get_latest_rates",
 		Input:    map[string]any{"base": "XXX"},
 	})

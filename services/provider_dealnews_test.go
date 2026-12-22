@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
@@ -58,7 +60,7 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 	ctx := context.Background()
 
-	out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 	if err != nil {
 		t.Fatalf("list latest: %v", err)
 	}
@@ -112,14 +114,14 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 		{"dealnews.list_editors_choice_deals", "/f1682/Staff-Pick/?rss=1"},
 		{"dealnews.list_blog_posts", "/rss/features/"},
 	} {
-		if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: tt.action}); err != nil {
+		if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: tt.action}); err != nil {
 			t.Fatalf("%s: %v", tt.action, err)
 		}
 		if last := paths[len(paths)-1]; last != tt.want {
 			t.Fatalf("%s path = %s, want %s", tt.action, last, tt.want)
 		}
 	}
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: map[string]any{"categoryId": float64(142)}}); err != nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: map[string]any{"categoryId": float64(142)}}); err != nil {
 		t.Fatalf("category: %v", err)
 	}
 	if last := paths[len(paths)-1]; last != "/rss/c142/" {
@@ -129,32 +131,32 @@ func TestDealNewsExecutorParsesRSSAndMapsErrors(t *testing.T) {
 	for _, input := range []map[string]any{nil, {"categoryId": float64(0)}, {"categoryId": "142"}, {"categoryId": 1.5}} {
 		_, err := executor.Execute(
 			ctx,
-			ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input},
+			contract.ExecuteRequest{ActionID: "dealnews.list_category_deals", Input: input},
 		)
 		assertRuntimeCode(t, err, "invalid_input")
 	}
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.missing"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.missing"})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	status, body = http.StatusTooManyRequests, "slow down"
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 	assertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusInternalServerError, "boom"
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 	assertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusUnauthorized, "denied"
-	_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("401 error = %v, want a 502 provider_error", err)
 	}
 
 	for _, malformed := range []string{"", "this is not xml <", `<rss version="2.0"></rss>`, `<rss><channel><item>oops</item></channel></rss>`} {
 		status, body = http.StatusOK, malformed
-		_, err = executor.Execute(ctx, ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
+		_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dealnews.list_latest_deals"})
 		assertRuntimeCode(t, err, "provider_error")
 	}
 }

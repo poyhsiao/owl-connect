@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"app/services/contract"
 )
 
 const dropcontactTestCredentials = `{"apiKey":"test-key"}`
@@ -36,7 +38,7 @@ func TestDropcontactSubmitEnrichment(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"request_id":"req-1","credits_left":12}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "dropcontact.submit_enrichment",
 		Input: map[string]any{
 			"data": []any{
@@ -81,7 +83,7 @@ func TestDropcontactGetEnrichmentResult(t *testing.T) {
 			"data":[{"email":"a@example.com"},1,"x"]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "dropcontact.get_enrichment_result",
 		Input:       map[string]any{"request_id": "req-1", "forceResults": true},
 		Credentials: dropcontactTestCredentials,
@@ -117,7 +119,7 @@ func TestDropcontactStatuses(t *testing.T) {
 			executor := newDropcontactTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "dropcontact.get_enrichment_result", Input: map[string]any{"request_id": "r"},
 				Credentials: dropcontactTestCredentials,
 			})
@@ -150,7 +152,7 @@ func TestDropcontactInputValidation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: dropcontactTestCredentials,
 			})
 			requireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -173,7 +175,7 @@ func TestDropcontactMalformedResponses(t *testing.T) {
 			executor := newDropcontactTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "dropcontact.get_enrichment_result", Input: map[string]any{"request_id": "r"},
 				Credentials: dropcontactTestCredentials,
 			})
@@ -204,7 +206,7 @@ func TestDropcontactUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "dropcontact.get_enrichment_result", Input: map[string]any{"request_id": "r"},
 				Credentials: dropcontactTestCredentials,
 			})
@@ -221,7 +223,7 @@ func TestDropcontactCredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "dropcontact.get_enrichment_result", Input: map[string]any{"request_id": "r"}, Credentials: credentials,
 		})
 		requireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -232,6 +234,6 @@ func TestDropcontactUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := newDropcontactExecutor()
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "dropcontact.nope"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "dropcontact.nope"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const onePageCrmAPIBaseURL = "https://app.onepagecrm.com/api/v3"
@@ -30,7 +32,7 @@ func newOnePageCrmExecutor() *onePageCrmExecutor {
 	return &onePageCrmExecutor{client: http.DefaultClient, baseURL: onePageCrmAPIBaseURL}
 }
 
-func (e *onePageCrmExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *onePageCrmExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := e.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -105,7 +107,7 @@ func (e *onePageCrmExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			{"commissionPercentage", "commission_percentage"},
 		})
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, _, err := e.call(ctx, credential, method, path, query, body)
@@ -129,7 +131,7 @@ func (e *onePageCrmExecutor) QueryIdentity(ctx context.Context, credential strin
 	raw, status, err := e.call(ctx, parsed, http.MethodGet, "/users", nil, nil)
 	if err != nil {
 		if status == http.StatusUnauthorized || status == http.StatusForbidden {
-			return "", runtimeErr(ErrCredentialInvalid, "OnePageCRM rejected the credential.")
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "OnePageCRM rejected the credential.")
 		}
 
 		return "", err
@@ -185,16 +187,16 @@ func (e *onePageCrmExecutor) call(ctx context.Context, credential onePageCrmCred
 
 func (e *onePageCrmExecutor) readCredential(credentials string) (onePageCrmCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return onePageCrmCredential{}, runtimeErr(ErrCredentialInvalid, "The OnePageCRM Connection credential is required.")
+		return onePageCrmCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The OnePageCRM Connection credential is required.")
 	}
 	var credential onePageCrmCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return onePageCrmCredential{}, runtimeErr(ErrCredentialInvalid, "The OnePageCRM Connection credential must be a JSON object.")
+		return onePageCrmCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The OnePageCRM Connection credential must be a JSON object.")
 	}
 	credential.UserID = strings.TrimSpace(credential.UserID)
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	if credential.UserID == "" || credential.APIKey == "" {
-		return onePageCrmCredential{}, runtimeErr(ErrCredentialInvalid, "The OnePageCRM Connection credential needs userId and apiKey.")
+		return onePageCrmCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The OnePageCRM Connection credential needs userId and apiKey.")
 	}
 
 	return credential, nil
@@ -210,7 +212,7 @@ func onePageCrmRequiredID(input map[string]any, name string) (string, error) {
 	value, _ := input[name].(string)
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "", runtimeErr(ErrInvalidInput, "%s is required.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 	}
 
 	return url.PathEscape(value), nil
@@ -337,19 +339,19 @@ func onePageCrmRecordResult(raw []byte, wrapperKey string) (map[string]any, erro
 func onePageCrmCollection(value any, wrapperKey string) ([]any, error) {
 	items, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "OnePageCRM returned an invalid %s list.", wrapperKey)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OnePageCRM returned an invalid %s list.", wrapperKey)
 	}
 	records := make([]any, 0, len(items))
 	for _, item := range items {
 		wrapper, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "OnePageCRM returned an invalid %s item.", wrapperKey)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "OnePageCRM returned an invalid %s item.", wrapperKey)
 		}
 		record := wrapper
 		if inner, exists := wrapper[wrapperKey]; exists && inner != nil {
 			nested, ok := inner.(map[string]any)
 			if !ok {
-				return nil, runtimeErr(ErrProviderRequest, "OnePageCRM returned an invalid %s item.", wrapperKey)
+				return nil, contract.Errorf(contract.ErrProviderRequest, "OnePageCRM returned an invalid %s item.", wrapperKey)
 			}
 			record = nested
 		}
@@ -366,7 +368,7 @@ func onePageCrmCollection(value any, wrapperKey string) ([]any, error) {
 func onePageCrmObject(value any, label string) (map[string]any, error) {
 	object, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "OnePageCRM returned an invalid %s payload.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OnePageCRM returned an invalid %s payload.", label)
 	}
 
 	return object, nil
@@ -382,7 +384,7 @@ func onePageCrmOptionalInteger(value any, field string) (int, error) {
 		}
 	}
 
-	return 0, runtimeErr(ErrProviderRequest, "OnePageCRM returned an invalid %s payload.", field)
+	return 0, contract.Errorf(contract.ErrProviderRequest, "OnePageCRM returned an invalid %s payload.", field)
 }
 
 func onePageCrmStatusError(raw []byte, status int) error {
@@ -392,7 +394,7 @@ func onePageCrmStatusError(raw []byte, status int) error {
 	}
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	default:
 		// 401/403 stay provider errors (issue #45); 429 becomes rate_limited.
 		return providerStatusError(status, message)
@@ -442,11 +444,11 @@ type onePageCrmProxy struct {
 func newOnePageCrmProxy() *onePageCrmProxy {
 	return &onePageCrmProxy{
 		executor: &onePageCrmExecutor{client: http.DefaultClient, baseURL: onePageCrmAPIBaseURL},
-		forward:  &HTTPProxyExecutor{MaxResponseBytes: DefaultProxyMaxResponseBytes},
+		forward:  &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
-func (p *onePageCrmProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *onePageCrmProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := p.executor.readCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -456,7 +458,7 @@ func (p *onePageCrmProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRe
 		"apiKey":  credential.APIKey,
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The OnePageCRM Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The OnePageCRM Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

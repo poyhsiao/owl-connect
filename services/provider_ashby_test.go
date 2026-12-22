@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const ashbyTestCredentials = `{"apiKey":"secret"}`
@@ -34,7 +36,7 @@ func TestAshbyAPIKeyInfo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"results":{"title":"production","createdAt":"2026-01-01","scopes":["jobsRead","candidatesRead"],"extra":1}}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.api_key_info",
 		Credentials: ashbyTestCredentials,
 	})
@@ -64,7 +66,7 @@ func TestAshbyListJobs(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"results":[{"id":"job_1"}],"moreDataAvailable":true,"nextCursor":"cursor_2","syncToken":"sync_1"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.list_jobs",
 		Credentials: ashbyTestCredentials,
 		Input: map[string]any{
@@ -102,7 +104,7 @@ func TestAshbyListCandidates(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"results":[{"id":"cand_1"}],"moreDataAvailable":false}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.list_candidates",
 		Credentials: ashbyTestCredentials,
 	})
@@ -131,7 +133,7 @@ func TestAshbySearchCandidates(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":true,"results":[{"id":"cand_1"}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.search_candidates",
 		Credentials: ashbyTestCredentials,
 		Input:       map[string]any{"email": "person@example.com"},
@@ -169,7 +171,7 @@ func TestAshbyInputValidation(t *testing.T) {
 			if test.name == "fractional limit" {
 				action = "ashby.list_jobs"
 			}
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    action,
 				Credentials: ashbyTestCredentials,
 				Input:       test.input,
@@ -185,7 +187,7 @@ func TestAshbyApplicationError(t *testing.T) {
 	executor := newAshbyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"success":false,"error":{"code":"invalid_request","message":"bad cursor"}}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.list_jobs",
 		Credentials: ashbyTestCredentials,
 	})
@@ -213,7 +215,7 @@ func TestAshbyUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, `{"message":"upstream failure"}`)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "ashby.list_jobs",
 				Credentials: ashbyTestCredentials,
 			})
@@ -228,7 +230,7 @@ func TestAshbyMalformedResponse(t *testing.T) {
 	executor := newAshbyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"success":true,"results":"not a list"}`)
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.list_jobs",
 		Credentials: ashbyTestCredentials,
 	})
@@ -242,7 +244,7 @@ func TestAshbyCredentialErrors(t *testing.T) {
 		t.Error("the executor must reject credentials before calling Ashby")
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":"  "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "ashby.list_jobs",
 			Credentials: credentials,
 		})
@@ -256,7 +258,7 @@ func TestAshbyUnknownAction(t *testing.T) {
 	executor := newAshbyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Error("unknown actions must not reach Ashby")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "ashby.get_job",
 		Credentials: ashbyTestCredentials,
 	})

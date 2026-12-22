@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestWriterExecutor(t *testing.T) {
@@ -30,7 +32,7 @@ func TestWriterExecutor(t *testing.T) {
 	executor := newWriterExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "writer.list_models",
 		Credentials: `{"apiKey":"secret"}`,
 	})
@@ -41,7 +43,7 @@ func TestWriterExecutor(t *testing.T) {
 		t.Fatalf("authorization = %q, out = %#v", authorization, out)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "writer.create_chat_completion",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"model": "palmyra-x-004", "messages": []any{map[string]any{"role": "user", "content": "hi"}}},
@@ -53,17 +55,17 @@ func TestWriterExecutor(t *testing.T) {
 		t.Fatalf("chat body = %#v", chatBody)
 	}
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "writer.list_models"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "writer.list_models"})
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "writer.create_chat_completion",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"stream": true},
 	})
 	assertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "writer.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "writer.unknown", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
@@ -83,7 +85,7 @@ func TestWriterExecutor(t *testing.T) {
 			})
 			executor := newWriterExecutor()
 			executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "writer.create_chat_completion",
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       map[string]any{"model": "m"},

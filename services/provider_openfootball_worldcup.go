@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 var openFootballWorldCupBaseURLs = []string{
@@ -25,7 +27,7 @@ func newOpenFootballWorldCupExecutor() *openFootballWorldCupExecutor {
 	return &openFootballWorldCupExecutor{client: http.DefaultClient, baseURLs: openFootballWorldCupBaseURLs}
 }
 
-func (e *openFootballWorldCupExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *openFootballWorldCupExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	var fileName, kind, label string
 	switch req.ActionID {
 	case "openfootball_worldcup.list_matches":
@@ -41,7 +43,7 @@ func (e *openFootballWorldCupExecutor) Execute(ctx context.Context, req ExecuteR
 	case "openfootball_worldcup.list_qualification_playoffs":
 		fileName, kind, label = "worldcup.quali_playoffs.json", "qualiPlayoffs", "qualification playoffs"
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	season, ok, err := providerOptionalInt(req.Input, "season")
@@ -49,7 +51,7 @@ func (e *openFootballWorldCupExecutor) Execute(ctx context.Context, req ExecuteR
 		return nil, err
 	}
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "season is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "season is required.")
 	}
 
 	payload, sourceURL, err := e.requestDataset(ctx, season, fileName, kind)
@@ -85,7 +87,7 @@ func (e *openFootballWorldCupExecutor) requestDataset(ctx context.Context, seaso
 			continue
 		}
 		if payload == nil {
-			lastErr = runtimeErr(ErrProviderRequest, "%s returned invalid JSON.", label)
+			lastErr = contract.Errorf(contract.ErrProviderRequest, "%s returned invalid JSON.", label)
 			continue
 		}
 
@@ -95,7 +97,7 @@ func (e *openFootballWorldCupExecutor) requestDataset(ctx context.Context, seaso
 		return nil, "", lastErr
 	}
 
-	return nil, "", runtimeErr(ErrProviderRequest, "%s request failed.", label)
+	return nil, "", contract.Errorf(contract.ErrProviderRequest, "%s request failed.", label)
 }
 
 func openFootballWorldCupResult(kind, label string, season int, payload any, sourceURL string) (any, error) {
@@ -111,7 +113,7 @@ func openFootballWorldCupResult(kind, label string, season int, payload any, sou
 
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "OpenFootball %s response was not an object.", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "OpenFootball %s response was not an object.", label)
 	}
 	field := kind
 	if kind == "qualiPlayoffs" {

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
@@ -24,7 +26,7 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 	executor := newOpenfdaExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "openfda.search_drug_records",
 		Credentials: `{"apiKey":"secret"}`,
 		Input: map[string]any{
@@ -66,7 +68,7 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 	}
 
 	body = `{"meta":{},"results":[{"term":"headache","count":7}]}`
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "openfda.count_drug_values",
 		Input: map[string]any{
 			"dataset": "label",
@@ -111,7 +113,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 		t.Helper()
 		_, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{ActionID: "openfda.search_drug_records", Input: input},
+			contract.ExecuteRequest{ActionID: "openfda.search_drug_records", Input: input},
 		)
 		return err
 	}
@@ -122,7 +124,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	status, body = http.StatusUnauthorized, `{"error":{"message":"Invalid API key"}}`
 	err := search(map[string]any{"dataset": "event"})
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("401 mapped to %#v", err)
 	}
@@ -141,13 +143,13 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	assertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
 
 	status, body = http.StatusOK, `{"results":[{"term":"x","count":"many"}]}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "openfda.count_drug_values",
 		Input:    map[string]any{"dataset": "event", "field": "term"},
 	})
 	assertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "openfda.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "openfda.unknown"})
 	assertRuntimeCode(t, err, "action_not_found")
 	assertRuntimeCode(t, search(map[string]any{"dataset": "unknown"}), "invalid_input")
 	assertRuntimeCode(t, search(map[string]any{"dataset": "event", "limit": 100}), "invalid_input")
@@ -158,7 +160,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 		"invalid_input",
 	)
 
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "openfda.search_drug_records",
 		Credentials: `not-json`,
 		Input:       map[string]any{"dataset": "event"},
@@ -169,7 +171,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "openfda.search_drug_records",
 		Credentials: `{"apiKey":"transport-secret"}`,
 		Input:       map[string]any{"dataset": "event"},

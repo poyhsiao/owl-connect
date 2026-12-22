@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -48,11 +50,11 @@ func (e *DeepLExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *DeepLExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *DeepLExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "deepl.list_supported_languages", "deepl.get_usage", "deepl.translate_text":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "DeepL", apiKeyHeader("Authorization", "DeepL-Auth-Key "))
@@ -164,13 +166,13 @@ func deeplStatusError(status int, message string) error {
 
 	switch status {
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
-		return runtimeErr(ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	case http.StatusNotFound:
-		return runtimeErr(ErrProviderRequest, "%s", message)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	case http.StatusTooManyRequests, 456:
 		return providerStatusError(http.StatusTooManyRequests, message)
 	default:
-		return runtimeErr(ErrProviderRequest, "%s", message)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 	}
 }
 
@@ -197,7 +199,7 @@ func deeplErrorMessage(payload any) string {
 func deeplNormalizeLanguages(payload any, languageType string) ([]any, error) {
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL languages response must be an array")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL languages response must be an array")
 	}
 
 	languages := make([]any, 0, len(items))
@@ -205,11 +207,11 @@ func deeplNormalizeLanguages(payload any, languageType string) ([]any, error) {
 		record, _ := item.(map[string]any)
 		language := deeplNonEmptyString(record["language"])
 		if language == "" {
-			return nil, runtimeErr(ErrProviderRequest, "DeepL response missing languages[%d].language", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL response missing languages[%d].language", index)
 		}
 		name := deeplNonEmptyString(record["name"])
 		if name == "" {
-			return nil, runtimeErr(ErrProviderRequest, "DeepL response missing languages[%d].name", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL response missing languages[%d].name", index)
 		}
 		entry := map[string]any{"language": language, "name": name}
 		if languageType == "target" {
@@ -225,14 +227,14 @@ func deeplNormalizeLanguages(payload any, languageType string) ([]any, error) {
 func deeplNormalizeUsage(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL usage response must be an object")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL usage response must be an object")
 	}
 
 	usage := map[string]any{}
 	for _, field := range []string{"character_count", "character_limit"} {
 		number, ok := deeplOptionalInteger(record[field])
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "DeepL response missing %s", field)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL response missing %s", field)
 		}
 		usage[field] = number
 	}
@@ -267,12 +269,12 @@ func deeplNormalizeUsage(payload any) (map[string]any, error) {
 func deeplNormalizeUsageProduct(payload any, index int) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL usage product at index %d must be an object", index)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL usage product at index %d must be an object", index)
 	}
 
 	productType := deeplNonEmptyString(record["product_type"])
 	if productType == "" {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL response missing products[%d].product_type", index)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL response missing products[%d].product_type", index)
 	}
 	product := map[string]any{"product_type": productType}
 	for _, field := range []string{"api_key_character_count", "api_key_document_count", "character_count", "document_count"} {
@@ -287,22 +289,22 @@ func deeplNormalizeUsageProduct(payload any, index int) (map[string]any, error) 
 func deeplNormalizeTranslations(payload any) ([]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL translation response missing translations array")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL translation response missing translations array")
 	}
 	items, ok := record["translations"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "DeepL translation response missing translations array")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL translation response missing translations array")
 	}
 
 	translations := make([]any, 0, len(items))
 	for index, item := range items {
 		translation, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "DeepL translation at index %d must be an object", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL translation at index %d must be an object", index)
 		}
 		text := deeplNonEmptyString(translation["text"])
 		if text == "" {
-			return nil, runtimeErr(ErrProviderRequest, "DeepL response missing translations[%d].text", index)
+			return nil, contract.Errorf(contract.ErrProviderRequest, "DeepL response missing translations[%d].text", index)
 		}
 		entry := map[string]any{"text": text}
 		for _, field := range []string{"detected_source_language", "model_type_used"} {
@@ -322,19 +324,19 @@ func deeplNormalizeTranslations(payload any) ([]any, error) {
 func deeplTranslateBody(input map[string]any) (map[string]any, error) {
 	items, ok := input["texts"].([]any)
 	if !ok || len(items) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "texts must be a non-empty array")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "texts must be a non-empty array")
 	}
 	texts := make([]any, 0, len(items))
 	for index, item := range items {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "texts[%d] is required", index)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "texts[%d] is required", index)
 		}
 		texts = append(texts, text)
 	}
 	targetLanguage := deeplNonEmptyString(input["target_lang"])
 	if targetLanguage == "" {
-		return nil, runtimeErr(ErrInvalidInput, "target_lang is required")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "target_lang is required")
 	}
 
 	body := map[string]any{"text": texts, "target_lang": targetLanguage}

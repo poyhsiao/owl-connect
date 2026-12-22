@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const cochraneAPIBaseURL = "https://archie.cochrane.org"
@@ -30,7 +32,7 @@ func newCochraneExecutor() *cochraneExecutor {
 	return &cochraneExecutor{client: http.DefaultClient, baseURL: cochraneAPIBaseURL}
 }
 
-func (e *cochraneExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cochraneExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readCochraneCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -63,7 +65,7 @@ func (e *cochraneExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	case "cochrane.list_review_translations":
 		version := strings.TrimSpace(providerOptionalString(req.Input, "version"))
 		if _, present := req.Input["version"]; present && version == "" {
-			return nil, runtimeErr(ErrInvalidInput, "Cochrane version cannot be empty.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Cochrane version cannot be empty.")
 		}
 		path := base
 		if version != "" {
@@ -75,16 +77,16 @@ func (e *cochraneExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		}
 		records, ok := payload.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Cochrane translations response is not an array.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Cochrane translations response is not an array.")
 		}
 		for _, record := range records {
 			if _, ok := record.(map[string]any); !ok {
-				return nil, runtimeErr(ErrProviderRequest, "Cochrane translations response contains a non-object.")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Cochrane translations response contains a non-object.")
 			}
 		}
 		return map[string]any{"translations": records}, nil
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -104,11 +106,11 @@ func (e *cochraneExecutor) QueryIdentity(ctx context.Context, credential string)
 
 func readCochraneCredential(credentials string) (cochraneCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return cochraneCredential{}, runtimeErr(ErrCredentialInvalid, "The Cochrane Connection credential is required.")
+		return cochraneCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cochrane Connection credential is required.")
 	}
 	var credential cochraneCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return cochraneCredential{}, runtimeErr(ErrCredentialInvalid, "The Cochrane Connection credential must be a JSON object.")
+		return cochraneCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Cochrane Connection credential must be a JSON object.")
 	}
 	credential.AuthMethod = strings.ToLower(strings.TrimSpace(credential.AuthMethod))
 	credential.Username = strings.TrimSpace(credential.Username)
@@ -116,14 +118,14 @@ func readCochraneCredential(credentials string) (cochraneCredential, error) {
 	switch credential.AuthMethod {
 	case "bearer":
 		if credential.BearerToken == "" {
-			return cochraneCredential{}, runtimeErr(ErrCredentialInvalid, "Cochrane bearerToken is required.")
+			return cochraneCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "Cochrane bearerToken is required.")
 		}
 	case "basic":
 		if credential.Username == "" || credential.Password == "" {
-			return cochraneCredential{}, runtimeErr(ErrCredentialInvalid, "Cochrane username and password are required for Basic authentication.")
+			return cochraneCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "Cochrane username and password are required for Basic authentication.")
 		}
 	default:
-		return cochraneCredential{}, runtimeErr(ErrCredentialInvalid, "Cochrane authMethod must be basic or bearer.")
+		return cochraneCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "Cochrane authMethod must be basic or bearer.")
 	}
 
 	return credential, nil
@@ -156,10 +158,10 @@ func (e *cochraneExecutor) request(ctx context.Context, credential cochraneCrede
 	if status < 200 || status >= 300 {
 		message := "Cochrane request failed with status " + strconv.Itoa(status) + "."
 		if status == http.StatusUnauthorized && validate {
-			return nil, runtimeErr(ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		if status == http.StatusTooManyRequests {
-			return nil, &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+			return nil, &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
 		}
 		return nil, providerStatusError(status, message)
 	}
@@ -168,7 +170,7 @@ func (e *cochraneExecutor) request(ctx context.Context, credential cochraneCrede
 	}
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Cochrane returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cochrane returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -182,7 +184,7 @@ type cochraneProxy struct {
 
 func newCochraneProxy() *cochraneProxy {
 	return &cochraneProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			if strings.HasPrefix(apiKey, "basic:") {
 				return "Authorization", "Basic " + strings.TrimPrefix(apiKey, "basic:")
@@ -192,7 +194,7 @@ func newCochraneProxy() *cochraneProxy {
 	}}
 }
 
-func (p *cochraneProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *cochraneProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readCochraneCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -203,7 +205,7 @@ func (p *cochraneProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResp
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": cochraneAPIBaseURL, "apiKey": apiKey})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Cochrane Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Cochrane Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

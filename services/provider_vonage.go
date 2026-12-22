@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -42,7 +44,7 @@ func newVonageExecutor() *vonageExecutor {
 	}
 }
 
-func (e *vonageExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *vonageExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	credential, err := readVonageCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -118,7 +120,7 @@ func (e *vonageExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		return vonageSMSReport(payload)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -141,16 +143,16 @@ func (e *vonageExecutor) QueryIdentity(ctx context.Context, credential string) (
 
 func readVonageCredential(credentials string) (vonageCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
-		return vonageCredential{}, runtimeErr(ErrCredentialInvalid, "The Vonage Connection credential is required.")
+		return vonageCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Vonage Connection credential is required.")
 	}
 	var credential vonageCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
-		return vonageCredential{}, runtimeErr(ErrCredentialInvalid, "The Vonage Connection credential must be a JSON object.")
+		return vonageCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Vonage Connection credential must be a JSON object.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.APISecret = strings.TrimSpace(credential.APISecret)
 	if credential.APIKey == "" || credential.APISecret == "" {
-		return vonageCredential{}, runtimeErr(ErrCredentialInvalid, "The Vonage Connection credential needs apiKey and apiSecret.")
+		return vonageCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Vonage Connection credential needs apiKey and apiSecret.")
 	}
 
 	return credential, nil
@@ -176,7 +178,7 @@ func (e *vonageExecutor) request(ctx context.Context, credential vonageCredentia
 		return nil, vonageError(status, payload, validate)
 	}
 	if parseErr != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage returned invalid JSON.")
 	}
 
 	return payload, nil
@@ -188,7 +190,7 @@ func vonageError(status int, payload any, validate bool) error {
 		message = fmt.Sprintf("Vonage request failed (%d).", status)
 	}
 	if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-		return runtimeErr(ErrCredentialInvalid, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providerStatusError(status, message)
@@ -211,12 +213,12 @@ func vonageErrorMessage(payload any) string {
 func vonageBalance(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage balance response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage balance response must be an object.")
 	}
 	value, valueOK := record["value"].(float64)
 	autoReload, reloadOK := record["autoReload"].(bool)
 	if !valueOK || !reloadOK {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage returned an invalid balance response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage returned an invalid balance response.")
 	}
 
 	return map[string]any{"value": value, "autoReload": autoReload}, nil
@@ -256,21 +258,21 @@ func vonageSMSForm(input map[string]any) (url.Values, error) {
 func vonageSMS(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage SMS response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage SMS response must be an object.")
 	}
 	rawMessages, _ := record["messages"].([]any)
 	if len(rawMessages) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage returned no SMS submission result.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage returned no SMS submission result.")
 	}
 	messages := make([]any, 0, len(rawMessages))
 	for _, item := range rawMessages {
 		message, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Vonage SMS result must be an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage SMS result must be an object.")
 		}
 		status, ok := message["status"].(string)
 		if !ok || status == "" {
-			return nil, runtimeErr(ErrProviderRequest, "Vonage response is missing status.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage response is missing status.")
 		}
 		if status != "0" {
 			errorText, _ := message["error-text"].(string)
@@ -279,7 +281,7 @@ func vonageSMS(payload any) (map[string]any, error) {
 		to, _ := message["to"].(string)
 		messageID, _ := message["message-id"].(string)
 		if to == "" || messageID == "" {
-			return nil, runtimeErr(ErrProviderRequest, "Vonage response is missing to or message-id.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage response is missing to or message-id.")
 		}
 		messages = append(messages, map[string]any{
 			"to":               to,
@@ -306,24 +308,24 @@ func vonageSMSError(status, message string) error {
 	}
 	switch {
 	case status == "1" || status == "9" || status == "10":
-		return &RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: text}
+		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: text}
 	case status == "4" || status == "8" || status == "11" || status == "14" || status == "32":
 		return providerStatusError(http.StatusUnauthorized, text)
 	case vonageInvalidInputSMSStatuses[status]:
-		return runtimeErr(ErrInvalidInput, "%s", text)
+		return contract.Errorf(contract.ErrInvalidInput, "%s", text)
 	default:
-		return runtimeErr(ErrProviderRequest, "%s", text)
+		return contract.Errorf(contract.ErrProviderRequest, "%s", text)
 	}
 }
 
 func vonageSMSReport(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage SMS report response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage SMS report response must be an object.")
 	}
 	rawRecords, ok := record["records"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Vonage SMS report response records must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Vonage SMS report response records must be an array.")
 	}
 	records := make([]any, 0, len(rawRecords))
 	for _, item := range rawRecords {
@@ -364,7 +366,7 @@ var vonageSMSRecordFields = map[string]string{
 
 func vonageValidateShowConcatenated(direction string, value any) error {
 	if show, ok := value.(bool); ok && show && direction == "inbound" {
-		return runtimeErr(ErrInvalidInput, "showConcatenated is only supported for outbound SMS records.")
+		return contract.Errorf(contract.ErrInvalidInput, "showConcatenated is only supported for outbound SMS records.")
 	}
 
 	return nil
@@ -416,14 +418,14 @@ type vonageProxy struct {
 
 func newVonageProxy() *vonageProxy {
 	return &vonageProxy{forward: &HTTPProxyExecutor{
-		MaxResponseBytes: DefaultProxyMaxResponseBytes,
+		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
 			return "Authorization", "Basic " + apiKey
 		},
 	}}
 }
 
-func (p *vonageProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyResponse, error) {
+func (p *vonageProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	credential, err := readVonageCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -433,7 +435,7 @@ func (p *vonageProxy) Proxy(ctx context.Context, req ProxyRequest) (*ProxyRespon
 		"apiKey":  base64.StdEncoding.EncodeToString([]byte(credential.APIKey + ":" + credential.APISecret)),
 	})
 	if err != nil {
-		return nil, runtimeErr(ErrCredentialInvalid, "The Vonage Connection credential is invalid.")
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Vonage Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 

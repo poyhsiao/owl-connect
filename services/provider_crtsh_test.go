@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
@@ -23,7 +25,7 @@ func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 	executor := newCrtshExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "crtsh.search_certificates",
 		Input:    map[string]any{"domain": "%.example.com", "limit": 2},
 	})
@@ -45,7 +47,7 @@ func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 
 	_, err = executor.Execute(
 		context.Background(),
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "crtsh.search_certificates",
 			Input:    map[string]any{"domain": "https://example.com"},
 		},

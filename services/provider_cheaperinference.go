@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"time"
+
+	"app/services/contract"
 )
 
 const (
@@ -23,7 +25,7 @@ func newCheaperInferenceExecutor() *cheaperInferenceExecutor {
 	return &cheaperInferenceExecutor{client: http.DefaultClient, baseURL: cheaperInferenceAPIBaseURL}
 }
 
-func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Cheaper Inference", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -34,7 +36,7 @@ func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteReque
 	case "cheaperinference.list_models":
 	case "cheaperinference.create_chat_completion":
 		if stream, _ := req.Input["stream"].(bool); stream {
-			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "stream=true is not supported by connector actions.")
 		}
 		call.Method = http.MethodPost
 		call.URL = e.baseURL + "/chat/completions"
@@ -42,14 +44,14 @@ func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteReque
 		call.Timeout = cheaperInferenceInferenceTimeout
 	case "cheaperinference.create_message":
 		if stream, _ := req.Input["stream"].(bool); stream {
-			return nil, runtimeErr(ErrInvalidInput, "stream=true is not supported by connector actions.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "stream=true is not supported by connector actions.")
 		}
 		call.Method = http.MethodPost
 		call.URL = e.baseURL + "/messages"
 		call.Body = req.Input
 		call.Timeout = cheaperInferenceInferenceTimeout
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	call.Headers = map[string]string{auth.HeaderName: auth.HeaderValue}
 	if req.ActionID == "cheaperinference.create_message" {
@@ -66,7 +68,7 @@ func (e *cheaperInferenceExecutor) Execute(ctx context.Context, req ExecuteReque
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Cheaper Inference returned malformed JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Cheaper Inference returned malformed JSON.")
 	}
 
 	return payload, nil

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"app/services/contract"
 )
 
 // crtshDomainPattern is the SQL-LIKE-safe charset crt.sh accepts for q.
@@ -22,9 +24,9 @@ func newCrtshExecutor() *crtshExecutor {
 	return &crtshExecutor{client: http.DefaultClient, baseURL: "https://crt.sh"}
 }
 
-func (e *crtshExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *crtshExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "crtsh.search_certificates" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	domain, err := providerInputString(req.Input, "domain")
@@ -33,7 +35,7 @@ func (e *crtshExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 	}
 	domain = strings.TrimSpace(domain)
 	if !crtshDomainPattern.MatchString(domain) {
-		return nil, runtimeErr(ErrInvalidInput, "domain must be a domain such as example.com, optionally with %% wildcards like %%.example.com.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "domain must be a domain such as example.com, optionally with %% wildcards like %%.example.com.")
 	}
 
 	limit := 100
@@ -43,7 +45,7 @@ func (e *crtshExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 		limit = value
 	}
 	if limit < 1 || limit > 1000 {
-		return nil, runtimeErr(ErrInvalidInput, "limit must be between 1 and 1000.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 1000.")
 	}
 
 	query := url.Values{"q": {domain}, "output": {"json"}, "match": {"ILIKE"}}
@@ -69,7 +71,7 @@ func (e *crtshExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, e
 		var ok bool
 		records, ok = value.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "crt.sh returned malformed JSON.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "crt.sh returned malformed JSON.")
 		}
 	}
 

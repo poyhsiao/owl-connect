@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const mindbodyBaseURL = "https://api.mindbodyonline.com"
@@ -24,9 +26,9 @@ func newMindbodyExecutor() *mindbodyExecutor {
 	return &mindbodyExecutor{client: http.DefaultClient, baseURL: mindbodyBaseURL}
 }
 
-func (e *mindbodyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *mindbodyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "mindbody.list_businesses" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Mindbody", apiKeyHeader("API-Key", ""))
@@ -68,7 +70,7 @@ func (e *mindbodyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 	if status < 200 || status >= 300 {
 		message := providerRedactKey(mindbodyErrorMessage(payload), auth.HeaderValue)
 		if status == http.StatusBadRequest || status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-			return nil, runtimeErr(ErrInvalidInput, "%s", message)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
 		return nil, providerStatusError(status, message)
@@ -92,17 +94,17 @@ func mindbodyPayload(raw []byte) any {
 func mindbodyNormalizeBusinesses(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mindbody response was not an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mindbody response was not an object.")
 	}
 	rawBusinesses, ok := record["businesses"].([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Mindbody response did not include a businesses array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Mindbody response did not include a businesses array.")
 	}
 	businesses := make([]any, 0, len(rawBusinesses))
 	for _, item := range rawBusinesses {
 		business, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Mindbody business payload was not an object.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Mindbody business payload was not an object.")
 		}
 		locations := []any{}
 		if rawLocations, ok := business["locations"].([]any); ok {
@@ -110,7 +112,7 @@ func mindbodyNormalizeBusinesses(payload any) (map[string]any, error) {
 			for _, rawLocation := range rawLocations {
 				location, ok := rawLocation.(map[string]any)
 				if !ok {
-					return nil, runtimeErr(ErrProviderRequest, "Mindbody location payload was not an object.")
+					return nil, contract.Errorf(contract.ErrProviderRequest, "Mindbody location payload was not an object.")
 				}
 				locations = append(locations, location)
 			}

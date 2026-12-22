@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // ProxyInput is one POST /v1/proxy/{service} call.
@@ -62,7 +63,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 
 	provider, ok := rt.Catalog.Provider(in.Service)
 	if !ok {
-		return ProxyResult{}, out, runtimeErr(ErrServiceNotFound, "Provider %s does not exist.", in.Service)
+		return ProxyResult{}, out, contract.Errorf(contract.ErrServiceNotFound, "contract.Provider %s does not exist.", in.Service)
 	}
 	out.Provider = provider.Service
 
@@ -84,19 +85,19 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	switch method {
 	case http.MethodDelete, http.MethodGet, http.MethodHead, http.MethodPatch, http.MethodPost, http.MethodPut:
 	default:
-		return ProxyResult{}, out, runtimeErr(ErrInvalidInput, "method must be one of DELETE, GET, HEAD, PATCH, POST or PUT.")
+		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "method must be one of DELETE, GET, HEAD, PATCH, POST or PUT.")
 	}
 	if (method == http.MethodGet || method == http.MethodHead) && len(in.Body) > 0 {
-		return ProxyResult{}, out, runtimeErr(ErrInvalidInput, "GET and HEAD proxy requests must not include a body.")
+		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "GET and HEAD proxy requests must not include a body.")
 	}
 	if _, err := normalizeProxyEndpoint(in.Endpoint); err != nil {
 		return ProxyResult{}, out, err
 	}
 	if provider.Proxy == nil {
-		return ProxyResult{}, out, runtimeErr(ErrProxyNotSupported, "Proxy execution is not supported for %s.", provider.Service)
+		return ProxyResult{}, out, contract.Errorf(contract.ErrProxyNotSupported, "Proxy execution is not supported for %s.", provider.Service)
 	}
 
-	var file *ProxyFile
+	var file *contract.ProxyFile
 	if in.FileID > 0 {
 		record, body, err := From(ctx).Files.Download(ctx, token, in.FileID)
 		if err != nil {
@@ -110,14 +111,14 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		if err != nil {
 			return ProxyResult{}, out, err
 		}
-		file = &ProxyFile{ID: transit.ID, Name: transit.Filename, MimeType: mimeType, Body: body}
+		file = &contract.ProxyFile{ID: transit.ID, Name: transit.Filename, MimeType: mimeType, Body: body}
 	}
 
 	contentType := in.ContentType
 	if contentType == "" && len(in.Body) > 0 {
 		contentType = "application/json"
 	}
-	resp, err := provider.Proxy.Proxy(ctx, ProxyRequest{
+	resp, err := provider.Proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     provider.Service,
 		Method:      method,
 		Path:        in.Endpoint,
@@ -132,10 +133,10 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 	if resp == nil {
-		return ProxyResult{}, out, runtimeErr(ErrProviderRequest, "Provider returned no response.")
+		return ProxyResult{}, out, contract.Errorf(contract.ErrProviderRequest, "contract.Provider returned no response.")
 	}
-	if int64(len(resp.Body)) > DefaultProxyMaxResponseBytes {
-		return ProxyResult{}, out, runtimeErr(ErrProxyResponseTooLarge, "Provider response exceeded the %d byte limit.", DefaultProxyMaxResponseBytes)
+	if int64(len(resp.Body)) > contract.DefaultProxyMaxResponseBytes {
+		return ProxyResult{}, out, contract.Errorf(contract.ErrProxyResponseTooLarge, "contract.Provider response exceeded the %d byte limit.", contract.DefaultProxyMaxResponseBytes)
 	}
 
 	out.Output = map[string]any{"status": resp.Status, "bytes": len(resp.Body)}

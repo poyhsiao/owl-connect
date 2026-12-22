@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -18,7 +20,7 @@ const (
 )
 
 // mediaActions covers the three media upload actions.
-func (e *twitterExecutor) mediaActions(ctx context.Context, req ExecuteRequest, credential twitterCredential) (any, bool, error) {
+func (e *twitterExecutor) mediaActions(ctx context.Context, req contract.ExecuteRequest, credential twitterCredential) (any, bool, error) {
 	switch req.ActionID {
 	case "twitter.upload_media", "twitter.upload_large_media", "twitter.get_media_upload_status":
 	default:
@@ -41,7 +43,7 @@ func (e *twitterExecutor) mediaActions(ctx context.Context, req ExecuteRequest, 
 		}
 		binary, err := base64.StdEncoding.DecodeString(mediaBase64)
 		if err != nil {
-			return nil, true, runtimeErr(ErrInvalidInput, "mediaBase64 must be valid base64")
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaBase64 must be valid base64")
 		}
 		fileName := strings.TrimSpace(twitterOptionalText(req.Input["fileName"]))
 		if fileName == "" {
@@ -98,11 +100,11 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	}
 	parsedMediaURL, err := url.Parse(mediaURL)
 	if err != nil || parsedMediaURL.Host == "" || (parsedMediaURL.Scheme != "http" && parsedMediaURL.Scheme != "https") {
-		return nil, true, runtimeErr(ErrInvalidInput, "mediaUrl must be an absolute http(s) URL")
+		return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be an absolute http(s) URL")
 	}
 	if !e.allowPrivateNetwork {
 		if err := checkPublicProviderTarget(parsedMediaURL.Hostname()); err != nil {
-			return nil, true, runtimeErr(ErrInvalidInput, "mediaUrl must not target a private address")
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl must not target a private address")
 		}
 	}
 	mimeType, err := twitterRequiredString(input["mimeType"], "mimeType")
@@ -124,12 +126,12 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 			return nil, true, err
 		}
 		if chunkSize > twitterMaxMediaChunkSize {
-			return nil, true, runtimeErr(ErrInvalidInput, "chunkSizeBytes must be less than or equal to %d", twitterMaxMediaChunkSize)
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "chunkSizeBytes must be less than or equal to %d", twitterMaxMediaChunkSize)
 		}
 	}
 	segmentCount := (totalBytes + chunkSize - 1) / chunkSize
 	if segmentCount > twitterMaxMediaSegmentCount {
-		return nil, true, runtimeErr(ErrInvalidInput, "totalBytes requires %d chunks with the selected chunkSizeBytes, but X accepts at most %d chunks", segmentCount, twitterMaxMediaSegmentCount)
+		return nil, true, contract.Errorf(contract.ErrInvalidInput, "totalBytes requires %d chunks with the selected chunkSizeBytes, but X accepts at most %d chunks", segmentCount, twitterMaxMediaSegmentCount)
 	}
 
 	initializePayload, err := e.mediaRequest(ctx, token, http.MethodPost, e.mediaUploadURL+"/initialize", nil, map[string]any{
@@ -144,16 +146,16 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	}
 	mediaID, _ := initialized["mediaId"].(string)
 	if strings.TrimSpace(mediaID) == "" {
-		return nil, true, runtimeErr(ErrProviderRequest, "twitter response is missing mediaId")
+		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter response is missing mediaId")
 	}
 
 	mediaRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedMediaURL.String(), nil)
 	if err != nil {
-		return nil, true, runtimeErr(ErrProviderRequest, "twitter media source request is invalid")
+		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter media source request is invalid")
 	}
 	mediaResponse, err := e.client.Do(mediaRequest)
 	if err != nil {
-		return nil, true, runtimeErr(ErrProviderRequest, "twitter media source download failed: %s", err)
+		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter media source download failed: %s", err)
 	}
 	defer func() { _ = mediaResponse.Body.Close() }()
 	if mediaResponse.StatusCode < 200 || mediaResponse.StatusCode >= 300 {
@@ -161,10 +163,10 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	}
 	media, err := io.ReadAll(mediaResponse.Body)
 	if err != nil {
-		return nil, true, runtimeErr(ErrProviderRequest, "twitter media source download failed: %s", err)
+		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter media source download failed: %s", err)
 	}
 	if len(media) > totalBytes {
-		return nil, true, runtimeErr(ErrInvalidInput, "mediaUrl yielded more than the declared totalBytes %d", totalBytes)
+		return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl yielded more than the declared totalBytes %d", totalBytes)
 	}
 
 	uploaded := 0
@@ -172,7 +174,7 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	for uploaded < len(media) {
 		end := min(uploaded+chunkSize, len(media))
 		if segmentIndex >= twitterMaxMediaSegmentCount {
-			return nil, true, runtimeErr(ErrInvalidInput, "media upload exceeded the X limit of %d chunks", twitterMaxMediaSegmentCount)
+			return nil, true, contract.Errorf(contract.ErrInvalidInput, "media upload exceeded the X limit of %d chunks", twitterMaxMediaSegmentCount)
 		}
 		multipartBody := &MultipartBody{Parts: []MultipartPart{
 			{Name: "segment_index", Content: []byte(strconv.Itoa(segmentIndex))},
@@ -185,7 +187,7 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 		segmentIndex++
 	}
 	if uploaded != totalBytes {
-		return nil, true, runtimeErr(ErrInvalidInput, "mediaUrl yielded %d bytes, expected totalBytes %d", uploaded, totalBytes)
+		return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl yielded %d bytes, expected totalBytes %d", uploaded, totalBytes)
 	}
 
 	finalizePayload, err := e.mediaRequest(ctx, token, http.MethodPost, e.mediaUploadURL+"/"+url.PathEscape(mediaID)+"/finalize", nil, nil)
@@ -217,7 +219,7 @@ func (e *twitterExecutor) mediaRequest(ctx context.Context, token, method, targe
 	}
 	raw, status, err := doProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "twitter request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "twitter request failed: %s", err)
 	}
 	payload, parseErr := twitterPayload(raw)
 	if status < 200 || status >= 300 {
@@ -228,7 +230,7 @@ func (e *twitterExecutor) mediaRequest(ctx context.Context, token, method, targe
 	}
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "twitter returned an invalid response")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "twitter returned an invalid response")
 	}
 
 	return envelope, nil
@@ -248,7 +250,7 @@ func twitterMediaUploadResult(payload map[string]any, fallbackState string, fall
 		}
 	}
 	if mediaID == "" {
-		return nil, runtimeErr(ErrProviderRequest, "twitter response is missing media id")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "twitter response is missing media id")
 	}
 	state := twitterMediaState(processingInfo["state"], fallbackState)
 	out := map[string]any{"mediaId": mediaID, "state": state, "raw": payload}
@@ -295,7 +297,7 @@ func twitterMediaState(value any, fallback string) string {
 func twitterResponseString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || strings.TrimSpace(text) == "" {
-		return "", runtimeErr(ErrProviderRequest, "twitter response is missing %s", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "twitter response is missing %s", field)
 	}
 
 	return strings.TrimSpace(text), nil
@@ -304,7 +306,7 @@ func twitterResponseString(value any, field string) (string, error) {
 func twitterPositiveInteger(value any, field string) (int, error) {
 	number, ok := value.(float64)
 	if !ok || number <= 0 || number != float64(int(number)) {
-		return 0, runtimeErr(ErrInvalidInput, "%s must be a positive integer", field)
+		return 0, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer", field)
 	}
 
 	return int(number), nil

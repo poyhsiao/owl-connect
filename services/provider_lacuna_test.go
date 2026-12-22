@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"app/services/contract"
 )
 
 func TestLacunaExecutorSearchAndValidation(t *testing.T) {
@@ -29,7 +31,7 @@ func TestLacunaExecutorSearchAndValidation(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 	executor.sleep = func(context.Context, time.Duration) error { return nil }
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "lacuna.search",
 		Input: map[string]any{
 			"query":          " graph nets ",
@@ -87,7 +89,7 @@ func TestLacunaExecutorSearchAndValidation(t *testing.T) {
 			"query": "x", "fields": "title^101",
 		},
 	} {
-		if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "lacuna.search", Input: input}); err == nil {
+		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "lacuna.search", Input: input}); err == nil {
 			t.Fatalf("%s: expected an error", name)
 		} else {
 			assertRuntimeCode(t, err, "invalid_input")
@@ -122,7 +124,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 
 	out, err := executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
 			"paperIdOrUrl": server.URL + "/paper/example/art_ABC-1",
 			"figureLimit":  3,
 		}},
@@ -146,7 +148,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		t.Fatalf("paper request = %+v", req)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
 		"paperIdOrUrl": "art_ABC-1", "view": "full",
 	}}); err != nil {
 		t.Fatalf("get_paper full: %v", err)
@@ -155,7 +157,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		t.Fatalf("paper full request = %+v", req)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.get_paper", Input: map[string]any{
 		"paperIdOrUrl": "art_ABC-1", "view": "figures",
 	}}); err != nil {
 		t.Fatalf("get_paper figures: %v", err)
@@ -166,7 +168,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "lacuna.get_direction", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "lacuna.get_direction", Input: map[string]any{
 			"directionIdOrUrl": server.URL + "/direction/example/91", "view": "full",
 		}},
 	)
@@ -180,7 +182,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		t.Fatalf("direction request = %+v", req)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "lacuna.get_direction", Input: map[string]any{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.get_direction", Input: map[string]any{
 		"directionIdOrUrl": 91,
 	}}); err != nil {
 		t.Fatalf("get_direction context: %v", err)
@@ -190,7 +192,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		t.Fatalf("direction context request = %+v", req)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "lacuna.get_direction_papers", Input: map[string]any{
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.get_direction_papers", Input: map[string]any{
 		"directionIdOrUrl": server.URL + "/cluster/example-91/md", "page": 2, "limit": 50, "view": "full",
 	}}); err != nil {
 		t.Fatalf("get_direction_papers: %v", err)
@@ -203,7 +205,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "lacuna.get_author_context", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "lacuna.get_author_context", Input: map[string]any{
 			"authorIdOrUrl": server.URL + "/author/example/aut_example", "view": "full", "includeNeighbors": true,
 		}},
 	)
@@ -221,7 +223,7 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 
 	out, err = executor.Execute(
 		ctx,
-		ExecuteRequest{ActionID: "lacuna.get_hypothesis", Input: map[string]any{
+		contract.ExecuteRequest{ActionID: "lacuna.get_hypothesis", Input: map[string]any{
 			"hypothesisIdOrUrl": server.URL + "/hypothesis/slug-DB4199B6B8055F3E/md", "view": "full",
 		}},
 	)
@@ -235,13 +237,13 @@ func TestLacunaExecutorRoutesEveryAction(t *testing.T) {
 		t.Fatalf("hypothesis request = %+v", req)
 	}
 
-	if _, err := executor.Execute(ctx, ExecuteRequest{ActionID: "lacuna.unknown"}); err == nil {
+	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "lacuna.unknown"}); err == nil {
 		t.Fatal("unknown action: expected an error")
 	} else {
 		assertRuntimeCode(t, err, "action_not_found")
 	}
 
-	for name, request := range map[string]ExecuteRequest{
+	for name, request := range map[string]contract.ExecuteRequest{
 		"foreign origin": {ActionID: "lacuna.get_paper", Input: map[string]any{"paperIdOrUrl": "https://example.com/paper/art_1"}},
 		"missing id":     {ActionID: "lacuna.get_paper", Input: map[string]any{"paperIdOrUrl": server.URL + "/paper/example"}},
 		"bad view":       {ActionID: "lacuna.get_hypothesis", Input: map[string]any{"hypothesisIdOrUrl": "db4199b6b8055f3e", "view": "bogus"}},
@@ -288,7 +290,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 
 	out, err := executor.Execute(
 		context.Background(),
-		ExecuteRequest{
+		contract.ExecuteRequest{
 			ActionID: "lacuna.get_direction",
 			Input:    map[string]any{"directionIdOrUrl": 91},
 		},
@@ -306,7 +308,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 	execute := func() error {
 		_, err := executor.Execute(
 			context.Background(),
-			ExecuteRequest{
+			contract.ExecuteRequest{
 				ActionID: "lacuna.get_direction",
 				Input:    map[string]any{"directionIdOrUrl": 91},
 			},
@@ -318,7 +320,7 @@ func TestLacunaExecutorRetriesAndMapsErrors(t *testing.T) {
 	attempts = 0
 	err = execute()
 	assertRuntimeCode(t, err, "provider_error")
-	var runtimeError *RuntimeError
+	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "boom" {
 		t.Fatalf("500 error = %v", err)

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const brandfetchBaseURL = "https://api.brandfetch.io"
@@ -36,7 +38,7 @@ func (e *BrandfetchExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *BrandfetchExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *BrandfetchExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Brandfetch", apiKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
@@ -65,7 +67,7 @@ func (e *BrandfetchExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 		call.URL = e.baseURL() + "/v2/transactions"
 		call.Body = map[string]any{"transactionLabel": label, "countryCode": strings.ToUpper(country)}
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	raw, status, err := doProviderCall(ctx, e.client(), call)
@@ -83,7 +85,7 @@ func (e *BrandfetchExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 
 	record, ok := brandfetchRecord(payload)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Brandfetch returned a non-object response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Brandfetch returned a non-object response.")
 	}
 
 	return brandfetchNormalize(record), nil

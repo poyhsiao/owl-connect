@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/models"
+	"app/services/contract"
 )
 
 const (
@@ -31,11 +32,11 @@ func newLatchshotExecutor() *latchshotExecutor {
 	return &latchshotExecutor{client: http.DefaultClient, baseURL: latchshotBaseURL}
 }
 
-func (e *latchshotExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *latchshotExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "latchshot.capture_page", "latchshot.get_usage":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Latchshot", apiKeyHeader("Authorization", "Bearer "))
@@ -50,7 +51,7 @@ func (e *latchshotExecutor) Execute(ctx context.Context, req ExecuteRequest) (an
 	return e.getUsage(ctx, auth)
 }
 
-func (e *latchshotExecutor) capturePage(ctx context.Context, req ExecuteRequest, auth apiKeyAuth) (any, error) {
+func (e *latchshotExecutor) capturePage(ctx context.Context, req contract.ExecuteRequest, auth apiKeyAuth) (any, error) {
 	target, err := providerInputString(req.Input, "url")
 	if err != nil {
 		return nil, err
@@ -77,7 +78,7 @@ func (e *latchshotExecutor) capturePage(ctx context.Context, req ExecuteRequest,
 	}
 	rawBody, err := json.Marshal(body)
 	if err != nil {
-		return nil, runtimeErr(ErrInvalidInput, "The Latchshot request body is not JSON serializable.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Latchshot request body is not JSON serializable.")
 	}
 
 	header := http.Header{}
@@ -104,13 +105,13 @@ func (e *latchshotExecutor) capturePage(ctx context.Context, req ExecuteRequest,
 		return nil, err
 	}
 	if len(raw) == 0 {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot returned an empty artifact.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot returned an empty artifact.")
 	}
 
 	upload := e.upload
 	if upload == nil {
 		if req.Token == nil {
-			return nil, runtimeErr(ErrPolicyDenied, "Transit file storage is not enabled.")
+			return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
 		}
 		upload = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			return From(ctx).Files.UploadTransit(ctx, token, filename, body, mimeType)
@@ -154,12 +155,12 @@ func (e *latchshotExecutor) getUsage(ctx context.Context, auth apiKeyAuth) (any,
 		return nil, providerStatusError(status, message)
 	}
 	if len(raw) > latchshotJSONMaxSize {
-		return nil, runtimeErr(ErrProviderRequest, "The Latchshot usage response exceeded %d bytes.", latchshotJSONMaxSize)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "The Latchshot usage response exceeded %d bytes.", latchshotJSONMaxSize)
 	}
 
 	payload, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot returned an invalid usage response.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot returned an invalid usage response.")
 	}
 
 	return latchshotUsage(payload)
@@ -199,7 +200,7 @@ func latchshotArtifact(contentType, format string) (string, string, error) {
 	}
 	extension, ok := extensions[mimeType]
 	if !ok {
-		return "", "", runtimeErr(ErrProviderRequest, "Latchshot returned an unsupported artifact type.")
+		return "", "", contract.Errorf(contract.ErrProviderRequest, "Latchshot returned an unsupported artifact type.")
 	}
 
 	expected := "image/png"
@@ -210,7 +211,7 @@ func latchshotArtifact(contentType, format string) (string, string, error) {
 		expected = "image/jpeg"
 	}
 	if mimeType != expected {
-		return "", "", runtimeErr(ErrProviderRequest, "Latchshot artifact type did not match the requested format.")
+		return "", "", contract.Errorf(contract.ErrProviderRequest, "Latchshot artifact type did not match the requested format.")
 	}
 
 	return mimeType, extension, nil
@@ -272,15 +273,15 @@ func latchshotHeaderInteger(header http.Header, name string) (int64, bool) {
 func latchshotUsage(payload any) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot usage response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot usage response must be an object.")
 	}
 	customer, ok := record["customer"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot usage response is missing customer data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot usage response is missing customer data.")
 	}
 	usage, ok := record["usage"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot usage response is missing usage data.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot usage response is missing usage data.")
 	}
 
 	normalizedUsage := map[string]any{}
@@ -310,7 +311,7 @@ func latchshotUsage(payload any) (map[string]any, error) {
 
 	links, ok := record["links"].(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot usage response is missing continuation links.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot usage response is missing continuation links.")
 	}
 	normalizedLinks := map[string]any{}
 	for _, field := range []string{"plans", "requestPaidPlan", "requestPaidPlanDocs"} {
@@ -352,7 +353,7 @@ func latchshotUpgradeRequest(value any) (any, error) {
 	}
 	request, ok := value.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Latchshot upgrade request must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Latchshot upgrade request must be an object.")
 	}
 
 	out := map[string]any{}
@@ -382,7 +383,7 @@ func latchshotUpgradeRequest(value any) (any, error) {
 func latchshotRequiredString(record map[string]any, field, prefix string) (string, error) {
 	value, ok := record[field].(string)
 	if !ok || value == "" {
-		return "", runtimeErr(ErrProviderRequest, "%s%s is invalid.", prefix, field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s%s is invalid.", prefix, field)
 	}
 
 	return value, nil
@@ -391,7 +392,7 @@ func latchshotRequiredString(record map[string]any, field, prefix string) (strin
 func latchshotNonNegativeString(value any, field string) (string, error) {
 	text, ok := value.(string)
 	if !ok || text == "" {
-		return "", runtimeErr(ErrProviderRequest, "%s is invalid.", field)
+		return "", contract.Errorf(contract.ErrProviderRequest, "%s is invalid.", field)
 	}
 
 	return text, nil
@@ -400,7 +401,7 @@ func latchshotNonNegativeString(value any, field string) (string, error) {
 func latchshotNonNegativeInteger(value any, field string, positive bool) (int64, error) {
 	number, ok := value.(float64)
 	if !ok || number != float64(int64(number)) || (positive && number <= 0) || (!positive && number < 0) {
-		return 0, runtimeErr(ErrProviderRequest, "%s is invalid.", field)
+		return 0, contract.Errorf(contract.ErrProviderRequest, "%s is invalid.", field)
 	}
 
 	return int64(number), nil

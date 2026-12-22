@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 const nightfallAITestCredentials = `{"apiKey":"nf-secret"}`
@@ -33,7 +35,7 @@ func TestNightfallAIScanText(t *testing.T) {
 		_, _ = w.Write([]byte(`{"findings":[[{"finding":"4111 1111 1111 1111"}]],"redactedPayload":["[REDACTED]"],"requestId":"r1"}`))
 	})
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "nightfall_ai.scan_text",
 		Credentials: nightfallAITestCredentials,
 		Input: map[string]any{
@@ -70,7 +72,7 @@ func TestNightfallAICredentialErrors(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "nightfall_ai.scan_text",
 			Credentials: credentials,
 			Input:       map[string]any{"payload": []any{"x"}},
@@ -103,7 +105,7 @@ func TestNightfallAIUpstreamErrors(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "nightfall_ai.scan_text",
 				Credentials: nightfallAITestCredentials,
 				Input:       map[string]any{"payload": []any{"x"}},
@@ -133,7 +135,7 @@ func TestNightfallAIInvalidResponses(t *testing.T) {
 				_, _ = w.Write([]byte(body))
 			})
 
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "nightfall_ai.scan_text",
 				Credentials: nightfallAITestCredentials,
 				Input:       map[string]any{"payload": []any{"x"}},
@@ -150,6 +152,6 @@ func TestNightfallAIUnknownAction(t *testing.T) {
 		t.Fatalf("unexpected request")
 	})
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "nightfall_ai.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "nightfall_ai.other"})
 	requireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

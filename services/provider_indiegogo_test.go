@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
@@ -29,7 +31,7 @@ func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
 	executor := newIndieGoGoExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "indiegogo.get_creator",
 		Input:    map[string]any{"urlName": "some creator"},
 	})
@@ -41,11 +43,11 @@ func TestIndieGoGoExecutorUsesPublicAPIPaths(t *testing.T) {
 		t.Fatalf("creator = %#v", out)
 	}
 
-	if _, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "indiegogo.list_active_crowdfunding_projects"}); err != nil {
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "indiegogo.list_active_crowdfunding_projects"}); err != nil {
 		t.Fatalf("list projects: %v", err)
 	}
 
-	out, err = executor.Execute(context.Background(), ExecuteRequest{
+	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "indiegogo.get_crowdfunding_project",
 		Input:    map[string]any{"urlName": "some-project"},
 	})

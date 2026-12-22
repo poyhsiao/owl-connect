@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"app/services/contract"
 )
 
 const postizBaseURL = "https://api.postiz.com/public/v1"
@@ -37,11 +39,11 @@ func (e *PostizExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *PostizExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *PostizExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "postiz.list_integrations", "postiz.list_posts", "postiz.upload_from_url", "postiz.create_post":
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Postiz", apiKeyHeader("Authorization", ""))
@@ -61,7 +63,7 @@ func (e *PostizExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		items, ok := payload.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Postiz returned invalid integrations")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Postiz returned invalid integrations")
 		}
 
 		return items, nil
@@ -92,7 +94,7 @@ func (e *PostizExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, 
 		}
 		items, ok := payload.([]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Postiz returned invalid created posts")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Postiz returned invalid created posts")
 		}
 
 		return items, nil
@@ -119,7 +121,7 @@ func (e *PostizExecutor) request(ctx context.Context, auth apiKeyAuth, method, p
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil {
 			if status >= 200 && status < 300 {
-				return nil, runtimeErr(ErrProviderRequest, "Postiz returned invalid JSON")
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Postiz returned invalid JSON")
 			}
 			payload = string(raw)
 		}
@@ -152,7 +154,7 @@ func (e *PostizExecutor) request(ctx context.Context, auth apiKeyAuth, method, p
 func postizRecord(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "%s is not an object", label)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s is not an object", label)
 	}
 
 	return record, nil

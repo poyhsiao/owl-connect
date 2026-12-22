@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const drimifyBaseURL = "https://endpoint.drimify.com"
@@ -20,18 +22,18 @@ func newDrimifyExecutor() *drimifyExecutor {
 	return &drimifyExecutor{client: http.DefaultClient, baseURL: drimifyBaseURL}
 }
 
-func (e *drimifyExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *drimifyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "drimify.list_app_data_collections":
 		return e.listAppDataCollections(ctx, req)
 	case "drimify.get_app_data_collection":
 		return e.getAppDataCollection(ctx, req)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	page := 1
 	if value, ok := req.Input["page"]; ok && value != nil {
 		number, ok, err := providerOptionalInt(req.Input, "page")
@@ -39,7 +41,7 @@ func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req Execut
 			return nil, err
 		}
 		if !ok || number <= 0 {
-			return nil, runtimeErr(ErrInvalidInput, "page must be a positive integer.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "page must be a positive integer.")
 		}
 		page = number
 	}
@@ -50,12 +52,12 @@ func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req Execut
 		}
 	}
 	if itemsPerPage < 0 || itemsPerPage > 500 {
-		return nil, runtimeErr(ErrInvalidInput, "itemsPerPage must be between 0 and 500.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "itemsPerPage must be between 0 and 500.")
 	}
 	app := providerOptionalString(req.Input, "app")
 	createdSince := providerOptionalString(req.Input, "createdSince")
 	if createdSince != "" && app == "" {
-		return nil, runtimeErr(ErrInvalidInput, "app is required when createdSince is provided.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "app is required when createdSince is provided.")
 	}
 
 	query := url.Values{}
@@ -75,13 +77,13 @@ func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req Execut
 	}
 	items, ok := payload.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Drimify response must be an array.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Drimify response must be an array.")
 	}
 	records := make([]any, 0, len(items))
 	for _, item := range items {
 		record, ok := item.(map[string]any)
 		if !ok {
-			return nil, runtimeErr(ErrProviderRequest, "Drimify response must contain objects.")
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Drimify response must contain objects.")
 		}
 		records = append(records, record)
 	}
@@ -89,7 +91,7 @@ func (e *drimifyExecutor) listAppDataCollections(ctx context.Context, req Execut
 	return map[string]any{"records": records, "count": len(records), "page": page, "itemsPerPage": itemsPerPage}, nil
 }
 
-func (e *drimifyExecutor) getAppDataCollection(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *drimifyExecutor) getAppDataCollection(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	id, err := providerInputString(req.Input, "id")
 	if err != nil {
 		return nil, err
@@ -101,13 +103,13 @@ func (e *drimifyExecutor) getAppDataCollection(ctx context.Context, req ExecuteR
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil, runtimeErr(ErrProviderRequest, "Drimify response must be an object.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Drimify response must be an object.")
 	}
 
 	return map[string]any{"record": record}, nil
 }
 
-func (e *drimifyExecutor) request(ctx context.Context, req ExecuteRequest, path string, query url.Values) (any, error) {
+func (e *drimifyExecutor) request(ctx context.Context, req contract.ExecuteRequest, path string, query url.Values) (any, error) {
 	auth, err := resolveAPIKey(req.Credentials, "Drimify", apiKeyHeader("X-AUTH-TOKEN", ""))
 	if err != nil {
 		return nil, err

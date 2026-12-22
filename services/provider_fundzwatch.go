@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 // fundzwatchEventTypes are the business event types the API accepts.
@@ -34,7 +36,7 @@ func newFundzwatchExecutor() *fundzwatchExecutor {
 	return &fundzwatchExecutor{client: http.DefaultClient, baseURL: "https://api.fundz.net"}
 }
 
-func (e *fundzwatchExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *fundzwatchExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	apiKey, err := providerAPIKey(req.Credentials, "FundzWatch", false)
 	if err != nil {
 		return nil, err
@@ -66,7 +68,7 @@ func (e *fundzwatchExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 	case "fundzwatch.get_watchlist_events":
 		return e.watchlistEvents(ctx, apiKey, req.Input)
 	default:
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
@@ -328,7 +330,7 @@ func (e *fundzwatchExecutor) addToWatchlist(ctx context.Context, apiKey string, 
 		return nil, err
 	}
 	if len(domains) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "domains is required.")
+		return nil, contract.Errorf(contract.ErrInvalidInput, "domains is required.")
 	}
 	payload, err := e.request(ctx, apiKey, fundzwatchRequest{
 		path:          "/v1/watch/watchlist",
@@ -458,7 +460,7 @@ func (e *fundzwatchExecutor) request(ctx context.Context, apiKey string, in fund
 	}
 	value, err := providerJSONValue(raw)
 	if err != nil {
-		return nil, runtimeErr(ErrProviderRequest, "FundzWatch returned invalid JSON.")
+		return nil, contract.Errorf(contract.ErrProviderRequest, "FundzWatch returned invalid JSON.")
 	}
 	if status < 200 || status >= 300 {
 		return nil, fundzwatchStatusError(status, value)
@@ -500,7 +502,7 @@ func fundzwatchAttributed(payload, value map[string]any) map[string]any {
 }
 
 func fundzwatchInvalidResponse(message string) error {
-	return runtimeErr(ErrProviderRequest, "Invalid FundzWatch response: %s", message)
+	return contract.Errorf(contract.ErrProviderRequest, "Invalid FundzWatch response: %s", message)
 }
 
 func fundzwatchRecord(value any, field string) (map[string]any, error) {
@@ -567,7 +569,7 @@ func fundzwatchInputString(input map[string]any, name string) (string, error) {
 	}
 	text, ok := value.(string)
 	if !ok {
-		return "", runtimeErr(ErrInvalidInput, "%s must be a string.", name)
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a string.", name)
 	}
 	return strings.TrimSpace(text), nil
 }
@@ -581,7 +583,7 @@ func fundzwatchState(input map[string]any) (string, error) {
 		return "", nil
 	}
 	if len(state) != 2 {
-		return "", runtimeErr(ErrInvalidInput, "state must be a two-letter US state code.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "state must be a two-letter US state code.")
 	}
 	return strings.ToUpper(state), nil
 }
@@ -595,7 +597,7 @@ func fundzwatchPage(input map[string]any) (string, error) {
 		return "", nil
 	}
 	if page < 1 {
-		return "", runtimeErr(ErrInvalidInput, "page must be at least 1.")
+		return "", contract.Errorf(contract.ErrInvalidInput, "page must be at least 1.")
 	}
 	return strconv.Itoa(page), nil
 }
@@ -608,7 +610,7 @@ func fundzwatchInt(input map[string]any, name string, minimum, maximum int) (int
 		return value, ok, err
 	}
 	if value < minimum || (maximum != 0 && value > maximum) {
-		return 0, false, runtimeErr(ErrInvalidInput, "%s is out of range.", name)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s is out of range.", name)
 	}
 	return value, true, nil
 }
@@ -619,7 +621,7 @@ func fundzwatchNumber(input map[string]any, name string, minimum, maximum float6
 		return value, ok, err
 	}
 	if value < minimum || value > maximum {
-		return 0, false, runtimeErr(ErrInvalidInput, "%s is out of range.", name)
+		return 0, false, contract.Errorf(contract.ErrInvalidInput, "%s is out of range.", name)
 	}
 	return value, true, nil
 }
@@ -632,19 +634,19 @@ func fundzwatchStringArray(input map[string]any, name string, allowed []string) 
 	}
 	list, ok := value.([]any)
 	if !ok {
-		return nil, runtimeErr(ErrInvalidInput, "%s must be an array of strings.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of strings.", name)
 	}
 	if len(list) == 0 {
-		return nil, runtimeErr(ErrInvalidInput, "%s must contain at least one item.", name)
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must contain at least one item.", name)
 	}
 	out := make([]string, 0, len(list))
 	for _, item := range list {
 		text, ok := item.(string)
 		if !ok || strings.TrimSpace(text) == "" {
-			return nil, runtimeErr(ErrInvalidInput, "%s must be an array of non-empty strings.", name)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of non-empty strings.", name)
 		}
 		if len(allowed) > 0 && !fundzwatchAllowed(text, allowed) {
-			return nil, runtimeErr(ErrInvalidInput, "%s contains an unsupported value: %s.", name, text)
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s contains an unsupported value: %s.", name, text)
 		}
 		out = append(out, text)
 	}

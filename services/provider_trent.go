@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
 )
 
 const (
@@ -45,9 +47,9 @@ func (e *TrentExecutor) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (e *TrentExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
+func (e *TrentExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "trent.send_chat" {
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
 	auth, err := resolveAPIKey(req.Credentials, "Trent", apiKeyHeader("Authorization", ""))

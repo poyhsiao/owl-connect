@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"app/services/contract"
 )
 
 const byteformsTestCredentials = `{"apiKey":"secret"}`
@@ -111,7 +113,7 @@ func TestByteformsReads(t *testing.T) {
 				_, _ = io.WriteString(w, test.payload)
 			})
 
-			out, err := executor.Execute(context.Background(), ExecuteRequest{
+			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    test.action,
 				Credentials: byteformsTestCredentials,
 				Input:       test.input,
@@ -137,7 +139,7 @@ func TestByteformsRejectsConflictingCursors(t *testing.T) {
 	executor := newByteformsTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("conflicting cursors must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "byteforms.list_form_responses",
 		Credentials: byteformsTestCredentials,
 		Input:       map[string]any{"formId": "f1", "after": "a", "before": "b"},
@@ -168,7 +170,7 @@ func TestByteformsErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.payload)
 			})
-			_, err := executor.Execute(context.Background(), ExecuteRequest{
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "byteforms.list_forms",
 				Credentials: byteformsTestCredentials,
 			})
@@ -185,7 +187,7 @@ func TestByteformsInputAndCredentialErrors(t *testing.T) {
 	})
 
 	for _, action := range []string{"byteforms.get_form", "byteforms.list_form_responses"} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    action,
 			Credentials: byteformsTestCredentials,
 		})
@@ -193,7 +195,7 @@ func TestByteformsInputAndCredentialErrors(t *testing.T) {
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
-		_, err := executor.Execute(context.Background(), ExecuteRequest{
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    "byteforms.list_forms",
 			Credentials: credentials,
 		})
@@ -207,6 +209,6 @@ func TestByteformsUnknownAction(t *testing.T) {
 	executor := newByteformsTestExecutor(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("unknown actions must not reach the upstream")
 	})
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "byteforms.other"})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "byteforms.other"})
 	assertRuntimeCode(t, err, "action_not_found")
 }

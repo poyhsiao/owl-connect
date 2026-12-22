@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/contract"
 )
 
 func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
@@ -25,7 +27,7 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 
 	executor := QuickChartExecutor{Client: server.Client(), BaseURL: server.URL}
 
-	out, err := executor.Execute(context.Background(), ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "quickchart.create_chart_short_url",
 		Input:    map[string]any{"chart": map[string]any{"type": "bar"}, "width": float64(300), "key": "secret"},
 	})
@@ -40,7 +42,7 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 	}
 
 	status, body = http.StatusUnprocessableEntity, `{"message":"chart is invalid"}`
-	_, err = executor.Execute(context.Background(), ExecuteRequest{
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "quickchart.create_chart_short_url",
 		Input:    map[string]any{"chart": map[string]any{"type": "bar"}},
 	})
