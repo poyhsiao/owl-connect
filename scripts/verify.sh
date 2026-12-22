@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# 推送前的靜態檢查；測試與資料庫驗證由 CI 負責。
+# 推送前的靜態與結構檢查；完整測試與資料庫驗證由 CI 負責。
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
@@ -18,5 +18,10 @@ if [ -n "$files" ]; then
 fi
 
 go vet ./...
+
+# 結構棘輪：ADR-0013 的套件邊界、測試擺放與 provider 對照表
+go test ./tests/structure
+go test ./services/providers
+
 npm run --silent types:check
 npm run --silent check
