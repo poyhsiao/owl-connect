@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -69,6 +70,19 @@ func NewFileService(store FileStore) *FileService {
 		store = NewS3Store()
 	}
 	return &FileService{store: store, TransitRetention: DefaultTransitRetention}
+}
+
+// TransitRetentionFromEnv reads OWL_TRANSIT_FILE_RETENTION_HOURS, falling back
+// to DefaultTransitRetention when unset or invalid.
+func TransitRetentionFromEnv(env *config.Env) time.Duration {
+	if env == nil {
+		return DefaultTransitRetention
+	}
+	if hours := env.Int("OWL_TRANSIT_FILE_RETENTION_HOURS", 0); hours > 0 {
+		return time.Duration(hours) * time.Hour
+	}
+
+	return DefaultTransitRetention
 }
 
 func (s *FileService) Upload(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {

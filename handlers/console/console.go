@@ -383,7 +383,7 @@ func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	if cat == nil {
 		return inertia.Props{"providers": []any{}}, nil
 	}
-	enabled := catalog.EnabledProviders(r, workspaceID)
+	enabled := cat.EnabledProviders(r, workspaceID)
 	providers := []*contract.Provider{}
 	for _, provider := range cat.Providers() {
 		if enabled[provider.Service] {
