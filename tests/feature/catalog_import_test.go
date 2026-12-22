@@ -12,6 +12,7 @@ import (
 
 	"app/services"
 	"app/services/contract"
+	"app/services/providers/devtools"
 )
 
 func TestCatalogImportKeepsUnmigratedProvidersPrivate(t *testing.T) {
@@ -152,7 +153,7 @@ func nullableObjectSchema(schema map[string]any) bool {
 // BDD provider-batch-migration.feature scenario 3: Go output is compared with
 // the original TypeScript fixtures at the test layer, not on the wire.
 func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
-	executor := services.QuickChartExecutor{}
+	executor := devtools.QuickChartExecutor{}
 	tests := []struct {
 		name    string
 		action  string

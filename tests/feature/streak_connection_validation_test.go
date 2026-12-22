@@ -8,6 +8,7 @@ import (
 
 	"app/services"
 	"app/services/credentials"
+	"app/services/providers/productivity"
 )
 
 // streakProviderServer is a fake Streak API: tests switch its response between
@@ -55,9 +56,9 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	if !ok {
 		t.Fatal("DefaultCatalog has no streak provider")
 	}
-	executor, ok := provider.Executor.(*services.StreakExecutor)
+	executor, ok := provider.Executor.(*productivity.StreakExecutor)
 	if !ok {
-		t.Fatalf("streak executor = %T, want *services.StreakExecutor", provider.Executor)
+		t.Fatalf("streak executor = %T, want *productivity.StreakExecutor", provider.Executor)
 	}
 	client, baseURL := executor.Client, executor.BaseURL
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL

@@ -27,10 +27,9 @@ const (
 
 // Trigger wire errors (ADR-0006).
 var (
-	ErrTriggerNotFound          = &contract.RuntimeError{Code: "trigger_not_found", Status: 404}
-	ErrTriggerOperationNotFound = &contract.RuntimeError{Code: "trigger_operation_not_found", Status: 404}
-	ErrWebhookSignatureInvalid  = &contract.RuntimeError{Code: "webhook_signature_invalid", Status: 401}
-	ErrPayloadTooLarge          = &contract.RuntimeError{Code: "payload_too_large", Status: 413}
+	ErrTriggerNotFound         = &contract.RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrWebhookSignatureInvalid = &contract.RuntimeError{Code: "webhook_signature_invalid", Status: 401}
+	ErrPayloadTooLarge         = &contract.RuntimeError{Code: "payload_too_large", Status: 413}
 )
 
 // SubscribeTriggerInput creates a persisted subscription for a catalog trigger.
@@ -80,7 +79,7 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 		op = def.Operations[0]
 	}
 	if !triggerAllows(def, op) {
-		return nil, contract.Errorf(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+		return nil, contract.Errorf(contract.ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
 	}
 	config := make(map[string]any, len(in.Config)+2)
 	for k, v := range in.Config {
@@ -150,7 +149,7 @@ func (s *TriggerService) dispatch(ctx context.Context, trigger *models.Trigger, 
 		return nil, nil, contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
 	}
 	if !triggerAllows(def, op) {
-		return nil, nil, contract.Errorf(ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
+		return nil, nil, contract.Errorf(contract.ErrTriggerOperationNotFound, "Operation %s is not supported by trigger %s.", op, def.ID)
 	}
 	if provider.TriggerExecutor == nil {
 		return nil, nil, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "contract.Provider " + provider.Service + " has no trigger executor."}

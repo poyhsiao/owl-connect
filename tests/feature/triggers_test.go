@@ -19,6 +19,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/contract"
+	"app/services/providers"
 	"app/tests"
 )
 
@@ -374,7 +375,7 @@ func TestTriggerRunDoesNotPersistCredentialShapedData(t *testing.T) {
 	token, _ := triggerToken(t, client, ws, []string{"*"})
 	trigger := subscribeExample(t, client, token, models.TriggerReceive, nil)
 
-	provider := services.ExampleProvider()
+	provider := providers.ExampleProvider()
 	provider.TriggerExecutor = leakingTriggerExecutor{}
 	svc := services.NewTriggerService(services.NewCatalog(provider))
 	if _, err := svc.Execute(client.Context(), trigger, models.TriggerReceive, map[string]any{
