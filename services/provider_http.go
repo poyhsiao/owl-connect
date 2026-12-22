@@ -13,6 +13,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -88,6 +89,21 @@ type providerCall struct {
 	ResponseHeader *http.Header
 }
 
+// providerBodyPresent reports whether body carries a value to send. An
+// interface holding a nil map, slice or pointer is not nil itself, but
+// marshaling it would send a bare JSON null.
+func providerBodyPresent(body any) bool {
+	if body == nil {
+		return false
+	}
+	value := reflect.ValueOf(body)
+	switch value.Kind() {
+	case reflect.Map, reflect.Pointer, reflect.Slice:
+		return !value.IsNil()
+	}
+	return true
+}
+
 // doProviderCall performs one request with a timeout and a response size cap.
 // It returns the raw body and status even for non-2xx responses so the caller
 // can map the provider's error payload.
@@ -117,7 +133,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	case call.Form != nil:
 		body = strings.NewReader(call.Form.Encode())
 		contentType = "application/x-www-form-urlencoded"
-	case call.Body != nil:
+	case providerBodyPresent(call.Body):
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
 			return nil, 0, runtimeErr(ErrInvalidInput, "The request body is not JSON serializable.")
