@@ -13,8 +13,17 @@ func TestTwilioActions(t *testing.T) {
 	status := http.StatusOK
 	var lastQuery string
 	var lastForm map[string][]string
+	var lastMethod string
+	var lastPath string
+	var lastContentType string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lastMethod = r.Method
+		lastPath = r.URL.Path
+		lastContentType = r.Header.Get("content-type")
 		lastQuery = r.URL.RawQuery
+		if accept := r.Header.Get("accept"); accept != "application/json" {
+			t.Errorf("accept = %q", accept)
+		}
 		if user, pass, ok := r.BasicAuth(); !ok || user != "AC1" || pass != "token" {
 			t.Errorf("basic auth = %q, %q, %v", user, pass, ok)
 		}
@@ -34,12 +43,16 @@ func TestTwilioActions(t *testing.T) {
 			_, _ = io.WriteString(w, `{"sid":"SM2","account_sid":"AC1","status":"queued","to":"+1","from":"+2","body":"hi"}`)
 		case r.URL.Path == "/2010-04-01/Accounts/AC1/Messages.json":
 			_, _ = io.WriteString(w, `{"messages":[{"sid":"SM1","status":"delivered"}],"next_page_uri":"/next"}`)
+		case r.URL.Path == "/2010-04-01/Accounts/AC1/Messages/SM1.json":
+			_, _ = io.WriteString(w, `{"sid":"SM1","account_sid":"AC1","status":"delivered","to":"+1","from":"+2","body":"hello"}`)
 		case r.URL.Path == "/2010-04-01/Accounts/AC1/Calls.json" && r.Method == http.MethodPost:
 			_, _ = io.WriteString(w, `{"sid":"CA2","status":"queued","duration":"0"}`)
 		case r.URL.Path == "/2010-04-01/Accounts/AC1/Calls.json":
 			_, _ = io.WriteString(w, `{"calls":[{"sid":"CA1","duration":"5"}],"page":0,"page_size":50,"next_page_uri":null,"previous_page_uri":null}`)
+		case r.URL.Path == "/2010-04-01/Accounts/AC1/Calls/CA1.json":
+			_, _ = io.WriteString(w, `{"sid":"CA1","account_sid":"AC1","status":"completed","direction":"outbound-api","to":"+1","from":"+2","duration":"5","price":"-0.01","price_unit":"USD","start_time":"2026-01-01T00:00:00Z","end_time":"2026-01-01T00:00:05Z","date_created":"2026-01-01T00:00:00Z","date_updated":"2026-01-01T00:00:05Z","phone_number_sid":"PN1","parent_call_sid":null,"queue_time":"0","uri":"/2010-04-01/Accounts/AC1/Calls/CA1.json"}`)
 		case r.URL.Path == "/2010-04-01/Accounts/AC1/Usage/Records.json":
-			_, _ = io.WriteString(w, `{"usage_records":[{"category":"sms","count":"2"}],"page":0,"page_size":5,"next_page_uri":"/next"}`)
+			_, _ = io.WriteString(w, `{"usage_records":[{"account_sid":"AC1","category":"sms","count":"2","count_unit":"messages","usage":"2","usage_unit":"messages","price":"0.10","price_unit":"USD","start_date":"2026-01-01","end_date":"2026-01-31"}],"page":0,"page_size":5,"next_page_uri":"/next"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -72,6 +85,32 @@ func TestTwilioActions(t *testing.T) {
 		t.Fatalf("messages = %#v", messages)
 	}
 
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "twilio.list_usage_records",
+		Input:       map[string]any{"category": "sms", "startDate": "2026-01-01", "endDate": "2026-02-01", "pageSize": float64(5)},
+		Credentials: credentials,
+	})
+	if err != nil {
+		t.Fatalf("list usage records: %v", err)
+	}
+	if lastMethod != http.MethodGet || lastPath != "/2010-04-01/Accounts/AC1/Usage/Records.json" {
+		t.Fatalf("usage request = %s %s", lastMethod, lastPath)
+	}
+	if lastQuery != "Category=sms&EndDate=2026-02-01&PageSize=5&StartDate=2026-01-01" {
+		t.Fatalf("usage query = %q", lastQuery)
+	}
+	if len(lastForm) != 0 || lastContentType != "" {
+		t.Fatalf("usage body = %v, content-type = %q", lastForm, lastContentType)
+	}
+	usage := out.(map[string]any)
+	record := usage["usageRecords"].([]any)[0].(map[string]any)
+	if record["accountSid"] != "AC1" || record["category"] != "sms" || record["count"] != "2" || record["countUnit"] != "messages" || record["price"] != "0.10" || record["priceUnit"] != "USD" || record["startDate"] != "2026-01-01" || record["endDate"] != "2026-01-31" {
+		t.Fatalf("usage record = %#v", record)
+	}
+	if usage["page"] != int64(0) || usage["pageSize"] != int64(5) || usage["nextPageUri"] != "/next" {
+		t.Fatalf("usage page = %#v", usage)
+	}
+
 	if _, err := executor.Execute(ctx, ExecuteRequest{
 		ActionID:    "twilio.send_message",
 		Input:       map[string]any{"to": "+1", "from": "+2", "body": "hi"},
@@ -81,6 +120,28 @@ func TestTwilioActions(t *testing.T) {
 	}
 	if lastForm["To"][0] != "+1" || lastForm["From"][0] != "+2" || lastForm["Body"][0] != "hi" {
 		t.Fatalf("form = %v", lastForm)
+	}
+	if lastContentType != "application/x-www-form-urlencoded" {
+		t.Fatalf("content-type = %q", lastContentType)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "twilio.get_message",
+		Input:       map[string]any{"messageSid": "SM1"},
+		Credentials: credentials,
+	})
+	if err != nil {
+		t.Fatalf("get message: %v", err)
+	}
+	if lastMethod != http.MethodGet || lastPath != "/2010-04-01/Accounts/AC1/Messages/SM1.json" || lastQuery != "" {
+		t.Fatalf("message request = %s %s?%s", lastMethod, lastPath, lastQuery)
+	}
+	if len(lastForm) != 0 || lastContentType != "" {
+		t.Fatalf("message body = %v, content-type = %q", lastForm, lastContentType)
+	}
+	message := out.(map[string]any)
+	if message["messageSid"] != "SM1" || message["accountSid"] != "AC1" || message["status"] != "delivered" || message["to"] != "+1" || message["from"] != "+2" || message["body"] != "hello" {
+		t.Fatalf("message = %#v", message)
 	}
 
 	_, err = executor.Execute(ctx, ExecuteRequest{
@@ -115,6 +176,25 @@ func TestTwilioActions(t *testing.T) {
 	}
 	if lastQuery != "StartTime%3C=2026-02-01&StartTime%3E=2026-01-01" {
 		t.Fatalf("query = %q", lastQuery)
+	}
+
+	out, err = executor.Execute(ctx, ExecuteRequest{
+		ActionID:    "twilio.get_call",
+		Input:       map[string]any{"callSid": "CA1"},
+		Credentials: credentials,
+	})
+	if err != nil {
+		t.Fatalf("get call: %v", err)
+	}
+	if lastMethod != http.MethodGet || lastPath != "/2010-04-01/Accounts/AC1/Calls/CA1.json" || lastQuery != "" {
+		t.Fatalf("call request = %s %s?%s", lastMethod, lastPath, lastQuery)
+	}
+	if len(lastForm) != 0 || lastContentType != "" {
+		t.Fatalf("call body = %v, content-type = %q", lastForm, lastContentType)
+	}
+	call := out.(map[string]any)
+	if call["callSid"] != "CA1" || call["accountSid"] != "AC1" || call["status"] != "completed" || call["direction"] != "outbound-api" || call["duration"] != "5" || call["price"] != "-0.01" || call["priceUnit"] != "USD" || call["phoneNumberSid"] != "PN1" || call["parentCallSid"] != nil || call["uri"] != "/2010-04-01/Accounts/AC1/Calls/CA1.json" {
+		t.Fatalf("call = %#v", call)
 	}
 
 	status = http.StatusTooManyRequests
