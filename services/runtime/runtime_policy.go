@@ -1,4 +1,4 @@
-package services
+package runtime
 
 import (
 	"context"
@@ -37,9 +37,9 @@ type scopeLayer struct {
 	blockedConnections []string
 }
 
-// runtimeScope is one request's policy view, built from deployment, workspace
+// Scope is one request's policy view, built from deployment, workspace
 // and token rules.
-type runtimeScope struct {
+type Scope struct {
 	deployment scopeLayer
 	workspace  scopeLayer
 	token      scopeLayer
@@ -55,17 +55,19 @@ func RuntimePolicyForWorkspace(ctx context.Context, workspaceID int64) (*models.
 	return loadPolicy(ctx, workspaceID)
 }
 
-func loadRuntimeScope(ctx context.Context, token *models.RuntimeToken) (*runtimeScope, error) {
+// ScopeFor loads the workspace policy and builds the token's policy scope. It
+// is the policy API for packages above runtime (triggers, mcp).
+func ScopeFor(ctx context.Context, token *models.RuntimeToken) (*Scope, error) {
 	policy, err := loadPolicy(ctx, token.WorkspaceID)
 	if err != nil {
 		return nil, err
 	}
 
-	return newRuntimeScope(policy, token), nil
+	return newScope(policy, token), nil
 }
 
-func newRuntimeScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *runtimeScope {
-	return &runtimeScope{
+func newScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *Scope {
+	return &Scope{
 		deployment: scopeLayer{
 			source:          "deployment policy",
 			allowedActions:  envRules(EnvRuntimeAllowedActions),
@@ -95,15 +97,15 @@ func newRuntimeScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *
 	}
 }
 
-func (s *runtimeScope) allLayers() [3]scopeLayer {
+func (s *Scope) allLayers() [3]scopeLayer {
 	return [3]scopeLayer{s.deployment, s.workspace, s.token}
 }
 
-func (s *runtimeScope) policyLayers() [2]scopeLayer {
+func (s *Scope) policyLayers() [2]scopeLayer {
 	return [2]scopeLayer{s.deployment, s.workspace}
 }
 
-func (s *runtimeScope) checkAction(id string) error {
+func (s *Scope) CheckAction(id string) error {
 	for _, l := range s.allLayers() {
 		if matchesRule(l.blockedActions, id) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Action %s is blocked by %s.", id, l.source)
@@ -116,7 +118,7 @@ func (s *runtimeScope) checkAction(id string) error {
 	return nil
 }
 
-func (s *runtimeScope) checkProxy(service string) error {
+func (s *Scope) CheckProxy(service string) error {
 	for _, l := range s.policyLayers() {
 		if matchesRule(l.blockedProxies, service) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is blocked by %s.", service, l.source)
@@ -133,7 +135,7 @@ func (s *runtimeScope) checkProxy(service string) error {
 	return nil
 }
 
-func (s *runtimeScope) checkTrigger(id string) error {
+func (s *Scope) CheckTrigger(id string) error {
 	for _, l := range s.policyLayers() {
 		if matchesRule(l.blockedTriggers, id) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Trigger %s is blocked by %s.", id, l.source)
@@ -152,7 +154,7 @@ func (s *runtimeScope) checkTrigger(id string) error {
 	return nil
 }
 
-func (s *runtimeScope) checkConnection(name string) error {
+func (s *Scope) CheckConnection(name string) error {
 	for _, l := range s.allLayers() {
 		if matchesRule(l.blockedConnections, name) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Connection %q is blocked by %s.", name, l.source)

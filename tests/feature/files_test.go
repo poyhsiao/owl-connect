@@ -18,6 +18,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/files"
+	"app/services/runtime"
 	"app/tests"
 )
 
@@ -73,7 +74,7 @@ func fileClient(t *testing.T, store *memoryStore) *laraveltest.Client {
 
 func fileToken(t *testing.T, client *laraveltest.Client, workspaceID int64) string {
 	t.Helper()
-	_, plain, err := services.IssueRuntimeToken(client.Context(), workspaceID, services.IssueRuntimeTokenInput{Name: "files"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), workspaceID, runtime.IssueRuntimeTokenInput{Name: "files"})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}

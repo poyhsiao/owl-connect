@@ -6,7 +6,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -18,7 +18,7 @@ func TestRuntimeAPIExecutesExampleAction(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestRuntimeAPIRejectsUnauthenticatedAndUnknownAction(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestRuntimeAPITokenCannotUseOtherWorkspaceConnection(t *testing.T) {
 
 	wsA := client.Create(factories.Workspace)
 	wsB := client.Create(factories.Workspace)
-	_, plainA, err := services.IssueRuntimeToken(client.Context(), wsA.ID, services.IssueRuntimeTokenInput{Name: "a"})
+	_, plainA, err := runtime.IssueRuntimeToken(client.Context(), wsA.ID, runtime.IssueRuntimeTokenInput{Name: "a"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

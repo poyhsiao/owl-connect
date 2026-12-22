@@ -6,10 +6,10 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
 	"app/services/catalog"
 	"app/services/connections"
 	"app/services/credentials"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -34,7 +34,7 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("oauth app: %v", err)
 	}
 
-	if _, _, err := services.IssueRuntimeToken(ctx, wsA.ID, services.IssueRuntimeTokenInput{Name: "agent"}); err != nil {
+	if _, _, err := runtime.IssueRuntimeToken(ctx, wsA.ID, runtime.IssueRuntimeTokenInput{Name: "agent"}); err != nil {
 		t.Fatalf("runtime token: %v", err)
 	}
 

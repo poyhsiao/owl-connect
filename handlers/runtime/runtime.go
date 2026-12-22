@@ -11,6 +11,7 @@ import (
 	"app/services"
 	"app/services/catalog"
 	"app/services/contract"
+	runtimesvc "app/services/runtime"
 )
 
 // Guard authenticates /v1 callers by Bearer runtime token. The token's
@@ -18,7 +19,7 @@ import (
 // expired token is rejected before any handler runs.
 func Guard() web.Middleware {
 	return auth.Via(func(r *web.Request) (*models.RuntimeToken, error) {
-		return services.AuthenticateRuntimeToken(r, r.BearerToken())
+		return runtimesvc.AuthenticateRuntimeToken(r, r.BearerToken())
 	})
 }
 
@@ -36,7 +37,7 @@ func ExecuteAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	result, err := services.From(r).Runtime.ExecuteAction(r, token, services.ExecuteActionInput{
+	result, err := services.From(r).Runtime.ExecuteAction(r, token, runtimesvc.ExecuteActionInput{
 		ActionID:       r.PathValue("actionId"),
 		ConnectionName: body.Connection,
 		Input:          body.Input,

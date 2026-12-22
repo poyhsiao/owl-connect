@@ -9,8 +9,8 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
 	"app/services/runs"
+	"app/services/runtime"
 	"app/services/workspace"
 	"app/tests"
 
@@ -26,7 +26,7 @@ func runAuditWorkspace(t *testing.T, client *laraveltest.Client) (int64, string)
 	t.Helper()
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

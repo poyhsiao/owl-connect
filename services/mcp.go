@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/services/catalog"
 	"app/services/contract"
+	"app/services/runtime"
 )
 
 const mcpImplementationVersion = "0.1.0"
@@ -47,7 +48,7 @@ type MCPExecuteActionOutput struct {
 
 // NewMCPServer builds the tool set for one authenticated runtime token.
 // A nil token still yields a server, but every tool call fails closed.
-func NewMCPServer(rt *Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *mcp.Server {
+func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "owl-connect", Version: mcpImplementationVersion}, &mcp.ServerOptions{SchemaCache: mcpSchemaCache})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -102,7 +103,7 @@ func NewMCPServer(rt *Runtime, cat *catalog.Catalog, token *models.RuntimeToken)
 			return nil, MCPExecuteActionOutput{}, mcpTokenError()
 		}
 
-		res, err := rt.ExecuteAction(ctx, token, ExecuteActionInput{
+		res, err := rt.ExecuteAction(ctx, token, runtime.ExecuteActionInput{
 			ActionID:       in.ActionID,
 			ConnectionName: in.Connection,
 			Input:          in.Input,

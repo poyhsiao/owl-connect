@@ -16,6 +16,7 @@ import (
 	"app/services/catalog"
 	"app/services/contract"
 	"app/services/runs"
+	"app/services/runtime"
 )
 
 // ADR-0008 payload ceilings. A poll page keeps at most 100 events so the
@@ -68,11 +69,11 @@ func (s *TriggerService) Subscribe(ctx context.Context, token *models.RuntimeTok
 	if !ok {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", in.TriggerID)
 	}
-	scope, err := loadRuntimeScope(ctx, token)
+	scope, err := runtime.ScopeFor(ctx, token)
 	if err != nil {
 		return nil, err
 	}
-	if err := scope.checkTrigger(def.ID); err != nil {
+	if err := scope.CheckTrigger(def.ID); err != nil {
 		return nil, err
 	}
 	op := in.Operation

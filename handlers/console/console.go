@@ -20,6 +20,7 @@ import (
 	"app/services"
 	"app/services/catalog"
 	"app/services/contract"
+	"app/services/runtime"
 	"app/services/workspace"
 )
 
@@ -473,7 +474,7 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		return nil, err
 	}
 
-	policy, err := services.RuntimePolicyForWorkspace(r, workspaceID)
+	policy, err := runtime.RuntimePolicyForWorkspace(r, workspaceID)
 	if err != nil {
 		return nil, err
 	}
