@@ -45,4 +45,8 @@ output="$repo_root/services/provider_manifest.json"
   done | sort | awk 'NR>1{print prev","} {prev=$0} END{print prev}'
   echo ']'
 } > "$output"
+# Keep the manifest in the repository formatter's JSON style.
+if [[ -x "$repo_root/node_modules/.bin/vp" ]]; then
+  (cd "$repo_root" && ./node_modules/.bin/vp check --fix services/provider_manifest.json >/dev/null)
+fi
 echo "Wrote $output"
