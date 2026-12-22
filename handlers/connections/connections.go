@@ -11,6 +11,7 @@ import (
 	"app/services"
 	connectionsvc "app/services/connections"
 	"app/services/contract"
+	"app/services/saas"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -101,7 +102,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 	}
 
-	input := services.SaasRequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
+	input := saas.SaasRequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
 	if form.ReturnURI != "" {
 		input.ReturnURI = &form.ReturnURI
 	}

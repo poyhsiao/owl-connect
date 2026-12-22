@@ -7,10 +7,10 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
 	"app/services/catalog"
 	"app/services/connections"
 	"app/services/credentials"
+	"app/services/saas"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -23,12 +23,12 @@ import (
 // and records every account it was asked to release, so the hosted flows run
 // without a network.
 type fakeSaasRemote struct {
-	request *services.SaasRemoteRequest
-	account *services.SaasRemoteAccount
+	request *saas.SaasRemoteRequest
+	account *saas.SaasRemoteAccount
 	deleted []string
 }
 
-func (f *fakeSaasRemote) CreateLink(_ context.Context, project *models.ManagedProject, providerConfigID, externalUserID, alias, _ string) (*services.SaasRemoteRequest, error) {
+func (f *fakeSaasRemote) CreateLink(_ context.Context, project *models.ManagedProject, providerConfigID, externalUserID, alias, _ string) (*saas.SaasRemoteRequest, error) {
 	f.request.ID = "remote_1"
 	f.request.ProjectID = project.ProjectID
 	f.request.ProviderConfigID = providerConfigID
@@ -40,14 +40,14 @@ func (f *fakeSaasRemote) CreateLink(_ context.Context, project *models.ManagedPr
 	return f.request, nil
 }
 
-func (f *fakeSaasRemote) GetRequest(_ context.Context, project *models.ManagedProject, remoteID string) (*services.SaasRemoteRequest, error) {
+func (f *fakeSaasRemote) GetRequest(_ context.Context, project *models.ManagedProject, remoteID string) (*saas.SaasRemoteRequest, error) {
 	f.request.ID = remoteID
 	f.request.ProjectID = project.ProjectID
 
 	return f.request, nil
 }
 
-func (f *fakeSaasRemote) GetAccount(_ context.Context, _ *models.ManagedProject, providerConfigID, externalUserID, accountID, service string) (*services.SaasRemoteAccount, error) {
+func (f *fakeSaasRemote) GetAccount(_ context.Context, _ *models.ManagedProject, providerConfigID, externalUserID, accountID, service string) (*saas.SaasRemoteAccount, error) {
 	f.account.ProviderConfigID = providerConfigID
 	f.account.ExternalUserID = externalUserID
 	f.account.ConnectedAccountID = accountID
@@ -65,11 +65,11 @@ func (f *fakeSaasRemote) DeleteAccount(_ context.Context, _ *models.ManagedProje
 
 func newFakeSaasRemote() *fakeSaasRemote {
 	return &fakeSaasRemote{
-		request: &services.SaasRemoteRequest{
+		request: &saas.SaasRemoteRequest{
 			Status:    "initiated",
 			ExpiresAt: "2999-01-01T00:00:00Z",
 		},
-		account: &services.SaasRemoteAccount{
+		account: &saas.SaasRemoteAccount{
 			Status:            "active",
 			ProviderAccountID: new("provider-account-1"),
 		},
@@ -78,7 +78,7 @@ func newFakeSaasRemote() *fakeSaasRemote {
 
 // startHosted runs one hosted authorization through the fake adapter and
 // returns the service, the fake and the pending request.
-func startHosted(t *testing.T, remote *fakeSaasRemote) (*laraveltest.Client, *services.SaasService, *models.ConnectionRequest) {
+func startHosted(t *testing.T, remote *fakeSaasRemote) (*laraveltest.Client, *saas.SaasService, *models.ConnectionRequest) {
 	t.Helper()
 	client := tests.New(t)
 	client.Seed("database")
@@ -90,8 +90,8 @@ func startHosted(t *testing.T, remote *fakeSaasRemote) (*laraveltest.Client, *se
 	}
 	httpclienttest.New(client).PreventStrayRequests()
 	workspace := client.Create(factories.Workspace)
-	service := &services.SaasService{Remote: remote}
-	start, err := service.StartRequest(ctx, services.SaasRequestInput{
+	service := &saas.SaasService{Remote: remote}
+	start, err := service.StartRequest(ctx, saas.SaasRequestInput{
 		WorkspaceID: workspace.ID,
 		Provider:    "example",
 		Name:        "hosted",
