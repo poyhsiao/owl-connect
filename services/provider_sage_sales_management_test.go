@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -140,4 +142,134 @@ func TestSageSalesManagementIdentity(t *testing.T) {
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
 	assertRuntimeCode(t, err, "rate_limited")
+}
+
+type sageSalesRequest struct {
+	method, path, query, session, count, extra, contentType string
+	body                                                    map[string]any
+}
+
+func TestSageSalesManagementContactAndOpportunityActions(t *testing.T) {
+	t.Parallel()
+	var last sageSalesRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		last = sageSalesRequest{
+			method: r.Method, path: r.URL.Path, query: r.URL.RawQuery,
+			session: r.Header.Get("x-session-key"), count: r.Header.Get("count"),
+			extra:       r.Header.Get("extrafielddescription"),
+			contentType: r.Header.Get("content-type"),
+		}
+		raw, _ := io.ReadAll(r.Body)
+		last.body = nil
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &last.body)
+		}
+		if r.URL.Path == "/login" {
+			_, _ = io.WriteString(w, `{"token":"session"}`)
+			return
+		}
+		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		resource, record := parts[0], strings.TrimSuffix(parts[0], "s")
+		if strings.HasSuffix(resource, "ies") {
+			record = strings.TrimSuffix(resource, "ies") + "y"
+		}
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/schema"):
+			_, _ = io.WriteString(w, `{"fields":[{"name":"name"}]}`)
+		case r.Method == http.MethodGet && len(parts) == 1:
+			_, _ = io.WriteString(w, `{"`+resource+`":[{"id":1},{"id":2}]}`)
+		case r.Method == http.MethodGet:
+			_, _ = io.WriteString(w, `{"`+record+`":{"id":5}}`)
+		case r.Method == http.MethodPost:
+			_, _ = io.WriteString(w, `{"`+record+`":{"id":6}}`)
+		case r.Method == http.MethodPut:
+			_, _ = io.WriteString(w, `{"`+record+`":{"id":5,"updated":true}}`)
+		case r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	executor := &sageSalesManagementExecutor{client: server.Client(), apiURL: server.URL}
+	credentials := `{"publicApiKey":"public","privateApiKey":"private"}`
+	ctx := context.Background()
+
+	for _, family := range []struct{ resource, record string }{
+		{"contacts", "contact"},
+		{"opportunities", "opportunity"},
+	} {
+		family := family
+		t.Run(family.resource, func(t *testing.T) {
+			run := func(t *testing.T, action string, input map[string]any) any {
+				t.Helper()
+				out, err := executor.Execute(ctx, ExecuteRequest{ActionID: "sage_sales_management." + action, Input: input, Credentials: credentials})
+				if err != nil {
+					t.Fatalf("%s: %v", action, err)
+				}
+				return out
+			}
+			assertRequest := func(t *testing.T, method, path, query string, headers map[string]string, body map[string]any) {
+				t.Helper()
+				if last.method != method || last.path != path || last.query != query {
+					t.Fatalf("request = %s %s?%s", last.method, last.path, last.query)
+				}
+				if last.session != "session" {
+					t.Fatalf("session = %q", last.session)
+				}
+				for name, want := range headers {
+					got := map[string]string{"count": last.count, "extrafielddescription": last.extra}[name]
+					if got != want {
+						t.Fatalf("header %s = %q, want %q", name, got, want)
+					}
+				}
+				if body != nil && last.contentType != "application/json" {
+					t.Fatalf("content-type = %q for body %#v on %s %s", last.contentType, last.body, last.method, last.path)
+				}
+				if !reflect.DeepEqual(last.body, body) {
+					t.Fatalf("body = %#v, want %#v", last.body, body)
+				}
+			}
+
+			out := run(t, "get_"+family.record+"s_schema", map[string]any{})
+			assertRequest(t, http.MethodGet, "/"+family.resource+"/schema", "", nil, nil)
+			if out.(map[string]any)["schema"].(map[string]any)["fields"] == nil || out.(map[string]any)["raw"] == nil {
+				t.Fatalf("schema = %#v", out)
+			}
+
+			out = run(t, "list_"+family.resource, map[string]any{
+				"page": float64(2), "count": float64(10), "where": "name='Acme'",
+				"order": "id desc", "lang": "en", "extraFieldDescription": true,
+			})
+			assertRequest(t, http.MethodGet, "/"+family.resource, "lang=en&order=id+desc&page=2&where=name%3D%27Acme%27",
+				map[string]string{"count": "10", "extrafielddescription": "1"}, nil)
+			if items := out.(map[string]any)[family.resource].([]any); len(items) != 2 {
+				t.Fatalf("%s = %#v", family.resource, items)
+			}
+
+			out = run(t, "get_"+family.record, map[string]any{"id": float64(5)})
+			assertRequest(t, http.MethodGet, "/"+family.resource+"/5", "", nil, nil)
+			if out.(map[string]any)[family.record].(map[string]any)["id"] != float64(5) {
+				t.Fatalf("%s = %#v", family.record, out)
+			}
+
+			out = run(t, "create_"+family.record, map[string]any{"data": map[string]any{"name": "Acme"}})
+			assertRequest(t, http.MethodPost, "/"+family.resource, "", nil, map[string]any{"name": "Acme"})
+			if out.(map[string]any)[family.record].(map[string]any)["id"] != float64(6) {
+				t.Fatalf("created = %#v", out)
+			}
+
+			out = run(t, "update_"+family.record, map[string]any{"id": float64(5), "data": map[string]any{"name": "Acme2"}})
+			assertRequest(t, http.MethodPut, "/"+family.resource+"/5", "", nil, map[string]any{"name": "Acme2"})
+			if out.(map[string]any)[family.record].(map[string]any)["updated"] != true {
+				t.Fatalf("updated = %#v", out)
+			}
+
+			out = run(t, "delete_"+family.record, map[string]any{"id": float64(5)})
+			assertRequest(t, http.MethodDelete, "/"+family.resource+"/5", "", nil, nil)
+			if deleted := out.(map[string]any); deleted["ok"] != true || deleted["status"] != http.StatusNoContent {
+				t.Fatalf("delete = %#v", deleted)
+			}
+		})
+	}
 }
