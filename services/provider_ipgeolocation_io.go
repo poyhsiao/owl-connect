@@ -164,6 +164,7 @@ func ipgeolocationNormalize(payload map[string]any) map[string]any {
 	if location == nil {
 		location = payload
 	}
+	countryMetadata, _ := payload["country_metadata"].(map[string]any)
 
 	return map[string]any{
 		"ip":              nullableString(payload["ip"]),
@@ -179,6 +180,7 @@ func ipgeolocationNormalize(payload map[string]any) map[string]any {
 		"zipcode":         nullableString(location["zipcode"]),
 		"latitude":        nullableNumber(location["latitude"]),
 		"longitude":       nullableNumber(location["longitude"]),
+		"callingCode":     nullableString(countryMetadata["calling_code"]),
 		"countryFlag":     nullableString(location["country_flag"]),
 		"countryMetadata": nullableObject(payload["country_metadata"]),
 		"network":         nullableObject(payload["network"]),

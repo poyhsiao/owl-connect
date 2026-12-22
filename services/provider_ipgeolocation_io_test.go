@@ -24,7 +24,7 @@ func TestIpgeolocationIOExecutorLookupNormalizes(t *testing.T) {
 	var lastQuery url.Values
 	executor := ipgeolocationIOTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		lastPath, lastQuery = r.URL.Path, r.URL.Query()
-		_, _ = io.WriteString(w, `{"ip":"8.8.8.8","hostname":"dns.google","location":{"country_code2":"US","country_name":"United States","city":"Mountain View","latitude":37.4,"longitude":-122.1},"network":{"asn":15169}}`)
+		_, _ = io.WriteString(w, `{"ip":"8.8.8.8","hostname":"dns.google","location":{"country_code2":"US","country_name":"United States","city":"Mountain View","latitude":37.4,"longitude":-122.1},"country_metadata":{"calling_code":"1"},"network":{"asn":15169}}`)
 	})
 
 	out, err := executor.Execute(context.Background(), ExecuteRequest{
@@ -56,6 +56,9 @@ func TestIpgeolocationIOExecutorLookupNormalizes(t *testing.T) {
 	geolocation := out.(map[string]any)["geolocation"].(map[string]any)
 	if geolocation["countryName"] != "United States" || geolocation["city"] != "Mountain View" {
 		t.Fatalf("geolocation = %#v", geolocation)
+	}
+	if geolocation["callingCode"] != "1" {
+		t.Fatalf("callingCode = %#v", geolocation["callingCode"])
 	}
 }
 

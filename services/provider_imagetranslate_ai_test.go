@@ -31,6 +31,7 @@ func newImageTranslateTestExecutor(t *testing.T, handler http.HandlerFunc, uploa
 	server := newProviderTestServer(t, handler)
 	executor := newImageTranslateExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.allowPrivateNetwork = true
 	if upload != nil {
 		executor.upload = func(_ context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.token, upload.filename, upload.body, upload.mimeType = token, filename, body, mimeType

@@ -92,7 +92,7 @@ func TestOpencageExecutorInputValidation(t *testing.T) {
 		assertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "opencage.unknown", Credentials: `{"apiKey":"secret"}`})
+	_, err := executor.Execute(context.Background(), ExecuteRequest{ActionID: "opencage.not_an_action", Credentials: `{"apiKey":"secret"}`})
 	assertRuntimeCode(t, err, "action_not_found")
 }
 
