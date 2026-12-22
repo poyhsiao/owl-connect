@@ -144,6 +144,7 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | QuickChart | `quickchart` | no_auth | 3 | 0 |
 | Reverse Contact | `reversecontact` | api_key | 2 | 0 |
 | Riveter | `riveter` | api_key | 2 | 0 |
+| Rocket.Chat | `rocket_chat` | custom_credential | 8 | 0 |
 | Sage Sales Management | `sage_sales_management` | custom_credential | 18 | 0 |
 | ScanMalware | `scanmalware` | no_auth | 5 | 0 |
 | screenshot.fyi | `screenshot_fyi` | api_key | 1 | 0 |
@@ -1283,7 +1284,6 @@ Upstream providers: 1680; ready: 171; pending: 1507; blocked: 2.
 | Roam HQ | `roam` | api_key | 5 | 0 |
 | Roam SCIM | `roam_scim` | api_key | 13 | 0 |
 | Roboflow | `roboflow` | api_key | 12 | 0 |
-| Rocket.Chat | `rocket_chat` | custom_credential | 8 | 0 |
 | RocketReach | `rocket_reach` | api_key | 10 | 0 |
 | Rocketlane | `rocketlane` | api_key | 6 | 0 |
 | Rollbar | `rollbar` | api_key | 8 | 0 |
