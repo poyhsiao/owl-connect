@@ -18,6 +18,7 @@ anything else is absent — indistinguishable from nonexistent.
 | AppleDB | `appledb` | no_auth | ready | `appledb.get_device`, `appledb.get_os_build`, `appledb.search_devices`, `appledb.search_os_builds` |
 | arXiv | `arxiv` | no_auth | ready | `arxiv.get_paper`, `arxiv.get_papers`, `arxiv.list_recent_papers`, `arxiv.search_by_abstract`, `arxiv.search_by_all_fields`, `arxiv.search_by_author`, `arxiv.search_by_title`, `arxiv.search_papers` |
 | Ashby | `ashby` | api_key | ready | `ashby.api_key_info`, `ashby.list_jobs`, `ashby.list_candidates`, `ashby.search_candidates` |
+| Avochato | `avochato` | custom_credential | ready | `avochato.get_current_identity`, `avochato.list_contacts`, `avochato.get_contacts`, `avochato.upsert_contact`, `avochato.list_messages`, `avochato.get_message`, `avochato.send_message` |
 | Beebole | `beebole` | api_key | ready | `beebole.execute_graphql` |
 | BigPicture.io | `bigpicture_io` | api_key | ready | `bigpicture_io.find_company_by_domain`, `bigpicture_io.find_company_by_ip` |
 | bioRxiv and medRxiv | `biorxiv_medrxiv` | no_auth | ready | `biorxiv_medrxiv.get_content_statistics`, `biorxiv_medrxiv.get_preprint`, `biorxiv_medrxiv.get_usage_statistics`, `biorxiv_medrxiv.list_preprints`, `biorxiv_medrxiv.list_published_articles`, `biorxiv_medrxiv.list_publisher_articles` |
@@ -70,6 +71,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Formstack Documents | `formstack_documents` | custom_credential | ready | `formstack_documents.copy_document`, `formstack_documents.create_document`, `formstack_documents.delete_document`, `formstack_documents.get_document`, `formstack_documents.get_document_fields`, `formstack_documents.list_documents`, `formstack_documents.update_document` |
 | FundzWatch | `fundzwatch` | no_auth, api_key | ready | `fundzwatch.add_to_watchlist`, `fundzwatch.get_benefit_plans`, `fundzwatch.get_brokers`, `fundzwatch.get_events`, `fundzwatch.get_funded_and_hiring`, `fundzwatch.get_lenders`, `fundzwatch.get_market_brief`, `fundzwatch.get_market_pulse`, `fundzwatch.get_money_in_motion`, `fundzwatch.get_renewal_radar`, `fundzwatch.get_scored_leads`, `fundzwatch.get_stacked_borrowers`, `fundzwatch.get_usage`, `fundzwatch.get_watchlist`, `fundzwatch.get_watchlist_events` |
 | FXMacroData | `fxmacrodata` | no_auth, api_key | ready | `fxmacrodata.get_announcements`, `fxmacrodata.get_latest_announcements`, `fxmacrodata.get_release_calendar`, `fxmacrodata.get_data_catalogue`, `fxmacrodata.get_forex`, `fxmacrodata.get_cot` |
+| GageList | `gagelist` | custom_credential | ready | `gagelist.get_account_status`, `gagelist.get_account_settings`, `gagelist.list_manufacturers`, `gagelist.create_manufacturer`, `gagelist.update_manufacturer`, `gagelist.delete_manufacturer`, `gagelist.list_gage_records`, `gagelist.get_gage_record`, `gagelist.list_calibration_records`, `gagelist.get_calibration_record` |
 | GatherUp | `gatherup` | custom_credential | ready | `gatherup.get_business`, `gatherup.get_customer`, `gatherup.list_businesses`, `gatherup.list_customers` |
 | Geckoboard | `geckoboard` | api_key | ready | `geckoboard.find_or_create_dataset`, `geckoboard.append_dataset_data`, `geckoboard.replace_dataset_data`, `geckoboard.delete_dataset` |
 | Genderize | `genderize` | api_key | ready | `genderize.predict_gender`, `genderize.predict_gender_batch` |
@@ -83,6 +85,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Handelsregister AI | `handelsregister_ai` | api_key | ready | `handelsregister_ai.search_organizations`, `handelsregister_ai.fetch_organization` |
 | HasData | `hasdata` | api_key | ready | `hasdata.scrape_web`, `hasdata.search_google_serp` |
 | HelloLeads | `helloleads` | api_key | ready | `helloleads.get_web_form_definition`, `helloleads.submit_web_form` |
+| Hotjar | `hotjar` | custom_credential | ready | `hotjar.list_surveys`, `hotjar.get_survey`, `hotjar.list_survey_responses`, `hotjar.submit_user_lookup` |
 | HTML to Image | `html_to_image` | api_key | ready | `html_to_image.convert_html_to_image`, `html_to_image.capture_website_screenshot` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
 | IP2Proxy | `ip2proxy` | api_key | ready | `ip2proxy.lookup_ip` |
@@ -146,6 +149,7 @@ anything else is absent — indistinguishable from nonexistent.
 | screenshot.fyi | `screenshot_fyi` | api_key | ready | `screenshot_fyi.take_screenshot` |
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
+| StackAI | `stack_ai` | custom_credential | ready | `stack_ai.run_flow`, `stack_ai.get_run_metadata` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
 | Streak | `streak` | api_key | ready | `streak.get_current_user`, `streak.list_pipelines`, `streak.get_pipeline`, `streak.get_box` |
 | Taiga | `taiga` | custom_credential | ready | `taiga.create_issue`, `taiga.create_project`, `taiga.create_task`, `taiga.create_user_story`, `taiga.get_issue`, `taiga.get_project`, `taiga.get_task`, `taiga.get_user_story`, `taiga.list_issues`, `taiga.list_projects`, `taiga.list_tasks`, `taiga.list_user_stories`, `taiga.update_issue`, `taiga.update_project`, `taiga.update_task`, `taiga.update_user_story` |
