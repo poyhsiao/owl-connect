@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -145,5 +146,21 @@ func TestAddresszenCredentialErrors(t *testing.T) {
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+func TestAddresszenRedactsAPIKeyFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey = "addresszen-test-key"
+	executor := NewAddresszenExecutor()
+	executor.baseURL = "http://127.0.0.1:1"
+
+	_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, `{"apiKey":"`+apiKey+`"}`)
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("transport error leaked the API key: %v", err)
 	}
 }

@@ -201,11 +201,8 @@ func TestImageTranslateAIMissingTransit(t *testing.T) {
 	t.Parallel()
 
 	executor, sourceURL := newImageTranslateAITestExecutor(t,
-		func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(imagetranslateAITestPNG) },
-		func(w http.ResponseWriter, _ *http.Request) {
-			result := base64.StdEncoding.EncodeToString(imagetranslateAITestPNG)
-			_, _ = io.WriteString(w, `{"resultImage":"data:image/png;base64,`+result+`","recordId":"r","remainingCredit":1}`)
-		}, nil)
+		func(w http.ResponseWriter, _ *http.Request) { t.Errorf("unexpected source request") },
+		func(w http.ResponseWriter, _ *http.Request) { t.Errorf("unexpected API request") }, nil)
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "imagetranslate_ai.translate_image",

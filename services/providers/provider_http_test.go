@@ -8,6 +8,30 @@ import (
 	"app/services/providers/providertest"
 )
 
+func TestDoProviderCallMaxResponseBytes(t *testing.T) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "0123456789")
+	})
+
+	raw, status, err := DoProviderCall(t.Context(), server.Client(), ProviderCall{
+		Method:           http.MethodGet,
+		URL:              server.URL,
+		MaxResponseBytes: 10,
+	})
+	if err != nil || status != http.StatusOK || string(raw) != "0123456789" {
+		t.Fatalf("doProviderCall() = %q, status %d, err %v", raw, status, err)
+	}
+
+	_, _, err = DoProviderCall(t.Context(), server.Client(), ProviderCall{
+		Method:           http.MethodGet,
+		URL:              server.URL,
+		MaxResponseBytes: 9,
+	})
+	if err == nil {
+		t.Fatal("doProviderCall() accepted a response over MaxResponseBytes")
+	}
+}
+
 func TestDoProviderCallBody(t *testing.T) {
 	type request struct {
 		body        string

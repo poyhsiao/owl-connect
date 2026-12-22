@@ -271,8 +271,8 @@ func activecampaignNormalizeAPIURL(raw string) (string, error) {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ActiveCampaign Connection credential needs an apiUrl.")
 	}
 	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ActiveCampaign Connection apiUrl must be a valid URL.")
+	if err != nil || parsed.Host == "" || parsed.Scheme != "https" {
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ActiveCampaign Connection apiUrl must be an HTTPS URL.")
 	}
 	parsed.Fragment = ""
 	parsed.RawQuery = ""

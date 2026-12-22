@@ -43,7 +43,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		}
 		return acculynxCompanySettings(payload)
 	case "acculynx.list_contact_types":
-		query, err := acculynxPagination(req.Input, "pageSize", "pageStartIndex")
+		query, err := acculynxPagination(req.Input, "pageStartIndex", "pageStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -67,7 +67,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 			return map[string]any{"id": id, "name": name, "isDefault": acculynxRequiredBoolean(record["isDefault"], "isDefault")}, nil
 		})
 	case "acculynx.list_lead_sources":
-		query, err := acculynxPagination(req.Input, "pageSize", "recordStartIndex")
+		query, err := acculynxPagination(req.Input, "recordStartIndex", "recordStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -77,7 +77,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		}
 		return acculynxPagedCollection(payload, acculynxLeadSource)
 	case "acculynx.list_job_categories":
-		query, err := acculynxPagination(req.Input, "pageSize", "recordStartIndex")
+		query, err := acculynxPagination(req.Input, "pageStartIndex", "recordStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -101,7 +101,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 			return map[string]any{"id": id, "name": name}, nil
 		})
 	case "acculynx.list_trade_types":
-		query, err := acculynxPagination(req.Input, "pageSize", "recordStartIndex")
+		query, err := acculynxPagination(req.Input, "pageStartIndex", "recordStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -125,7 +125,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 			return map[string]any{"id": id, "name": name}, nil
 		})
 	case "acculynx.list_work_types":
-		query, err := acculynxPagination(req.Input, "pageSize", "recordStartIndex")
+		query, err := acculynxPagination(req.Input, "pageStartIndex", "recordStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -167,7 +167,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		}
 		return map[string]any{resource: link}, nil
 	case "acculynx.list_calendars":
-		query, err := acculynxPagination(req.Input, "pageSize", "recordStartIndex")
+		query, err := acculynxPagination(req.Input, "recordStartIndex", "recordStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +203,7 @@ func (e *acculynxExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		query, err := acculynxPagination(req.Input, "pageSize", "pageStartIndex")
+		query, err := acculynxPagination(req.Input, "pageStartIndex", "pageStartIndex")
 		if err != nil {
 			return nil, err
 		}
@@ -290,9 +290,9 @@ func (e *acculynxExecutor) request(ctx context.Context, method, path string, que
 	return payload, nil
 }
 
-func acculynxPagination(input map[string]any, sizeKey, startKey string) (url.Values, error) {
+func acculynxPagination(input map[string]any, startParam, startKey string) (url.Values, error) {
 	query := url.Values{}
-	for _, pair := range [][2]string{{"pageSize", sizeKey}, {"pageStartIndex", startKey}} {
+	for _, pair := range [][2]string{{"pageSize", "pageSize"}, {startParam, startKey}} {
 		value, ok, err := providers.ProviderOptionalInt(input, pair[1])
 		if err != nil {
 			return nil, err

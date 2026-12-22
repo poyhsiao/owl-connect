@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -191,5 +192,23 @@ func TestAddressfinderCredentialErrors(t *testing.T) {
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"key"}`, `{"apiKey":"key","apiSecret":"  "}`} {
 		_, err := addressfinderExecute(executor, "addressfinder.find_au_addresses", map[string]any{"query": "1 Main"}, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+func TestAddressfinderRedactsSecretsFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey, apiSecret = "addressfinder-test-key", "addressfinder-test-secret"
+	executor := NewAddressfinderExecutor()
+	executor.baseURL = "http://127.0.0.1:1"
+
+	_, err := addressfinderExecute(executor, "addressfinder.find_au_addresses", map[string]any{"query": "1 Main"}, `{"apiKey":"`+apiKey+`","apiSecret":"`+apiSecret+`"}`)
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	for _, secret := range []string{apiKey, apiSecret} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("transport error leaked %q: %v", secret, err)
+		}
 	}
 }

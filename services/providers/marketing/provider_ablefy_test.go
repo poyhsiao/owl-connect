@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -108,5 +109,23 @@ func TestAblefyExecutorCredentialErrors(t *testing.T) {
 	} {
 		_, err := ablefyExecute(executor, "ablefy.list_products", nil, credentials)
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestAblefyRedactsSecretsFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey, apiSecret = "ablefy-test-key", "ablefy-test-secret"
+	executor := NewAblefyExecutor()
+	executor.baseURL = "http://127.0.0.1:1"
+
+	_, err := ablefyExecute(executor, "ablefy.get_account", nil, `{"apiKey":"`+apiKey+`","apiSecret":"`+apiSecret+`"}`)
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	for _, secret := range []string{apiKey, apiSecret} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("transport error leaked %q: %v", secret, err)
+		}
 	}
 }

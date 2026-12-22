@@ -190,12 +190,12 @@ func (e *addressfinderExecutor) request(ctx context.Context, path string, query 
 		},
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, credential.APISecret)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, credential.APISecret), auth.QueryValue)
 	}
 
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, credential.APISecret)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, credential.APISecret), auth.QueryValue)
 	}
 	if status < 200 || status >= 300 {
 		message := providers.ProviderRedactKey(addressfinderErrorMessage(payload, status), credential.APISecret)

@@ -61,6 +61,9 @@ func (e *imageTranslateAIExecutor) Execute(ctx context.Context, req contract.Exe
 }
 
 func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contract.ExecuteRequest, auth providers.APIKeyAuth, secret string) (any, error) {
+	if e.upload == nil {
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
+	}
 	imageURL, err := providers.ProviderInputString(req.Input, "imageUrl")
 	if err != nil {
 		return nil, err
@@ -170,9 +173,6 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 		return nil, contract.Errorf(contract.ErrFileTooLarge, "ImageTranslate.AI translated image exceeds the local transit limit.")
 	}
 
-	if e.upload == nil {
-		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
-	}
 	record, err := e.upload(ctx, req.Token, "imagetranslate-result.png", translated, "image/png")
 	if err != nil {
 		return nil, err

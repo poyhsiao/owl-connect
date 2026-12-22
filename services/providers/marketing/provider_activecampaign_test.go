@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"app/services/contract"
@@ -14,7 +15,8 @@ import (
 func activecampaignTestExecutor(t *testing.T, handler http.HandlerFunc) (*activecampaignExecutor, string) {
 	t.Helper()
 
-	server := providertest.NewProviderTestServer(t, handler)
+	server := httptest.NewTLSServer(handler)
+	t.Cleanup(server.Close)
 	executor := NewActivecampaignExecutor()
 	executor.client = server.Client()
 

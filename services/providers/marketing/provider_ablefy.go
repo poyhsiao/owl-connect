@@ -76,7 +76,7 @@ func (e *ablefyExecutor) request(ctx context.Context, path, apiKey, apiSecret st
 		URL:    strings.TrimRight(e.baseURL, "/") + path + "?" + query.Encode(),
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, apiSecret)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, apiSecret), apiKey)
 	}
 
 	text := strings.TrimSpace(string(raw))

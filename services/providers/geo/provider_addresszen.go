@@ -35,7 +35,7 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 	switch req.ActionID {
 	case "addresszen.get_key_availability":
-		return e.request(ctx, addresszenKeysURL(e.baseURL, auth.QueryValue))
+		return e.request(ctx, addresszenKeysURL(e.baseURL, auth.QueryValue), auth.QueryValue)
 	case "addresszen.find_address":
 		query := url.Values{}
 		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "query")); value != "" {
@@ -52,13 +52,13 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		} else if ok {
 			query.Set("limit", strconv.Itoa(limit))
 		}
-		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses", auth.QueryValue, query))
+		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses", auth.QueryValue, query), auth.QueryValue)
 	case "addresszen.retrieve_address_usa":
 		address, err := providers.ProviderInputString(req.Input, "address")
 		if err != nil {
 			return nil, err
 		}
-		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses/"+providers.JSEncode(address)+"/usa", auth.QueryValue, nil))
+		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses/"+providers.JSEncode(address)+"/usa", auth.QueryValue, nil), auth.QueryValue)
 	default:
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
@@ -80,13 +80,13 @@ func addresszenURL(baseURL, path, apiKey string, query url.Values) string {
 	return strings.TrimRight(baseURL, "/") + "/" + addresszenAPIVersion + path + "?" + values.Encode()
 }
 
-func (e *addresszenExecutor) request(ctx context.Context, target string) (any, error) {
+func (e *addresszenExecutor) request(ctx context.Context, target, apiKey string) (any, error) {
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method: http.MethodGet,
 		URL:    target,
 	})
 	if err != nil {
-		return nil, err
+		return nil, providers.ProviderRedactError(err, apiKey)
 	}
 
 	payload, err := providers.ProviderJSONValue(raw)
