@@ -143,3 +143,17 @@ func TestMauticIdentity(t *testing.T) {
 	_, err = executor.QueryIdentity(context.Background(), credentials)
 	assertRuntimeCode(t, err, "connection_credential_invalid")
 }
+
+func TestMauticBaseURLPolicy(t *testing.T) {
+	t.Parallel()
+
+	blocked := &mauticExecutor{}
+	if _, err := blocked.normalizeBaseURL("https://localhost"); err == nil {
+		t.Fatal("loopback hostname must be rejected by default")
+	}
+
+	allowed := &mauticExecutor{allowPrivateNetwork: true}
+	if got, err := allowed.normalizeBaseURL("https://localhost/"); err != nil || got != "https://localhost/api/" {
+		t.Fatalf("normalizeBaseURL() = %q, %v", got, err)
+	}
+}

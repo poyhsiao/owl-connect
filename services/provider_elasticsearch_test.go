@@ -732,14 +732,15 @@ func TestElasticsearchCredential(t *testing.T) {
 		wantAuth    string
 		wantCode    string
 	}{
-		{"normalizes url", `{"baseUrl":"https://es.example.com:9200/prefix/?a=1#f","apiKey":" k "}`, "https://es.example.com:9200/prefix", "ApiKey k", ""},
-		{"root url", `{"baseUrl":"https://es.example.com:9200","apiKey":"k"}`, "https://es.example.com:9200", "ApiKey k", ""},
-		{"basic auth", `{"baseUrl":"https://es.example.com","username":"user","password":"pass"}`, "https://es.example.com", "Basic dXNlcjpwYXNz", ""},
+		{"normalizes url", `{"baseUrl":"https://93.184.216.34:9200/prefix/?a=1#f","apiKey":" k "}`, "https://93.184.216.34:9200/prefix", "ApiKey k", ""},
+		{"root url", `{"baseUrl":"https://93.184.216.34:9200","apiKey":"k"}`, "https://93.184.216.34:9200", "ApiKey k", ""},
+		{"basic auth", `{"baseUrl":"https://93.184.216.34","username":"user","password":"pass"}`, "https://93.184.216.34", "Basic dXNlcjpwYXNz", ""},
 		{"missing baseUrl", `{"apiKey":"k"}`, "", "", "connection_credential_invalid"},
 		{"http blocked", `{"baseUrl":"http://es.example.com","apiKey":"k"}`, "", "", "connection_credential_invalid"},
 		{"private address blocked", `{"baseUrl":"https://127.0.0.1:9200","apiKey":"k"}`, "", "", "connection_credential_invalid"},
+		{"loopback hostname blocked", `{"baseUrl":"https://localhost:9200","apiKey":"k"}`, "", "", "connection_credential_invalid"},
 		{"embedded credentials", `{"baseUrl":"https://user:pass@es.example.com","apiKey":"k"}`, "", "", "connection_credential_invalid"},
-		{"missing auth", `{"baseUrl":"https://es.example.com"}`, "", "", "connection_credential_invalid"},
+		{"missing auth", `{"baseUrl":"https://93.184.216.34"}`, "", "", "connection_credential_invalid"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

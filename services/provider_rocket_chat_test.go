@@ -25,15 +25,16 @@ func TestRocketChatNormalizesBaseURL(t *testing.T) {
 		wantAPI string
 		wantErr bool
 	}{
-		{name: "cloud", value: "https://chat.example.com", want: "https://chat.example.com", wantAPI: "https://chat.example.com/api/v1"},
-		{name: "trailing slash", value: "https://chat.example.com/", want: "https://chat.example.com", wantAPI: "https://chat.example.com/api/v1"},
-		{name: "already api", value: "https://chat.example.com/api/v1/", want: "https://chat.example.com", wantAPI: "https://chat.example.com/api/v1"},
-		{name: "custom path", value: "https://chat.example.com/workspace/", want: "https://chat.example.com/workspace", wantAPI: "https://chat.example.com/workspace/api/v1"},
-		{name: "query and fragment stripped", value: "https://chat.example.com?x=1#top", want: "https://chat.example.com", wantAPI: "https://chat.example.com/api/v1"},
+		{name: "cloud", value: "https://93.184.216.34", want: "https://93.184.216.34", wantAPI: "https://93.184.216.34/api/v1"},
+		{name: "trailing slash", value: "https://93.184.216.34/", want: "https://93.184.216.34", wantAPI: "https://93.184.216.34/api/v1"},
+		{name: "already api", value: "https://93.184.216.34/api/v1/", want: "https://93.184.216.34", wantAPI: "https://93.184.216.34/api/v1"},
+		{name: "custom path", value: "https://93.184.216.34/workspace/", want: "https://93.184.216.34/workspace", wantAPI: "https://93.184.216.34/workspace/api/v1"},
+		{name: "query and fragment stripped", value: "https://93.184.216.34?x=1#top", want: "https://93.184.216.34", wantAPI: "https://93.184.216.34/api/v1"},
 		{name: "http blocked", value: "http://chat.example.com", wantErr: true},
 		{name: "http allowed", value: "http://127.0.0.1:3000", private: true, want: "http://127.0.0.1:3000", wantAPI: "http://127.0.0.1:3000/api/v1"},
 		{name: "credentials", value: "https://user:pass@chat.example.com", wantErr: true},
 		{name: "private blocked", value: "https://127.0.0.1", wantErr: true},
+		{name: "loopback hostname blocked", value: "https://localhost", wantErr: true},
 		{name: "private allowed", value: "https://127.0.0.1", private: true, want: "https://127.0.0.1", wantAPI: "https://127.0.0.1/api/v1"},
 	}
 	for _, tt := range tests {

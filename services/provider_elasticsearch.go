@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -203,8 +202,10 @@ func (e *elasticsearchExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not include credentials.")
 	}
-	if ip := net.ParseIP(parsed.Hostname()); ip != nil && blockedProxyIP(ip) && !e.allowPrivateNetwork {
-		return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not target a private address.")
+	if !e.allowPrivateNetwork {
+		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", runtimeErr(ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not target a private address.")
+		}
 	}
 
 	return parsed.Scheme + "://" + parsed.Host + strings.TrimRight(parsed.Path, "/"), nil
