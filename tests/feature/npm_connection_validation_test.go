@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 )
 
 // A local npm Connection is validated against the real catalog: the whoami
@@ -18,7 +19,7 @@ func TestNpmConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "npm", "primary", `{"apiKey":"npm-token"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

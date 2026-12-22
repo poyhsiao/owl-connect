@@ -8,6 +8,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/credentials"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -164,7 +165,7 @@ func TestExpireRequestsQueuesHostedCleanup(t *testing.T) {
 		t.Fatalf("create request: %v", err)
 	}
 
-	if _, err := services.NewConnectionService().ExpireRequests(ctx, time.Now()); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).ExpireRequests(ctx, time.Now()); err != nil {
 		t.Fatalf("expire requests: %v", err)
 	}
 
@@ -212,7 +213,7 @@ func TestExpireRequestsClearsCandidateLeaseAndQueuesSettledRow(t *testing.T) {
 		t.Fatalf("seed candidate and lease: %v", err)
 	}
 
-	if _, err := services.NewConnectionService().ExpireRequests(ctx, time.Now()); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).ExpireRequests(ctx, time.Now()); err != nil {
 		t.Fatalf("expire requests: %v", err)
 	}
 
@@ -286,7 +287,7 @@ func TestRetireConnectionQueuesRemoteAccountCleanup(t *testing.T) {
 	user := client.Create(factories.User)
 	connection := createSaasConnection(t, client, workspace.ID, "external_retire")
 
-	if _, err := services.NewConnectionService().RetireConnection(ctx, workspace.ID, connection.ID, user.ID, "retired"); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).RetireConnection(ctx, workspace.ID, connection.ID, user.ID, "retired"); err != nil {
 		t.Fatalf("retire connection: %v", err)
 	}
 

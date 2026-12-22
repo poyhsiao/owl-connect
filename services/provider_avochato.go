@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 const avochatoBaseURL = "https://www.avochato.com"
@@ -162,7 +163,7 @@ func (e *avochatoExecutor) QueryIdentity(ctx context.Context, credential string)
 		return "", err
 	}
 	account := avochatoObject(avochatoData(payload)["account"])
-	if id, ok := providerIdentity(account, "id"); ok {
+	if id, ok := credentials.ProviderIdentity(account, "id"); ok {
 		return "avochato:" + id, nil
 	}
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 )
 
 // A local ChartMogul Connection is validated against the real catalog: the
@@ -18,7 +19,7 @@ func TestChartMogulConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "chartmogul", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

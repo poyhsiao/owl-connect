@@ -7,6 +7,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/credentials"
 	"app/tests"
 
 	"go.laravel.com/model"
@@ -49,15 +50,15 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 	}
 
 	value := "secret"
-	if _, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).StartRequest(ctx, services.RequestInput{WorkspaceID: wsA.ID, Provider: "example", Name: "isolation", Value: &value}); err != nil {
 		t.Fatalf("connection request: %v", err)
 	}
 
-	if _, err := services.NewConnectionService().RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
+	if _, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).RetireConnection(ctx, wsA.ID, connection.ID, owner.ID, "isolation"); err != nil {
 		t.Fatalf("retire connection: %v", err)
 	}
 
-	if err := services.NewConnectionService().ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
+	if err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).ReferenceRunRevision(ctx, run.ID, connection.ID, 1); err != nil {
 		t.Fatalf("reference run revision: %v", err)
 	}
 

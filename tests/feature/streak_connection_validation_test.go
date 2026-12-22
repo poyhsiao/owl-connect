@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 )
 
 // streakProviderServer is a fake Streak API: tests switch its response between
@@ -62,10 +63,7 @@ func newStreakValidationService(t *testing.T, server *streakProviderServer) *ser
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
 
-	service := services.NewConnectionService()
-	service.Validator = services.NewCatalogCredentialValidator(catalog)
-
-	return service
+	return services.NewConnectionService(credentials.NewCatalogCredentialValidator(catalog))
 }
 
 func startProviderRequest(t *testing.T, fixture *connectionLifecycle, service *services.ConnectionService, provider, name, value string) string {

@@ -34,10 +34,7 @@ func (v *stubCredentialValidator) Validate(ctx context.Context, _, _ string) (co
 }
 
 func newValidatingConnectionService(validator *stubCredentialValidator) *services.ConnectionService {
-	service := services.NewConnectionService()
-	service.Validator = validator
-
-	return service
+	return services.NewConnectionService(validator)
 }
 
 func startLocalRequest(t *testing.T, service *services.ConnectionService, fixture *connectionLifecycle, name, value string) *models.ConnectionRequest {

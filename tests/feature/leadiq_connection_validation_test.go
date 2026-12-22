@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 
 	"go.laravel.com/model"
 )
@@ -36,7 +37,7 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	client, baseURL := executor.Client, executor.BaseURL
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
 	t.Cleanup(func() { executor.Client, executor.BaseURL = client, baseURL })
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "leadiq", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 const (
@@ -67,9 +68,9 @@ func (e *npmExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) 
 	}
 }
 
-// npmIdentitySpec declares npm's identity query; identityRunner owns the
+// npmIdentitySpec declares npm's identity query; IdentityRunner owns the
 // auth, call, classify, parse, extract and redact flow.
-var npmIdentitySpec = identitySpec{
+var npmIdentitySpec = credentials.IdentitySpec{
 	Label:           "npm",
 	Path:            "/-/whoami",
 	Injection:       apiKeyHeader("authorization", "Bearer "),
@@ -83,7 +84,7 @@ var npmIdentitySpec = identitySpec{
 // registry rejects is contract.ErrCredentialInvalid; anything else stays a transient
 // failure for the caller to retry.
 func (e *npmExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client, baseURL: e.baseURL, spec: npmIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client, e.baseURL, npmIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 type npmRequest struct {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 const ntfyAPIBaseURL = "https://ntfy.sh"
@@ -61,9 +62,9 @@ func (e *ntfyExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 	return ntfyMessage(payload)
 }
 
-// ntfyIdentitySpec declares ntfy's identity query; identityRunner owns the
+// ntfyIdentitySpec declares ntfy's identity query; IdentityRunner owns the
 // auth, call, classify, parse, extract and redact flow.
-var ntfyIdentitySpec = identitySpec{
+var ntfyIdentitySpec = credentials.IdentitySpec{
 	Label:           "ntfy",
 	Path:            "/v1/account",
 	Injection:       apiKeyHeader("Authorization", "Bearer "),
@@ -76,7 +77,7 @@ var ntfyIdentitySpec = identitySpec{
 // QueryIdentity resolves the ntfy account of an access token. A token ntfy
 // rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *ntfyExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client, baseURL: e.baseURL, spec: ntfyIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client, e.baseURL, ntfyIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func ntfyPublishBody(input map[string]any) map[string]any {

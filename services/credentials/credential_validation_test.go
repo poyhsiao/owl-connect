@@ -1,4 +1,4 @@
-package services
+package credentials
 
 import (
 	"context"
@@ -23,6 +23,14 @@ func (e identityExecutor) QueryIdentity(_ context.Context, credential string) (s
 	return "account:" + credential, nil
 }
 
+type providerLookup map[string]*contract.Provider
+
+func (l providerLookup) Provider(service string) (*contract.Provider, bool) {
+	provider, ok := l[service]
+
+	return provider, ok
+}
+
 func TestProviderIdentityPrefersStableFields(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -39,7 +47,7 @@ func TestProviderIdentityPrefersStableFields(t *testing.T) {
 		{"no identity", map[string]any{"role": "user"}, []string{"id", "email"}, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			identity, ok := providerIdentity(tc.record, tc.fields...)
+			identity, ok := ProviderIdentity(tc.record, tc.fields...)
 			if identity != tc.want || ok != tc.ok {
 				t.Fatalf("identity = %q, ok = %v; want %q, %v", identity, ok, tc.want, tc.ok)
 			}
@@ -48,9 +56,9 @@ func TestProviderIdentityPrefersStableFields(t *testing.T) {
 }
 
 func TestCatalogCredentialValidatorQueriesProviderIdentity(t *testing.T) {
-	catalog := NewCatalog(&contract.Provider{Service: "identity", Executor: identityExecutor{}})
+	lookup := providerLookup{"identity": {Service: "identity", Executor: identityExecutor{}}}
 
-	identity, err := NewCatalogCredentialValidator(catalog).Validate(context.Background(), "identity", "secret")
+	identity, err := NewCatalogCredentialValidator(lookup).Validate(context.Background(), "identity", "secret")
 	if err != nil {
 		t.Fatalf("validate: %v", err)
 	}
@@ -60,10 +68,10 @@ func TestCatalogCredentialValidatorQueriesProviderIdentity(t *testing.T) {
 }
 
 func TestCatalogCredentialValidatorAllowsProvidersWithoutIdentityQuery(t *testing.T) {
-	catalog := NewCatalog(ExampleProvider())
+	lookup := providerLookup{"example": {Service: "example"}}
 
 	for _, provider := range []string{"example", "not-migrated"} {
-		identity, err := NewCatalogCredentialValidator(catalog).Validate(context.Background(), provider, "secret")
+		identity, err := NewCatalogCredentialValidator(lookup).Validate(context.Background(), provider, "secret")
 		if err != nil {
 			t.Fatalf("%s validate: %v", provider, err)
 		}
@@ -74,9 +82,9 @@ func TestCatalogCredentialValidatorAllowsProvidersWithoutIdentityQuery(t *testin
 }
 
 func TestCatalogCredentialValidatorReturnsIdentityQueryError(t *testing.T) {
-	catalog := NewCatalog(&contract.Provider{Service: "identity", Executor: identityExecutor{err: errors.New("bad key")}})
+	lookup := providerLookup{"identity": {Service: "identity", Executor: identityExecutor{err: errors.New("bad key")}}}
 
-	if _, err := NewCatalogCredentialValidator(catalog).Validate(context.Background(), "identity", "secret"); err == nil || err.Error() != "bad key" {
+	if _, err := NewCatalogCredentialValidator(lookup).Validate(context.Background(), "identity", "secret"); err == nil || err.Error() != "bad key" {
 		t.Fatalf("err = %v, want bad key", err)
 	}
 }

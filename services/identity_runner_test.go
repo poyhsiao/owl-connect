@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 // identitySuite is one provider spec exercised by the shared identity runner
 // table. A provider migration adds an entry instead of copying the cases.
 type identitySuite struct {
 	name         string
-	spec         identitySpec
+	spec         credentials.IdentitySpec
 	credential   string
 	acceptedBody string
 	wantIdentity string
@@ -206,11 +207,7 @@ func TestIdentityRunnerRejectsUnsupportedInjection(t *testing.T) {
 			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("sent %s %s without its credential", r.Method, r.URL.Path)
 			})
-			runner := identityRunner{
-				client:  server.Client(),
-				baseURL: server.URL,
-				spec:    identitySpec{Label: "example", Path: "/identity", Injection: test.injection},
-			}
+			runner := newIdentityRunner(server.Client(), server.URL, credentials.IdentitySpec{Label: "example", Path: "/identity", Injection: test.injection})
 
 			_, err := runner.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
 			requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
@@ -256,7 +253,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			runner := identityRunner{client: server.Client(), baseURL: server.URL, spec: suite.spec}
+			runner := newIdentityRunner(server.Client(), server.URL, suite.spec)
 			identity, err := runner.QueryIdentity(context.Background(), suite.credential)
 			if test.wantCode == "" {
 				if err != nil || identity != test.wantIdentity {

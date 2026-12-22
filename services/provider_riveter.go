@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 const riveterAPIBaseURL = "https://api.riveterhq.com/v1"
@@ -61,9 +62,9 @@ func (e *riveterExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	return riveterNormalizeScrape(payload)
 }
 
-// riveterIdentitySpec declares Riveter's identity query; identityRunner owns
+// riveterIdentitySpec declares Riveter's identity query; IdentityRunner owns
 // the auth, call, classify, parse, extract and redact flow.
-var riveterIdentitySpec = identitySpec{
+var riveterIdentitySpec = credentials.IdentitySpec{
 	Label:           "Riveter",
 	Path:            "/account",
 	Injection:       apiKeyHeader("Authorization", "Bearer "),
@@ -77,7 +78,7 @@ var riveterIdentitySpec = identitySpec{
 // QueryIdentity resolves the Riveter account of an API key. A key Riveter
 // rejects is contract.ErrCredentialInvalid; anything else stays a transient failure.
 func (e *riveterExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	return identityRunner{client: e.client, baseURL: e.baseURL, spec: riveterIdentitySpec}.QueryIdentity(ctx, credential)
+	return newIdentityRunner(e.client, e.baseURL, riveterIdentitySpec).QueryIdentity(ctx, credential)
 }
 
 func riveterIdentityRecord(payload any) (map[string]any, error) {

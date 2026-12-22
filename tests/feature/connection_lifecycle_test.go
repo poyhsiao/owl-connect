@@ -9,6 +9,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/services"
+	"app/services/credentials"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -90,7 +91,7 @@ func allPermissions(t *testing.T, client *laraveltest.Client) []string {
 func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	updated, err := service.UpdateConnection(ctx, fixture.workspace.ID, fixture.connection.ID, 1, "rotated")
 	if err != nil {
@@ -132,7 +133,7 @@ func TestConnectionRevisionIncrementsAndRunKeepsOldRevision(t *testing.T) {
 func TestConnectionRequestBelongsToWorkspaceAndCompletes(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	value := "secret"
 	request, err := service.StartRequest(ctx, services.RequestInput{
@@ -174,7 +175,7 @@ func TestConnectionRequestValueIsCiphertextAtRest(t *testing.T) {
 	ctx := fixture.client.Context()
 
 	value := "request-credential-value"
-	request, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{
+	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "encrypted",
@@ -213,7 +214,7 @@ func TestExpireConnectionRequestsClearsValue(t *testing.T) {
 	fixture.client.Freeze()
 
 	value := "abandoned-secret"
-	request, err := services.NewConnectionService().StartRequest(ctx, services.RequestInput{
+	request, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).StartRequest(ctx, services.RequestInput{
 		WorkspaceID: fixture.workspace.ID,
 		Provider:    "example",
 		Name:        "abandoned",
@@ -246,7 +247,7 @@ func TestExpireConnectionRequestsClearsValue(t *testing.T) {
 func TestExpiredConnectionRequestCannotComplete(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	value := "secret"
 	request, err := service.StartRequest(ctx, services.RequestInput{
@@ -303,7 +304,7 @@ func TestRetiredConnectionIsInactiveAndKeepsAudit(t *testing.T) {
 		c.AuthType = models.AuthNoAuth
 	})
 
-	retirement, err := services.NewConnectionService().RetireConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.owner.ID, "rotated")
+	retirement, err := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog())).RetireConnection(ctx, fixture.workspace.ID, fixture.connection.ID, fixture.owner.ID, "rotated")
 	if err != nil {
 		t.Fatalf("retire: %v", err)
 	}
@@ -378,7 +379,7 @@ func TestConnectionMutationsRequireWorkspaceMembership(t *testing.T) {
 func TestConnectionResourcesAreIsolatedAcrossWorkspaces(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	value := "secret"
 	request, err := service.StartRequest(ctx, services.RequestInput{WorkspaceID: fixture.workspace.ID, Provider: "example", Name: "isolation", Value: &value})

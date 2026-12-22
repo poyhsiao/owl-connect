@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"app/services"
+	"app/services/credentials"
 )
 
 // fakeProviderServer is a fake provider API on one path: tests switch its
@@ -88,7 +89,7 @@ func TestCallerapiConnectionValidatesEndToEnd(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	routeDefaultClient(t, httpServer)
-	service := services.NewConnectionService()
+	service := services.NewConnectionService(credentials.NewCatalogCredentialValidator(services.DefaultCatalog()))
 
 	state := startProviderRequest(t, fixture, service, "callerapi", "primary", `{"apiKey":"secret"}`)
 	connection, _, err := service.CompleteRequest(ctx, fixture.workspace.ID, state)

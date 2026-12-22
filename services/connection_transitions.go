@@ -10,6 +10,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
+	"app/services/credentials"
 )
 
 // connectionTransitionKind selects what a Connection transition may write.
@@ -108,7 +109,7 @@ func (connectionTransitions) apply(ctx context.Context, s *ConnectionService, t 
 				return out, credentialError(err)
 			}
 			out.checked = true
-			if !credentialRejected(err) {
+			if !credentials.CredentialRejected(err) {
 				out.transient = true
 
 				return out, nil
