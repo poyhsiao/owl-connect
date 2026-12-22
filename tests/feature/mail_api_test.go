@@ -12,6 +12,7 @@ import (
 	"app/services"
 	"app/services/files"
 	"app/services/mail"
+	"app/services/providers"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -87,7 +88,7 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 func mailActionClient(t *testing.T, protocol mail.MailProtocol) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
-	catalog := services.NewCatalog(services.ExampleProvider(), mail.MailProvider(mail.MailProviderOptions{
+	catalog := services.NewCatalog(providers.ExampleProvider(), mail.MailProvider(mail.MailProviderOptions{
 		Protocol: protocol,
 		UploadTransit: func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, _ string) (*models.FileRecord, error) {
 			return &models.FileRecord{ID: 77, Filename: filename, Size: int64(len(body))}, nil

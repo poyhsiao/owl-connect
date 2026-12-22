@@ -7,6 +7,7 @@ import (
 
 	"app/services"
 	"app/services/credentials"
+	"app/services/providers/marketing"
 
 	"go.laravel.com/model"
 )
@@ -30,9 +31,9 @@ func TestLeadiqConnectionValidatesEndToEnd(t *testing.T) {
 	if !ok {
 		t.Fatal("DefaultCatalog has no leadiq provider")
 	}
-	executor, ok := provider.Executor.(*services.LeadiqExecutor)
+	executor, ok := provider.Executor.(*marketing.LeadiqExecutor)
 	if !ok {
-		t.Fatalf("leadiq executor = %T, want *services.LeadiqExecutor", provider.Executor)
+		t.Fatalf("leadiq executor = %T, want *marketing.LeadiqExecutor", provider.Executor)
 	}
 	client, baseURL := executor.Client, executor.BaseURL
 	executor.Client, executor.BaseURL = httpServer.Client(), httpServer.URL
