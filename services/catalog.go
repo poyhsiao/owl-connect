@@ -267,6 +267,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("deepl", newDeepLExecutor()),
 		mustImportedProvider("defillama", newDefillamaExecutor()),
 		mustImportedProvider("docraptor", newDocRaptorExecutor()),
+		mustImportedProvider("docsend_2_pdf", newDocsend2PDFExecutor()),
 		mustImportedProvider("documenso", newDocumensoExecutor()),
 		mustImportedProvider("doubao_seedream", newDoubaoSeedreamExecutor()),
 		mustImportedProvider("drimify", newDrimifyExecutor()),
