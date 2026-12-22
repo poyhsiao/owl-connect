@@ -70,6 +70,7 @@ Upstream providers: 1680; ready: 170; pending: 1508; blocked: 2.
 | Formstack Documents | `formstack_documents` | custom_credential | 7 | 0 |
 | FundzWatch | `fundzwatch` | no_auth, api_key | 15 | 0 |
 | FXMacroData | `fxmacrodata` | no_auth, api_key | 6 | 0 |
+| GageList | `gagelist` | custom_credential | 10 | 0 |
 | GatherUp | `gatherup` | custom_credential | 4 | 0 |
 | Geckoboard | `geckoboard` | api_key | 4 | 0 |
 | Genderize | `genderize` | api_key | 2 | 0 |
@@ -683,7 +684,6 @@ Upstream providers: 1680; ready: 170; pending: 1508; blocked: 2.
 | Foxit Cloud API | `fuxin` | custom_credential | 22 | 0 |
 | Fxbaogao | `fxbaogao` | api_key | 3 | 0 |
 | G2 | `g2` | api_key | 59 | 0 |
-| GageList | `gagelist` | custom_credential | 10 | 0 |
 | Gainsight NXT | `gainsight_nxt` | api_key | 4 | 0 |
 | Gamma | `gamma` | api_key | 8 | 0 |
 | Gangtise | `gangtise` | api_key | 15 | 0 |
