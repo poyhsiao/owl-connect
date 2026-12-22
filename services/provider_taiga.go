@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -131,9 +130,10 @@ func (e *taigaExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must not include credentials, a query string, or a fragment.")
 	}
-	host := parsed.Hostname()
-	if ip := net.ParseIP(host); ip != nil && blockedProxyIP(ip) && !e.allowPrivateNetwork {
-		return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must not target a private address.")
+	if !e.allowPrivateNetwork {
+		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", runtimeErr(ErrCredentialInvalid, "The Taiga Connection baseUrl must not target a private address.")
+		}
 	}
 	path := strings.TrimRight(parsed.Path, "/")
 	if !strings.HasSuffix(path, "/api/v1") {

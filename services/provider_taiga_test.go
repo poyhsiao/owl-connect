@@ -22,14 +22,15 @@ func TestTaigaNormalizesBaseURL(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{name: "cloud", value: "https://api.taiga.io", want: "https://api.taiga.io/api/v1"},
-		{name: "trailing slash", value: "https://api.taiga.io/", want: "https://api.taiga.io/api/v1"},
-		{name: "already api", value: "https://api.taiga.io/api/v1/", want: "https://api.taiga.io/api/v1"},
-		{name: "custom path", value: "https://taiga.example.com/custom", want: "https://taiga.example.com/custom/api/v1"},
+		{name: "cloud", value: "https://93.184.216.34", want: "https://93.184.216.34/api/v1"},
+		{name: "trailing slash", value: "https://93.184.216.34/", want: "https://93.184.216.34/api/v1"},
+		{name: "already api", value: "https://93.184.216.34/api/v1/", want: "https://93.184.216.34/api/v1"},
+		{name: "custom path", value: "https://93.184.216.34/custom", want: "https://93.184.216.34/custom/api/v1"},
 		{name: "http", value: "http://api.taiga.io", wantErr: true},
 		{name: "query", value: "https://api.taiga.io?x=1", wantErr: true},
 		{name: "credentials", value: "https://user:pass@api.taiga.io", wantErr: true},
 		{name: "private blocked", value: "https://127.0.0.1", wantErr: true},
+		{name: "loopback hostname blocked", value: "https://localhost", wantErr: true},
 		{name: "private allowed", value: "https://127.0.0.1", private: true, want: "https://127.0.0.1/api/v1"},
 	}
 	for _, tt := range tests {
