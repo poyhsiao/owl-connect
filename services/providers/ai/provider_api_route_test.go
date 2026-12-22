@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const apiRouteTestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const apiRouteTestCredentials = `{"apiKey":"secret"}`
 func newAPIRouteTestExecutor(t *testing.T, handler http.HandlerFunc) *APIRouteExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &APIRouteExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -97,7 +97,7 @@ func TestAPIRouteRejectsStreaming(t *testing.T) {
 		Credentials: apiRouteTestCredentials,
 		Input:       map[string]any{"model": "m", "messages": []any{}, "stream": true},
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
 func TestAPIRouteCredentialErrors(t *testing.T) {
@@ -112,7 +112,7 @@ func TestAPIRouteCredentialErrors(t *testing.T) {
 			ActionID:    "api_route.list_models",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -144,7 +144,7 @@ func TestAPIRouteUpstreamErrors(t *testing.T) {
 				ActionID:    "api_route.list_models",
 				Credentials: apiRouteTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -169,7 +169,7 @@ func TestAPIRouteInvalidResponses(t *testing.T) {
 				ActionID:    "api_route.list_models",
 				Credentials: apiRouteTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -185,5 +185,5 @@ func TestAPIRouteUnknownAction(t *testing.T) {
 		ActionID:    "api_route.other",
 		Credentials: apiRouteTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

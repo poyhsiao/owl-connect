@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func collegiateTestExecutor(t *testing.T, handler http.HandlerFunc) *collegiateExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCollegiateExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -111,11 +111,11 @@ func TestCollegiateExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"term": ""}, {"term": 42}} {
 		_, err := collegiateExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "collegiate.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestCollegiateExecutorUpstreamErrors(t *testing.T) {
@@ -140,7 +140,7 @@ func TestCollegiateExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := collegiateExecute(executor, map[string]any{"term": "test"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -158,7 +158,7 @@ func TestCollegiateExecutorInvalidResponses(t *testing.T) {
 			})
 
 			_, err := collegiateExecute(executor, map[string]any{"term": "test"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

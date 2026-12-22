@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestOSVExecutorQueryAndGet(t *testing.T) {
 	t.Parallel()
 	var queryBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/query":
 			raw, _ := io.ReadAll(r.Body)
@@ -58,5 +58,5 @@ func TestOSVExecutorQueryAndGet(t *testing.T) {
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "osv.get_vulnerability", Input: map[string]any{"id": "missing"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

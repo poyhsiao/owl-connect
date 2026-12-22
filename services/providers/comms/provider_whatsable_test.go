@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const whatsableTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const whatsableTestCredentials = `{"apiKey":"secret"}`
 func newWhatsableTestExecutor(t *testing.T, handler http.HandlerFunc) *WhatsableExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &WhatsableExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -121,7 +121,7 @@ func TestWhatsableErrors(t *testing.T) {
 				Credentials: whatsableTestCredentials,
 				Input:       map[string]any{"to": "+14155551234", "text": "hello"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -143,7 +143,7 @@ func TestWhatsableInputAndCredentialErrors(t *testing.T) {
 			Credentials: whatsableTestCredentials,
 			Input:       input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -152,7 +152,7 @@ func TestWhatsableInputAndCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"to": "+14155551234", "text": "hello"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -163,5 +163,5 @@ func TestWhatsableUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "whatsable.other", Credentials: whatsableTestCredentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

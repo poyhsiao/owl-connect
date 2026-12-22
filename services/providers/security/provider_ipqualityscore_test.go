@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const ipqualityscoreTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const ipqualityscoreTestCredentials = `{"apiKey":"secret"}`
 func newIPQualityScoreTestExecutor(t *testing.T, handler http.HandlerFunc) *IPQualityScoreExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &IPQualityScoreExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -142,7 +142,7 @@ func TestIPQualityScoreInputValidation(t *testing.T) {
 				Credentials: ipqualityscoreTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
+			providertest.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 		})
 	}
 }
@@ -182,7 +182,7 @@ func TestIPQualityScoreCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"ipAddress": "8.8.8.8"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -216,7 +216,7 @@ func TestIPQualityScoreUpstreamErrors(t *testing.T) {
 				Credentials: ipqualityscoreTestCredentials,
 				Input:       map[string]any{"ipAddress": "8.8.8.8"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -233,7 +233,7 @@ func TestIPQualityScoreMalformedResponse(t *testing.T) {
 		Credentials: ipqualityscoreTestCredentials,
 		Input:       map[string]any{"ipAddress": "8.8.8.8"},
 	})
-	providers.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 }
 
 func TestIPQualityScoreUnknownAction(t *testing.T) {
@@ -242,5 +242,5 @@ func TestIPQualityScoreUnknownAction(t *testing.T) {
 	executor := newIPQualityScoreTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ipqualityscore.nope"})
-	providers.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestSageSalesManagementActions(t *testing.T) {
@@ -111,11 +111,11 @@ func TestSageSalesManagementActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.get_account", Input: map[string]any{"id": "abc"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestSageSalesManagementIdentity(t *testing.T) {
@@ -140,11 +140,11 @@ func TestSageSalesManagementIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "sage_sales_management.list_accounts", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 type sageSalesRequest struct {

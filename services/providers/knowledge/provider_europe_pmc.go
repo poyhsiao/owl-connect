@@ -159,7 +159,7 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 
 	response, err := client.Do(httpRequest)
 	if err != nil {
-		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s.", err)
+		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}
 	defer response.Body.Close()
 

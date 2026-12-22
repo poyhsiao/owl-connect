@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const microsoftClarityTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const microsoftClarityTestCredentials = `{"apiKey":"secret"}`
 func newMicrosoftClarityTestExecutor(t *testing.T, handler http.HandlerFunc) *MicrosoftClarityExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &MicrosoftClarityExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -90,7 +90,7 @@ func TestMicrosoftClarityInputValidation(t *testing.T) {
 				Credentials: microsoftClarityTestCredentials,
 				Input:       tc.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -108,7 +108,7 @@ func TestMicrosoftClarityCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"numOfDays": float64(1)},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -141,7 +141,7 @@ func TestMicrosoftClarityUpstreamErrors(t *testing.T) {
 				Credentials: microsoftClarityTestCredentials,
 				Input:       map[string]any{"numOfDays": float64(1)},
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -166,7 +166,7 @@ func TestMicrosoftClarityInvalidResponses(t *testing.T) {
 				Credentials: microsoftClarityTestCredentials,
 				Input:       map[string]any{"numOfDays": float64(1)},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -179,5 +179,5 @@ func TestMicrosoftClarityUnknownAction(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "microsoft_clarity.other"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

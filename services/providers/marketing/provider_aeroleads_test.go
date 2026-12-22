@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func aeroleadsTestExecutor(t *testing.T, handler http.HandlerFunc) *aeroleadsExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAeroleadsExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -86,11 +86,11 @@ func TestAeroleadsExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"linkedin_url": ""}, {"linkedin_url": 42}} {
 		_, err := aeroleadsExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "aeroleads.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestAeroleadsExecutorUpstreamErrors(t *testing.T) {
@@ -117,7 +117,7 @@ func TestAeroleadsExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := aeroleadsExecute(executor, map[string]any{"linkedin_url": "https://www.linkedin.com/in/example"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -128,14 +128,14 @@ func TestAeroleadsExecutorMalformedResponses(t *testing.T) {
 		_, _ = io.WriteString(w, `not json`)
 	})
 	_, err := aeroleadsExecute(okExecutor, map[string]any{"linkedin_url": "https://x"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	errorExecutor := aeroleadsTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 		_, _ = io.WriteString(w, `not json`)
 	})
 	_, err = aeroleadsExecute(errorExecutor, map[string]any{"linkedin_url": "https://x"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestAeroleadsExecutorCredentialValidation(t *testing.T) {

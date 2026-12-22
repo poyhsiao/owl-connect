@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const clinicalTrialsStudyJSON = `{
@@ -34,7 +34,7 @@ const clinicalTrialsStudyJSON = `{
 func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 	t.Parallel()
 	var requests []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests = append(requests, r.URL.Path+"?"+r.URL.RawQuery)
 		switch {
 		case r.URL.Path == "/api/v2/studies" && r.URL.Query().Get("filter.ids") != "":
@@ -248,7 +248,7 @@ func TestClinicalTrialsGovExecutorActions(t *testing.T) {
 func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 	t.Parallel()
 	redirectQuery := ""
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v2/version":
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -301,25 +301,25 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 	}
 
 	_, err := run("clinicaltrials_gov.missing", nil)
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	_, err = run("clinicaltrials_gov.get_study", map[string]any{"nctId": "abc"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = run("clinicaltrials_gov.get_api_version", nil)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	_, err = run("clinicaltrials_gov.get_registry_size_statistics", nil)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = run("clinicaltrials_gov.get_list_field_size_statistics", nil)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = run("clinicaltrials_gov.list_enums", nil)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = run("clinicaltrials_gov.get_study", map[string]any{"nctId": "NCT11111111"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err := run("clinicaltrials_gov.get_study", map[string]any{"nctId": "NCT22222222"})
 	if err != nil {
@@ -335,33 +335,33 @@ func TestClinicalTrialsGovExecutorErrorsAndBoundaries(t *testing.T) {
 
 	for _, nctID := range []string{"NCT33333333", "NCT44444444", "NCT55555555", "NCT66666666", "NCT77777777"} {
 		_, err = run("clinicaltrials_gov.get_study", map[string]any{"nctId": nctID})
-		providers.AssertRuntimeCode(t, err, "provider_error")
+		providertest.AssertRuntimeCode(t, err, "provider_error")
 	}
 
 	_, err = run("clinicaltrials_gov.search_studies", nil)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = run(
 		"clinicaltrials_gov.search_studies",
 		map[string]any{"nctIds": []any{"NCT04280705"}, "idQuery": "NCT04280705"},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = run(
 		"clinicaltrials_gov.search_studies",
 		map[string]any{"conditionQuery": strings.Repeat("a", 8000)},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = run(
 		"clinicaltrials_gov.get_study",
 		map[string]any{"nctId": "NCT04280705", "markupFormat": "bogus"},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = run(
 		"clinicaltrials_gov.get_studies_by_nct_ids",
 		map[string]any{"nctIds": []any{"bad"}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

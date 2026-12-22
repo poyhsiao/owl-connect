@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestNtfyExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestNtfyExecutor(t *testing.T) {
 
 	var authorization string
 	var publishBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/account":
@@ -62,23 +62,23 @@ func TestNtfyExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"error":"slow down"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
-	invalidServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	invalidServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "not json")
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "ntfy.get_account", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

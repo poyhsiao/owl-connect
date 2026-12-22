@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestRiveterExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestRiveterExecutor(t *testing.T) {
 
 	var authorization string
 	var scrapeBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		switch r.URL.Path {
 		case "/v1/account":
@@ -61,12 +61,12 @@ func TestRiveterExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "riveter.get_account"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "riveter.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"message":"slow down"}`)
 	})
@@ -75,9 +75,9 @@ func TestRiveterExecutor(t *testing.T) {
 		ActionID:    "riveter.get_account",
 		Credentials: `{"apiKey":"secret"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
-	invalidServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	invalidServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"data":{}}`)
 	})
 	executor.client, executor.baseURL = invalidServer.Client(), invalidServer.URL
@@ -86,5 +86,5 @@ func TestRiveterExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"url": "https://example.com"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

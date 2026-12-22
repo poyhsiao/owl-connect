@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const hasdataTestCredentials = `{"apiKey":"test-key"}`
@@ -17,7 +17,7 @@ const hasdataTestCredentials = `{"apiKey":"test-key"}`
 func newHasdataTestExecutor(t *testing.T, handler http.HandlerFunc) *hasdataExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewHasdataExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -155,7 +155,7 @@ func TestHasdataInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: action, Input: test.input, Credentials: hasdataTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -170,7 +170,7 @@ func TestHasdataMalformedResponses(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: hasdataTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	}
 }
 
@@ -198,7 +198,7 @@ func TestHasdataUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: hasdataTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -214,7 +214,7 @@ func TestHasdataCredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "hasdata.scrape_web", Input: map[string]any{"url": "https://example.com"}, Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -223,5 +223,5 @@ func TestHasdataUnknownAction(t *testing.T) {
 
 	executor := NewHasdataExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hasdata.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

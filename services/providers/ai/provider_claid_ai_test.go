@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestClaidAIExecutor(t *testing.T) {
@@ -16,7 +16,7 @@ func TestClaidAIExecutor(t *testing.T) {
 
 	var authorization string
 	var editBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/image/edit":
@@ -83,22 +83,22 @@ func TestClaidAIExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"taskId": "seven"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "claid_ai.edit_image",
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"operations": map[string]any{}},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "claid_ai.edit_image"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "claid_ai.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"message":"slow"}`)
 	})
@@ -108,5 +108,5 @@ func TestClaidAIExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"input": "https://example.com/a.png", "operations": map[string]any{}},
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }

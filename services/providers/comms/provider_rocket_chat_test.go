@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func rocketChatTestExecutor(server *httptest.Server) *rocketChatExecutor {
@@ -46,7 +46,7 @@ func TestRocketChatNormalizesBaseURL(t *testing.T) {
 			executor := &rocketChatExecutor{AllowPrivateNetwork: tt.private}
 			base, api, err := executor.normalizeBaseURL(tt.value)
 			if tt.wantErr {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
 			}
 			if err != nil {
@@ -70,7 +70,7 @@ func TestRocketChatActions(t *testing.T) {
 	}
 	var captured capturedRequest
 	response := `{"success":true}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		captured = capturedRequest{
 			method: r.Method,
@@ -246,7 +246,7 @@ func TestRocketChatActions(t *testing.T) {
 
 func TestRocketChatInputValidation(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 	executor := rocketChatTestExecutor(server)
@@ -271,10 +271,10 @@ func TestRocketChatInputValidation(t *testing.T) {
 			Credentials: credentials,
 		})
 		if tt.actionID == "rocket_chat.unknown" {
-			providers.AssertRuntimeCode(t, err, "action_not_found")
+			providertest.AssertRuntimeCode(t, err, "action_not_found")
 			continue
 		}
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, credential := range []string{
@@ -288,7 +288,7 @@ func TestRocketChatInputValidation(t *testing.T) {
 			Input:       map[string]any{},
 			Credentials: credential,
 		})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
 
@@ -296,7 +296,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	response := `{"_id":"u1","username":"kim","name":"Kim"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, response)
 	})
@@ -313,11 +313,11 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusForbidden
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -325,7 +325,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -333,7 +333,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusBadRequest
 	response = `{"error":"invalid room"}`
@@ -342,7 +342,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"msgId": "m1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status = http.StatusOK
 	response = `not json`
@@ -351,5 +351,5 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

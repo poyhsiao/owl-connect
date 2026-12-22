@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const edenAITestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const edenAITestCredentials = `{"apiKey":"secret"}`
 func newEdenAITestExecutor(t *testing.T, handler http.HandlerFunc) *EdenAIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &EdenAIExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -93,7 +93,7 @@ func TestEdenAIRejectsStreaming(t *testing.T) {
 		Credentials: edenAITestCredentials,
 		Input:       map[string]any{"model": "m", "messages": []any{}, "stream": true},
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
 func TestEdenAICredentialErrors(t *testing.T) {
@@ -108,7 +108,7 @@ func TestEdenAICredentialErrors(t *testing.T) {
 			ActionID:    "edenai.list_models",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -141,7 +141,7 @@ func TestEdenAIUpstreamErrors(t *testing.T) {
 				ActionID:    "edenai.list_models",
 				Credentials: edenAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -164,7 +164,7 @@ func TestEdenAIInvalidResponses(t *testing.T) {
 				ActionID:    "edenai.list_models",
 				Credentials: edenAITestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -180,5 +180,5 @@ func TestEdenAIUnknownAction(t *testing.T) {
 		ActionID:    "edenai.other",
 		Credentials: edenAITestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

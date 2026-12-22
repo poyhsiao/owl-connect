@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const stormglassTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const stormglassTestCredentials = `{"apiKey":"secret"}`
 func newStormglassTestExecutor(t *testing.T, handler http.HandlerFunc) *StormglassExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &StormglassExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -126,7 +126,7 @@ func TestStormglassInputErrors(t *testing.T) {
 			Credentials: stormglassTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestStormglassErrors(t *testing.T) {
 				Credentials: stormglassTestCredentials,
 				Input:       map[string]any{"lat": 1.0, "lng": 1.0, "params": []any{"windSpeed"}},
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -179,7 +179,7 @@ func TestStormglassCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"lat": 1.0, "lng": 1.0},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -190,5 +190,5 @@ func TestStormglassUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "stormglass_io.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

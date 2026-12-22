@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const aivoovTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const aivoovTestCredentials = `{"apiKey":"test-key"}`
 func newAivoovTestExecutor(t *testing.T, handler http.HandlerFunc) *aivoovExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAivoovExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -120,7 +120,7 @@ func TestAivoovInputValidation(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "aivoov.create_audio", Input: test.input, Credentials: aivoovTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -146,7 +146,7 @@ func TestAivoovMalformedResponses(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: aivoovTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -176,7 +176,7 @@ func TestAivoovUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "aivoov.list_voices", Credentials: aivoovTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -192,7 +192,7 @@ func TestAivoovCredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "aivoov.list_voices", Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -201,5 +201,5 @@ func TestAivoovUnknownAction(t *testing.T) {
 
 	executor := NewAivoovExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "aivoov.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

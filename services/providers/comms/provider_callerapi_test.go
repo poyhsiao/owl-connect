@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const callerapiTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const callerapiTestCredentials = `{"apiKey":"test-key"}`
 func newCallerapiTestExecutor(t *testing.T, handler http.HandlerFunc) *callerapiExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCallerapiExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -142,7 +142,7 @@ func TestCallerapiUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "callerapi.get_user_information", Credentials: callerapiTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -157,7 +157,7 @@ func TestCallerapiMalformedResponses(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "callerapi.get_user_information", Credentials: callerapiTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	}
 }
 
@@ -172,7 +172,7 @@ func TestCallerapiCredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "callerapi.get_user_information", Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -181,5 +181,5 @@ func TestCallerapiUnknownAction(t *testing.T) {
 
 	executor := NewCallerapiExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "callerapi.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

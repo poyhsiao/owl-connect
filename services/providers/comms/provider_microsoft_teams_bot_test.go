@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func teamsBotTestExecutor(server *httptest.Server) *teamsBotExecutor {
@@ -109,21 +109,21 @@ func TestMicrosoftTeamsBotRejectsForeignServiceHosts(t *testing.T) {
 		Input:       map[string]any{"conversationId": "conv", "text": "hello"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant","serviceUrl":"https://example.com"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.send_message",
 		Input:       map[string]any{"conversationId": "conv", "text": "hello", "serviceUrl": "http://smba.trafficmanager.net"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.send_message",
 		Input:       map[string]any{"conversationId": "conv", "text": "hello", "threadId": "abc"},
 		Credentials: `{"appId":"app","clientSecret":"secret","tenantId":"tenant","serviceUrl":"https://smba.trafficmanager.net/teams"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestMicrosoftTeamsBotIdentityMintsTokenWithoutCache(t *testing.T) {
@@ -157,7 +157,7 @@ func TestMicrosoftTeamsBotIdentityMintsTokenWithoutCache(t *testing.T) {
 
 	reject = true
 	_, err := executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestMicrosoftTeamsBotCreatesConversation(t *testing.T) {
@@ -182,7 +182,7 @@ func TestMicrosoftTeamsBotCreatesConversation(t *testing.T) {
 		Input:       map[string]any{"memberId": "member", "teamId": "team", "text": "hello"},
 		Credentials: teamsBotTestCredentials(server, ""),
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "microsoft_teams_bot.create_conversation",

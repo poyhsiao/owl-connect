@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const signaturelyTestCredentials = `{"apiKey":"secret"}`
@@ -18,7 +18,7 @@ const signaturelyFolderJSON = `{"id":"f1","title":"Folder","parentId":null,"docu
 func newSignaturelyTestExecutor(t *testing.T, handler http.HandlerFunc) *SignaturelyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &SignaturelyExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -151,7 +151,7 @@ func TestSignaturelyInputErrors(t *testing.T) {
 			Credentials: signaturelyTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestSignaturelyErrors(t *testing.T) {
 				Credentials: signaturelyTestCredentials,
 				Input:       input,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -209,7 +209,7 @@ func TestSignaturelyCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"page": 1, "limit": 10},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -220,5 +220,5 @@ func TestSignaturelyUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "signaturely.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

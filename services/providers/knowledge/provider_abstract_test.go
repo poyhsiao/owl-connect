@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const abstractValidationPayload = `{
@@ -30,7 +30,7 @@ const abstractValidationPayload = `{
 func abstractTestExecutor(t *testing.T, handler http.HandlerFunc) *abstractExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAbstractExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -106,11 +106,11 @@ func TestAbstractExecutorInputValidation(t *testing.T) {
 		{"email": 42},
 	} {
 		_, err := abstractExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "abstract.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestAbstractExecutorUpstreamErrors(t *testing.T) {
@@ -135,7 +135,7 @@ func TestAbstractExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := abstractExecute(executor, map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 
 			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Message == "" {
@@ -179,7 +179,7 @@ func TestAbstractExecutorOutputNormalizationErrors(t *testing.T) {
 			})
 
 			_, err := abstractExecute(executor, map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }

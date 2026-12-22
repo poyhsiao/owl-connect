@@ -14,7 +14,7 @@ import (
 func ExampleProvider() *contract.Provider {
 	return &contract.Provider{
 		Service:     "example",
-		DisplayName: "範例 contract.Provider",
+		DisplayName: "範例 Provider",
 		Description: "Phase 0 示範 provider，無需憑證。",
 		AuthTypes:   []models.ConnectionAuthType{models.AuthNoAuth},
 		Actions: []contract.ActionDefinition{{

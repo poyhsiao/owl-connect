@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const ashbyTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const ashbyTestCredentials = `{"apiKey":"secret"}`
 func newAshbyTestExecutor(t *testing.T, handler http.HandlerFunc) *AshbyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &AshbyExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -177,7 +177,7 @@ func TestAshbyInputValidation(t *testing.T) {
 				Credentials: ashbyTestCredentials,
 				Input:       test.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -192,7 +192,7 @@ func TestAshbyApplicationError(t *testing.T) {
 		ActionID:    "ashby.list_jobs",
 		Credentials: ashbyTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
 }
 
 func TestAshbyUpstreamErrors(t *testing.T) {
@@ -220,7 +220,7 @@ func TestAshbyUpstreamErrors(t *testing.T) {
 				ActionID:    "ashby.list_jobs",
 				Credentials: ashbyTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -235,7 +235,7 @@ func TestAshbyMalformedResponse(t *testing.T) {
 		ActionID:    "ashby.list_jobs",
 		Credentials: ashbyTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestAshbyCredentialErrors(t *testing.T) {
@@ -249,7 +249,7 @@ func TestAshbyCredentialErrors(t *testing.T) {
 			ActionID:    "ashby.list_jobs",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -263,5 +263,5 @@ func TestAshbyUnknownAction(t *testing.T) {
 		ActionID:    "ashby.get_job",
 		Credentials: ashbyTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

@@ -10,6 +10,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const hotjarTestCredentials = `{"clientId":"client","clientSecret":"secret"}`
@@ -18,7 +19,7 @@ const hotjarTestCredentials = `{"clientId":"client","clientSecret":"secret"}`
 // other path to api, so each action test also exercises the real token form.
 func newHotjarTestExecutor(t *testing.T, tokenStatus int, api http.HandlerFunc) *hotjarExecutor {
 	t.Helper()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == hotjarTokenPath {
 			if r.Method != http.MethodPost {
 				t.Errorf("token method = %s", r.Method)
@@ -205,11 +206,11 @@ func TestHotjarInputValidation(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: testCase.action, Input: testCase.input, Credentials: hotjarTestCredentials})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.unknown", Credentials: hotjarTestCredentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestHotjarCredentialValidation(t *testing.T) {
@@ -220,7 +221,7 @@ func TestHotjarCredentialValidation(t *testing.T) {
 
 	for _, credentials := range []string{"", "not json", `{"clientId":"client"}`, `{"clientSecret":"secret"}`} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
 
@@ -231,7 +232,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 		t.Errorf("unexpected API call: %s", r.URL.Path)
 	})
 	_, err := tokenFailure.Execute(context.Background(), contract.ExecuteRequest{ActionID: "hotjar.list_surveys", Input: map[string]any{"siteId": "site-1"}, Credentials: hotjarTestCredentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	cases := []struct {
 		name    string
@@ -266,7 +267,7 @@ func TestHotjarErrorMapping(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: expected an error", testCase.name)
 		}
-		providers.AssertRuntimeCode(t, err, testCase.code)
+		providertest.AssertRuntimeCode(t, err, testCase.code)
 	}
 }
 
@@ -286,8 +287,8 @@ func TestHotjarProxy(t *testing.T) {
 		Query:       url.Values{"limit": {"10"}},
 		Credentials: hotjarTestCredentials,
 	})
-	providers.AssertRuntimeCode(t, err, "proxy_target_blocked")
+	providertest.AssertRuntimeCode(t, err, "proxy_target_blocked")
 
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "/v1/sites/site-1/surveys", Credentials: ""})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

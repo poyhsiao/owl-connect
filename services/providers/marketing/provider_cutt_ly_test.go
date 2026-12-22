@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func cuttlyTestExecutor(t *testing.T, handler http.HandlerFunc) *cuttlyExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCuttlyExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -88,7 +88,7 @@ func TestCuttlyExecutorShortenStatuses(t *testing.T) {
 		})
 
 		_, err := cuttlyExecute(executor, "cutt_ly.shorten_url", map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -171,7 +171,7 @@ func TestCuttlyExecutorAnalyticsErrors(t *testing.T) {
 		})
 
 		_, err := cuttlyExecute(executor, "cutt_ly.get_link_analytics", map[string]any{"shortUrl": "https://cutt.ly/abc"}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -192,11 +192,11 @@ func TestCuttlyExecutorInputValidation(t *testing.T) {
 		{"cutt_ly.get_link_analytics", map[string]any{"shortUrl": ""}},
 	} {
 		_, err := cuttlyExecute(executor, test.action, test.input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cutt_ly.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestCuttlyExecutorTransportErrors(t *testing.T) {
@@ -220,7 +220,7 @@ func TestCuttlyExecutorTransportErrors(t *testing.T) {
 		})
 
 		_, err := cuttlyExecute(executor, "cutt_ly.shorten_url", map[string]any{"url": "https://example.com"}, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 

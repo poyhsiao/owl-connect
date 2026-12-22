@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const helloleadsDefinitionPayload = `{
@@ -32,7 +32,7 @@ const helloleadsDefinitionPayload = `{
 func helloleadsTestExecutor(t *testing.T, handler http.HandlerFunc) *helloleadsExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewHelloleadsExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -210,7 +210,7 @@ func TestHelloleadsExecutorSubmitValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			_, err := helloleadsExecute(executor, "helloleads.submit_web_form", input, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		})
 	}
 }
@@ -220,7 +220,7 @@ func TestHelloleadsExecutorSubmitRecaptchaRejected(t *testing.T) {
 	executor := helloleadsTestExecutor(t, helloleadsHandler(t, helloleadsDefinitionPayload, true, nil))
 
 	_, err := helloleadsExecute(executor, "helloleads.submit_web_form", map[string]any{"values": map[string]any{"email": "a@b.co"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestHelloleadsExecutorSubmitFailureStatus(t *testing.T) {
@@ -230,7 +230,7 @@ func TestHelloleadsExecutorSubmitFailureStatus(t *testing.T) {
 	}))
 
 	_, err := helloleadsExecute(executor, "helloleads.submit_web_form", map[string]any{"values": map[string]any{"email": "a@b.co"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestHelloleadsExecutorUpstreamErrors(t *testing.T) {
@@ -255,7 +255,7 @@ func TestHelloleadsExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := helloleadsExecute(executor, "helloleads.get_web_form_definition", map[string]any{}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -274,7 +274,7 @@ func TestHelloleadsExecutorInvalidFormDefinition(t *testing.T) {
 			})
 
 			_, err := helloleadsExecute(executor, "helloleads.get_web_form_definition", map[string]any{}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }

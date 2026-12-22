@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const consensusTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const consensusTestCredentials = `{"apiKey":"test-key"}`
 func newConsensusTestExecutor(t *testing.T, handler http.HandlerFunc) *consensusExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewConsensusExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -101,7 +101,7 @@ func TestConsensusInputValidation(t *testing.T) {
 				Input:       test.input,
 				Credentials: consensusTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -130,7 +130,7 @@ func TestConsensusMalformedResponses(t *testing.T) {
 				Input:       map[string]any{"query": "x"},
 				Credentials: consensusTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -160,7 +160,7 @@ func TestConsensusUpstreamErrors(t *testing.T) {
 				Input:       map[string]any{"query": "x"},
 				Credentials: consensusTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -178,7 +178,7 @@ func TestConsensusCredentialErrors(t *testing.T) {
 			Input:       map[string]any{"query": "x"},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -187,5 +187,5 @@ func TestConsensusUnknownAction(t *testing.T) {
 
 	executor := NewConsensusExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "consensus.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

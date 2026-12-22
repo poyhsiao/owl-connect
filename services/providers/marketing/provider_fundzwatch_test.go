@@ -9,14 +9,14 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestFundzwatchExecutorActions(t *testing.T) {
 	t.Parallel()
 	var method, path, query, authorization string
 	var body map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query, authorization = r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("authorization")
 		body = nil
 		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
@@ -193,7 +193,7 @@ func TestFundzwatchExecutorErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	body := `{}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -203,43 +203,43 @@ func TestFundzwatchExecutorErrors(t *testing.T) {
 	key := `{"apiKey":"test-key"}`
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	status, body = http.StatusTooManyRequests, `{"message":"slow down"}`
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring"})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"message":"bad key"}`
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring", Credentials: key},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusServiceUnavailable, `{"error":"down"}`
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `not json`
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `{"funded_hiring":{},"summary":{},"meta":{}}`
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.get_funded_and_hiring"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "fundzwatch.get_events"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "fundzwatch.get_scored_leads", Input: map[string]any{"buyingStages": "new"}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "fundzwatch.get_lenders", Input: map[string]any{"page": 0}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

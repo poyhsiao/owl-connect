@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
@@ -23,7 +23,7 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		authorization string
 	}
 	var calls []dataCiteCall
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, dataCiteCall{
 			path:          r.URL.Path,
 			escapedPath:   r.URL.EscapedPath(),
@@ -123,20 +123,20 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "  "}})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "datacite.missing", Input: map[string]any{}})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "10.1/x"}, Credentials: "not json"},
 	)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "unauthorized"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		!strings.Contains(runtimeError.Message, "bad API key") {
@@ -147,11 +147,11 @@ func TestDataCiteExecutorJSONAPIAndAPIKey(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "limited"}},
 	)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "datacite.get_doi", Input: map[string]any{"doi": "malformed"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

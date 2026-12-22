@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func mailboxlayerTestExecutor(t *testing.T, handler http.HandlerFunc) *mailboxlayerExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMailboxlayerExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -72,11 +72,11 @@ func TestMailboxlayerExecutorInputValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"email": ""}, {"email": 42}} {
 		_, err := mailboxlayerExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailboxlayer.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestMailboxlayerExecutorUpstreamErrors(t *testing.T) {
@@ -104,7 +104,7 @@ func TestMailboxlayerExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := mailboxlayerExecute(executor, map[string]any{"email": "user@example.com"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }

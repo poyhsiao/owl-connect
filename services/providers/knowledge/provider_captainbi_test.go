@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCaptainBiActions(t *testing.T) {
@@ -85,29 +85,29 @@ func TestCaptainBiActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_products", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "captainbi.get_store_profit_report",
 		Input:       map[string]any{"period": "month", "accountingBasis": "order", "reportDate": "20260101", "openChannelId": "channel-1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "captainbi.list_stores",
 		Input:       map[string]any{"startModifiedTime": float64(3000), "endModifiedTime": float64(2000)},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	apiStatus = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	apiStatus = http.StatusTooManyRequests
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "captainbi.list_stores", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestCaptainBiIdentityAndProxy(t *testing.T) {
@@ -131,17 +131,17 @@ func TestCaptainBiIdentityAndProxy(t *testing.T) {
 
 	tokenCode = 100904
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	tokenCode = 100902
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	proxy := NewCaptainBiProxy()
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "captainbi", Method: http.MethodPost, Path: "/v1/open_user/get_channel_list"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "captainbi", Method: http.MethodGet, Path: "/v1/unknown"})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestCaptainBiReadActionRequests(t *testing.T) {
@@ -360,7 +360,7 @@ func TestCaptainBiReadActionRequests(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var method, path, query, auth, channel string
-			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/oauth2/token" {
 					_, _ = io.WriteString(w, `{"code":200,"access_token":"token"}`)
 					return

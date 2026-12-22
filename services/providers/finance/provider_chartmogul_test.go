@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const chartMogulTestCredentials = `{"apiKey":"secret"}`
@@ -22,7 +22,7 @@ func TestChartMogulExecutorActions(t *testing.T) {
 	var lastQuery url.Values
 	status := http.StatusOK
 	body := "{}"
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		lastRequest = r
 		lastQuery = r.URL.Query()
 		w.WriteHeader(status)
@@ -252,7 +252,7 @@ func TestChartMogulExecutorCredentialErrors(t *testing.T) {
 				ActionID:    "chartmogul.get_account",
 				Credentials: credentials,
 			})
-			providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+			providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) && runtimeError.Status != http.StatusUnprocessableEntity {
@@ -287,7 +287,7 @@ func TestChartMogulExecutorInputValidation(t *testing.T) {
 				Input:       tc.input,
 				Credentials: chartMogulTestCredentials,
 			})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		})
 	}
 
@@ -295,7 +295,7 @@ func TestChartMogulExecutorInputValidation(t *testing.T) {
 		ActionID:    "chartmogul.unknown",
 		Credentials: chartMogulTestCredentials,
 	})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestChartMogulExecutorUpstreamErrors(t *testing.T) {
@@ -303,7 +303,7 @@ func TestChartMogulExecutorUpstreamErrors(t *testing.T) {
 
 	status := http.StatusOK
 	body := "{}"
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})

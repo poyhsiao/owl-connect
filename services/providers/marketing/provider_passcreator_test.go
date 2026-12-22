@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const passcreatorTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const passcreatorTestCredentials = `{"apiKey":"secret"}`
 func newPasscreatorTestExecutor(t *testing.T, handler http.HandlerFunc) *PasscreatorExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &PasscreatorExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -197,7 +197,7 @@ func TestPasscreatorInputErrors(t *testing.T) {
 			Credentials: passcreatorTestCredentials,
 			Input:       input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -205,7 +205,7 @@ func TestPasscreatorInputErrors(t *testing.T) {
 		Credentials: passcreatorTestCredentials,
 		Input:       map[string]any{},
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
 func TestPasscreatorErrors(t *testing.T) {
@@ -237,7 +237,7 @@ func TestPasscreatorErrors(t *testing.T) {
 				ActionID:    "passcreator.list_pass_templates",
 				Credentials: passcreatorTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -254,7 +254,7 @@ func TestPasscreatorCredentialErrors(t *testing.T) {
 			ActionID:    "passcreator.list_pass_templates",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -265,5 +265,5 @@ func TestPasscreatorUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "passcreator.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

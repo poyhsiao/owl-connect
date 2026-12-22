@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
@@ -23,7 +23,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 	var requests []recordedRequest
 	status := http.StatusOK
 	body := `{"currency":"USD","indicator":"inflation","data":[{"date":"2026-08-31","val":3.4}],"pagination":{"has_more":true,"next_offset":1}}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests = append(
 			requests,
 			recordedRequest{path: r.URL.Path, query: r.URL.Query(), key: r.Header.Get("x-api-key")},
@@ -125,7 +125,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 			ctx,
 			contract.ExecuteRequest{ActionID: "fxmacrodata.get_announcements", Input: input},
 		)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	// A key that cannot be an HTTP header value is refused without echoing it.
 	_, err := executor.Execute(
@@ -136,7 +136,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 			Credentials: `{"apiKey":"abc\nsecret-value"}`,
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if len(requests) != before {
 		t.Fatalf("invalid input reached upstream: %d requests", len(requests)-before)
 	}
@@ -147,7 +147,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "fxmacrodata.get_cot", Input: map[string]any{"currency": "eur"}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	// A rejected key is an upstream authorization failure.
 	status, body = http.StatusUnauthorized, `{"detail":"API key not recognised.","code":"invalid_api_key"}`
@@ -159,7 +159,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 			Credentials: `{"apiKey":"revoked"}`,
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	// Upstream rate limiting keeps its own code.
 	status, body = http.StatusTooManyRequests, `{"detail":"slow down"}`
@@ -170,7 +170,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 			Input:    map[string]any{"currency": "usd"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	// An unknown indicator stays a not-found provider error.
 	status, body = http.StatusNotFound, `{"detail":"Unsupported currency (USD) or indicator (cpi_core)."}`
@@ -181,7 +181,7 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 			Input:    map[string]any{"currency": "usd", "indicator": "cpi_core"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	// The key is removed from upstream error text.
 	status, body = http.StatusForbidden, `{"detail":"Key test-key is not active."}`
@@ -201,5 +201,5 @@ func TestFXMacroDataExecutorRequestShapesAndErrors(t *testing.T) {
 
 	// Unknown actions are indistinguishable from nonexistent ones.
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "fxmacrodata.nope"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

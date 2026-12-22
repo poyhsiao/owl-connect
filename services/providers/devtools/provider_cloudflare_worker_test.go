@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCloudflareWorkerActions(t *testing.T) {
@@ -103,7 +103,7 @@ func TestCloudflareWorkerActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.edit_worker", Input: map[string]any{"workerId": "w1", "logpush": true}, Credentials: credentials}); err != nil {
 		t.Fatalf("edit worker: %v", err)
 	}
@@ -120,13 +120,13 @@ func TestCloudflareWorkerActions(t *testing.T) {
 		t.Fatalf("list scripts: %v", err)
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.search_worker_scripts", Input: map[string]any{"name": "other"}, Credentials: credentials}); err != nil {
 		t.Fatalf("search scripts: %v", err)
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.list_workers", Input: map[string]any{"accountId": "B"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestCloudflareWorkerIdentity(t *testing.T) {
@@ -163,12 +163,12 @@ func TestCloudflareWorkerIdentity(t *testing.T) {
 
 	tokenStatus = "disabled"
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	tokenStatus = "active"
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestCloudflareWorkerScripts(t *testing.T) {
@@ -310,14 +310,14 @@ func TestCloudflareWorkerScripts(t *testing.T) {
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "cloudflare_worker.upload_worker_script",
 		Input:       map[string]any{"scriptName": "s1"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 
 func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
@@ -399,7 +399,7 @@ func TestCloudflareWorkerSecretsAndBuilds(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "cloudflare_worker.create_manual_build", Input: map[string]any{"triggerUuid": "t1", "branch": "main"}, Credentials: credentials})
 	if err != nil || out.(map[string]any)["buildUuid"] != "b1" {
 		t.Fatalf("create build = %#v, %v", out, err)

@@ -10,6 +10,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestYouzanActions(t *testing.T) {
@@ -77,7 +78,7 @@ func TestYouzanActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_inventory_items", Input: map[string]any{"page": float64(400), "pageSize": float64(40)}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"page": float64(1)}, Credentials: credentials})
 	if err != nil {
@@ -89,7 +90,7 @@ func TestYouzanActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.list_orders", Input: map[string]any{"createdAfter": "2026-01-01"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.get_refund", Input: map[string]any{"refundId": "R1", "includeAllConsultMessages": true}, Credentials: credentials}); err != nil {
 		t.Fatalf("refund: %v", err)
@@ -100,7 +101,7 @@ func TestYouzanActions(t *testing.T) {
 
 	apiStatus = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "youzan.get_shop", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestYouzanIdentity(t *testing.T) {
@@ -124,7 +125,7 @@ func TestYouzanIdentity(t *testing.T) {
 
 	tokenOK = false
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 // TestYouzanActionRequestShapes covers the item, on-sale item, order, refund,
@@ -311,6 +312,6 @@ func TestYouzanActionRequestShapes(t *testing.T) {
 		{"youzan.list_refunds", map[string]any{"page": float64(151), "pageSize": float64(20)}},
 	} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.actionID, Input: tc.input, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }

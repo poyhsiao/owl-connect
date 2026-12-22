@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const brandfetchTestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const brandfetchTestCredentials = `{"apiKey":"secret"}`
 func newBrandfetchTestExecutor(t *testing.T, handler http.HandlerFunc) *BrandfetchExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &BrandfetchExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -166,7 +166,7 @@ func TestBrandfetchInputValidation(t *testing.T) {
 				Credentials: brandfetchTestCredentials,
 				Input:       tc.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -184,7 +184,7 @@ func TestBrandfetchCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"identifier": "example.com"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestBrandfetchUpstreamErrors(t *testing.T) {
 				Credentials: brandfetchTestCredentials,
 				Input:       map[string]any{"identifier": "example.com"},
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -242,7 +242,7 @@ func TestBrandfetchInvalidResponses(t *testing.T) {
 				Credentials: brandfetchTestCredentials,
 				Input:       map[string]any{"identifier": "example.com"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -258,5 +258,5 @@ func TestBrandfetchUnknownAction(t *testing.T) {
 		ActionID:    "brandfetch.other",
 		Credentials: brandfetchTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

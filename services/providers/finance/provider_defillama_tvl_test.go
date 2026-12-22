@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // TestDefillamaTvlRoutes exercises every route of the tvl definition group.
@@ -19,7 +19,7 @@ func TestDefillamaTvlRoutes(t *testing.T) {
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
@@ -290,7 +290,7 @@ func TestDefillamaTvlRoutes(t *testing.T) {
 			if tc.freePath == "" {
 				requestPath, requests = "", 0
 				_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
-				providers.AssertRuntimeCode(t, err, "invalid_input")
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("keyed-only route reached the network without a key")
 				}

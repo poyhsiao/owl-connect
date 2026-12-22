@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestBookingmoodExecutor(t *testing.T) {
@@ -15,7 +15,7 @@ func TestBookingmoodExecutor(t *testing.T) {
 
 	var authorization string
 	var queries []map[string][]string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		queries = append(queries, r.URL.Query())
 		switch r.URL.Path {
@@ -80,19 +80,19 @@ func TestBookingmoodExecutor(t *testing.T) {
 		ActionID:    "bookingmood.query_availability",
 		Credentials: `{"apiKey":"secret"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.list_products"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"bad key"}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bookingmood.list_products", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

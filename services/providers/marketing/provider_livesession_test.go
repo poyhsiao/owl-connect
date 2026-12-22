@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const livesessionTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const livesessionTestCredentials = `{"apiKey":"secret"}`
 func newLivesessionTestExecutor(t *testing.T, handler http.HandlerFunc) *LivesessionExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &LivesessionExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -135,7 +135,7 @@ func TestLivesessionInputValidation(t *testing.T) {
 				Credentials: livesessionTestCredentials,
 				Input:       input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -152,7 +152,7 @@ func TestLivesessionCredentialErrors(t *testing.T) {
 			ActionID:    "livesession.list_sessions",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -185,7 +185,7 @@ func TestLivesessionUpstreamErrors(t *testing.T) {
 				ActionID:    "livesession.list_sessions",
 				Credentials: livesessionTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -218,7 +218,7 @@ func TestLivesessionInvalidResponses(t *testing.T) {
 				ActionID:    "livesession.list_sessions",
 				Credentials: livesessionTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -231,5 +231,5 @@ func TestLivesessionUnknownAction(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "livesession.other"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

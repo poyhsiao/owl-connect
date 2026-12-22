@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func googleAddressValidationTestExecutor(t *testing.T, handler http.HandlerFunc) *googleAddressValidationExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewGoogleAddressValidationExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -106,7 +106,7 @@ func TestGoogleAddressValidationExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := googleAddressValidationExecute(executor, "google_address_validation.validate_address", map[string]any{"address": map[string]any{"regionCode": "US"}}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -118,7 +118,7 @@ func TestGoogleAddressValidationExecutorInvalidResponse(t *testing.T) {
 	})
 
 	_, err := googleAddressValidationExecute(executor, "google_address_validation.validate_address", map[string]any{"address": map[string]any{"regionCode": "US"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestGoogleAddressValidationExecutorUnknownAction(t *testing.T) {
@@ -128,7 +128,7 @@ func TestGoogleAddressValidationExecutorUnknownAction(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "google_address_validation.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestGoogleAddressValidationExecutorCredentialValidation(t *testing.T) {

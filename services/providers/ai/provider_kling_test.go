@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestKlingExecutor(t *testing.T) {
@@ -17,7 +17,7 @@ func TestKlingExecutor(t *testing.T) {
 	var authorization string
 	var submitBody map[string]any
 	var taskQuery string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/text-to-video/kling-3.0":
@@ -84,18 +84,18 @@ func TestKlingExecutor(t *testing.T) {
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       input,
 			})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		})
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.submit_video_generation"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.get_video_generation", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "kling.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
 		status  int
@@ -109,7 +109,7 @@ func TestKlingExecutor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			})
@@ -120,7 +120,7 @@ func TestKlingExecutor(t *testing.T) {
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       map[string]any{"prompt": "x"},
 			})
-			providers.AssertRuntimeCode(t, err, tc.wantErr)
+			providertest.AssertRuntimeCode(t, err, tc.wantErr)
 		})
 	}
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const streakTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const streakTestCredentials = `{"apiKey":"secret"}`
 func newStreakTestExecutor(t *testing.T, handler http.HandlerFunc) *StreakExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &StreakExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -120,7 +120,7 @@ func TestStreakInputValidation(t *testing.T) {
 			ActionID:    action,
 			Credentials: streakTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestStreakMalformedResponse(t *testing.T) {
 		ActionID:    "streak.list_pipelines",
 		Credentials: streakTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
 func TestStreakUpstreamErrors(t *testing.T) {
@@ -161,7 +161,7 @@ func TestStreakUpstreamErrors(t *testing.T) {
 				ActionID:    "streak.get_current_user",
 				Credentials: streakTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -177,7 +177,7 @@ func TestStreakCredentialErrors(t *testing.T) {
 			ActionID:    "streak.get_current_user",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -191,5 +191,5 @@ func TestStreakUnknownAction(t *testing.T) {
 		ActionID:    "streak.create_box",
 		Credentials: streakTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

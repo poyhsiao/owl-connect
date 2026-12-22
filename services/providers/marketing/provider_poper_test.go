@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const poperTestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const poperTestCredentials = `{"apiKey":"secret"}`
 func newPoperTestExecutor(t *testing.T, handler http.HandlerFunc) *PoperExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &PoperExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -100,7 +100,7 @@ func TestPoperInputValidation(t *testing.T) {
 		Credentials: poperTestCredentials,
 		Input:       map[string]any{},
 	})
-	providers.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrInvalidInput.Code, contract.ErrInvalidInput.Status)
 }
 
 func TestPoperCredentialErrors(t *testing.T) {
@@ -115,7 +115,7 @@ func TestPoperCredentialErrors(t *testing.T) {
 			ActionID:    "poper.list_popups",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestPoperUpstreamErrors(t *testing.T) {
 				ActionID:    "poper.list_popups",
 				Credentials: poperTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -161,7 +161,7 @@ func TestPoperMalformedResponse(t *testing.T) {
 		ActionID:    "poper.list_popups",
 		Credentials: poperTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, contract.ErrProviderRequest.Status)
 }
 
 func TestPoperUnknownAction(t *testing.T) {
@@ -170,5 +170,5 @@ func TestPoperUnknownAction(t *testing.T) {
 	executor := newPoperTestExecutor(t, func(http.ResponseWriter, *http.Request) {})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "poper.nope"})
-	providers.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
+	providertest.RequireRuntimeStatus(t, err, contract.ErrActionNotFound.Code, contract.ErrActionNotFound.Status)
 }

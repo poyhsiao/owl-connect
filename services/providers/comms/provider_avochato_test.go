@@ -11,6 +11,7 @@ import (
 
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestAvochatoActions(t *testing.T) {
@@ -210,16 +211,16 @@ func TestAvochatoActions(t *testing.T) {
 	} {
 		test.req.Credentials = credentials
 		_, err := executor.Execute(ctx, test.req)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, credential := range []string{"", "not-json", `{"authId":"id"}`, `{"authSecret":"secret"}`} {
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credential})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.unknown", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for _, test := range []struct {
 		status int
@@ -232,7 +233,7 @@ func TestAvochatoActions(t *testing.T) {
 	} {
 		apiStatus = test.status
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "avochato.list_contacts", Input: map[string]any{}, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
@@ -300,7 +301,7 @@ func TestAvochatoIdentityAndProxy(t *testing.T) {
 	} {
 		apiStatus = test.status
 		_, err := executor.QueryIdentity(context.Background(), credentials)
-		providers.AssertRuntimeCode(t, err, test.code)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 	apiStatus = http.StatusOK
 
@@ -345,9 +346,9 @@ func TestAvochatoIdentityAndProxy(t *testing.T) {
 	}
 
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodPost, Path: "/v1/messages", Body: []byte(`[1]`), Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "v1/contacts", Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Service: "avochato", Method: http.MethodGet, Path: "/v1/contacts", Credentials: "bad"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

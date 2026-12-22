@@ -11,14 +11,6 @@ import (
 	"testing"
 )
 
-// executorTestedElsewhere names the providers whose executor tests do not live
-// in providers/<domain>/provider_<service>_test.go, with the file that covers
-// them instead. Paths are relative to services/providers.
-var executorTestedElsewhere = map[string]string{
-	"example": "../runtime/runtime_policy_test.go",
-	"mail":    "../mail/mail_test.go",
-}
-
 var providerDomainRow = regexp.MustCompile("^\\| `providers/(\\w+)`（\\d+） \\| ([^|]+) \\|")
 
 // providerDomains parses the ADR-0013 §2.1 mapping table, the single authority
@@ -57,17 +49,7 @@ func providerDomains(t *testing.T) map[string]string {
 func TestEveryProviderHasItsOwnTestFile(t *testing.T) {
 	t.Parallel()
 
-	for provider, where := range executorTestedElsewhere {
-		if _, err := os.Stat(where); err != nil {
-			t.Errorf("provider %s is exempt for %s, which no longer exists", provider, where)
-		}
-	}
-
 	for provider, domain := range providerDomains(t) {
-		if _, exempt := executorTestedElsewhere[provider]; exempt {
-			continue
-		}
-
 		file := filepath.Join(domain, "provider_"+provider+"_test.go")
 		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if err != nil {

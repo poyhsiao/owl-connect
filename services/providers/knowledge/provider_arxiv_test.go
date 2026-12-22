@@ -10,13 +10,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 	t.Parallel()
 	var lastQuery url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/query" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
@@ -133,14 +133,14 @@ func TestArxivExecutorQueriesAndParsesAtom(t *testing.T) {
 	}
 
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "arxiv.unknown"}); err != nil {
-		providers.AssertRuntimeCode(t, err, "action_not_found")
+		providertest.AssertRuntimeCode(t, err, "action_not_found")
 	}
 }
 
 func TestArxivExecutorMapsErrors(t *testing.T) {
 	t.Parallel()
 	status, body := http.StatusOK, arxivAtomFeed
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -157,25 +157,25 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 		return err
 	}
 
-	providers.AssertRuntimeCode(t, call("arxiv.search_papers", map[string]any{}), "invalid_input")
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(t, call("arxiv.search_papers", map[string]any{}), "invalid_input")
+	providertest.AssertRuntimeCode(
 		t,
 		call("arxiv.search_papers", map[string]any{"query": "x", "start": float64(-1)}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("arxiv.search_papers", map[string]any{"query": "x", "maxResults": float64(101)}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(t, call("arxiv.get_papers", map[string]any{"ids": []any{}}), "invalid_input")
-	providers.AssertRuntimeCode(t, call("arxiv.search_by_all_fields", map[string]any{}), "invalid_input")
+	providertest.AssertRuntimeCode(t, call("arxiv.get_papers", map[string]any{"ids": []any{}}), "invalid_input")
+	providertest.AssertRuntimeCode(t, call("arxiv.search_by_all_fields", map[string]any{}), "invalid_input")
 
 	status, body = http.StatusTooManyRequests, "slow down"
-	providers.AssertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "rate_limited")
+	providertest.AssertRuntimeCode(t, call("arxiv.search_papers", map[string]any{"query": "x"}), "rate_limited")
 
 	status, body = http.StatusInternalServerError, "boom"
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("arxiv.search_papers", map[string]any{"query": "x"}),
 		"provider_error",
@@ -183,14 +183,14 @@ func TestArxivExecutorMapsErrors(t *testing.T) {
 
 	status, body = http.StatusUnauthorized, "no"
 	err := call("arxiv.search_papers", map[string]any{"query": "x"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("status = %v, want 502", err)
 	}
 
 	status, body = http.StatusOK, "not an atom feed"
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		call("arxiv.search_papers", map[string]any{"query": "x"}),
 		"provider_error",

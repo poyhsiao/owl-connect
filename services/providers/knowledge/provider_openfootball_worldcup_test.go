@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
@@ -19,7 +19,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 	}
 	responses := map[string]mirrorResponse{}
 	var requested []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requested = append(requested, r.URL.Path)
 		response, ok := responses[r.URL.Path]
 		if !ok {
@@ -118,7 +118,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_groups", Input: map[string]any{"season": float64(2018)}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
 		t.Fatalf("404 error = %v, want a 400 provider_error", err)
@@ -147,7 +147,7 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: map[string]any{"season": float64(2018)}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	for _, prefix := range []string{"/jsdelivr", "/esm", "/raw"} {
 		responses[prefix+"/2018/worldcup.squads.json"] = mirrorResponse{http.StatusOK, "not json"}
@@ -156,12 +156,12 @@ func TestOpenFootballWorldCupExecutorMirrorsAndErrorMapping(t *testing.T) {
 		ctx,
 		contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_squads", Input: map[string]any{"season": float64(2018)}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	for _, input := range []map[string]any{nil, {"season": "2018"}, {"season": float64(2018.5)}} {
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "openfootball_worldcup.list_matches", Input: input})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "openfootball_worldcup.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

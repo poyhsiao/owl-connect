@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCochraneRequests(t *testing.T) {
 	t.Parallel()
 	var method, path, accept, authorization string
 	response := `{"title":"review"}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path = r.Method, r.URL.Path
 		accept, authorization = r.Header.Get("accept"), r.Header.Get("authorization")
 		_, _ = io.WriteString(w, response)
@@ -62,14 +62,14 @@ func TestCochraneRequests(t *testing.T) {
 		Input:       map[string]any{"reviewId": "CD123"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestCochraneIdentityAndErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	var path, query, accept string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		path, query, accept = r.URL.Path, r.URL.RawQuery, r.Header.Get("accept")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, `<xml/>`)
@@ -87,7 +87,7 @@ func TestCochraneIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -95,7 +95,7 @@ func TestCochraneIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"reviewId": "CD123"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestCochraneValidatesCredential(t *testing.T) {
@@ -117,7 +117,7 @@ func TestCochraneValidatesCredential(t *testing.T) {
 				Input:       map[string]any{"reviewId": "CD123"},
 				Credentials: tt.credentials,
 			})
-			providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+			providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 		})
 	}
 }

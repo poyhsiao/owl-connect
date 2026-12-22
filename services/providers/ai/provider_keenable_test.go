@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestKeenableExecutorSearchAndFetch(t *testing.T) {
@@ -22,7 +22,7 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 	var requests []keenableRequest
 	status := http.StatusOK
 	body := `{"query":"golang","mode":"pro","results":[{"title":"Go","url":"https://go.dev"}]}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		requests = append(requests, keenableRequest{
 			method: r.Method,
@@ -113,25 +113,25 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 		{"keenable.fetch", map[string]any{"url": "https://example.com", "prompt": strings.Repeat("a", 2001)}},
 	} {
 		_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: tt.action, Input: tt.input})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err = executor.Execute(
 		ctx,
 		contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}, Credentials: "not-json"},
 	)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.missing"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	status, body = http.StatusTooManyRequests, `{"message":"slow down"}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"error":"bad key"}`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway ||
 		runtimeError.Message != "bad key" {
@@ -140,9 +140,9 @@ func TestKeenableExecutorSearchAndFetch(t *testing.T) {
 
 	status, body = http.StatusInternalServerError, ``
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `[]`
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "keenable.search", Input: map[string]any{"query": "x"}})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

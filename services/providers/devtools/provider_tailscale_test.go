@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 type tailscaleActionCase struct {
@@ -32,7 +32,7 @@ func TestTailscaleActions(t *testing.T) {
 		authorization, contentType, ifMatch, scope, tokenContentType string
 	}
 	var last recordedRequest
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/oauth/token" {
 			last.tokenContentType = r.Header.Get("Content-Type")
 			if err := r.ParseForm(); err != nil {
@@ -123,7 +123,7 @@ func TestTailscaleActions(t *testing.T) {
 func TestTailscaleCredentialTailnet(t *testing.T) {
 	t.Parallel()
 	var path string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/oauth/token" {
 			_, _ = io.WriteString(w, `{"access_token":"ts-token","token_type":"Bearer"}`)
 			return
@@ -151,7 +151,7 @@ func TestTailscaleCredentialTailnet(t *testing.T) {
 
 func TestTailscaleEmptyResponseIsNull(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/oauth/token" {
 			_, _ = io.WriteString(w, `{"access_token":"ts-token","token_type":"Bearer"}`)
 			return
@@ -178,7 +178,7 @@ func TestTailscaleErrorMapping(t *testing.T) {
 	apiStatus := http.StatusOK
 	apiBody := `{"ok":true}`
 	tokenStatus := http.StatusOK
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/oauth/token" {
 			if tokenStatus != http.StatusOK {
 				w.WriteHeader(tokenStatus)
@@ -214,7 +214,7 @@ func TestTailscaleErrorMapping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			apiStatus, apiBody = tc.status, tc.body
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
-			providers.AssertRuntimeCode(t, err, tc.code)
+			providertest.AssertRuntimeCode(t, err, tc.code)
 			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) {
 				t.Fatalf("error = %v", err)
@@ -231,13 +231,13 @@ func TestTailscaleErrorMapping(t *testing.T) {
 	apiStatus, apiBody = http.StatusOK, `{"ok":true}`
 	tokenStatus = http.StatusUnauthorized
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	tokenStatus = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tailscale.list_devices", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }
 
 func TestTailscaleInputValidation(t *testing.T) {
@@ -265,7 +265,7 @@ func TestTailscaleInputValidation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := executor.Execute(context.Background(), tc.req)
-			providers.AssertRuntimeCode(t, err, tc.code)
+			providertest.AssertRuntimeCode(t, err, tc.code)
 		})
 	}
 }

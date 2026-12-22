@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestDataForSeoActions(t *testing.T) {
@@ -84,9 +84,9 @@ func TestDataForSeoActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.google_organic_live_advanced", Input: map[string]any{"keyword": "x", "depth": "deep"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "dataforseo.submit_amazon_products_task",
@@ -111,12 +111,12 @@ func TestDataForSeoActions(t *testing.T) {
 
 	errorStatus = true
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	errorStatus = false
 	invalidJSON = true
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "dataforseo.get_user_data", Input: map[string]any{}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestDataForSeoIdentity(t *testing.T) {
@@ -141,7 +141,7 @@ func TestDataForSeoIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestDataForSEOActionRequests(t *testing.T) {

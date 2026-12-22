@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCustomerioRequests(t *testing.T) {
 	t.Parallel()
 	var method, path, body string
 	response := `{}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path = r.Method, r.URL.Path
 		raw, _ := io.ReadAll(r.Body)
 		body = string(raw)
@@ -48,7 +48,7 @@ func TestCustomerioRequests(t *testing.T) {
 		Input:       map[string]any{"identifier": "abc", "name": "seen", "type": "screen"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "customerio.track_customer_event",
@@ -74,7 +74,7 @@ func TestCustomerioRequests(t *testing.T) {
 		},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "customerio.merge_customers",
@@ -92,7 +92,7 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	response := `{"region":"eu","url":"https://track-eu.customer.io","environment_id":42}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, response)
 	})
@@ -112,7 +112,7 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -120,7 +120,7 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"identifier": "abc"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status = http.StatusOK
 	response = `not json`
@@ -129,5 +129,5 @@ func TestCustomerioIdentityAndErrors(t *testing.T) {
 		Input:       map[string]any{"identifier": "abc"},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

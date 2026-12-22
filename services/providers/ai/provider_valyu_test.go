@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const valyuTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const valyuTestCredentials = `{"apiKey":"test-key"}`
 func newValyuTestExecutor(t *testing.T, handler http.HandlerFunc) *valyuExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewValyuExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -126,13 +126,13 @@ func TestValyuInputAndCredentialErrors(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "valyu.search", Input: map[string]any{"query": " "}, Credentials: valyuTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestValyuMalformedResponses(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: valyuTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	}
 }
 
@@ -177,7 +177,7 @@ func TestValyuUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "valyu.search", Input: map[string]any{"query": "q"}, Credentials: valyuTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -187,5 +187,5 @@ func TestValyuUnknownAction(t *testing.T) {
 
 	executor := NewValyuExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "valyu.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

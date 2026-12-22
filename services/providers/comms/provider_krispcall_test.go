@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestKrispcallActions(t *testing.T) {
@@ -91,7 +91,7 @@ func TestKrispcallActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "krispcall.create_contact", Input: map[string]any{"name": "x"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	if _, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "krispcall.create_contact",
@@ -110,7 +110,7 @@ func TestKrispcallActions(t *testing.T) {
 
 	apiStatus = http.StatusUnauthorized
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "krispcall.get_contact", Input: map[string]any{"id": "c1"}, Credentials: credentials})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestKrispcallIdentityAndTokenErrors(t *testing.T) {
@@ -144,10 +144,10 @@ func TestKrispcallIdentityAndTokenErrors(t *testing.T) {
 
 	tokenStatus = http.StatusUnauthorized
 	_, err := executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	tokenStatus = http.StatusOK
 	apiStatus = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

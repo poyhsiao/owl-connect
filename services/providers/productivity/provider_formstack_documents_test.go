@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestFormstackDocumentsRequests(t *testing.T) {
 	t.Parallel()
 	var method, path, query, body string
 	response := `[{"id":1}]`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		method, path, query = r.Method, r.URL.Path, r.URL.RawQuery
 		raw, _ := io.ReadAll(r.Body)
 		body = string(raw)
@@ -100,14 +100,14 @@ func TestFormstackDocumentsValidatesInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tt.action, Input: tt.input, Credentials: credentials})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }
 
 func TestFormstackDocumentsErrorsAndIdentity(t *testing.T) {
 	t.Parallel()
 	status := http.StatusUnauthorized
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, `{"message":"bad credential"}`)
 	})
@@ -119,8 +119,8 @@ func TestFormstackDocumentsErrorsAndIdentity(t *testing.T) {
 		Input:       map[string]any{},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

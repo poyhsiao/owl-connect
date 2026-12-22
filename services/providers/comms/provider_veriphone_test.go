@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestVeriphoneExecutor(t *testing.T) {
@@ -15,7 +15,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 
 	var authorization string
 	var verifyQuery string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		switch r.URL.Path {
 		case "/v2/credits":
@@ -59,10 +59,10 @@ func TestVeriphoneExecutor(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "veriphone.get_credits"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "veriphone.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	for name, tc := range map[string]struct {
 		status  int
@@ -76,7 +76,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			})
@@ -86,7 +86,7 @@ func TestVeriphoneExecutor(t *testing.T) {
 				ActionID:    "veriphone.get_credits",
 				Credentials: `{"apiKey":"secret"}`,
 			})
-			providers.AssertRuntimeCode(t, err, tc.wantErr)
+			providertest.AssertRuntimeCode(t, err, tc.wantErr)
 		})
 	}
 }

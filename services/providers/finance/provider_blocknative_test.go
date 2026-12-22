@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const blocknativeTestCredentials = `{"apiKey":"secret"}`
@@ -14,7 +14,7 @@ const blocknativeTestCredentials = `{"apiKey":"secret"}`
 func newBlocknativeTestExecutor(t *testing.T, handler http.HandlerFunc) *BlocknativeExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &BlocknativeExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -181,7 +181,7 @@ func TestBlocknativeInputErrors(t *testing.T) {
 			Credentials: blocknativeTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -216,7 +216,7 @@ func TestBlocknativeErrors(t *testing.T) {
 				ActionID:    "blocknative.list_supported_chains",
 				Credentials: blocknativeTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -233,7 +233,7 @@ func TestBlocknativeCredentialErrors(t *testing.T) {
 			ActionID:    "blocknative.list_supported_chains",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -244,5 +244,5 @@ func TestBlocknativeUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "blocknative.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

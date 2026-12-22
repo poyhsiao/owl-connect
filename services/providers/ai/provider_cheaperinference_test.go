@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 type cheaperInferenceDeadlineTransport struct {
@@ -28,7 +28,7 @@ func TestCheaperInferenceInferenceTimeout(t *testing.T) {
 	t.Parallel()
 
 	deadlines := make(chan time.Duration, 2)
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"id":"ok","data":[]}`)
 	})
 	executor := NewCheaperInferenceExecutor()
@@ -66,7 +66,7 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 	var authorization string
 	var anthropicVersion string
 	var chatBody map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
 		anthropicVersion = r.Header.Get("anthropic-version")
 		switch r.URL.Path {
@@ -126,19 +126,19 @@ func TestCheaperInferenceExecutor(t *testing.T) {
 		Credentials: `{"apiKey":"secret"}`,
 		Input:       map[string]any{"stream": true},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.list_models"})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.unknown", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	errorServer := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	errorServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"error":{"message":"slow"}}`)
 	})
 	executor.client, executor.baseURL = errorServer.Client(), errorServer.URL+"/v1"
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "cheaperinference.list_models", Credentials: `{"apiKey":"secret"}`})
-	providers.AssertRuntimeCode(t, err, "rate_limited")
+	providertest.AssertRuntimeCode(t, err, "rate_limited")
 }

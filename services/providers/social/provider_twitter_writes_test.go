@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestTwitterWriteActions(t *testing.T) {
@@ -151,5 +151,5 @@ func TestTwitterWriteActions(t *testing.T) {
 	}
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "twitter.create_compliance_job", Input: map[string]any{"type": "tweets"}, Credentials: `{"userAccessToken":"user"}`})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

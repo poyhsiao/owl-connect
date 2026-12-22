@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const bitqueryTestCredentials = `{"apiKey":"secret"}`
@@ -15,7 +15,7 @@ const bitqueryTestCredentials = `{"apiKey":"secret"}`
 func newBitqueryTestExecutor(t *testing.T, handler http.HandlerFunc) *BitqueryExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &BitqueryExecutor{Client: server.Client(), BaseURL: server.URL + "/graphql"}
 }
 
@@ -121,7 +121,7 @@ func TestBitqueryInputValidation(t *testing.T) {
 				Credentials: bitqueryTestCredentials,
 				Input:       tc.input,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -139,7 +139,7 @@ func TestBitqueryCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"query": "{ x }"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -172,7 +172,7 @@ func TestBitqueryUpstreamErrors(t *testing.T) {
 				Credentials: bitqueryTestCredentials,
 				Input:       map[string]any{"query": "{ x }"},
 			})
-			providers.RequireRuntimeStatus(t, err, tc.code, tc.want)
+			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
 }
@@ -202,7 +202,7 @@ func TestBitqueryInvalidResponses(t *testing.T) {
 				Credentials: bitqueryTestCredentials,
 				Input:       map[string]any{"query": "{ x }"},
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -215,5 +215,5 @@ func TestBitqueryUnknownAction(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bitquery.other"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

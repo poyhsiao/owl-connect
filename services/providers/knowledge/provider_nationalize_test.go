@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func nationalizeTestExecutor(t *testing.T, handler http.HandlerFunc) *nationalizeExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewNationalizeExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -97,7 +97,7 @@ func TestNationalizeExecutorInputValidation(t *testing.T) {
 		{"name": 42},
 	} {
 		_, err := nationalizeExecute(executor, "nationalize.predict_nationality", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, input := range []map[string]any{
 		{},
@@ -106,11 +106,11 @@ func TestNationalizeExecutorInputValidation(t *testing.T) {
 		{"names": "nguyen"},
 	} {
 		_, err := nationalizeExecute(executor, "nationalize.predict_nationality_batch", input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "nationalize.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
 func TestNationalizeExecutorUpstreamErrors(t *testing.T) {
@@ -136,7 +136,7 @@ func TestNationalizeExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := nationalizeExecute(executor, "nationalize.predict_nationality", map[string]any{"name": "nguyen"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
 }
@@ -148,19 +148,19 @@ func TestNationalizeExecutorInvalidResponses(t *testing.T) {
 	})
 
 	_, err := nationalizeExecute(executor, "nationalize.predict_nationality", map[string]any{"name": "nguyen"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	batchExecutor := nationalizeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `[{"name":"nguyen"}]`)
 	})
 	_, err = nationalizeExecute(batchExecutor, "nationalize.predict_nationality_batch", map[string]any{"names": []any{"nguyen", "smith"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	itemExecutor := nationalizeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `["not-a-record"]`)
 	})
 	_, err = nationalizeExecute(itemExecutor, "nationalize.predict_nationality_batch", map[string]any{"names": []any{"nguyen"}}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestNationalizeExecutorCredentialValidation(t *testing.T) {

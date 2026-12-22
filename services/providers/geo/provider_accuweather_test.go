@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func newAccuweatherTestExecutor(t *testing.T, handler http.HandlerFunc) *accuweatherExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAccuweatherExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -250,7 +250,7 @@ func TestAccuweatherInputValidation(t *testing.T) {
 				Credentials: credentials,
 				Input:       test.input,
 			})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 		})
 	}
 }
@@ -268,7 +268,7 @@ func TestAccuweatherCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"query": "x"},
 		})
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 		var runtimeError *contract.RuntimeError
 		if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusUnprocessableEntity {
@@ -313,7 +313,7 @@ func TestAccuweatherUpstreamErrors(t *testing.T) {
 			status, body = test.status, test.body
 
 			_, err := executor.Execute(context.Background(), request)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 
 			var runtimeError *contract.RuntimeError
 			if !errors.As(err, &runtimeError) || runtimeError.Status != test.wantStatus ||
@@ -358,7 +358,7 @@ func TestAccuweatherOutputNormalizationErrors(t *testing.T) {
 				Credentials: `{"apiKey":"secret"}`,
 				Input:       test.input,
 			})
-			providers.AssertRuntimeCode(t, err, "provider_error")
+			providertest.AssertRuntimeCode(t, err, "provider_error")
 		})
 	}
 }
@@ -374,5 +374,5 @@ func TestAccuweatherUnknownAction(t *testing.T) {
 		ActionID:    "accuweather.missing",
 		Credentials: `{"apiKey":"secret"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

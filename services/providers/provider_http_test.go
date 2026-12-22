@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"app/services/providers/providertest"
 )
 
 func TestDoProviderCallBody(t *testing.T) {
@@ -12,7 +14,7 @@ func TestDoProviderCallBody(t *testing.T) {
 		contentType string
 	}
 	received := make(chan request, 1)
-	server := NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read body: %v", err)

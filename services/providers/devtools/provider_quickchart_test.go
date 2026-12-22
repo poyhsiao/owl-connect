@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
@@ -16,7 +16,7 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 	status := http.StatusOK
 	body := `{"success":true,"url":"https://quickchart.io/chart/abc"}`
 	var request map[string]any
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/chart/create" || r.Method != http.MethodPost {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -47,5 +47,5 @@ func TestQuickChartShortURLUsesChartCreate(t *testing.T) {
 		ActionID: "quickchart.create_chart_short_url",
 		Input:    map[string]any{"chart": map[string]any{"type": "bar"}},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

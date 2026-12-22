@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestTwitterMediaActions(t *testing.T) {
@@ -121,7 +121,7 @@ func TestTwitterMediaActions(t *testing.T) {
 		},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
@@ -131,7 +131,7 @@ func TestTwitterMediaActions(t *testing.T) {
 		},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	blocking := &twitterExecutor{client: server.Client(), mediaUploadURL: server.URL + "/upload"}
 	_, err = blocking.Execute(ctx, contract.ExecuteRequest{
@@ -142,5 +142,5 @@ func TestTwitterMediaActions(t *testing.T) {
 		},
 		Credentials: credentials,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func altTextTestExecutor(t *testing.T, handler http.HandlerFunc) *altTextGeneratorAIExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewAltTextGeneratorAIExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -84,7 +84,7 @@ func TestAltTextGeneratorAIExecutorEmptyTextFails(t *testing.T) {
 	})
 
 	_, err := altTextExecute(executor, map[string]any{"imageUrl": "https://example.com/x.png"}, `{"apiKey":"secret"}`)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestAltTextGeneratorAIExecutorUpstreamErrors(t *testing.T) {
@@ -108,7 +108,7 @@ func TestAltTextGeneratorAIExecutorUpstreamErrors(t *testing.T) {
 			})
 
 			_, err := altTextExecute(executor, map[string]any{"imageUrl": "https://example.com/x.png"}, `{"apiKey":"secret"}`)
-			providers.AssertRuntimeCode(t, err, test.code)
+			providertest.AssertRuntimeCode(t, err, test.code)
 
 			var runtimeError *contract.RuntimeError
 			if errors.As(err, &runtimeError) {
@@ -131,14 +131,14 @@ func TestAltTextGeneratorAIExecutorInputAndCredentialValidation(t *testing.T) {
 
 	for _, input := range []map[string]any{{}, {"imageUrl": ""}, {"imageUrl": 42}} {
 		_, err := altTextExecute(executor, input, `{"apiKey":"secret"}`)
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
 		_, err := altTextExecute(executor, map[string]any{"imageUrl": "https://example.com/x.png"}, credentials)
-		providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "alt_text_generator_ai.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

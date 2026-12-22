@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const lobTestCredentials = `{"apiKey":"secret"}`
@@ -17,7 +17,7 @@ const lobTestCredentials = `{"apiKey":"secret"}`
 func newLobTestExecutor(t *testing.T, handler http.HandlerFunc) *LobExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &LobExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -157,7 +157,7 @@ func TestLobInputValidation(t *testing.T) {
 			Credentials: lobTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -187,7 +187,7 @@ func TestLobUpstreamErrors(t *testing.T) {
 				Credentials: lobTestCredentials,
 				Input:       map[string]any{"primary_line": "185 Berry St"},
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -204,7 +204,7 @@ func TestLobCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 			Input:       map[string]any{"primary_line": "185 Berry St"},
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -218,5 +218,5 @@ func TestLobUnknownAction(t *testing.T) {
 		ActionID:    "lob.create_postcard",
 		Credentials: lobTestCredentials,
 	})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

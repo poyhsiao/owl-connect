@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 	t.Parallel()
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("match") != "ILIKE" || r.URL.Query().Get("output") != "json" {
 			t.Errorf("query = %s", r.URL.RawQuery)
 		}
@@ -53,5 +53,5 @@ func TestCrtshExecutorNormalizesAndCapsCertificates(t *testing.T) {
 			Input:    map[string]any{"domain": "https://example.com"},
 		},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

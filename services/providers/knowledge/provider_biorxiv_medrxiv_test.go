@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestBiorxivMedrxivExecutorActions(t *testing.T) {
 	t.Parallel()
 	var paths []string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path+"?"+r.URL.RawQuery)
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/details/biorxiv/10.1101/"):
@@ -159,7 +159,7 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	body := `{"messages":[{"status":"ok"}],"collection":[]}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -180,18 +180,18 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "biorxiv_medrxiv.unknown"},
 	)
-	providers.AssertRuntimeCode(t, err, "action_not_found")
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(
 		t,
 		list(map[string]any{"server": "arxiv", "startDate": "2024-01-01", "endDate": "2024-01-31"}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		list(map[string]any{"server": "biorxiv", "startDate": "..", "endDate": "2024-01-31"}),
 		"invalid_input",
 	)
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(
 		t,
 		list(
 			map[string]any{
@@ -207,17 +207,17 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 		ActionID: "biorxiv_medrxiv.get_preprint",
 		Input:    map[string]any{"server": "biorxiv", "doi": "no-slash"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	status, body = http.StatusTooManyRequests, `{"messages":[{"status":"error"}]}`
-	providers.AssertRuntimeCode(t, list(valid), "rate_limited")
+	providertest.AssertRuntimeCode(t, list(valid), "rate_limited")
 
 	status, body = http.StatusInternalServerError, `{"messages":[{"status":"error"}]}`
-	providers.AssertRuntimeCode(t, list(valid), "provider_error")
+	providertest.AssertRuntimeCode(t, list(valid), "provider_error")
 
 	status, body = http.StatusOK, `{"messages":[{"status":"invalid date"}]}`
 	err = list(valid)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
 		t.Fatalf("message status mapped to %#v", err)
@@ -228,5 +228,5 @@ func TestBiorxivMedrxivExecutorErrors(t *testing.T) {
 		ActionID: "biorxiv_medrxiv.get_content_statistics",
 		Input:    map[string]any{"interval": "monthly"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

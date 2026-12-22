@@ -31,7 +31,7 @@ const (
 	MailMessageFetchByteLimit = 5 << 20
 	// MailAttachmentDownloadByteLimit is the decoded attachment ceiling. It
 	// matches the transit file store so a downloaded attachment can always be
-	// stored (see Service.contract.MaxFileBytes).
+	// stored (see contract.MaxFileBytes).
 	MailAttachmentDownloadByteLimit = contract.MaxFileBytes
 	// MailAttachmentWireByteLimit bounds one raw IMAP literal while
 	// downloading an attachment: base64 expands content by 4/3, and the

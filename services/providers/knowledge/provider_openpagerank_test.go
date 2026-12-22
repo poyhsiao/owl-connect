@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const openPageRankTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const openPageRankTestCredentials = `{"apiKey":"test-key"}`
 func newOpenPageRankTestExecutor(t *testing.T, handler http.HandlerFunc) *openPageRankExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewOpenPageRankExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -81,7 +81,7 @@ func TestOpenPageRankInputValidation(t *testing.T) {
 			Input:       map[string]any{"domains": domains},
 			Credentials: openPageRankTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestOpenPageRankMalformedResponses(t *testing.T) {
 				Input:       map[string]any{"domains": []any{"x"}},
 				Credentials: openPageRankTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -146,7 +146,7 @@ func TestOpenPageRankUpstreamErrors(t *testing.T) {
 				Input:       map[string]any{"domains": []any{"x"}},
 				Credentials: openPageRankTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -164,7 +164,7 @@ func TestOpenPageRankCredentialErrors(t *testing.T) {
 			Input:       map[string]any{"domains": []any{"x"}},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -173,5 +173,5 @@ func TestOpenPageRankUnknownAction(t *testing.T) {
 
 	executor := NewOpenPageRankExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "openpagerank.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

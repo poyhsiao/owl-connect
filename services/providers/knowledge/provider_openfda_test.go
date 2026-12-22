@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
@@ -18,7 +18,7 @@ func TestOpenfdaExecutorSearchAndCount(t *testing.T) {
 	var paths []string
 	var queries []url.Values
 	body := `{"meta":{"disclaimer":"Informational","terms":"https://terms","license":"https://license","last_updated":"2024-01-02","results":{"skip":1,"limit":2,"total":10}},"results":[{"id":"a"},{"id":"b"}]}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
 		queries = append(queries, r.URL.Query())
 		_, _ = io.WriteString(w, body)
@@ -103,7 +103,7 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	body := `{"error":{"message":"No matches found!"}}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -120,11 +120,11 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 	}
 
 	status, body = http.StatusTooManyRequests, `{"error":{"message":"Too many requests"}}`
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "rate_limited")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"error":{"message":"Invalid API key"}}`
 	err := search(map[string]any{"dataset": "event"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	var runtimeError *contract.RuntimeError
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadGateway {
 		t.Fatalf("401 mapped to %#v", err)
@@ -132,30 +132,30 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 
 	status, body = http.StatusNotFound, `{"error":{"message":"No matches found!"}}`
 	err = search(map[string]any{"dataset": "event"})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !errors.As(err, &runtimeError) || runtimeError.Status != http.StatusBadRequest {
 		t.Fatalf("404 mapped to %#v", err)
 	}
 
 	status, body = http.StatusInternalServerError, `{"message":"upstream exploded"}`
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
 
 	status, body = http.StatusOK, `{"results":{}}`
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "event"}), "provider_error")
 
 	status, body = http.StatusOK, `{"results":[{"term":"x","count":"many"}]}`
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "openfda.count_drug_values",
 		Input:    map[string]any{"dataset": "event", "field": "term"},
 	})
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "openfda.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "unknown"}), "invalid_input")
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "event", "limit": 100}), "invalid_input")
-	providers.AssertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": -1}), "invalid_input")
-	providers.AssertRuntimeCode(
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "unknown"}), "invalid_input")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "event", "limit": 100}), "invalid_input")
+	providertest.AssertRuntimeCode(t, search(map[string]any{"dataset": "event", "skip": -1}), "invalid_input")
+	providertest.AssertRuntimeCode(
 		t,
 		search(map[string]any{"dataset": "event", "skip": 25999, "limit": 99}),
 		"invalid_input",
@@ -166,9 +166,9 @@ func TestOpenfdaExecutorErrors(t *testing.T) {
 		Credentials: `not-json`,
 		Input:       map[string]any{"dataset": "event"},
 	})
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	closed := providers.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
+	closed := providertest.NewProviderTestServer(t, func(http.ResponseWriter, *http.Request) {})
 	closedURL := closed.URL
 	closed.Close()
 	executor.baseURL = closedURL

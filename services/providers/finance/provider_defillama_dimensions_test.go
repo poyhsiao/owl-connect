@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // TestDefillamaDimensionsRoutes exercises every route of the dimensions
@@ -21,7 +21,7 @@ func TestDefillamaDimensionsRoutes(t *testing.T) {
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
@@ -265,7 +265,7 @@ func TestDefillamaDimensionsRoutes(t *testing.T) {
 			if tc.freePath == "" {
 				requestPath, requests = "", 0
 				_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
-				providers.AssertRuntimeCode(t, err, "invalid_input")
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("keyed-only route reached the network without a key")
 				}
@@ -295,7 +295,7 @@ func TestDefillamaDimensionsRoutes(t *testing.T) {
 func TestDefillamaDimensionsPathParameters(t *testing.T) {
 	t.Parallel()
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
 	})
@@ -400,7 +400,7 @@ func TestDefillamaDimensionsPathParameters(t *testing.T) {
 					Input:       partial,
 					Credentials: `{"apiKey":"test-key"}`,
 				})
-				providers.AssertRuntimeCode(t, err, "invalid_input")
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("missing %s reached the network", parameter.Name)
 				}
@@ -414,7 +414,7 @@ func TestDefillamaDimensionsPathParameters(t *testing.T) {
 		Input:       map[string]any{"metric": ".."},
 		Credentials: `{"apiKey":"test-key"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	if requests != 0 {
 		t.Fatalf("dot segment reached the network")
 	}

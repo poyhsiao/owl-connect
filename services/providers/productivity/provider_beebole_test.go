@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const beeboleTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const beeboleTestCredentials = `{"apiKey":"test-key"}`
 func newBeeboleTestExecutor(t *testing.T, handler http.HandlerFunc) *beeboleExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBeeboleExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -100,7 +100,7 @@ func TestBeeboleInputValidation(t *testing.T) {
 				Input:       test.input,
 				Credentials: beeboleTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 		})
 	}
 }
@@ -118,7 +118,7 @@ func TestBeeboleCredentialErrors(t *testing.T) {
 			Input:       map[string]any{"query": "{}"},
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -135,7 +135,7 @@ func TestBeeboleUpstreamErrors(t *testing.T) {
 	}{
 		{"rate limited", http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited", 429, "slow down"},
 		{"unauthorized", http.StatusUnauthorized, `{"message":"bad key"}`, "provider_error", 502, "bad key"},
-		{"forbidden", http.StatusForbidden, ``, "provider_error", 502, "contract.Provider request failed with HTTP 403."},
+		{"forbidden", http.StatusForbidden, ``, "provider_error", 502, "Provider request failed with HTTP 403."},
 		{"bad request", http.StatusBadRequest, `{"errors":[{"message":"syntax error"}]}`, "provider_error", 400, "syntax error"},
 		{"server error", http.StatusInternalServerError, `oops`, "provider_error", 502, "oops"},
 	} {
@@ -150,7 +150,7 @@ func TestBeeboleUpstreamErrors(t *testing.T) {
 				Input:       map[string]any{"query": "{}"},
 				Credentials: beeboleTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 			if err.Error() != test.message {
 				t.Fatalf("message = %q, want %q", err.Error(), test.message)
 			}
@@ -185,7 +185,7 @@ func TestBeeboleMalformedResponses(t *testing.T) {
 				Input:       map[string]any{"query": "{}"},
 				Credentials: beeboleTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -195,5 +195,5 @@ func TestBeeboleUnknownAction(t *testing.T) {
 
 	executor := NewBeeboleExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "beebole.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

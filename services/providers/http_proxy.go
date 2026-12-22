@@ -123,7 +123,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 		if errors.Is(err, ErrProxyTargetBlocked) {
 			return nil, ProxyTargetError(err)
 		}
-		return nil, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s", err)
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s", err)
 	}
 	defer res.Body.Close()
 
@@ -136,7 +136,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed.")
 	}
 	if int64(len(body)) > limit {
-		return nil, contract.Errorf(contract.ErrProxyResponseTooLarge, "contract.Provider response exceeded the %d byte limit.", limit)
+		return nil, contract.Errorf(contract.ErrProxyResponseTooLarge, "Provider response exceeded the %d byte limit.", limit)
 	}
 	// The credential is ours to send, never to return: redact it even if the
 	// provider echoes it back.
@@ -214,7 +214,7 @@ func ProxyTargetError(err error) error {
 		return contract.Errorf(contract.ErrProxyTargetBlocked, "The provider address is not allowed.")
 	}
 
-	return contract.Errorf(contract.ErrProviderRequest, "contract.Provider host could not be resolved.")
+	return contract.Errorf(contract.ErrProviderRequest, "Provider host could not be resolved.")
 }
 
 func ProxyRequestHeaders(headers map[string][]string) map[string]string {

@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 	t.Parallel()
 	var queries []url.Values
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		queries = append(queries, r.URL.Query())
 		_, _ = io.WriteString(w, `{"value":[{"code":"A"},{"code":"B"}]}`)
 	})
@@ -74,13 +74,13 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 		ActionID: "who_gho.get_indicator_data",
 		Input:    map[string]any{"indicatorCode": "A", "startYear": 2022, "endYear": 2021},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "who_gho.list_dimension_values",
 		Input:    map[string]any{"dimensionCode": "A B"},
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	for _, filter := range []map[string]any{
 		{"field": "Bogus", "operator": "eq", "value": "x"},
@@ -90,6 +90,6 @@ func TestWhoGhoExecutorBuildsODataQuery(t *testing.T) {
 			ActionID: "who_gho.get_indicator_data",
 			Input:    map[string]any{"indicatorCode": "A", "filters": []any{filter}},
 		})
-		providers.AssertRuntimeCode(t, err, "invalid_input")
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }

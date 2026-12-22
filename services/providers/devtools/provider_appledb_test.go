@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func TestAppledbExecutorLookupsAndSearches(t *testing.T) {
@@ -34,7 +34,7 @@ DTSTART:20240918
 SUMMARY:iOS 18.1 beta 1 (22B5000)
 END:VEVENT
 END:VCALENDAR`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		path, accept = r.URL.EscapedPath(), r.Header.Get("accept")
 		switch r.URL.Path {
 		case "/device/iPhone17,1.json":
@@ -75,7 +75,7 @@ END:VCALENDAR`
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "../secret"}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "appledb.search_devices",
@@ -100,7 +100,7 @@ END:VCALENDAR`
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "iphone", "limit": 0}},
 	)
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "appledb.get_os_build",
@@ -155,7 +155,7 @@ func TestAppledbExecutorErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
 	body := `{}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
@@ -164,40 +164,40 @@ func TestAppledbExecutorErrors(t *testing.T) {
 	executor.client, executor.baseURL = server.Client(), server.URL
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "appledb.unknown"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
 	status = http.StatusNotFound
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "missing"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusUnauthorized
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "blocked"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusInternalServerError
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "broken"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `not json`
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.get_device", Input: map[string]any{"key": "bad"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusOK, `{"not":"an array"}`
 	_, err = executor.Execute(
 		context.Background(),
 		contract.ExecuteRequest{ActionID: "appledb.search_devices", Input: map[string]any{"query": "x"}},
 	)
-	providers.AssertRuntimeCode(t, err, "provider_error")
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // TestDefillamaEquitiesRoutes exercises every route of the equities definition
@@ -20,7 +20,7 @@ func TestDefillamaEquitiesRoutes(t *testing.T) {
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
@@ -195,7 +195,7 @@ func TestDefillamaEquitiesRoutes(t *testing.T) {
 
 			requestPath, requests = "", 0
 			_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 			if requests != 0 {
 				t.Fatalf("keyed-only route reached the network without a key")
 			}
@@ -211,7 +211,7 @@ func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
 	t.Parallel()
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestQuery = r.URL.Query()
 		_, _ = io.WriteString(w, `{}`)
@@ -276,7 +276,7 @@ func TestDefillamaEquitiesRequiredParameters(t *testing.T) {
 func TestDefillamaEquitiesCredentialErrors(t *testing.T) {
 	t.Parallel()
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{}`)
 	})
@@ -301,9 +301,9 @@ func TestDefillamaEquitiesCredentialErrors(t *testing.T) {
 			request.Credentials = tc.credentials
 			_, err := executor.Execute(context.Background(), request)
 			if tc.credentials == "not-json" {
-				providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 			} else {
-				providers.AssertRuntimeCode(t, err, "invalid_input")
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
 			}
 			if requests != 0 {
 				t.Fatalf("invalid credential reached the network")

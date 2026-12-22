@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 func vonageTestExecutor(server *httptest.Server) *vonageExecutor {
@@ -18,7 +18,7 @@ func vonageTestExecutor(server *httptest.Server) *vonageExecutor {
 func TestVonageBalanceAndIdentity(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/account/get-balance" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
@@ -51,14 +51,14 @@ func TestVonageBalanceAndIdentity(t *testing.T) {
 
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), credentials)
-	providers.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
 func TestVonageSendSMS(t *testing.T) {
 	t.Parallel()
 	var form map[string][]string
 	response := `{"message-count":"1","messages":[{"status":"0","to":"15551234567","message-id":"m1","remaining-balance":"9.5","message-price":"0.1","network":"31010"}]}`
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/sms/json" || r.Method != http.MethodPost {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
@@ -110,14 +110,14 @@ func TestVonageSendSMS(t *testing.T) {
 			Input:       map[string]any{"from": "Acme", "to": "15551234567", "text": "hello"},
 			Credentials: `{"apiKey":"key","apiSecret":"secret"}`,
 		})
-		providers.AssertRuntimeCode(t, err, want)
+		providertest.AssertRuntimeCode(t, err, want)
 	}
 }
 
 func TestVonageSMSRecords(t *testing.T) {
 	t.Parallel()
 	var query map[string][]string
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v2/reports/records" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
@@ -162,5 +162,5 @@ func TestVonageSMSRecords(t *testing.T) {
 		Input:       map[string]any{"direction": "inbound", "showConcatenated": true},
 		Credentials: `{"apiKey":"key","apiSecret":"secret"}`,
 	})
-	providers.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

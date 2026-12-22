@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const urlhausTestCredentials = `{"apiKey":"test-key"}`
@@ -16,7 +16,7 @@ const urlhausTestCredentials = `{"apiKey":"test-key"}`
 func newUrlhausTestExecutor(t *testing.T, handler http.HandlerFunc) *urlhausExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewUrlhausExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 
@@ -93,7 +93,7 @@ func TestUrlhausNotFoundAndInvalid(t *testing.T) {
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
 			if test.code != "" {
-				providers.RequireRuntimeStatus(t, err, test.code, http.StatusUnprocessableEntity)
+				providertest.RequireRuntimeStatus(t, err, test.code, http.StatusUnprocessableEntity)
 
 				return
 			}
@@ -122,7 +122,7 @@ func TestUrlhausInputValidation(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": target}, Credentials: urlhausTestCredentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestUrlhausMalformedResponses(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
 	}
 }
@@ -175,7 +175,7 @@ func TestUrlhausUpstreamErrors(t *testing.T) {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: urlhausTestCredentials,
 			})
-			providers.RequireRuntimeStatus(t, err, test.code, test.want)
+			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
 	}
 }
@@ -191,7 +191,7 @@ func TestUrlhausCredentialErrors(t *testing.T) {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: "urlhaus.lookup_url", Input: map[string]any{"url": "https://example.com/x"}, Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -200,5 +200,5 @@ func TestUrlhausUnknownAction(t *testing.T) {
 
 	executor := NewUrlhausExecutor()
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "urlhaus.nope"})
-	providers.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
+	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

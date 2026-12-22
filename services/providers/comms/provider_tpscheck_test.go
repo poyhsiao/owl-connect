@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 const tpscheckTestCredentials = `{"apiKey":"secret"}`
@@ -16,7 +16,7 @@ const tpscheckTestCredentials = `{"apiKey":"secret"}`
 func newTpscheckTestExecutor(t *testing.T, handler http.HandlerFunc) *TpscheckExecutor {
 	t.Helper()
 
-	server := providers.NewProviderTestServer(t, handler)
+	server := providertest.NewProviderTestServer(t, handler)
 	return &TpscheckExecutor{Client: server.Client(), BaseURL: server.URL}
 }
 
@@ -154,7 +154,7 @@ func TestTpscheckErrors(t *testing.T) {
 				Credentials: tpscheckTestCredentials,
 				Input:       input,
 			})
-			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providertest.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }
@@ -179,7 +179,7 @@ func TestTpscheckInputAndCredentialErrors(t *testing.T) {
 			Credentials: tpscheckTestCredentials,
 			Input:       test.input,
 		})
-		providers.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
 
 	for _, credentials := range []string{"", "not json", `{"apiKey":""}`} {
@@ -187,7 +187,7 @@ func TestTpscheckInputAndCredentialErrors(t *testing.T) {
 			ActionID:    "tpscheck.get_credits",
 			Credentials: credentials,
 		})
-		providers.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
 
@@ -198,5 +198,5 @@ func TestTpscheckUnknownAction(t *testing.T) {
 		t.Error("unknown actions must not reach the upstream")
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "tpscheck.other"})
-	providers.AssertRuntimeCode(t, err, "action_not_found")
+	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

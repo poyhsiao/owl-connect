@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
-	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // TestDefillamaMarketsRoutes exercises every route of the markets definition
@@ -19,7 +19,7 @@ func TestDefillamaMarketsRoutes(t *testing.T) {
 	var requestPath string
 	var requestQuery url.Values
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		requestPath = r.URL.Path
 		requestQuery = r.URL.Query()
@@ -239,7 +239,7 @@ func TestDefillamaMarketsRoutes(t *testing.T) {
 			if tc.freePath == "" {
 				requestPath, requests = "", 0
 				_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "defillama." + tc.action, Input: tc.input})
-				providers.AssertRuntimeCode(t, err, "invalid_input")
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
 				if requests != 0 {
 					t.Fatalf("keyed-only route reached the network without a key")
 				}
@@ -269,7 +269,7 @@ func TestDefillamaMarketsRoutes(t *testing.T) {
 func TestDefillamaMarketsRequiredParameters(t *testing.T) {
 	t.Parallel()
 	var requests int
-	server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		_, _ = io.WriteString(w, `{"hello":"world"}`)
 	})
@@ -301,7 +301,7 @@ func TestDefillamaMarketsRequiredParameters(t *testing.T) {
 				Input:       tc.input,
 				Credentials: `{"apiKey":"test-key"}`,
 			})
-			providers.AssertRuntimeCode(t, err, "invalid_input")
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
 			if requests != 0 {
 				t.Fatalf("missing path parameter reached the network")
 			}
