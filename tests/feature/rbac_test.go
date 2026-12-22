@@ -5,7 +5,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"context"
@@ -21,7 +21,7 @@ func TestTemplateRoleGrantsItsPermissions(t *testing.T) {
 	client.Seed("database")
 
 	owner := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &owner)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestTemplateRoleGrantsItsPermissions(t *testing.T) {
 		t.Fatalf("member: %v", err)
 	}
 
-	access, ok, err := services.LoadAccess(client.Context(), &admin, ws.ID)
+	access, ok, err := workspace.LoadAccess(client.Context(), &admin, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("access ok=%v err=%v", ok, err)
 	}
@@ -51,7 +51,7 @@ func TestDashboardShowsCurrentWorkspaceAndPermissions(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestSuperAdminWithoutMembershipSeesNoWorkspace(t *testing.T) {
 	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
 
 	owner := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &owner)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestMemberCanSwitchBetweenOwnWorkspaces(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	ws1, err := services.ProvisionPersonalWorkspace(client.Context(), &user)
+	ws1, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
 	if err != nil {
 		t.Fatalf("provision 1: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestCustomRoleGrantsOnlyNamedPermissions(t *testing.T) {
 		t.Fatalf("member: %v", err)
 	}
 
-	access, ok, err := services.LoadAccess(client.Context(), &user, ws.ID)
+	access, ok, err := workspace.LoadAccess(client.Context(), &user, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("access ok=%v err=%v", ok, err)
 	}
@@ -203,7 +203,7 @@ func TestAuthorizationIsByPermissionNotRoleName(t *testing.T) {
 		t.Fatalf("member: %v", err)
 	}
 
-	access, ok, err := services.LoadAccess(client.Context(), &user, ws.ID)
+	access, ok, err := workspace.LoadAccess(client.Context(), &user, ws.ID)
 	if err != nil || !ok {
 		t.Fatalf("access ok=%v err=%v", ok, err)
 	}

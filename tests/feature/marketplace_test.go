@@ -8,6 +8,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -21,7 +22,7 @@ func TestMarketplaceProvidersFollowPlatformConfig(t *testing.T) {
 	client.Seed("database")
 
 	user := client.Create(factories.User)
-	if _, err := services.ProvisionPersonalWorkspace(client.Context(), &user); err != nil {
+	if _, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user); err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 
@@ -78,12 +79,12 @@ func TestWorkspaceProviderPreferenceIsIsolated(t *testing.T) {
 	client.Seed("database")
 
 	owner := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &owner)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &owner)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 	otherOwner := client.Create(factories.User)
-	other, err := services.ProvisionPersonalWorkspace(client.Context(), &otherOwner)
+	other, err := workspace.ProvisionPersonalWorkspace(client.Context(), &otherOwner)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

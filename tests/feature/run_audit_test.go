@@ -10,6 +10,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/workspace"
 	"app/tests"
 
 	"go.laravel.com/laraveltest"
@@ -201,7 +202,7 @@ func TestRunAuditIsNotReadableAcrossWorkspaces(t *testing.T) {
 	client.Seed("database")
 
 	member := client.Create(factories.User)
-	ws, err := services.ProvisionPersonalWorkspace(client.Context(), &member)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &member)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
