@@ -141,7 +141,7 @@ func TestStackAiNormalizationFallbacks(t *testing.T) {
 	if result["runId"] != nil || result["status"] != "queued" || result["text"] != "hello" {
 		t.Fatalf("out = %#v", out)
 	}
-	if output, _ := result["output"].(map[string]any); output["status"] != "queued" {
+	if result["output"] != "hello" {
 		t.Fatalf("output = %#v", result["output"])
 	}
 

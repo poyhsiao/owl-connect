@@ -411,7 +411,7 @@ func avochatoStringArray(value any) ([]string, error) {
 // reference uses for path segments.
 func avochatoEncodeComponent(value string) string {
 	var builder strings.Builder
-	for index := range value {
+	for index := 0; index < len(value); index++ {
 		character := value[index]
 		if (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z') ||
 			(character >= '0' && character <= '9') || strings.ContainsRune("-_.!~*'()", rune(character)) {

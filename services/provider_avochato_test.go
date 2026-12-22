@@ -233,6 +233,22 @@ func TestAvochatoActions(t *testing.T) {
 	}
 }
 
+func TestAvochatoEncodeComponent(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		value string
+		want  string
+	}{
+		{value: "contact id", want: "contact%20id"},
+		{value: "é", want: "%C3%A9"},
+		{value: "a-b_c.d!e~f*g'h(i)j", want: "a-b_c.d!e~f*g'h(i)j"},
+	} {
+		if got := avochatoEncodeComponent(test.value); got != test.want {
+			t.Fatalf("avochatoEncodeComponent(%q) = %q, want %q", test.value, got, test.want)
+		}
+	}
+}
+
 func TestAvochatoIdentityAndProxy(t *testing.T) {
 	t.Parallel()
 	apiStatus := http.StatusOK
