@@ -178,7 +178,7 @@ func stackAiNormalizeRunResult(payload any) map[string]any {
 	return map[string]any{
 		"runId":  stackAiNullableString(stackAiFirstNonEmptyString(normalized["run_id"], normalized["runId"])),
 		"status": stackAiNullableString(stackAiFirstNonEmptyString(normalized["status"])),
-		"output": stackAiFirstValue(normalized["output"], normalized["result"], normalized["data"], payload),
+		"output": stackAiFirstValue(normalized["output"], normalized["result"], normalized["data"], normalized["response"], payload),
 		"text":   stackAiNullableString(stackAiFirstNonEmptyString(normalized["text"], normalized["response"], normalized["message"])),
 		"raw":    payload,
 	}

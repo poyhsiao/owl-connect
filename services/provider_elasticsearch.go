@@ -18,7 +18,7 @@ const (
 	elasticsearchNodeUptimeFilterPath = "nodes.*.name,nodes.*.jvm.uptime_in_millis"
 	elasticsearchClusterNodesPath     = "cluster_name,nodes.*.name,nodes.*.roles,nodes.*.host,nodes.*.jvm.uptime_in_millis,nodes.*.jvm.mem.heap_used_percent,nodes.*.fs.total.total_in_bytes,nodes.*.fs.total.free_in_bytes,nodes.*.os.cpu.percent"
 	elasticsearchIndexStatsMetrics    = "docs,store,search,indexing,get"
-	elasticsearchLongRunningTimeoutMs = 55 * time.Second
+	elasticsearchLongRunningTimeout   = 55 * time.Second
 	elasticsearchFailureChainDepth    = 4
 )
 
@@ -1117,7 +1117,7 @@ func (e *elasticsearchExecutor) deleteByQuery(ctx context.Context, credential el
 		Path:    "/" + elasticsearchEscapeSegment(indexName) + "/_delete_by_query",
 		Query:   queryParams,
 		Body:    map[string]any{"query": query},
-		Timeout: elasticsearchLongRunningTimeoutMs,
+		Timeout: elasticsearchLongRunningTimeout,
 	})
 	if err != nil {
 		return nil, err
