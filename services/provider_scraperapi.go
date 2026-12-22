@@ -46,14 +46,13 @@ func (e *scraperapiExecutor) Execute(ctx context.Context, req ExecuteRequest) (a
 			"render":            "render",
 			"premium":           "premium",
 			"ultra_premium":     "ultraPremium",
-			"session_number":    "sessionNumber",
 			"wait_for_selector": "waitForSelector",
 			"keep_headers":      "keepHeaders",
 			"device_type":       "deviceType",
 			"output_format":     "outputFormat",
 			"follow_redirect":   "followRedirect",
 		} {
-			if value, ok := req.Input[field].(bool); ok && name != "session_number" {
+			if value, ok := req.Input[field].(bool); ok {
 				params.Set(name, strconv.FormatBool(value))
 			}
 		}

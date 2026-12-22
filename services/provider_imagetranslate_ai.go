@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"app/models"
 )
@@ -19,23 +21,32 @@ const (
 	imagetranslatePath           = "/translate/image"
 	imagetranslateMimeType       = "image/png"
 	imagetranslateMaxSourceBytes = 20 << 20
-	imagetranslateMaxResultBytes = 50 << 20
+	// The shared provider response cap and transit storage both stop at 10 MiB,
+	// so the provider's larger rendered-PNG ceiling is unreachable.
+	imagetranslateMaxResultBytes = 10 << 20
+	imagetranslateRequestTimeout = 60 * time.Second
 )
 
 // imagetranslateExecutor translates text in a public image and delivers the
 // rendered PNG through transit storage.
 type imagetranslateExecutor struct {
-	client  *http.Client
-	baseURL string
-	// maxBytes bounds the translated PNG. Transit storage is tighter than the
-	// provider's 50 MB ceiling, so UploadTransit's limit still applies.
+	client              *http.Client
+	baseURL             string
+	allowPrivateNetwork bool
+	// maxBytes bounds the translated PNG to the reachable response/transit
+	// limit; the provider's own ceiling is larger.
 	maxBytes int
 	// upload stores the translated PNG in transit storage; tests replace it.
 	upload func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
 }
 
 func newImageTranslateExecutor() *imagetranslateExecutor {
-	return &imagetranslateExecutor{client: http.DefaultClient, baseURL: imagetranslateBaseURL, maxBytes: imagetranslateMaxResultBytes}
+	return &imagetranslateExecutor{
+		client:              http.DefaultClient,
+		baseURL:             imagetranslateBaseURL,
+		allowPrivateNetwork: allowPrivateNetwork(),
+		maxBytes:            imagetranslateMaxResultBytes,
+	}
 }
 
 func (e *imagetranslateExecutor) Execute(ctx context.Context, req ExecuteRequest) (any, error) {
@@ -144,14 +155,44 @@ func imagetranslateSourceURL(value any) (string, error) {
 // downloadSource fetches the source image, detects its type from the bytes and
 // bounds it to the provider's 20 MB input limit.
 func (e *imagetranslateExecutor) downloadSource(ctx context.Context, imageURL string) ([]byte, string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, imageURL, nil)
+	parsed, err := url.Parse(imageURL)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return nil, "", runtimeErr(ErrInvalidInput, "imageUrl must be an absolute HTTP or HTTPS URL.")
+	}
+	if !e.allowPrivateNetwork {
+		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
+			return nil, "", runtimeErr(ErrInvalidInput, "imageUrl must not target a private address.")
+		}
+	}
+
+	client := *e.client
+	previousRedirect := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previousRedirect != nil {
+			if err := previousRedirect(request, via); err != nil {
+				return err
+			}
+		}
+		if e.allowPrivateNetwork {
+			return nil
+		}
+
+		return checkPublicProviderTarget(request.URL.Hostname())
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, imagetranslateRequestTimeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return nil, "", runtimeErr(ErrInvalidInput, "imageUrl must be an absolute HTTP or HTTPS URL.")
 	}
 	request.Header.Set("accept", "image/jpeg, image/png, image/webp")
 	request.Header.Set("user-agent", providerUserAgent)
 
-	response, err := e.client.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, "", runtimeErr(ErrProviderRequest, "Failed to download imageUrl: %s.", err)
 	}

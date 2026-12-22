@@ -38,8 +38,6 @@ func (e *opencageExecutor) Execute(ctx context.Context, req ExecuteRequest) (any
 		if req.ActionID == "opencage.geocode_geojson" {
 			format = "geojson"
 		}
-	case "opencage.unknown":
-		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	default:
 		return nil, runtimeErr(ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}

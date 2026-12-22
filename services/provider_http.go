@@ -188,6 +188,11 @@ func allowPrivateNetwork() bool {
 
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.
 func providerStatusError(status int, message string) error {
+	// An upstream error payload can arrive with a success status; never echo a
+	// 2xx/3xx back as the failure status.
+	if status < http.StatusBadRequest {
+		status = http.StatusBadGateway
+	}
 	if strings.TrimSpace(message) == "" {
 		message = fmt.Sprintf("Provider request failed with HTTP %d.", status)
 	}

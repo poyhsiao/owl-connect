@@ -132,7 +132,7 @@ func TestAddresszenExecutorUpstreamErrors(t *testing.T) {
 			_, err := addresszenExecute(executor, "addresszen.get_key_availability", nil, `{"apiKey":"ak_secret"}`)
 			assertRuntimeCode(t, err, test.code)
 			var runtimeError *RuntimeError
-			if !errors.As(err, &runtimeError) || runtimeError.Message != "slow down" && test.code == "rate_limited" {
+			if !errors.As(err, &runtimeError) || (test.code == "rate_limited" && runtimeError.Message != "slow down") {
 				t.Fatalf("error = %v", err)
 			}
 		})
