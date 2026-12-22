@@ -44,6 +44,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Context7 | `context7` | api_key | ready | `context7.search_libraries`, `context7.get_documentation_context` |
 | Crossref | `crossref` | no_auth, api_key | ready | `crossref.get_work`, `crossref.get_work_agency`, `crossref.list_works`, `crossref.match_reference`, `crossref.list_changed_works`, `crossref.list_scoped_works`, `crossref.get_resource`, `crossref.list_resources`, `crossref.export_work_citation`, `crossref.list_citation_styles`, `crossref.list_citation_locales` |
 | crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
+| Cubox | `cubox` | custom_credential | ready | `cubox.save_url` |
 | Customer.io | `customerio` | custom_credential | ready | `customerio.delete_customer`, `customerio.identify_customer`, `customerio.merge_customers`, `customerio.suppress_customer`, `customerio.track_anonymous_event`, `customerio.track_customer_event`, `customerio.unsuppress_customer` |
 | Cuttly | `cutt_ly` | api_key | ready | `cutt_ly.get_link_analytics`, `cutt_ly.shorten_url` |
 | DataCite | `datacite` | no_auth, api_key | ready | `datacite.get_doi`, `datacite.list_dois` |
@@ -63,6 +64,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Europe PMC | `europe_pmc` | no_auth | ready | `europe_pmc.search_publications`, `europe_pmc.get_publication`, `europe_pmc.get_references`, `europe_pmc.get_citations`, `europe_pmc.get_data_links`, `europe_pmc.get_full_text_xml`, `europe_pmc.get_evaluations`, `europe_pmc.check_article_status`, `europe_pmc.get_annotations_by_articles`, `europe_pmc.search_annotations_by_entity`, `europe_pmc.search_annotations_by_relationship`, `europe_pmc.search_annotations_by_provider`, `europe_pmc.search_annotations_by_section_or_type`, `europe_pmc.search_grants` |
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
 | Fairing | `fairing` | api_key | ready | `fairing.list_responses` |
+| Fivetran | `fivetran` | custom_credential | ready | `fivetran.get_hybrid_deployment_agent`, `fivetran.get_log_service`, `fivetran.get_transformation_project`, `fivetran.list_hybrid_deployment_agents`, `fivetran.list_log_services`, `fivetran.list_transformation_projects` |
 | Formstack Documents | `formstack_documents` | custom_credential | ready | `formstack_documents.copy_document`, `formstack_documents.create_document`, `formstack_documents.delete_document`, `formstack_documents.get_document`, `formstack_documents.get_document_fields`, `formstack_documents.list_documents`, `formstack_documents.update_document` |
 | FundzWatch | `fundzwatch` | no_auth, api_key | ready | `fundzwatch.add_to_watchlist`, `fundzwatch.get_benefit_plans`, `fundzwatch.get_brokers`, `fundzwatch.get_events`, `fundzwatch.get_funded_and_hiring`, `fundzwatch.get_lenders`, `fundzwatch.get_market_brief`, `fundzwatch.get_market_pulse`, `fundzwatch.get_money_in_motion`, `fundzwatch.get_renewal_radar`, `fundzwatch.get_scored_leads`, `fundzwatch.get_stacked_borrowers`, `fundzwatch.get_usage`, `fundzwatch.get_watchlist`, `fundzwatch.get_watchlist_events` |
 | FXMacroData | `fxmacrodata` | no_auth, api_key | ready | `fxmacrodata.get_announcements`, `fxmacrodata.get_latest_announcements`, `fxmacrodata.get_release_calendar`, `fxmacrodata.get_data_catalogue`, `fxmacrodata.get_forex`, `fxmacrodata.get_cot` |
@@ -115,6 +117,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ntfy | `ntfy` | api_key | ready | `ntfy.get_account`, `ntfy.publish_message` |
 | Numverify | `numverify` | api_key | ready | `numverify.list_countries`, `numverify.validate_phone_number` |
 | Odoo | `odoo` | custom_credential | ready | `odoo.create`, `odoo.execute_kw`, `odoo.fields_get`, `odoo.read`, `odoo.search`, `odoo.search_count`, `odoo.search_read`, `odoo.unlink`, `odoo.write` |
+| Okta | `okta` | custom_credential | ready | `okta.add_user_to_group`, `okta.create_group`, `okta.create_user`, `okta.delete_group`, `okta.delete_user`, `okta.get_group`, `okta.get_user`, `okta.lifecycle_user`, `okta.list_group_users`, `okta.list_groups`, `okta.list_users`, `okta.remove_user_from_group`, `okta.update_group`, `okta.update_user` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | ready | `openfootball_worldcup.list_groups`, `openfootball_worldcup.list_matches`, `openfootball_worldcup.list_qualification_playoffs`, `openfootball_worldcup.list_squads`, `openfootball_worldcup.list_stadiums`, `openfootball_worldcup.list_teams` |
 | OpenPageRank | `openpagerank` | api_key | ready | `openpagerank.get_page_rank` |
@@ -154,6 +157,7 @@ anything else is absent — indistinguishable from nonexistent.
 | TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |
 | Twilio | `twilio` | custom_credential | ready | `twilio.create_call`, `twilio.get_account`, `twilio.get_call`, `twilio.get_message`, `twilio.list_calls`, `twilio.list_messages`, `twilio.list_usage_records`, `twilio.send_message` |
 | TypeSafe AI | `typesafe_ai` | api_key | ready | `typesafe_ai.evaluate`, `typesafe_ai.list_models` |
+| Unpaywall | `unpaywall` | custom_credential | ready | `unpaywall.get_doi`, `unpaywall.search_articles` |
 | Upstash Redis | `upstash_redis` | custom_credential | ready | `upstash_redis.delete`, `upstash_redis.exists`, `upstash_redis.expire`, `upstash_redis.get`, `upstash_redis.scan`, `upstash_redis.set`, `upstash_redis.ttl` |
 | URLhaus | `urlhaus` | api_key | ready | `urlhaus.lookup_url` |
 | Valyu | `valyu` | api_key | ready | `valyu.search` |
