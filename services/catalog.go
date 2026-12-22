@@ -271,6 +271,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("drimify", newDrimifyExecutor()),
 		mustImportedProvider("dropcontact", newDropcontactExecutor()),
 		mustImportedProvider("edenai", newEdenAIExecutor()),
+		mustImportedProviderWithProxy("elasticsearch", newElasticsearchExecutor(), newElasticsearchProxy()),
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
 		mustImportedProvider("fairing", newFairingExecutor()),
 		mustImportedProviderWithProxy("fivetran", newFivetranExecutor(), newFivetranProxy()),
