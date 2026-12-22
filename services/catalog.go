@@ -355,6 +355,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("stormglass_io", newStormglassExecutor()),
 		mustImportedProvider("streak", newStreakExecutor()),
 		mustImportedProviderWithProxy("taiga", newTaigaExecutor(), newTaigaProxy()),
+		mustImportedProvider("tailscale", newTailscaleExecutor()),
 		mustImportedProvider("threatfox", newThreatfoxExecutor()),
 		mustImportedProvider("talenthr", newTalentHRExecutor()),
 		mustImportedProvider("terminus_app", newTerminusAppExecutor()),
