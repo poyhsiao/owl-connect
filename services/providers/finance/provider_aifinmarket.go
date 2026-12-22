@@ -665,6 +665,9 @@ type aifinmarketProxy struct {
 func NewAifinmarketProxy() *aifinmarketProxy {
 	return &aifinmarketProxy{forward: &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		Authorize: func(apiKey string) (string, string) {
+			return "Authorization", "Bearer " + apiKey
+		},
 		Headers: func(string) map[string]string {
 			return map[string]string{
 				"accept":       "application/json, text/event-stream",

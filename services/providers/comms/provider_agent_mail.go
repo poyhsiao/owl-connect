@@ -214,7 +214,7 @@ func agentMailOperationPath(operation agentMailOperation, input map[string]any) 
 		if err != nil {
 			return "", err
 		}
-		path = strings.ReplaceAll(path, "{"+field+"}", agentMailEncodePathSegment(strings.TrimSpace(value)))
+		path = strings.ReplaceAll(path, "{"+field+"}", providers.JSEncode(strings.TrimSpace(value)))
 	}
 
 	return path, nil
@@ -343,24 +343,6 @@ func agentMailErrorMessage(payload any, status int) string {
 	}
 
 	return fmt.Sprintf("AgentMail request failed with status %d", status)
-}
-
-// agentMailEncodePathSegment mirrors JavaScript encodeURIComponent, which the
-// reference uses for path parameters.
-func agentMailEncodePathSegment(value string) string {
-	const unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
-	var builder strings.Builder
-	for index := 0; index < len(value); index++ {
-		character := value[index]
-		if strings.IndexByte(unreserved, character) >= 0 {
-			builder.WriteByte(character)
-
-			continue
-		}
-		fmt.Fprintf(&builder, "%%%02X", character)
-	}
-
-	return builder.String()
 }
 
 type agentMailProxy struct {

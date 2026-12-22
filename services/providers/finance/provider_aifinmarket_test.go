@@ -273,3 +273,16 @@ func TestAifinmarketExecutorCredentialValidation(t *testing.T) {
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
+
+func TestAifinmarketProxyAuthorizesBearer(t *testing.T) {
+	t.Parallel()
+
+	proxy := NewAifinmarketProxy()
+	name, value := proxy.forward.Authorize("wind-key")
+	if name != "Authorization" || value != "Bearer wind-key" {
+		t.Fatalf("authorize = %s %q, want Authorization Bearer", name, value)
+	}
+
+	_, err := proxy.Proxy(context.Background(), contract.ProxyRequest{Path: "/mcp", Credentials: ""})
+	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+}
