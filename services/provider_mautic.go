@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -198,8 +197,10 @@ func (e *mauticExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must not include credentials.")
 	}
-	if ip := net.ParseIP(parsed.Hostname()); ip != nil && blockedProxyIP(ip) && !e.allowPrivateNetwork {
-		return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must not target a private address.")
+	if !e.allowPrivateNetwork {
+		if err := checkPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", runtimeErr(ErrCredentialInvalid, "The Mautic Connection baseUrl must not target a private address.")
+		}
 	}
 	path := strings.TrimRight(parsed.Path, "/")
 	if !strings.HasSuffix(path, "/api") {

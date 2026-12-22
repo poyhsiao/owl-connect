@@ -171,6 +171,9 @@ func TestClickhouseBaseURLPolicy(t *testing.T) {
 	if _, err := executor.normalizeBaseURL("http://127.0.0.1:8123"); err == nil {
 		t.Fatal("private address must be rejected by default")
 	}
+	if _, err := executor.normalizeBaseURL("http://localhost:8123"); err == nil {
+		t.Fatal("loopback hostname must be rejected by default")
+	}
 	allowed := &clickhouseExecutor{allowPrivateNetwork: true}
 	if got, err := allowed.normalizeBaseURL("http://127.0.0.1:8123/"); err != nil || got != "http://127.0.0.1:8123/" {
 		t.Fatalf("normalize = %q, %v", got, err)

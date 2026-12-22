@@ -54,12 +54,13 @@ func TestOdooNormalizesBaseURL(t *testing.T) {
 		want     string
 		wantCode string
 	}{
-		{name: "https", value: "https://mycompany.odoo.com/", want: "https://mycompany.odoo.com"},
-		{name: "path", value: "https://example.com/odoo/", want: "https://example.com/odoo"},
+		{name: "https", value: "https://93.184.216.34/", want: "https://93.184.216.34"},
+		{name: "path", value: "https://93.184.216.34/odoo/", want: "https://93.184.216.34/odoo"},
 		{name: "http blocked", value: "http://mycompany.odoo.com", wantCode: "connection_credential_invalid"},
 		{name: "http allowed", value: "http://mycompany.odoo.com", private: true, want: "http://mycompany.odoo.com"},
 		{name: "query", value: "https://mycompany.odoo.com?x=1", wantCode: "connection_credential_invalid"},
 		{name: "private blocked", value: "https://127.0.0.1", wantCode: "connection_credential_invalid"},
+		{name: "loopback hostname blocked", value: "https://localhost", wantCode: "connection_credential_invalid"},
 		{name: "private allowed", value: "https://127.0.0.1", private: true, want: "https://127.0.0.1"},
 	}
 	for _, tt := range tests {

@@ -61,7 +61,7 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 			if !objectSchema(action.InputSchema) {
 				t.Errorf("%s inputSchema type = %v, want object", action.ID, action.InputSchema["type"])
 			}
-			if !objectSchema(action.OutputSchema) && !nullableObjectSchema(action.OutputSchema) && !arraySchema(action.OutputSchema) {
+			if !objectSchema(action.OutputSchema) && !nullableObjectSchema(action.OutputSchema) && !nullableUnknownSchema(action.OutputSchema) && !arraySchema(action.OutputSchema) {
 				t.Errorf("%s outputSchema type = %v, want object or array", action.ID, action.OutputSchema["type"])
 			}
 		}
@@ -92,6 +92,33 @@ func objectSchema(schema map[string]any) bool {
 // the AiVOOV voice list.
 func arraySchema(schema map[string]any) bool {
 	return schema["type"] == "array"
+}
+
+// nullableUnknownSchema reports whether a schema is the any-or-null union an
+// upstream action declares for a no-content response, such as Tailscale's
+// s.nullable(s.unknown(...)).
+func nullableUnknownSchema(schema map[string]any) bool {
+	branches, _ := schema["anyOf"].([]any)
+	if len(branches) != 2 {
+		return false
+	}
+	hasUnknown, hasNull := false, false
+	for _, branch := range branches {
+		record, ok := branch.(map[string]any)
+		if !ok {
+			return false
+		}
+		switch record["type"] {
+		case nil:
+			hasUnknown = true
+		case "null":
+			hasNull = true
+		default:
+			return false
+		}
+	}
+
+	return hasUnknown && hasNull
 }
 
 // nullableObjectSchema reports whether a schema is the object-or-null union an
@@ -178,9 +205,17 @@ func TestQuickChartURLsMatchTypeScriptFixtures(t *testing.T) {
 // the original TypeScript through a subprocess or a JS engine.
 func TestRuntimeDoesNotShellOutToTypeScript(t *testing.T) {
 	roots := []string{"../../services", "../../handlers", "../../commands", "../../models", "../../jobs", "../../routes"}
-	// Match whole words: provider API parameters such as Youzan's
-	// node_kdt_id mention "node" without bridging to a Node runtime.
-	forbidden := []string{`\bexec\.Command\b`, `\bgoja\b`, `\botto\b`, `\bnode\b`, `\bts-node\b`}
+	// Match whole words and actual launch points: provider domain terms such as
+	// Elasticsearch's "node" or Youzan's node_kdt_id do not bridge to a Node
+	// runtime, and launching one is already caught by the exec/syscall patterns.
+	forbidden := []string{
+		`\bexec\.(?:Command|CommandContext|LookPath)\b`,
+		`\bsyscall\.Exec\b`,
+		`\bos\.StartProcess\b`,
+		`\bgoja\b`,
+		`\botto\b`,
+		`\bts-node\b`,
+	}
 	patterns := make([]*regexp.Regexp, len(forbidden))
 	for i, needle := range forbidden {
 		patterns[i] = regexp.MustCompile(needle)
