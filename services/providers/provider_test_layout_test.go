@@ -17,7 +17,7 @@ import (
 // in providers/<domain>/provider_<service>_test.go, with the file that covers
 // them instead. Paths are relative to services/providers.
 var executorTestedElsewhere = map[string]string{
-	"example": "../runtime_policy_test.go",
+	"example": "../runtime/runtime_policy_test.go",
 	"mail":    "../mail/mail_test.go",
 }
 

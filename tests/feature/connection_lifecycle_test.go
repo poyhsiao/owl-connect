@@ -8,10 +8,10 @@ import (
 	"app/database/factories"
 	"app/jobs"
 	"app/models"
-	"app/services"
 	"app/services/catalog"
 	"app/services/connections"
 	"app/services/credentials"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -295,7 +295,7 @@ func TestRetiredConnectionIsInactiveAndKeepsAudit(t *testing.T) {
 	fixture := newConnectionLifecycle(t)
 	ctx := fixture.client.Context()
 
-	_, plain, err := services.IssueRuntimeToken(ctx, fixture.workspace.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(ctx, fixture.workspace.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}

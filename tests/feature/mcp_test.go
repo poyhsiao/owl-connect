@@ -8,7 +8,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/laraveltest"
@@ -34,7 +34,7 @@ func TestMCPToolsListAndDescribeAction(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestMCPExecuteActionUsesRuntimeToken(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

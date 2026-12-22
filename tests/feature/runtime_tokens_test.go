@@ -7,7 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/services/workspace"
 	"app/tests"
 
@@ -24,22 +24,22 @@ func TestRuntimeTokenIssueStoresHashOnly(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	token, plaintext, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	token, plaintext, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
 
-	if !strings.HasPrefix(plaintext, services.RuntimeTokenPrefix) {
-		t.Fatalf("plaintext = %q, want prefix %q", plaintext, services.RuntimeTokenPrefix)
+	if !strings.HasPrefix(plaintext, runtime.RuntimeTokenPrefix) {
+		t.Fatalf("plaintext = %q, want prefix %q", plaintext, runtime.RuntimeTokenPrefix)
 	}
-	if token.TokenHash != services.HashRuntimeToken(plaintext) {
+	if token.TokenHash != runtime.HashRuntimeToken(plaintext) {
 		t.Fatal("stored hash does not match plaintext hash")
 	}
 	if strings.Contains(token.TokenHash, plaintext) {
 		t.Fatal("plaintext leaked into stored hash")
 	}
 
-	out, err := services.AuthenticateRuntimeToken(client.Context(), plaintext)
+	out, err := runtime.AuthenticateRuntimeToken(client.Context(), plaintext)
 	if err != nil {
 		t.Fatalf("authenticate: %v", err)
 	}
@@ -57,31 +57,31 @@ func TestRuntimeTokenRejectsRevokedExpiredAndLegacy(t *testing.T) {
 
 	ws := client.Create(factories.Workspace)
 
-	revoked, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "rev"})
+	revoked, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "rev"})
 	if err != nil {
 		t.Fatalf("issue revoked: %v", err)
 	}
-	if err := services.RevokeRuntimeToken(client.Context(), ws.ID, revoked.ID); err != nil {
+	if err := runtime.RevokeRuntimeToken(client.Context(), ws.ID, revoked.ID); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	if out, err := services.AuthenticateRuntimeToken(client.Context(), plain); err != nil || out != nil {
+	if out, err := runtime.AuthenticateRuntimeToken(client.Context(), plain); err != nil || out != nil {
 		t.Fatalf("revoked token authenticated: out=%v err=%v", out, err)
 	}
 
 	past := time.Now().Add(-time.Hour)
-	_, expiredPlain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "exp", ExpiresAt: &past})
+	_, expiredPlain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "exp", ExpiresAt: &past})
 	if err != nil {
 		t.Fatalf("issue expired: %v", err)
 	}
-	if out, err := services.AuthenticateRuntimeToken(client.Context(), expiredPlain); err != nil || out != nil {
+	if out, err := runtime.AuthenticateRuntimeToken(client.Context(), expiredPlain); err != nil || out != nil {
 		t.Fatalf("expired token authenticated: out=%v err=%v", out, err)
 	}
 
 	// Legacy oct_ tokens are rejected by prefix before any lookup (ADR-0009).
-	if out, err := services.AuthenticateRuntimeToken(client.Context(), "oct_legacysecret"); err != nil || out != nil {
+	if out, err := runtime.AuthenticateRuntimeToken(client.Context(), "oct_legacysecret"); err != nil || out != nil {
 		t.Fatalf("legacy token authenticated: out=%v err=%v", out, err)
 	}
-	if out, err := services.AuthenticateRuntimeToken(client.Context(), ""); err != nil || out != nil {
+	if out, err := runtime.AuthenticateRuntimeToken(client.Context(), ""); err != nil || out != nil {
 		t.Fatalf("empty token authenticated: out=%v err=%v", out, err)
 	}
 }
@@ -108,7 +108,7 @@ func TestWorkspaceMemberCanIssueTokenAndPlaintextShowsOnce(t *testing.T) {
 	resp := browser.PostJSON("/workspaces/"+itoa(ws.ID)+"/tokens", map[string]any{"name": "agent"}).AssertOK().AssertInertia("workspaces/Tokens")
 
 	// Plaintext appears in this response exactly once (ADR-0005).
-	if !strings.Contains(resp.Body, services.RuntimeTokenPrefix) {
+	if !strings.Contains(resp.Body, runtime.RuntimeTokenPrefix) {
 		t.Fatal("issue response does not contain the plaintext token prefix")
 	}
 
@@ -120,7 +120,7 @@ func TestWorkspaceMemberCanIssueTokenAndPlaintextShowsOnce(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("tokens = %d rows, want 1", len(rows))
 	}
-	if strings.HasPrefix(rows[0].TokenHash, services.RuntimeTokenPrefix) {
+	if strings.HasPrefix(rows[0].TokenHash, runtime.RuntimeTokenPrefix) {
 		t.Fatal("plaintext stored instead of hash")
 	}
 }
@@ -131,7 +131,7 @@ func TestTokenPageDoesNotReshowPlaintext(t *testing.T) {
 
 	user, ws := provisionActor(t, client)
 
-	_, plaintext, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plaintext, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestRevokeTokenViaConsoleRoute(t *testing.T) {
 
 	user, ws := provisionActor(t, client)
 
-	token, _, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	token, _, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestRevokeDeniedAcrossWorkspaces(t *testing.T) {
 	_, wsA := provisionActor(t, client)
 	userB, wsB := provisionActor(t, client)
 
-	tokenA, _, err := services.IssueRuntimeToken(client.Context(), wsA.ID, services.IssueRuntimeTokenInput{Name: "a"})
+	tokenA, _, err := runtime.IssueRuntimeToken(client.Context(), wsA.ID, runtime.IssueRuntimeTokenInput{Name: "a"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}

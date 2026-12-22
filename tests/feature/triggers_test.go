@@ -21,12 +21,13 @@ import (
 	"app/services/catalog"
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/runtime"
 	"app/tests"
 )
 
 func triggerToken(t *testing.T, client *laraveltest.Client, ws models.Workspace, allowed []string) (*models.RuntimeToken, string) {
 	t.Helper()
-	token, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{
+	token, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
 		Name:            "trigger-agent",
 		AllowedTriggers: allowed,
 	})

@@ -14,6 +14,7 @@ import (
 	"app/services/files"
 	"app/services/mail"
 	"app/services/providers"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/db"
@@ -26,7 +27,7 @@ func TestMailSendEmailIsBlockedByWorkspacePolicy(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
-	_, plain, err := services.IssueRuntimeToken(client.Context(), ws.ID, services.IssueRuntimeTokenInput{Name: "agent", AllowedActions: []string{"mail.send_email"}})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent", AllowedActions: []string{"mail.send_email"}})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -70,7 +71,7 @@ func TestMailConnectionDoesNotCrossWorkspaces(t *testing.T) {
 		c.Status = models.ConnectionActive
 		c.SetCredentials(`{"email":"agent@example.com","authorizationCode":"secret"}`)
 	})
-	_, plain, err := services.IssueRuntimeToken(client.Context(), b.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), b.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -95,8 +96,9 @@ func mailActionClient(t *testing.T, protocol mail.MailProtocol) *laraveltest.Cli
 			return &models.FileRecord{ID: 77, Filename: filename, Size: int64(len(body))}, nil
 		},
 	}))
-	services.From(client.Context()).Catalog = cat
-	services.From(client.Context()).Runtime = services.NewRuntime(cat)
+	svc := services.From(client.Context())
+	svc.Catalog = cat
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
 
 	return client
 }
@@ -115,7 +117,7 @@ func mailActionConnection(t *testing.T, client *laraveltest.Client, workspaceID 
 
 func mailActionToken(t *testing.T, client *laraveltest.Client, workspaceID int64, allowed ...string) string {
 	t.Helper()
-	_, plain, err := services.IssueRuntimeToken(client.Context(), workspaceID, services.IssueRuntimeTokenInput{Name: "agent", AllowedActions: allowed})
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), workspaceID, runtime.IssueRuntimeTokenInput{Name: "agent", AllowedActions: allowed})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}
@@ -203,8 +205,9 @@ func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 		},
 		UploadTransit: fileService.UploadTransit,
 	}))
-	services.From(client.Context()).Catalog = cat
-	services.From(client.Context()).Runtime = services.NewRuntime(cat)
+	svc := services.From(client.Context())
+	svc.Catalog = cat
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
 
 	a := client.Create(factories.Workspace)
 	b := client.Create(factories.Workspace)

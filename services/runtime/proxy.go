@@ -1,17 +1,23 @@
-package services
+package runtime
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"app/models"
 	"app/services/contract"
-	"app/services/providers"
 	"app/services/runs"
 )
+
+// FileTransit moves execution files between workspace storage and transit.
+// files.FileService satisfies it; runtime owns the interface so it never
+// imports the concrete service.
+type FileTransit interface {
+	Download(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, []byte, error)
+	UploadTransit(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
+}
 
 // ProxyInput is one POST /v1/proxy/{service} call.
 type ProxyInput struct {
@@ -47,7 +53,7 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
-	recordAudit(ctx, slog.Default(), auditRecorder(ctx), outcome)
+	rt.recordAudit(ctx, outcome)
 	if runErr != nil {
 		return ProxyResult{}, runErr
 	}
@@ -69,11 +75,11 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	}
 	out.Provider = provider.Service
 
-	scope, err := loadRuntimeScope(ctx, token)
+	scope, err := ScopeFor(ctx, token)
 	if err != nil {
 		return ProxyResult{}, out, err
 	}
-	if err := scope.checkProxy(provider.Service); err != nil {
+	if err := scope.CheckProxy(provider.Service); err != nil {
 		return ProxyResult{}, out, err
 	}
 
@@ -92,7 +98,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	if (method == http.MethodGet || method == http.MethodHead) && len(in.Body) > 0 {
 		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "GET and HEAD proxy requests must not include a body.")
 	}
-	if _, err := providers.NormalizeProxyEndpoint(in.Endpoint); err != nil {
+	if _, err := contract.NormalizeProxyEndpoint(in.Endpoint); err != nil {
 		return ProxyResult{}, out, err
 	}
 	if provider.Proxy == nil {
@@ -101,7 +107,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 
 	var file *contract.ProxyFile
 	if in.FileID > 0 {
-		record, body, err := From(ctx).Files.Download(ctx, token, in.FileID)
+		record, body, err := rt.Files.Download(ctx, token, in.FileID)
 		if err != nil {
 			return ProxyResult{}, out, err
 		}
@@ -109,7 +115,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		if record.Mime != nil && *record.Mime != "" {
 			mimeType = *record.Mime
 		}
-		transit, err := From(ctx).Files.UploadTransit(ctx, token, record.Filename, body, mimeType)
+		transit, err := rt.Files.UploadTransit(ctx, token, record.Filename, body, mimeType)
 		if err != nil {
 			return ProxyResult{}, out, err
 		}

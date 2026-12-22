@@ -73,7 +73,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 		return nil, ProxyTargetError(err)
 	}
 
-	endpoint, err := NormalizeProxyEndpoint(req.Path)
+	endpoint, err := contract.NormalizeProxyEndpoint(req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -215,29 +215,6 @@ func ProxyTargetError(err error) error {
 	}
 
 	return contract.Errorf(contract.ErrProviderRequest, "contract.Provider host could not be resolved.")
-}
-
-// normalizeProxyEndpoint accepts only a relative path: no absolute URL, no
-// backslashes, and no path traversal segments.
-func NormalizeProxyEndpoint(endpoint string) (string, error) {
-	if !strings.HasPrefix(endpoint, "/") || strings.HasPrefix(endpoint, "//") {
-		return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must be a relative path starting with /.")
-	}
-	if strings.Contains(endpoint, "\\") {
-		return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must not contain backslashes.")
-	}
-	path := endpoint
-	if i := strings.IndexAny(path, "?#"); i >= 0 {
-		path = path[:i]
-	}
-	for _, segment := range strings.Split(path, "/") {
-		decoded, err := url.PathUnescape(segment)
-		if err != nil || decoded == ".." {
-			return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must not contain path traversal segments.")
-		}
-	}
-
-	return endpoint, nil
 }
 
 func ProxyRequestHeaders(headers map[string][]string) map[string]string {

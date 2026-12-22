@@ -444,7 +444,7 @@ func (p *avochatoProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	endpoint, err := providers.NormalizeProxyEndpoint(req.Path)
+	endpoint, err := contract.NormalizeProxyEndpoint(req.Path)
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 	"app/services/workspace"
 	"app/tests"
 
@@ -86,11 +86,11 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 	})
 
 	// 6. Issue a Runtime Token: plaintext once, hash only.
-	token, plain, err := services.IssueRuntimeToken(ctx, ws.ID, services.IssueRuntimeTokenInput{Name: "agent"})
+	token, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}
-	if token.TokenHash != services.HashRuntimeToken(plain) || strings.Contains(token.TokenHash, plain) {
+	if token.TokenHash != runtime.HashRuntimeToken(plain) || strings.Contains(token.TokenHash, plain) {
 		t.Fatal("token hash does not match the plaintext or leaks it")
 	}
 
@@ -114,7 +114,7 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 	// Workspace's Connection, and a SuperAdmin without membership gets no
 	// Workspace access.
 	other := client.Create(factories.Workspace)
-	_, otherPlain, err := services.IssueRuntimeToken(ctx, other.ID, services.IssueRuntimeTokenInput{Name: "other"})
+	_, otherPlain, err := runtime.IssueRuntimeToken(ctx, other.ID, runtime.IssueRuntimeTokenInput{Name: "other"})
 	if err != nil {
 		t.Fatalf("issue other token: %v", err)
 	}

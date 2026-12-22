@@ -7,7 +7,7 @@ import (
 
 	"app/middleware"
 	"app/models"
-	"app/services"
+	"app/services/runtime"
 )
 
 // Index lists the workspace's runtime tokens (hashes only — plaintexts are
@@ -63,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	token, plaintext, err := services.IssueRuntimeToken(r, scope.WorkspaceID(), services.IssueRuntimeTokenInput{
+	token, plaintext, err := runtime.IssueRuntimeToken(r, scope.WorkspaceID(), runtime.IssueRuntimeTokenInput{
 		Name:               input.Name,
 		AllowedActions:     input.AllowedActions,
 		AllowedProxies:     input.AllowedProxies,
@@ -106,7 +106,7 @@ func Revoke(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := services.RevokeRuntimeToken(r, scope.WorkspaceID(), tokenID); err != nil {
+	if err := runtime.RevokeRuntimeToken(r, scope.WorkspaceID(), tokenID); err != nil {
 		return web.Fail(err)
 	}
 

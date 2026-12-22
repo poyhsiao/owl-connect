@@ -10,6 +10,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/contract"
+	runtimesvc "app/services/runtime"
 )
 
 type proxyRequest struct {
@@ -37,7 +38,7 @@ func Proxy(r *web.Request) *web.Response {
 		contentType = ct
 	}
 
-	result, err := services.From(r).Runtime.ExecuteProxy(r, token, services.ProxyInput{
+	result, err := services.From(r).Runtime.ExecuteProxy(r, token, runtimesvc.ProxyInput{
 		Service:        r.PathValue("service"),
 		ConnectionName: body.Connection,
 		Endpoint:       body.Endpoint,

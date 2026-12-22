@@ -1,10 +1,11 @@
-package services
+package runtime
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -35,18 +36,19 @@ type ExecuteActionResult struct {
 	Body   string
 }
 
+// Runtime is the action and proxy execution pipeline. Its collaborators are
+// injected: the catalog it resolves definitions from, file transit for proxy
+// inputs, and the Run audit writer.
 type Runtime struct {
 	Catalog *catalog.Catalog
+	Files   FileTransit
+	Runs    runs.RunWriter
 }
 
-// NewRuntime builds the runtime pipeline over a catalog.
-func NewRuntime(c *catalog.Catalog) *Runtime {
-	return &Runtime{Catalog: c}
-}
-
-// DefaultRuntime is the Phase 0 runtime.
-func DefaultRuntime() *Runtime {
-	return NewRuntime(catalog.DefaultCatalog())
+// NewRuntime builds the runtime pipeline over a catalog, file transit and Run
+// audit writer.
+func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.RunWriter) *Runtime {
+	return &Runtime{Catalog: c, Files: files, Runs: runWriter}
 }
 
 // ExecuteAction runs one action for a workspace under a runtime token:
@@ -78,7 +80,7 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
-	recordAudit(ctx, slog.Default(), auditRecorder(ctx), outcome)
+	rt.recordAudit(ctx, outcome)
 
 	status := outcome.HTTPStatus()
 	body, err := json.Marshal(outcome.Output)
@@ -106,11 +108,11 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)
 	}
 
-	scope, err := loadRuntimeScope(ctx, token)
+	scope, err := ScopeFor(ctx, token)
 	if err != nil {
 		return out, err
 	}
-	if err := scope.checkAction(def.ID); err != nil {
+	if err := scope.CheckAction(def.ID); err != nil {
 		return out, err
 	}
 
@@ -183,7 +185,7 @@ func matchesRule(rules []string, subject string) bool {
 	return false
 }
 
-func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *runtimeScope, service, name string) (*models.Connection, error) {
+func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *Scope, service, name string) (*models.Connection, error) {
 	if name == "" {
 		name = "default"
 	}
@@ -199,7 +201,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *r
 		return nil, err
 	}
 
-	if err := scope.checkConnection(c.Name); err != nil {
+	if err := scope.CheckConnection(c.Name); err != nil {
 		return nil, err
 	}
 
@@ -276,4 +278,19 @@ func completeIdempotency(ctx context.Context, wsID int64, scope, key, body strin
 	bodyCopy, statusCopy := body, status
 
 	return model.Update(ctx, &rec, db.Values{"response_body": &bodyCopy, "response_status": &statusCopy})
+}
+
+// recordAudit writes one outcome through the injected RunWriter. Auditing is
+// best-effort: the execution already happened and its result is real, so a
+// write failure is logged, never returned as the execution result.
+func (rt *Runtime) recordAudit(ctx context.Context, outcome runs.RunOutcome) {
+	if err := rt.Runs.Record(ctx, outcome); err != nil {
+		slog.Default().ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
+	}
+}
+
+func isNotFound(err error) bool {
+	var notFound *db.NotFoundError
+
+	return errors.As(err, &notFound)
 }

@@ -12,11 +12,12 @@ import (
 	"app/services/credentials"
 	"app/services/files"
 	"app/services/runs"
+	"app/services/runtime"
 	"app/services/saas"
 )
 
 type Services struct {
-	Runtime *Runtime
+	Runtime *runtime.Runtime
 	Catalog *catalog.Catalog
 	Files   *files.FileService
 	// Connections owns Connection identity, requests and retirement.
@@ -36,13 +37,16 @@ func New(env *config.Env, app *laravel.App) Services {
 		}
 	}
 
+	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
+	retention := runs.RunRetentionFromEnv(env)
+
 	return Services{
-		Runtime:     NewRuntime(cat),
+		Runtime:     runtime.NewRuntime(cat, fileService, runs.NewRunRecorder(runs.RetentionPruner{Retention: retention}, connectionsService)),
 		Catalog:     cat,
 		Files:       fileService,
-		Connections: connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat)),
+		Connections: connectionsService,
 		Saas:        saas.NewSaasService(),
-		Runs:        runs.RunRetentionFromEnv(env),
+		Runs:        retention,
 	}
 }
 
