@@ -37,6 +37,9 @@ func (e *twitterExecutor) Execute(ctx context.Context, req ExecuteRequest) (any,
 		return nil, err
 	}
 	userToken := strings.TrimSpace(credential.UserAccessToken)
+	if out, handled, err := e.writeActions(ctx, req, credential); handled {
+		return out, err
+	}
 
 	switch req.ActionID {
 	case "twitter.user_lookup_me":
