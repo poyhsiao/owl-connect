@@ -9,6 +9,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Abstract | `abstract` | api_key | ready | `abstract.validate_email` |
 | AbuseIPDB | `abuseipdb` | api_key | ready | `abuseipdb.blacklist`, `abuseipdb.check_block`, `abuseipdb.check_ip`, `abuseipdb.get_reports` |
 | AccuWeather | `accuweather` | api_key | ready | `accuweather.get_current_conditions`, `accuweather.get_daily_forecast`, `accuweather.get_hourly_forecast`, `accuweather.get_location_by_geoposition`, `accuweather.search_locations` |
+| AddressZen | `addresszen` | api_key | ready | `addresszen.find_address`, `addresszen.get_key_availability`, `addresszen.retrieve_address_usa` |
 | AeroLeads | `aeroleads` | api_key | ready | `aeroleads.get_details_from_linkedin_url` |
 | AiVOOV | `aivoov` | api_key | ready | `aivoov.list_voices`, `aivoov.create_audio` |
 | AllRatesToday | `allratestoday` | no_auth | ready | `allratestoday.convert`, `allratestoday.get_latest_rates` |
@@ -29,6 +30,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Bookingmood | `bookingmood` | api_key | ready | `bookingmood.list_bookings`, `bookingmood.list_products`, `bookingmood.query_availability` |
 | Brandfetch | `brandfetch` | api_key | ready | `brandfetch.get_brand`, `brandfetch.get_transaction_info` |
 | ByteForms | `byteforms` | api_key | ready | `byteforms.list_forms`, `byteforms.get_form`, `byteforms.list_form_responses` |
+| Calendarific | `calendarific` | api_key | ready | `calendarific.get_holidays`, `calendarific.list_supported_countries`, `calendarific.list_supported_languages` |
 | CallerAPI | `callerapi` | api_key | ready | `callerapi.get_user_information`, `callerapi.get_phone_number_information` |
 | CaptainBI | `captainbi` | custom_credential | ready | `captainbi.get_business_report`, `captainbi.get_product_profit_report`, `captainbi.get_store_profit_report`, `captainbi.list_inventory`, `captainbi.list_product_details`, `captainbi.list_products`, `captainbi.list_refunds`, `captainbi.list_returns`, `captainbi.list_stores` |
 | Censys | `censys` | api_key | ready | `censys.get_certificate`, `censys.get_host`, `censys.get_web_property` |
@@ -44,6 +46,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Collegiate Dictionary | `collegiate` | api_key | ready | `collegiate.lookup_word` |
 | Consensus | `consensus` | api_key | ready | `consensus.search_papers` |
 | Context7 | `context7` | api_key | ready | `context7.search_libraries`, `context7.get_documentation_context` |
+| Countdown API | `countdown_api` | api_key | ready | `countdown_api.autocomplete`, `countdown_api.get_account`, `countdown_api.get_product`, `countdown_api.search_products` |
 | Crossref | `crossref` | no_auth, api_key | ready | `crossref.get_work`, `crossref.get_work_agency`, `crossref.list_works`, `crossref.match_reference`, `crossref.list_changed_works`, `crossref.list_scoped_works`, `crossref.get_resource`, `crossref.list_resources`, `crossref.export_work_citation`, `crossref.list_citation_styles`, `crossref.list_citation_locales` |
 | crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
 | Cubox | `cubox` | custom_credential | ready | `cubox.save_url` |
@@ -69,6 +72,7 @@ anything else is absent — indistinguishable from nonexistent.
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
 | Fairing | `fairing` | api_key | ready | `fairing.list_responses` |
 | Fivetran | `fivetran` | custom_credential | ready | `fivetran.get_hybrid_deployment_agent`, `fivetran.get_log_service`, `fivetran.get_transformation_project`, `fivetran.list_hybrid_deployment_agents`, `fivetran.list_log_services`, `fivetran.list_transformation_projects` |
+| Fixer | `fixer` | api_key | ready | `fixer.get_historical_rates`, `fixer.get_latest_rates`, `fixer.get_supported_symbols` |
 | Flexmail | `flexmail` | custom_credential | ready | `flexmail.list_contacts`, `flexmail.create_contact`, `flexmail.get_contact`, `flexmail.update_contact`, `flexmail.unsubscribe_contact`, `flexmail.list_custom_fields`, `flexmail.list_interests`, `flexmail.create_interest`, `flexmail.get_interest`, `flexmail.update_interest`, `flexmail.delete_interest`, `flexmail.list_contact_interest_subscriptions`, `flexmail.add_contact_interest_subscription`, `flexmail.remove_contact_interest_subscription`, `flexmail.list_contact_preferences`, `flexmail.add_contact_preference_subscription`, `flexmail.remove_contact_preference_subscription`, `flexmail.list_contact_sources`, `flexmail.list_account_contact_languages`, `flexmail.list_interest_labels`, `flexmail.list_preferences`, `flexmail.list_segments`, `flexmail.list_sources`, `flexmail.get_source` |
 | Formstack Documents | `formstack_documents` | custom_credential | ready | `formstack_documents.copy_document`, `formstack_documents.create_document`, `formstack_documents.delete_document`, `formstack_documents.get_document`, `formstack_documents.get_document_fields`, `formstack_documents.list_documents`, `formstack_documents.update_document` |
 | FundzWatch | `fundzwatch` | no_auth, api_key | ready | `fundzwatch.add_to_watchlist`, `fundzwatch.get_benefit_plans`, `fundzwatch.get_brokers`, `fundzwatch.get_events`, `fundzwatch.get_funded_and_hiring`, `fundzwatch.get_lenders`, `fundzwatch.get_market_brief`, `fundzwatch.get_market_pulse`, `fundzwatch.get_money_in_motion`, `fundzwatch.get_renewal_radar`, `fundzwatch.get_scored_leads`, `fundzwatch.get_stacked_borrowers`, `fundzwatch.get_usage`, `fundzwatch.get_watchlist`, `fundzwatch.get_watchlist_events` |
@@ -76,6 +80,7 @@ anything else is absent — indistinguishable from nonexistent.
 | GageList | `gagelist` | custom_credential | ready | `gagelist.get_account_status`, `gagelist.get_account_settings`, `gagelist.list_manufacturers`, `gagelist.create_manufacturer`, `gagelist.update_manufacturer`, `gagelist.delete_manufacturer`, `gagelist.list_gage_records`, `gagelist.get_gage_record`, `gagelist.list_calibration_records`, `gagelist.get_calibration_record` |
 | GatherUp | `gatherup` | custom_credential | ready | `gatherup.get_business`, `gatherup.get_customer`, `gatherup.list_businesses`, `gatherup.list_customers` |
 | Geckoboard | `geckoboard` | api_key | ready | `geckoboard.find_or_create_dataset`, `geckoboard.append_dataset_data`, `geckoboard.replace_dataset_data`, `geckoboard.delete_dataset` |
+| GenderAPI.io | `genderapi_io` | api_key | ready | `genderapi_io.get_gender_by_email_address`, `genderapi_io.get_gender_by_first_name`, `genderapi_io.get_gender_by_username` |
 | Genderize | `genderize` | api_key | ready | `genderize.predict_gender`, `genderize.predict_gender_batch` |
 | Geokeo | `geokeo` | api_key | ready | `geokeo.geocode_forward`, `geokeo.geocode_reverse` |
 | Getform | `getform` | api_key | ready | `getform.submit_form`, `getform.list_submissions` |
@@ -91,9 +96,12 @@ anything else is absent — indistinguishable from nonexistent.
 | HTML to Image | `html_to_image` | api_key | ready | `html_to_image.convert_html_to_image`, `html_to_image.capture_website_screenshot` |
 | ImageTranslate.AI | `imagetranslate_ai` | api_key | ready | `imagetranslate_ai.translate_image` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
+| IP2Location.io | `ip2location` | api_key | ready | `ip2location.get_domain_whois`, `ip2location.get_ip_geolocation`, `ip2location.list_hosted_domains` |
 | IP2Proxy | `ip2proxy` | api_key | ready | `ip2proxy.lookup_ip` |
 | IP2WHOIS | `ip2whois` | api_key | ready | `ip2whois.lookup_domain`, `ip2whois.lookup_hosted_domains` |
+| IPGeolocation.io | `ipgeolocation_io` | api_key | ready | `ipgeolocation_io.get_astronomy`, `ipgeolocation_io.get_timezone`, `ipgeolocation_io.lookup_ip` |
 | IPQualityScore | `ipqualityscore` | api_key | ready | `ipqualityscore.check_ip_reputation`, `ipqualityscore.validate_email`, `ipqualityscore.validate_phone`, `ipqualityscore.scan_url` |
+| ipstack | `ipstack` | api_key | ready | `ipstack.bulk_lookup`, `ipstack.lookup_current_ip`, `ipstack.lookup_ip` |
 | iTunes Search | `itunes_search` | no_auth | ready | `itunes_search.lookup_store`, `itunes_search.search_store` |
 | Jina AI | `jina_ai` | api_key | ready | `jina_ai.create_embeddings`, `jina_ai.rerank_documents` |
 | Kagi Universal Summarizer | `kagi` | api_key | ready | `kagi.summarize` |
@@ -106,11 +114,13 @@ anything else is absent — indistinguishable from nonexistent.
 | Latchshot | `latchshot` | api_key | ready | `latchshot.capture_page`, `latchshot.get_usage` |
 | LeadIQ | `leadiq` | api_key | ready | `leadiq.get_account`, `leadiq.search_people`, `leadiq.search_company`, `leadiq.flat_advanced_search`, `leadiq.grouped_advanced_search` |
 | Linguapop | `linguapop` | api_key | ready | `linguapop.list_available_languages`, `linguapop.send_invitation` |
+| Lingvanex Translation API | `lingvanex_translation_api` | api_key | ready | `lingvanex_translation_api.detect_language`, `lingvanex_translation_api.list_languages`, `lingvanex_translation_api.translate_text` |
 | Linux DO | `linux_do` | no_auth | ready | `linux_do.list_badge_grants`, `linux_do.list_category_tag_topics`, `linux_do.list_category_topics`, `linux_do.list_group_mentions`, `linux_do.list_group_posts`, `linux_do.list_hot_topics`, `linux_do.list_latest_posts`, `linux_do.list_latest_topics`, `linux_do.list_tag_topics`, `linux_do.list_top_topics`, `linux_do.list_topic_posts`, `linux_do.list_user_posts`, `linux_do.list_user_topics` |
 | LiveSession | `livesession` | api_key | ready | `livesession.list_sessions` |
 | Lob | `lob` | api_key | ready | `lob.verify_us_address`, `lob.bulk_verify_us_addresses`, `lob.autocomplete_us_addresses`, `lob.verify_international_address`, `lob.bulk_verify_international_addresses` |
 | Loomio | `loomio` | api_key | ready | `loomio.get_poll`, `loomio.list_polls` |
 | Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
+| MailboxValidator | `mailbox_validator` | api_key | ready | `mailbox_validator.check_disposable_email`, `mailbox_validator.check_free_email`, `mailbox_validator.validate_email` |
 | Mailboxlayer | `mailboxlayer` | api_key | ready | `mailboxlayer.check_email` |
 | Mautic | `mautic` | custom_credential | ready | `mautic.add_contact_to_segment`, `mautic.create_contact`, `mautic.delete_contact`, `mautic.get_contact`, `mautic.list_contacts`, `mautic.list_segments`, `mautic.remove_contact_from_segment`, `mautic.update_contact` |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
@@ -128,9 +138,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Odoo | `odoo` | custom_credential | ready | `odoo.create`, `odoo.execute_kw`, `odoo.fields_get`, `odoo.read`, `odoo.search`, `odoo.search_count`, `odoo.search_read`, `odoo.unlink`, `odoo.write` |
 | Okta | `okta` | custom_credential | ready | `okta.add_user_to_group`, `okta.create_group`, `okta.create_user`, `okta.delete_group`, `okta.delete_user`, `okta.get_group`, `okta.get_user`, `okta.lifecycle_user`, `okta.list_group_users`, `okta.list_groups`, `okta.list_users`, `okta.remove_user_from_group`, `okta.update_group`, `okta.update_user` |
 | OnePageCRM | `one_page_crm` | custom_credential | ready | `one_page_crm.list_contacts`, `one_page_crm.get_contact`, `one_page_crm.create_contact`, `one_page_crm.list_deals`, `one_page_crm.get_deal`, `one_page_crm.create_deal` |
+| OpenCage | `opencage` | api_key | ready | `opencage.geocode_forward`, `opencage.geocode_geojson`, `opencage.geocode_reverse` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | ready | `openfootball_worldcup.list_groups`, `openfootball_worldcup.list_matches`, `openfootball_worldcup.list_qualification_playoffs`, `openfootball_worldcup.list_squads`, `openfootball_worldcup.list_stadiums`, `openfootball_worldcup.list_teams` |
 | OpenPageRank | `openpagerank` | api_key | ready | `openpagerank.get_page_rank` |
+| OptimoRoute | `optimoroute` | api_key | ready | `optimoroute.create_or_update_orders`, `optimoroute.delete_orders`, `optimoroute.get_orders` |
 | Orimon | `orimon` | api_key | ready | `orimon.send_message` |
 | OSS Insight | `ossinsight` | no_auth | ready | `ossinsight.list_collections`, `ossinsight.list_hot_collections`, `ossinsight.list_collection_repos`, `ossinsight.rank_collection_repos_by_stars`, `ossinsight.rank_collection_repos_by_pull_requests`, `ossinsight.rank_collection_repos_by_issues`, `ossinsight.list_trending_repos`, `ossinsight.list_issue_creators`, `ossinsight.list_issue_creator_countries`, `ossinsight.list_issue_creator_organizations`, `ossinsight.get_issue_creators_history`, `ossinsight.list_pull_request_creators`, `ossinsight.list_pull_request_creator_countries`, `ossinsight.list_pull_request_creator_organizations`, `ossinsight.get_pull_request_creators_history`, `ossinsight.list_stargazer_countries`, `ossinsight.list_stargazer_organizations`, `ossinsight.get_stargazers_history` |
 | OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
@@ -141,19 +153,26 @@ anything else is absent — indistinguishable from nonexistent.
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Pod AI | `pod_ai` | api_key | ready | `pod_ai.create_outbound_call` |
 | Poper | `poper` | api_key | ready | `poper.list_popups`, `poper.list_popup_responses` |
+| Positionstack | `positionstack` | api_key | ready | `positionstack.forward_geocode`, `positionstack.reverse_geocode` |
 | Postiz | `postiz` | api_key | ready | `postiz.list_integrations`, `postiz.list_posts`, `postiz.upload_from_url`, `postiz.create_post` |
 | profileAPI | `profileapi` | api_key | ready | `profileapi.reverse_lookup_email`, `profileapi.reverse_lookup_phone` |
 | PubMed | `pubmed` | no_auth, api_key | ready | `pubmed.convert_article_ids`, `pubmed.find_related_articles`, `pubmed.get_article`, `pubmed.get_article_references`, `pubmed.get_articles`, `pubmed.get_citing_articles`, `pubmed.match_citation`, `pubmed.search_articles` |
 | Pushinator | `pushinator` | api_key | ready | `pushinator.create_channel`, `pushinator.send_notification` |
 | Qdrant Cloud | `qdrant` | custom_credential | ready | `qdrant.create_collection`, `qdrant.get_collection`, `qdrant.get_point`, `qdrant.list_collections`, `qdrant.query_points`, `qdrant.scroll_points`, `qdrant.upsert_points` |
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
+| RealPhoneValidation | `realphonevalidation` | api_key | ready | `realphonevalidation.validate_phone_standard`, `realphonevalidation.validate_phone_v3` |
 | Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | Rocket.Chat | `rocket_chat` | custom_credential | ready | `rocket_chat.get_me`, `rocket_chat.list_rooms`, `rocket_chat.get_room`, `rocket_chat.list_channel_messages`, `rocket_chat.get_message`, `rocket_chat.post_message`, `rocket_chat.update_message`, `rocket_chat.delete_message` |
+| Route4Me | `route4me` | api_key | ready | `route4me.create_optimization`, `route4me.delete_optimizations`, `route4me.list_optimizations` |
 | Sage Sales Management | `sage_sales_management` | custom_credential | ready | `sage_sales_management.create_account`, `sage_sales_management.create_contact`, `sage_sales_management.create_opportunity`, `sage_sales_management.delete_account`, `sage_sales_management.delete_contact`, `sage_sales_management.delete_opportunity`, `sage_sales_management.get_account`, `sage_sales_management.get_accounts_schema`, `sage_sales_management.get_contact`, `sage_sales_management.get_contacts_schema`, `sage_sales_management.get_opportunities_schema`, `sage_sales_management.get_opportunity`, `sage_sales_management.list_accounts`, `sage_sales_management.list_contacts`, `sage_sales_management.list_opportunities`, `sage_sales_management.update_account`, `sage_sales_management.update_contact`, `sage_sales_management.update_opportunity` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
+| ScraperAPI | `scraperapi` | api_key | ready | `scraperapi.get_account_usage`, `scraperapi.scrape_url`, `scraperapi.submit_url` |
+| Scrapfly | `scrapfly` | api_key | ready | `scrapfly.get_monitoring_metrics`, `scrapfly.scrape` |
+| ScrapingBee | `scrapingbee` | api_key | ready | `scrapingbee.extract_data`, `scrapingbee.fetch_html`, `scrapingbee.get_usage_stats` |
 | screenshot.fyi | `screenshot_fyi` | api_key | ready | `screenshot_fyi.take_screenshot` |
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
+| Similarweb | `similarweb_digitalrank_api` | api_key | ready | `similarweb_digitalrank_api.get_rank_tracker_describe`, `similarweb_digitalrank_api.get_similar_rank_top_sites`, `similarweb_digitalrank_api.get_subscription_status` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
 | StackAI | `stack_ai` | custom_credential | ready | `stack_ai.run_flow`, `stack_ai.get_run_metadata` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
@@ -180,6 +199,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
 | Vonage | `vonage` | custom_credential | ready | `vonage.get_balance`, `vonage.get_sms_record`, `vonage.list_sms_records`, `vonage.send_sms` |
 | Walmart Marketplace | `walmart_marketplace` | custom_credential | ready | `walmart_marketplace.get_inventory`, `walmart_marketplace.get_item`, `walmart_marketplace.get_order`, `walmart_marketplace.list_items`, `walmart_marketplace.list_orders`, `walmart_marketplace.update_inventory` |
+| Weatherbit | `weatherbit` | api_key | ready | `weatherbit.get_current_weather`, `weatherbit.get_daily_forecast`, `weatherbit.get_hourly_forecast` |
 | Webvizio | `webvizio` | api_key | ready | `webvizio.create_rest_hook_subscription`, `webvizio.delete_rest_hook_subscription` |
 | Jam | `wejam_ai` | api_key | ready | `wejam_ai.export_data` |
 | WhatsAble | `whatsable` | api_key | ready | `whatsable.send_message` |
