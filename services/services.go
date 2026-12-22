@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/services/files"
+	"app/services/runs"
 )
 
 type Services struct {
@@ -19,7 +20,7 @@ type Services struct {
 	// Saas owns the hosted OAuth flow and remote cleanup.
 	Saas *SaasService
 	// Runs decides how long Run audit rows are kept.
-	Runs RunRetention
+	Runs runs.RunRetention
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -37,7 +38,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Files:       fileService,
 		Connections: NewConnectionService(),
 		Saas:        NewSaasService(),
-		Runs:        RunRetentionFromEnv(env),
+		Runs:        runs.RunRetentionFromEnv(env),
 	}
 }
 

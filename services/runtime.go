@@ -15,6 +15,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
+	"app/services/runs"
 )
 
 // Runtime errors surfaced to the /v1 wire as errorCode values (ADR-0006).
@@ -106,8 +107,8 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	return ExecuteActionResult{Status: status, Body: string(body)}, nil
 }
 
-func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (RunOutcome, error) {
-	out := RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
+func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.RunOutcome, error) {
+	out := runs.RunOutcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {
 		return out, contract.Errorf(contract.ErrActionNotFound, "Action %s does not exist.", in.ActionID)

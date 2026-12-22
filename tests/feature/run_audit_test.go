@@ -10,6 +10,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/runs"
 	"app/services/workspace"
 	"app/tests"
 
@@ -157,7 +158,7 @@ func TestRunRecorderPrunesThroughInjectedCollaborator(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{}
 
-	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",
@@ -180,7 +181,7 @@ func TestRunRecorderKeepsRunWhenRetentionFails(t *testing.T) {
 	wsID, _ := runAuditWorkspace(t, client)
 	pruner := &fakeRunPruner{err: errors.New("retention store down")}
 
-	err := services.NewRunRecorder(pruner).Record(client.Context(), services.RunOutcome{
+	err := runs.NewRunRecorder(pruner, nil).Record(client.Context(), runs.RunOutcome{
 		WorkspaceID: wsID,
 		Provider:    "example",
 		Action:      "example.echo",

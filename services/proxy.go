@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
+	"app/services/runs"
 )
 
 // ProxyInput is one POST /v1/proxy/{service} call.
@@ -53,8 +54,8 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	return result, nil
 }
 
-func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, RunOutcome, error) {
-	out := RunOutcome{
+func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, runs.RunOutcome, error) {
+	out := runs.RunOutcome{
 		Provider: in.Service,
 		Kind:     models.RunKindProxy,
 		Action:   "proxy",

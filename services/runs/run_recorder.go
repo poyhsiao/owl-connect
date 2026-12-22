@@ -1,4 +1,4 @@
-package services
+package runs
 
 import (
 	"context"
@@ -108,15 +108,24 @@ type RunWriter interface {
 	Record(ctx context.Context, outcome RunOutcome) error
 }
 
+// ConnectionRevisionPinner pins the Connection revision a Run used.
+// connections.ConnectionService satisfies it; the root assembles the two so
+// runs never imports connections.
+type ConnectionRevisionPinner interface {
+	ReferenceRunRevision(ctx context.Context, runID, connectionID, revision int64) error
+}
+
 // RunRecorder persists execution outcomes as Runs: it shapes the audit row,
 // applies Run retention, and pins the Connection revision that was used.
 type RunRecorder struct {
-	Retention RunPruner
+	Retention   RunPruner
+	Connections ConnectionRevisionPinner
 }
 
-// NewRunRecorder builds a recorder that prunes Runs with the given pruner.
-func NewRunRecorder(retention RunPruner) *RunRecorder {
-	return &RunRecorder{Retention: retention}
+// NewRunRecorder builds a recorder that prunes Runs with the given pruner and
+// pins Connection revisions through connections.
+func NewRunRecorder(retention RunPruner, connections ConnectionRevisionPinner) *RunRecorder {
+	return &RunRecorder{Retention: retention, Connections: connections}
 }
 
 // Record writes one outcome as a Run, then prunes expired Runs and pins the
@@ -136,26 +145,8 @@ func (r *RunRecorder) Record(ctx context.Context, outcome RunOutcome) error {
 		}
 	}
 	if connection := outcome.Connection; connection != nil {
-		return From(ctx).Connections.ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
+		return r.Connections.ReferenceRunRevision(ctx, run.ID, connection.ID, connection.Revision)
 	}
 
 	return nil
-}
-
-// auditRecorder is the recorder shared by every execution path (action,
-// proxy, trigger). Retention comes from the request's Services.
-func auditRecorder(ctx context.Context) RunWriter {
-	return NewRunRecorder(RetentionPruner{Retention: From(ctx).Runs})
-}
-
-// recordAudit writes one outcome and reports a failure through logger.
-//
-// Decision: auditing is best-effort. The execution already happened and its
-// result is real, so an audit failure is logged and never replaces that
-// result with an error (a client retry could repeat a non-idempotent provider
-// call). It is never discarded silently either.
-func recordAudit(ctx context.Context, logger *slog.Logger, rec RunWriter, outcome RunOutcome) {
-	if err := rec.Record(ctx, outcome); err != nil {
-		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
-	}
 }
