@@ -275,6 +275,7 @@ func newDefaultCatalog() *Catalog {
 		mustImportedProvider("europe_pmc", newEuropePMCExecutor()),
 		mustImportedProvider("fairing", newFairingExecutor()),
 		mustImportedProviderWithProxy("fivetran", newFivetranExecutor(), newFivetranProxy()),
+		mustImportedProviderWithProxy("flexmail", newFlexmailExecutor(), newFlexmailProxy()),
 		mustImportedProviderWithProxy("formstack_documents", newFormstackDocumentsExecutor(), newFormstackDocumentsProxy()),
 		mustImportedProvider("fundzwatch", newFundzwatchExecutor()),
 		mustImportedProvider("fxmacrodata", newFXMacroDataExecutor()),

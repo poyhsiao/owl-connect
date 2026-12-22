@@ -68,6 +68,7 @@ Upstream providers: 1680; ready: 172; pending: 1506; blocked: 2.
 | Europe PMC | `europe_pmc` | no_auth | 14 | 0 |
 | Fairing | `fairing` | api_key | 1 | 0 |
 | Fivetran | `fivetran` | custom_credential | 6 | 0 |
+| Flexmail | `flexmail` | custom_credential | 24 | 0 |
 | Formstack Documents | `formstack_documents` | custom_credential | 7 | 0 |
 | FundzWatch | `fundzwatch` | no_auth, api_key | 15 | 0 |
 | FXMacroData | `fxmacrodata` | no_auth, api_key | 6 | 0 |
@@ -651,7 +652,6 @@ Upstream providers: 1680; ready: 172; pending: 1506; blocked: 2.
 | Firstbase | `firstbase` | api_key | 6 | 0 |
 | Fixer | `fixer` | api_key | 3 | 0 |
 | Flagsmith | `flagsmith` | api_key | 4 | 0 |
-| Flexmail | `flexmail` | custom_credential | 24 | 0 |
 | Float | `float` | api_key | 5 | 0 |
 | flomo | `flomo` | api_key, custom_credential | 13 | 0 |
 | Flotiq | `flotiq` | api_key | 6 | 0 |
