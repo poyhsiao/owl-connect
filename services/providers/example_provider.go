@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"context"
@@ -28,15 +28,15 @@ func ExampleProvider() *contract.Provider {
 			Service:     "example",
 			Name:        "event",
 			Description: "示範事件觸發：poll / webhook / 查詢。",
-			Operations:  exampleTriggerOperations,
+			Operations:  ExampleTriggerOperations,
 		}},
-		Executor:        exampleExecutor{},
-		TriggerExecutor: exampleTriggerExecutor{},
+		Executor:        ExampleExecutor{},
+		TriggerExecutor: ExampleTriggerExecutor{},
 		Proxy:           NewHTTPProxyExecutor(),
 	}
 }
 
-var exampleTriggerOperations = []models.TriggerOperation{
+var ExampleTriggerOperations = []models.TriggerOperation{
 	models.TriggerOptions,
 	models.TriggerRead,
 	models.TriggerReconcile,
@@ -44,9 +44,9 @@ var exampleTriggerOperations = []models.TriggerOperation{
 	models.TriggerResource,
 }
 
-type exampleExecutor struct{}
+type ExampleExecutor struct{}
 
-func (exampleExecutor) Execute(_ context.Context, req contract.ExecuteRequest) (any, error) {
+func (ExampleExecutor) Execute(_ context.Context, req contract.ExecuteRequest) (any, error) {
 	return map[string]any{
 		"echo":       req.Input,
 		"action":     req.ActionID,
@@ -54,9 +54,9 @@ func (exampleExecutor) Execute(_ context.Context, req contract.ExecuteRequest) (
 	}, nil
 }
 
-type exampleTriggerExecutor struct{}
+type ExampleTriggerExecutor struct{}
 
-func (exampleTriggerExecutor) Execute(_ context.Context, req contract.TriggerExecuteRequest) (any, error) {
+func (ExampleTriggerExecutor) Execute(_ context.Context, req contract.TriggerExecuteRequest) (any, error) {
 	switch req.Operation {
 	case models.TriggerReceive:
 		return map[string]any{"trigger": req.TriggerID, "received": req.Input}, nil
@@ -78,8 +78,8 @@ func (exampleTriggerExecutor) Execute(_ context.Context, req contract.TriggerExe
 			"trigger":    req.TriggerID,
 		}, nil
 	case models.TriggerOptions, models.TriggerResource:
-		return map[string]any{"trigger": req.TriggerID, "operations": exampleTriggerOperations}, nil
+		return map[string]any{"trigger": req.TriggerID, "operations": ExampleTriggerOperations}, nil
 	default:
-		return nil, contract.Errorf(ErrTriggerOperationNotFound, "Trigger operation %q is not supported.", req.Operation)
+		return nil, contract.Errorf(contract.ErrTriggerOperationNotFound, "Trigger operation %q is not supported.", req.Operation)
 	}
 }

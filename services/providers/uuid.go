@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"crypto/rand"
@@ -7,7 +7,7 @@ import (
 )
 
 // randomUUID returns a random (version 4) UUID for request correlation ids.
-func randomUUID() string {
+func RandomUUID() string {
 	var bytes [16]byte
 	if _, err := rand.Read(bytes[:]); err != nil {
 		return ""

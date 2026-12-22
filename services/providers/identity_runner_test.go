@@ -1,4 +1,4 @@
-package services
+package providers_test
 
 import (
 	"context"
@@ -10,6 +10,21 @@ import (
 
 	"app/services/contract"
 	"app/services/credentials"
+	"app/services/providers"
+	"app/services/providers/ai"
+	"app/services/providers/comms"
+	"app/services/providers/devtools"
+	"app/services/providers/finance"
+	"app/services/providers/marketing"
+	"app/services/providers/productivity"
+)
+
+// Credentials of the provider suites below. They mirror the values the owning
+// subpackage tests use, which an external test package cannot import.
+const (
+	callerapiTestCredentials  = `{"apiKey":"test-key"}`
+	chartMogulTestCredentials = `{"apiKey":"secret"}`
+	leadiqTestCredentials     = `{"apiKey":"secret"}`
 )
 
 // identitySuite is one provider spec exercised by the shared identity runner
@@ -41,7 +56,7 @@ func TestIdentityRunner(t *testing.T) {
 	for _, suite := range []identitySuite{
 		{
 			name:         "callerapi",
-			spec:         callerapiIdentitySpec,
+			spec:         comms.CallerAPIIdentitySpec,
 			credential:   callerapiTestCredentials,
 			acceptedBody: `{"status":"success","id":42,"email":"person@example.com"}`,
 			wantIdentity: "42",
@@ -71,7 +86,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "chartmogul",
-			spec:         chartMogulIdentitySpec,
+			spec:         finance.ChartMogulIdentitySpec,
 			credential:   chartMogulTestCredentials,
 			acceptedBody: `{"chartmogul_account_uuid":"acc-1","name":"Acme"}`,
 			wantIdentity: "acc-1",
@@ -86,7 +101,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "leadiq",
-			spec:         leadiqIdentitySpec,
+			spec:         marketing.LeadIQIdentitySpec,
 			credential:   leadiqTestCredentials,
 			acceptedBody: `{"data":{"account":{"plans":[{"name":"Growth"}]}}}`,
 			checkRequest: func(t *testing.T, r *http.Request) {
@@ -119,7 +134,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "ntfy",
-			spec:         ntfyIdentitySpec,
+			spec:         comms.NtfyIdentitySpec,
 			credential:   `{"apiKey":"secret"}`,
 			acceptedBody: `{"username":"alice"}`,
 			wantIdentity: "alice",
@@ -133,7 +148,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "npm",
-			spec:         npmIdentitySpec,
+			spec:         devtools.NPMIdentitySpec,
 			credential:   `{"apiKey":"npm-token"}`,
 			acceptedBody: `{"username":"octocat"}`,
 			wantIdentity: "octocat",
@@ -147,7 +162,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "riveter",
-			spec:         riveterIdentitySpec,
+			spec:         ai.RiveterIdentitySpec,
 			credential:   `{"apiKey":"secret"}`,
 			acceptedBody: `{"account":{"uuid":"acct-1"}}`,
 			wantIdentity: "acct-1",
@@ -164,7 +179,7 @@ func TestIdentityRunner(t *testing.T) {
 		},
 		{
 			name:         "streak",
-			spec:         streakIdentitySpec,
+			spec:         productivity.StreakIdentitySpec,
 			credential:   `{"apiKey":"secret"}`,
 			acceptedBody: `{"userKey":"user_1","email":"person@example.com"}`,
 			wantIdentity: "user_1",
@@ -194,23 +209,23 @@ func TestIdentityRunnerRejectsUnsupportedInjection(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
-		injection apiKeyInjection
+		injection providers.APIKeyInjection
 	}{
-		{name: "json body", injection: apiKeyJSONBody("key")},
-		{name: "form body", injection: apiKeyFormBody("key")},
-		{name: "path", injection: apiKeyPath()},
+		{name: "json body", injection: providers.APIKeyJSONBody("key")},
+		{name: "form body", injection: providers.APIKeyFormBody("key")},
+		{name: "path", injection: providers.APIKeyPath()},
 	} {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				t.Errorf("sent %s %s without its credential", r.Method, r.URL.Path)
 			})
-			runner := newIdentityRunner(server.Client(), server.URL, credentials.IdentitySpec{Label: "example", Path: "/identity", Injection: test.injection})
+			runner := providers.NewIdentityRunner(server.Client(), server.URL, credentials.IdentitySpec{Label: "example", Path: "/identity", Injection: test.injection})
 
 			_, err := runner.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
-			requireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
+			providers.RequireRuntimeStatus(t, err, contract.ErrProviderRequest.Code, http.StatusBadGateway)
 		})
 	}
 }
@@ -242,7 +257,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			server := providers.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != method || r.URL.Path != suite.spec.Path {
 					t.Errorf("request = %s %s, want %s %s", r.Method, r.URL.Path, method, suite.spec.Path)
 				}
@@ -253,7 +268,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			runner := newIdentityRunner(server.Client(), server.URL, suite.spec)
+			runner := providers.NewIdentityRunner(server.Client(), server.URL, suite.spec)
 			identity, err := runner.QueryIdentity(context.Background(), suite.credential)
 			if test.wantCode == "" {
 				if err != nil || identity != test.wantIdentity {
@@ -262,7 +277,7 @@ func runIdentitySuite(t *testing.T, suite identitySuite) {
 
 				return
 			}
-			requireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
+			providers.RequireRuntimeStatus(t, err, test.wantCode, test.wantStatus)
 		})
 	}
 }

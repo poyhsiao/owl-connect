@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 // Shared helpers for Cloudflare providers: the {success, result, errors}
 // envelope and its error message extraction.
 
-func cloudflareEnvelope(raw []byte, status int) map[string]any {
+func CloudflareEnvelope(raw []byte, status int) map[string]any {
 	text := strings.TrimSpace(string(raw))
 	if text == "" {
 		if status >= 200 && status < 300 {
@@ -28,7 +28,7 @@ func cloudflareEnvelope(raw []byte, status int) map[string]any {
 	return envelope
 }
 
-func cloudflareErrorMessage(envelope map[string]any) string {
+func CloudflareErrorMessage(envelope map[string]any) string {
 	items := []any{}
 	if errors, ok := envelope["errors"].([]any); ok {
 		items = append(items, errors...)
@@ -54,7 +54,7 @@ func cloudflareErrorMessage(envelope map[string]any) string {
 	return ""
 }
 
-func cloudflareObject(value any, label string) (map[string]any, error) {
+func CloudflareObject(value any, label string) (map[string]any, error) {
 	record, ok := value.(map[string]any)
 	if !ok {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "malformed %s response", label)
@@ -63,7 +63,7 @@ func cloudflareObject(value any, label string) (map[string]any, error) {
 	return record, nil
 }
 
-func cloudflareResultInfo(value any) any {
+func CloudflareResultInfo(value any) any {
 	info, ok := value.(map[string]any)
 	if !ok {
 		return nil
@@ -79,8 +79,8 @@ func cloudflareResultInfo(value any) any {
 }
 
 // cloudflareError maps a Cloudflare API failure onto the /v1 error codes.
-func cloudflareError(status int, envelope map[string]any, validate bool) error {
-	message := cloudflareErrorMessage(envelope)
+func CloudflareError(status int, envelope map[string]any, validate bool) error {
+	message := CloudflareErrorMessage(envelope)
 	if message == "" {
 		message = "cloudflare request failed with " + strconv.Itoa(status)
 	}
@@ -91,31 +91,31 @@ func cloudflareError(status int, envelope map[string]any, validate bool) error {
 		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 	if status >= 500 {
-		return providerStatusError(http.StatusBadGateway, message)
+		return ProviderStatusError(http.StatusBadGateway, message)
 	}
 
-	return providerStatusError(status, message)
+	return ProviderStatusError(status, message)
 }
 
-func cloudflareOptionalString(value any) (string, bool) {
+func CloudflareOptionalString(value any) (string, bool) {
 	text, ok := value.(string)
 
 	return text, ok
 }
 
 // cloudflareCurrentUser reads the /user result.
-func cloudflareCurrentUser(envelope map[string]any) (map[string]any, error) {
-	return cloudflareObject(envelope["result"], "cloudflare user")
+func CloudflareCurrentUser(envelope map[string]any) (map[string]any, error) {
+	return CloudflareObject(envelope["result"], "cloudflare user")
 }
 
 // cloudflareTokenVerification reads a /tokens/verify result and rejects a
 // token that is not active.
-func cloudflareTokenVerification(envelope map[string]any) (map[string]any, error) {
-	verification, err := cloudflareObject(envelope["result"], "cloudflare token verification")
+func CloudflareTokenVerification(envelope map[string]any) (map[string]any, error) {
+	verification, err := CloudflareObject(envelope["result"], "cloudflare token verification")
 	if err != nil {
 		return nil, err
 	}
-	if status, ok := cloudflareOptionalString(verification["status"]); ok && status != "active" {
+	if status, ok := CloudflareOptionalString(verification["status"]); ok && status != "active" {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "cloudflare token is not active: %s", status)
 	}
 

@@ -31,11 +31,12 @@ func Errorf(base *RuntimeError, format string, args ...any) *RuntimeError {
 
 // Runtime errors surfaced to the /v1 wire as errorCode values (ADR-0006).
 var (
-	ErrActionNotFound     = &RuntimeError{Code: "action_not_found", Status: 404}
-	ErrServiceNotFound    = &RuntimeError{Code: "service_not_found", Status: 404}
-	ErrConnectionNotFound = &RuntimeError{Code: "connection_not_found", Status: 404}
-	ErrConnectionInactive = &RuntimeError{Code: "connection_inactive", Status: 403}
-	ErrPolicyDenied       = &RuntimeError{Code: "policy_denied", Status: 403}
-	ErrInvalidInput       = &RuntimeError{Code: "invalid_input", Status: 422}
-	ErrCredentialInvalid  = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
+	ErrActionNotFound           = &RuntimeError{Code: "action_not_found", Status: 404}
+	ErrTriggerOperationNotFound = &RuntimeError{Code: "trigger_operation_not_found", Status: 404}
+	ErrServiceNotFound          = &RuntimeError{Code: "service_not_found", Status: 404}
+	ErrConnectionNotFound       = &RuntimeError{Code: "connection_not_found", Status: 404}
+	ErrConnectionInactive       = &RuntimeError{Code: "connection_inactive", Status: 403}
+	ErrPolicyDenied             = &RuntimeError{Code: "policy_denied", Status: 403}
+	ErrInvalidInput             = &RuntimeError{Code: "invalid_input", Status: 422}
+	ErrCredentialInvalid        = &RuntimeError{Code: "connection_credential_invalid", Status: 422}
 )

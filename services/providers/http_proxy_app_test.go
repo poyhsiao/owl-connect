@@ -1,4 +1,4 @@
-package services_test
+package providers_test
 
 import (
 	"net"
@@ -8,8 +8,8 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
-	"app/services"
 	"app/services/contract"
+	"app/services/providers"
 )
 
 // The api_key proxy keeps its existing behavior: the Connection's apiKey is
@@ -20,7 +20,7 @@ func TestHTTPProxyExecutorKeepsBearerCredentialBehavior(t *testing.T) {
 	fake := httpclienttest.New(client).
 		Respond("provider.test/*", httpclienttest.JSON(map[string]any{"echo": "secret-key"}))
 
-	executor := services.NewHTTPProxyExecutor()
+	executor := providers.NewHTTPProxyExecutor()
 	executor.Resolve = func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("93.184.216.34")}, nil
 	}

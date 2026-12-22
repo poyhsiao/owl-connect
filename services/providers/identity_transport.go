@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"context"
@@ -8,20 +8,20 @@ import (
 	"app/services/credentials"
 )
 
-// newIdentityRunner wires the provider HTTP framework into the leaf identity
+// NewIdentityRunner wires the provider HTTP framework into the leaf identity
 // runner. credentials owns the flow; the root supplies auth resolution, the
 // bounded HTTP call, error redaction and status mapping.
-func newIdentityRunner(client *http.Client, baseURL string, spec credentials.IdentitySpec) credentials.IdentityRunner {
+func NewIdentityRunner(client *http.Client, baseURL string, spec credentials.IdentitySpec) credentials.IdentityRunner {
 	return credentials.IdentityRunner{
 		Client:  client,
 		BaseURL: baseURL,
 		Spec:    spec,
 		ResolveAuth: func(credential string, injection any) (credentials.IdentityAuth, string, error) {
-			keyInjection, ok := injection.(apiKeyInjection)
+			keyInjection, ok := injection.(APIKeyInjection)
 			if !ok {
 				return credentials.IdentityAuth{}, "", contract.Errorf(contract.ErrProviderRequest, "%s identity query has an unsupported api key injection.", spec.Label)
 			}
-			auth, secret, err := resolveAPIKeySecret(credential, spec.Label, keyInjection)
+			auth, secret, err := ResolveAPIKeySecret(credential, spec.Label, keyInjection)
 			if err != nil {
 				return credentials.IdentityAuth{}, "", err
 			}
@@ -37,26 +37,26 @@ func newIdentityRunner(client *http.Client, baseURL string, spec credentials.Ide
 			}, secret, nil
 		},
 		Call: func(ctx context.Context, client *http.Client, call credentials.IdentityCall) ([]byte, int, error) {
-			return doProviderCall(ctx, client, providerCall{
+			return DoProviderCall(ctx, client, ProviderCall{
 				Method:  call.Method,
 				URL:     call.URL,
 				Body:    call.Body,
 				Headers: call.Headers,
 			})
 		},
-		RedactError: providerRedactError,
-		StatusError: providerStatusError,
+		RedactError: ProviderRedactError,
+		StatusError: ProviderStatusError,
 	}
 }
 
-// identityStatusError classifies an identity query response: a rejected
+// IdentityStatusError classifies an identity query response: a rejected
 // credential is contract.ErrCredentialInvalid, any other non-2xx stays a provider error.
-func identityStatusError(label string, status int, message string) error {
+func IdentityStatusError(label string, status int, message string) error {
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
 		return contract.Errorf(contract.ErrCredentialInvalid, "%s rejected the credential: %s", label, message)
 	}
 	if status < 200 || status >= 300 {
-		return providerStatusError(status, message)
+		return ProviderStatusError(status, message)
 	}
 
 	return nil

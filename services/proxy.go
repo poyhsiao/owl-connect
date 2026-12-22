@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/services/contract"
+	"app/services/providers"
 	"app/services/runs"
 )
 
@@ -91,7 +92,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	if (method == http.MethodGet || method == http.MethodHead) && len(in.Body) > 0 {
 		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "GET and HEAD proxy requests must not include a body.")
 	}
-	if _, err := normalizeProxyEndpoint(in.Endpoint); err != nil {
+	if _, err := providers.NormalizeProxyEndpoint(in.Endpoint); err != nil {
 		return ProxyResult{}, out, err
 	}
 	if provider.Proxy == nil {

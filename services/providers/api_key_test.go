@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"encoding/base64"
@@ -14,7 +14,7 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 	tests := []struct {
 		name        string
 		credentials string
-		injection   apiKeyInjection
+		injection   APIKeyInjection
 		headerName  string
 		headerValue string
 		queryName   string
@@ -27,70 +27,70 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 		{
 			name:        "bearer authorization",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyHeader("Authorization", "Bearer "),
+			injection:   APIKeyHeader("Authorization", "Bearer "),
 			headerName:  "Authorization",
 			headerValue: "Bearer secret",
 		},
 		{
 			name:        "custom header without prefix",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyHeader("x-api-key", ""),
+			injection:   APIKeyHeader("x-api-key", ""),
 			headerName:  "x-api-key",
 			headerValue: "secret",
 		},
 		{
 			name:        "custom header with prefix",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyHeader("Key", "Token "),
+			injection:   APIKeyHeader("Key", "Token "),
 			headerName:  "Key",
 			headerValue: "Token secret",
 		},
 		{
 			name:        "query parameter",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyQuery("api_key"),
+			injection:   APIKeyQuery("api_key"),
 			queryName:   "api_key",
 			queryValue:  "secret",
 		},
 		{
 			name:        "basic auth without suffix",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyBasic(""),
+			injection:   APIKeyBasic(""),
 			headerName:  "Authorization",
 			headerValue: "Basic " + base64.StdEncoding.EncodeToString([]byte("secret")),
 		},
 		{
 			name:        "basic auth with empty password",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyBasic(":"),
+			injection:   APIKeyBasic(":"),
 			headerName:  "Authorization",
 			headerValue: "Basic " + base64.StdEncoding.EncodeToString([]byte("secret:")),
 		},
 		{
 			name:        "basic auth with password",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyBasic(":ignored"),
+			injection:   APIKeyBasic(":ignored"),
 			headerName:  "Authorization",
 			headerValue: "Basic " + base64.StdEncoding.EncodeToString([]byte("secret:ignored")),
 		},
 		{
 			name:        "provider-specific fields sit beside apiKey",
 			credentials: `{"apiKey":"secret","baseUrl":"https://example.test","region":"us"}`,
-			injection:   apiKeyHeader("Authorization", "Bearer "),
+			injection:   APIKeyHeader("Authorization", "Bearer "),
 			headerName:  "Authorization",
 			headerValue: "Bearer secret",
 		},
 		{
 			name:        "json body field",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyJSONBody("apiKey"),
+			injection:   APIKeyJSONBody("apiKey"),
 			bodyName:    "apiKey",
 			bodyValue:   "secret",
 		},
 		{
 			name:        "form body field",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyFormBody("api_key"),
+			injection:   APIKeyFormBody("api_key"),
 			bodyName:    "api_key",
 			bodyValue:   "secret",
 			formBody:    true,
@@ -98,7 +98,7 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 		{
 			name:        "url path segment",
 			credentials: `{"apiKey":"secret"}`,
-			injection:   apiKeyPath(),
+			injection:   APIKeyPath(),
 			pathValue:   "secret",
 		},
 	}
@@ -107,7 +107,7 @@ func TestResolveAPIKeyInjection(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			auth, err := resolveAPIKey(test.credentials, "Example", test.injection)
+			auth, err := ResolveAPIKey(test.credentials, "Example", test.injection)
 			if err != nil {
 				t.Fatalf("resolveAPIKey() error = %v", err)
 			}
@@ -142,13 +142,13 @@ func TestResolveAPIKeyCredentialErrors(t *testing.T) {
 	}
 	injections := []struct {
 		name      string
-		injection apiKeyInjection
+		injection APIKeyInjection
 	}{
-		{name: "header", injection: apiKeyHeader("Authorization", "Bearer ")},
-		{name: "query", injection: apiKeyQuery("api_key")},
-		{name: "json body", injection: apiKeyJSONBody("apiKey")},
-		{name: "form body", injection: apiKeyFormBody("api_key")},
-		{name: "path", injection: apiKeyPath()},
+		{name: "header", injection: APIKeyHeader("Authorization", "Bearer ")},
+		{name: "query", injection: APIKeyQuery("api_key")},
+		{name: "json body", injection: APIKeyJSONBody("apiKey")},
+		{name: "form body", injection: APIKeyFormBody("api_key")},
+		{name: "path", injection: APIKeyPath()},
 	}
 
 	for _, credential := range credentials {
@@ -156,7 +156,7 @@ func TestResolveAPIKeyCredentialErrors(t *testing.T) {
 			t.Run(credential.name+"/"+injection.name, func(t *testing.T) {
 				t.Parallel()
 
-				_, err := resolveAPIKey(credential.value, "Example", injection.injection)
+				_, err := ResolveAPIKey(credential.value, "Example", injection.injection)
 				if err == nil {
 					t.Fatal("resolveAPIKey() error = nil, want a credential error")
 				}
@@ -175,11 +175,11 @@ func TestResolveAPIKeyCredentialErrors(t *testing.T) {
 func TestAPIKeyPathURL(t *testing.T) {
 	t.Parallel()
 
-	auth, err := resolveAPIKey(`{"apiKey":"a/b c"}`, "Example", apiKeyPath())
+	auth, err := ResolveAPIKey(`{"apiKey":"a/b c"}`, "Example", APIKeyPath())
 	if err != nil {
 		t.Fatalf("resolveAPIKey() error = %v", err)
 	}
-	if got, want := apiKeyPathURL("https://example.test/api/json/ip/{apiKey}/8.8.8.8", auth), "https://example.test/api/json/ip/a%2Fb%20c/8.8.8.8"; got != want {
+	if got, want := APIKeyPathURL("https://example.test/api/json/ip/{apiKey}/8.8.8.8", auth), "https://example.test/api/json/ip/a%2Fb%20c/8.8.8.8"; got != want {
 		t.Fatalf("apiKeyPathURL() = %q, want %q", got, want)
 	}
 }

@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"context"
@@ -17,7 +17,7 @@ func TestProxyTargetRejectsPrivateAddresses(t *testing.T) {
 		"127.0.0.1", "10.1.2.3", "192.168.1.1", "172.16.0.1",
 		"169.254.169.254", "0.0.0.0", "::1", "fc00::1", "fe80::1",
 	} {
-		if err := executor.checkProxyTarget(host); !errors.Is(err, errProxyTargetBlocked) {
+		if err := executor.checkProxyTarget(host); !errors.Is(err, ErrProxyTargetBlocked) {
 			t.Fatalf("checkProxyTarget(%q) = %v, want blocked", host, err)
 		}
 	}
@@ -25,7 +25,7 @@ func TestProxyTargetRejectsPrivateAddresses(t *testing.T) {
 	executor.Resolve = func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("127.0.0.1")}, nil
 	}
-	if err := executor.checkProxyTarget("rebind.example"); !errors.Is(err, errProxyTargetBlocked) {
+	if err := executor.checkProxyTarget("rebind.example"); !errors.Is(err, ErrProxyTargetBlocked) {
 		t.Fatalf("resolved loopback = %v, want blocked", err)
 	}
 }
@@ -45,7 +45,7 @@ func TestHTTPProxyExecutorRejectsNonJSONCredential(t *testing.T) {
 func TestProxyRedirectPolicyRechecksTarget(t *testing.T) {
 	executor := &HTTPProxyExecutor{}
 	private := httptest.NewRequest("GET", "http://10.0.0.5/admin", nil)
-	if err := executor.redirectPolicy(private, nil); !errors.Is(err, errProxyTargetBlocked) {
+	if err := executor.redirectPolicy(private, nil); !errors.Is(err, ErrProxyTargetBlocked) {
 		t.Fatalf("redirect to private = %v, want blocked", err)
 	}
 

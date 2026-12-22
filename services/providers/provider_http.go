@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"bytes"
@@ -21,9 +21,9 @@ import (
 )
 
 const (
-	providerUserAgent        = "owl-connect/1.0"
-	providerMaxResponseBytes = 10 << 20
-	providerRequestTimeout   = 30 * time.Second
+	ProviderUserAgent        = "owl-connect/1.0"
+	ProviderMaxResponseBytes = 10 << 20
+	ProviderRequestTimeout   = 30 * time.Second
 )
 
 // MultipartPart is one part of a multipart/form-data request body.
@@ -70,7 +70,7 @@ func (m *MultipartBody) encode() ([]byte, string, error) {
 }
 
 // providerCall is one bounded HTTP request made by a Go provider executor.
-type providerCall struct {
+type ProviderCall struct {
 	Method string
 	URL    string
 	Body   any
@@ -94,7 +94,7 @@ type providerCall struct {
 // providerBodyPresent reports whether body carries a value to send. An
 // interface holding a nil map, slice or pointer is not nil itself, but
 // marshaling it would send a bare JSON null.
-func providerBodyPresent(body any) bool {
+func ProviderBodyPresent(body any) bool {
 	if body == nil {
 		return false
 	}
@@ -109,11 +109,11 @@ func providerBodyPresent(body any) bool {
 // doProviderCall performs one request with a timeout and a response size cap.
 // It returns the raw body and status even for non-2xx responses so the caller
 // can map the provider's error payload.
-func doProviderCall(ctx context.Context, client *http.Client, call providerCall) ([]byte, int, error) {
+func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall) ([]byte, int, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	timeout := providerRequestTimeout
+	timeout := ProviderRequestTimeout
 	if call.Timeout > 0 {
 		timeout = call.Timeout
 	}
@@ -135,7 +135,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 	case call.Form != nil:
 		body = strings.NewReader(call.Form.Encode())
 		contentType = "application/x-www-form-urlencoded"
-	case providerBodyPresent(call.Body):
+	case ProviderBodyPresent(call.Body):
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
 			return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The request body is not JSON serializable.")
@@ -149,7 +149,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 		return nil, 0, contract.Errorf(contract.ErrInvalidInput, "The provider request URL is invalid.")
 	}
 	request.Header.Set("accept", "application/json")
-	request.Header.Set("user-agent", providerUserAgent)
+	request.Header.Set("user-agent", ProviderUserAgent)
 	if contentType != "" {
 		request.Header.Set("content-type", contentType)
 	}
@@ -166,12 +166,12 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 		*call.ResponseHeader = response.Header.Clone()
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(response.Body, providerMaxResponseBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, ProviderMaxResponseBytes+1))
 	if err != nil {
 		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
-	if int64(len(raw)) > providerMaxResponseBytes {
-		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", providerMaxResponseBytes)
+	if int64(len(raw)) > ProviderMaxResponseBytes {
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", ProviderMaxResponseBytes)
 	}
 
 	return raw, response.StatusCode, nil
@@ -179,7 +179,7 @@ func doProviderCall(ctx context.Context, client *http.Client, call providerCall)
 
 // allowPrivateNetwork reports whether the deployment opts into private-network
 // provider endpoints (OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK).
-func allowPrivateNetwork() bool {
+func AllowPrivateNetwork() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK"))) {
 	case "1", "true", "yes":
 		return true
@@ -189,7 +189,7 @@ func allowPrivateNetwork() bool {
 }
 
 // providerStatusError maps an upstream HTTP status onto the /v1 error codes.
-func providerStatusError(status int, message string) error {
+func ProviderStatusError(status int, message string) error {
 	if strings.TrimSpace(message) == "" {
 		message = fmt.Sprintf("contract.Provider request failed with HTTP %d.", status)
 	}
@@ -210,7 +210,7 @@ func providerStatusError(status int, message string) error {
 // providerAPIKey parses an optional {"apiKey":"..."} connection credential.
 // An empty credential means no key. label names the provider in error
 // messages; required rejects a present-but-blank key.
-func providerAPIKey(credentials, label string, required bool) (string, error) {
+func ProviderAPIKey(credentials, label string, required bool) (string, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return "", nil
 	}
@@ -230,7 +230,7 @@ func providerAPIKey(credentials, label string, required bool) (string, error) {
 }
 
 // providerRedactKey removes a secret, raw or URL-escaped, from a message.
-func providerRedactKey(message, secret string) string {
+func ProviderRedactKey(message, secret string) string {
 	if secret == "" {
 		return message
 	}
@@ -245,7 +245,7 @@ func providerRedactKey(message, secret string) string {
 
 // providerRedactError scrubs a secret from a contract.RuntimeError message (copying it,
 // never mutating the shared sentinel) or from an arbitrary error's text.
-func providerRedactError(err error, secret string) error {
+func ProviderRedactError(err error, secret string) error {
 	if secret == "" {
 		return err
 	}
@@ -253,15 +253,15 @@ func providerRedactError(err error, secret string) error {
 	var runtimeError *contract.RuntimeError
 	if errors.As(err, &runtimeError) && runtimeError != nil {
 		redacted := *runtimeError
-		redacted.Message = providerRedactKey(redacted.Message, secret)
+		redacted.Message = ProviderRedactKey(redacted.Message, secret)
 
 		return &redacted
 	}
 
-	return contract.Errorf(contract.ErrProviderRequest, "%s", providerRedactKey(err.Error(), secret))
+	return contract.Errorf(contract.ErrProviderRequest, "%s", ProviderRedactKey(err.Error(), secret))
 }
 
-func providerInputString(input map[string]any, name string) (string, error) {
+func ProviderInputString(input map[string]any, name string) (string, error) {
 	value, ok := input[name].(string)
 	if !ok || strings.TrimSpace(value) == "" {
 		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty string.", name)
@@ -270,13 +270,13 @@ func providerInputString(input map[string]any, name string) (string, error) {
 	return value, nil
 }
 
-func providerOptionalString(input map[string]any, name string) string {
+func ProviderOptionalString(input map[string]any, name string) string {
 	value, _ := input[name].(string)
 
 	return value
 }
 
-func providerOptionalNumber(input map[string]any, name string) (float64, bool, error) {
+func ProviderOptionalNumber(input map[string]any, name string) (float64, bool, error) {
 	switch value := input[name].(type) {
 	case nil:
 		return 0, false, nil
@@ -293,7 +293,7 @@ func providerOptionalNumber(input map[string]any, name string) (float64, bool, e
 	}
 }
 
-func providerOptionalInt(input map[string]any, name string) (int, bool, error) {
+func ProviderOptionalInt(input map[string]any, name string) (int, bool, error) {
 	switch value := input[name].(type) {
 	case nil:
 		return 0, false, nil
@@ -311,7 +311,7 @@ func providerOptionalInt(input map[string]any, name string) (int, bool, error) {
 }
 
 // providerJSONValue decodes a JSON document; an empty body decodes to nil.
-func providerJSONValue(raw []byte) (any, error) {
+func ProviderJSONValue(raw []byte) (any, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, nil
 	}
@@ -327,7 +327,7 @@ func providerJSONValue(raw []byte) (any, error) {
 // providerJSONValueExact is providerJSONValue preserving numeric precision:
 // identity queries use it so a large numeric account id is not rounded to a
 // float64.
-func providerJSONValueExact(raw []byte) (any, error) {
+func ProviderJSONValueExact(raw []byte) (any, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, nil
 	}
@@ -342,8 +342,8 @@ func providerJSONValueExact(raw []byte) (any, error) {
 	return value, nil
 }
 
-func providerJSONObjectExact(raw []byte, label string) (map[string]any, error) {
-	value, err := providerJSONValueExact(raw)
+func ProviderJSONObjectExact(raw []byte, label string) (map[string]any, error) {
+	value, err := ProviderJSONValueExact(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +358,8 @@ func providerJSONObjectExact(raw []byte, label string) (map[string]any, error) {
 	return object, nil
 }
 
-func providerJSONObject(raw []byte, label string) (map[string]any, error) {
-	value, err := providerJSONValue(raw)
+func ProviderJSONObject(raw []byte, label string) (map[string]any, error) {
+	value, err := ProviderJSONValue(raw)
 	if err != nil {
 		return nil, err
 	}

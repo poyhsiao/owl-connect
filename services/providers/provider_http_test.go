@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"io"
@@ -12,7 +12,7 @@ func TestDoProviderCallBody(t *testing.T) {
 		contentType string
 	}
 	received := make(chan request, 1)
-	server := newProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+	server := NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read body: %v", err)
@@ -43,7 +43,7 @@ func TestDoProviderCallBody(t *testing.T) {
 
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			_, status, err := doProviderCall(t.Context(), server.Client(), providerCall{
+			_, status, err := DoProviderCall(t.Context(), server.Client(), ProviderCall{
 				Method: http.MethodPost,
 				URL:    server.URL,
 				Body:   test.body,

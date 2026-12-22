@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"context"
@@ -18,11 +18,11 @@ func TestMCPContentTextUsesFirstTextPart(t *testing.T) {
 		&mcp.TextContent{Text: "first"},
 		&mcp.TextContent{Text: "second"},
 	}}
-	if got := mcpContentText(result); got != "first" {
+	if got := MCPContentText(result); got != "first" {
 		t.Fatalf("content = %q, want first", got)
 	}
 	long := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("中", 400)}}}
-	got := mcpContentText(long)
+	got := MCPContentText(long)
 	if len([]rune(got)) != 300 {
 		t.Fatalf("truncated runes = %d", len([]rune(got)))
 	}
@@ -34,9 +34,9 @@ func TestMCPClientMapsConnectFailures(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(server.Close)
-	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
-	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	assertRuntimeCode(t, err, "provider_error")
+	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
+	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestMCPClientMapsInvalidJSONResponse(t *testing.T) {
@@ -47,9 +47,9 @@ func TestMCPClientMapsInvalidJSONResponse(t *testing.T) {
 		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,`)
 	}))
 	t.Cleanup(server.Close)
-	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
-	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	assertRuntimeCode(t, err, "provider_error")
+	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test"}
+	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestMCPClientMapsToolErrorToProviderError(t *testing.T) {
@@ -66,19 +66,19 @@ func TestMCPClientMapsToolErrorToProviderError(t *testing.T) {
 	)
 	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
 	t.Cleanup(httpServer.Close)
-	client := mcpClient{Client: httpServer.Client(), Endpoint: httpServer.URL, Label: "Test"}
-	_, err := client.withSession(context.Background(), func(session *mcp.ClientSession) (any, error) {
+	client := MCPClient{Client: httpServer.Client(), Endpoint: httpServer.URL, Label: "Test"}
+	_, err := client.WithSession(context.Background(), func(session *mcp.ClientSession) (any, error) {
 		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "fail"})
 		if err != nil {
 			return nil, err
 		}
 		if result.IsError {
-			return nil, mcpToolError("Test", "fail", result)
+			return nil, MCPToolError("Test", "fail", result)
 		}
 
 		return result, nil
 	})
-	assertRuntimeCode(t, err, "provider_error")
+	AssertRuntimeCode(t, err, "provider_error")
 	if !strings.Contains(err.Error(), "first text") || strings.Contains(err.Error(), "second text") {
 		t.Fatalf("error = %v, want only the first text content", err)
 	}
@@ -95,9 +95,9 @@ func TestMCPClientTimesOut(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { close(release) })
-	client := mcpClient{Client: server.Client(), Endpoint: server.URL, Label: "Test", Timeout: 50 * time.Millisecond}
-	_, err := client.withSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
-	assertRuntimeCode(t, err, "provider_error")
+	client := MCPClient{Client: server.Client(), Endpoint: server.URL, Label: "Test", Timeout: 50 * time.Millisecond}
+	_, err := client.WithSession(context.Background(), func(*mcp.ClientSession) (any, error) { return nil, nil })
+	AssertRuntimeCode(t, err, "provider_error")
 }
 
 type stubRoundTripper struct{ body string }
@@ -112,7 +112,7 @@ func TestMCPResponseLimitTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := (mcpResponseLimitTransport{base: stubRoundTripper{body: "0123456789"}, max: 4}).RoundTrip(request)
+	response, err := (MCPResponseLimitTransport{base: stubRoundTripper{body: "0123456789"}, max: 4}).RoundTrip(request)
 	if err != nil {
 		t.Fatal(err)
 	}

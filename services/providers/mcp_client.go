@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 // mcpClient is the shared low-level streamable-HTTP MCP client. Providers keep
 // their own executors (tool mapping and output shaping) and use this for the
 // session lifecycle, header injection, and error wording.
-type mcpClient struct {
+type MCPClient struct {
 	Client   *http.Client
 	Endpoint string
 	Headers  map[string]string
@@ -29,26 +29,26 @@ type mcpClient struct {
 	MaxResponseBytes int64
 }
 
-// withSession connects to the endpoint, runs one tool interaction, and closes
+// WithSession connects to the endpoint, runs one tool interaction, and closes
 // the session. contract.RuntimeError values from run pass through unchanged.
-func (c mcpClient) withSession(ctx context.Context, run func(*mcp.ClientSession) (any, error)) (any, error) {
+func (c MCPClient) WithSession(ctx context.Context, run func(*mcp.ClientSession) (any, error)) (any, error) {
 	timeout := c.Timeout
 	if timeout <= 0 {
-		timeout = providerRequestTimeout
+		timeout = ProviderRequestTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	limit := c.MaxResponseBytes
 	if limit <= 0 {
-		limit = providerMaxResponseBytes
+		limit = ProviderMaxResponseBytes
 	}
 	base := http.DefaultTransport
 	if c.Client != nil && c.Client.Transport != nil {
 		base = c.Client.Transport
 	}
-	httpClient := &http.Client{Transport: mcpResponseLimitTransport{
-		base: mcpHeaderTransport{base: base, headers: c.Headers},
+	httpClient := &http.Client{Transport: MCPResponseLimitTransport{
+		base: MCPHeaderTransport{base: base, headers: c.Headers},
 		max:  limit,
 	}}
 	transport := &mcp.StreamableClientTransport{
@@ -59,7 +59,7 @@ func (c mcpClient) withSession(ctx context.Context, run func(*mcp.ClientSession)
 	client := mcp.NewClient(&mcp.Implementation{Name: "owl-connect", Version: "1.0"}, nil)
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
-		return nil, mcpRequestError(c.label(), err)
+		return nil, MCPRequestError(c.label(), err)
 	}
 	defer func() { _ = session.Close() }()
 
@@ -70,13 +70,13 @@ func (c mcpClient) withSession(ctx context.Context, run func(*mcp.ClientSession)
 			return nil, err
 		}
 
-		return nil, mcpRequestError(c.label(), err)
+		return nil, MCPRequestError(c.label(), err)
 	}
 
 	return out, nil
 }
 
-func (c mcpClient) label() string {
+func (c MCPClient) label() string {
 	if c.Label == "" {
 		return "MCP"
 	}
@@ -86,29 +86,29 @@ func (c mcpClient) label() string {
 
 // mcpHeaderTransport injects credential headers into every MCP request.
 // mcpResponseLimitTransport fails the read once a response exceeds max bytes.
-type mcpResponseLimitTransport struct {
+type MCPResponseLimitTransport struct {
 	base http.RoundTripper
 	max  int64
 }
 
-func (t mcpResponseLimitTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+func (t MCPResponseLimitTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := t.base.RoundTrip(request)
 	if err != nil {
 		return nil, err
 	}
-	response.Body = &mcpLimitedBody{reader: io.LimitReader(response.Body, t.max+1), body: response.Body, max: t.max}
+	response.Body = &MCPLimitedBody{reader: io.LimitReader(response.Body, t.max+1), body: response.Body, max: t.max}
 
 	return response, nil
 }
 
-type mcpLimitedBody struct {
+type MCPLimitedBody struct {
 	reader io.Reader
 	body   io.Closer
 	max    int64
 	read   int64
 }
 
-func (b *mcpLimitedBody) Read(p []byte) (int, error) {
+func (b *MCPLimitedBody) Read(p []byte) (int, error) {
 	n, err := b.reader.Read(p)
 	b.read += int64(n)
 	if b.read > b.max {
@@ -118,40 +118,40 @@ func (b *mcpLimitedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func (b *mcpLimitedBody) Close() error {
+func (b *MCPLimitedBody) Close() error {
 	return b.body.Close()
 }
 
-type mcpHeaderTransport struct {
+type MCPHeaderTransport struct {
 	base    http.RoundTripper
 	headers map[string]string
 }
 
-func (t mcpHeaderTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+func (t MCPHeaderTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	clone := request.Clone(request.Context())
 	for name, value := range t.headers {
 		clone.Header.Set(name, value)
 	}
-	clone.Header.Set("user-agent", providerUserAgent)
+	clone.Header.Set("user-agent", ProviderUserAgent)
 
 	return t.base.RoundTrip(clone)
 }
 
 // mcpContentText returns the first text content of a tool result, bounded.
-func mcpContentText(result *mcp.CallToolResult) string {
+func MCPContentText(result *mcp.CallToolResult) string {
 	for _, content := range result.Content {
 		if item, ok := content.(*mcp.TextContent); ok && strings.TrimSpace(item.Text) != "" {
-			return truncateRunes(item.Text, 300)
+			return TruncateRunes(item.Text, 300)
 		}
 	}
 	if len(result.Content) > 0 {
-		return truncateRunes(fmt.Sprint(result.Content[0]), 300)
+		return TruncateRunes(fmt.Sprint(result.Content[0]), 300)
 	}
 
 	return "empty error content"
 }
 
-func truncateRunes(value string, limit int) string {
+func TruncateRunes(value string, limit int) string {
 	runes := []rune(value)
 	if len(runes) <= limit {
 		return value
@@ -161,11 +161,11 @@ func truncateRunes(value string, limit int) string {
 }
 
 // mcpToolError maps a tool's isError result onto a provider error.
-func mcpToolError(label, toolName string, result *mcp.CallToolResult) error {
-	return contract.Errorf(contract.ErrProviderRequest, "%s tool %s returned an error: %s", label, toolName, mcpContentText(result))
+func MCPToolError(label, toolName string, result *mcp.CallToolResult) error {
+	return contract.Errorf(contract.ErrProviderRequest, "%s tool %s returned an error: %s", label, toolName, MCPContentText(result))
 }
 
-func mcpRequestError(label string, err error) error {
+func MCPRequestError(label string, err error) error {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return &contract.RuntimeError{Code: "provider_error", Status: http.StatusGatewayTimeout, Message: label + " request timed out."}
 	}

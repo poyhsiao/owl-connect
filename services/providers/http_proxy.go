@@ -1,4 +1,4 @@
-package services
+package providers
 
 import (
 	"bytes"
@@ -18,11 +18,11 @@ import (
 
 // errProxyTargetBlocked is returned by the address check and the redirect
 // policy; Proxy maps it to contract.ErrProxyTargetBlocked.
-var errProxyTargetBlocked = errors.New("proxy: target address is not allowed")
+var ErrProxyTargetBlocked = errors.New("proxy: target address is not allowed")
 
 // blockedProxyHeaders are hop-by-hop or credential-bearing request headers a
 // caller may not set on a proxied call; the provider auth decides them.
-var blockedProxyHeaders = map[string]bool{
+var BlockedProxyHeaders = map[string]bool{
 	"authorization":       true,
 	"connection":          true,
 	"content-length":      true,
@@ -55,13 +55,13 @@ func NewHTTPProxyExecutor() *HTTPProxyExecutor {
 	return &HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes}
 }
 
-type httpProxyCredential struct {
+type HttpProxyCredential struct {
 	BaseURL string `json:"baseUrl"`
 	APIKey  string `json:"apiKey"`
 }
 
 func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	var credential httpProxyCredential
+	var credential HttpProxyCredential
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Connection credential must be JSON with baseUrl and apiKey.")
 	}
@@ -70,10 +70,10 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Connection credential needs a valid baseUrl.")
 	}
 	if err := e.checkProxyTarget(base.Hostname()); err != nil {
-		return nil, proxyTargetError(err)
+		return nil, ProxyTargetError(err)
 	}
 
-	endpoint, err := normalizeProxyEndpoint(req.Path)
+	endpoint, err := NormalizeProxyEndpoint(req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 	}
 	u.RawQuery = query.Encode()
 
-	client := httpclient.Headers(proxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
+	client := httpclient.Headers(ProxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
 	if credential.APIKey != "" {
 		switch {
 		case e.Authorize != nil:
@@ -120,8 +120,8 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 
 	res, err := client.Stream(ctx, req.Method, u.String())
 	if err != nil {
-		if errors.Is(err, errProxyTargetBlocked) {
-			return nil, proxyTargetError(err)
+		if errors.Is(err, ErrProxyTargetBlocked) {
+			return nil, ProxyTargetError(err)
 		}
 		return nil, contract.Errorf(contract.ErrProviderRequest, "contract.Provider request failed: %s", err)
 	}
@@ -159,18 +159,18 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 // resolved is not requested.
 // checkPublicProviderTarget resolves host and rejects loopback, private, and
 // link-local targets for provider base URLs.
-func checkPublicProviderTarget(host string) error {
+func CheckPublicProviderTarget(host string) error {
 	return (&HTTPProxyExecutor{}).checkProxyTarget(host)
 }
 
 func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
 	host = strings.TrimSpace(host)
 	if host == "" {
-		return errProxyTargetBlocked
+		return ErrProxyTargetBlocked
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if blockedProxyIP(ip) {
-			return errProxyTargetBlocked
+		if BlockedProxyIP(ip) {
+			return ErrProxyTargetBlocked
 		}
 		return nil
 	}
@@ -183,11 +183,11 @@ func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
 		return err
 	}
 	if len(ips) == 0 {
-		return errProxyTargetBlocked
+		return ErrProxyTargetBlocked
 	}
 	for _, ip := range ips {
-		if blockedProxyIP(ip) {
-			return errProxyTargetBlocked
+		if BlockedProxyIP(ip) {
+			return ErrProxyTargetBlocked
 		}
 	}
 
@@ -204,13 +204,13 @@ func (e *HTTPProxyExecutor) redirectPolicy(req *http.Request, via []*http.Reques
 	return e.checkProxyTarget(req.URL.Hostname())
 }
 
-func blockedProxyIP(ip net.IP) bool {
+func BlockedProxyIP(ip net.IP) bool {
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
 		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
 }
 
-func proxyTargetError(err error) error {
-	if errors.Is(err, errProxyTargetBlocked) {
+func ProxyTargetError(err error) error {
+	if errors.Is(err, ErrProxyTargetBlocked) {
 		return contract.Errorf(contract.ErrProxyTargetBlocked, "The provider address is not allowed.")
 	}
 
@@ -219,7 +219,7 @@ func proxyTargetError(err error) error {
 
 // normalizeProxyEndpoint accepts only a relative path: no absolute URL, no
 // backslashes, and no path traversal segments.
-func normalizeProxyEndpoint(endpoint string) (string, error) {
+func NormalizeProxyEndpoint(endpoint string) (string, error) {
 	if !strings.HasPrefix(endpoint, "/") || strings.HasPrefix(endpoint, "//") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "endpoint must be a relative path starting with /.")
 	}
@@ -240,11 +240,11 @@ func normalizeProxyEndpoint(endpoint string) (string, error) {
 	return endpoint, nil
 }
 
-func proxyRequestHeaders(headers map[string][]string) map[string]string {
+func ProxyRequestHeaders(headers map[string][]string) map[string]string {
 	out := make(map[string]string, len(headers))
 	for name, values := range headers {
 		lower := strings.ToLower(strings.TrimSpace(name))
-		if lower == "" || blockedProxyHeaders[lower] {
+		if lower == "" || BlockedProxyHeaders[lower] {
 			continue
 		}
 		value := strings.Join(values, ", ")
