@@ -1,4 +1,4 @@
-package services
+package triggers
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -46,18 +47,13 @@ type SubscribeTriggerInput struct {
 // TriggerService owns subscription, execution, polling and webhook receipt.
 type TriggerService struct {
 	Catalog *catalog.Catalog
+	Runs    runs.RunWriter
 }
 
-func NewTriggerService(c *catalog.Catalog) *TriggerService {
-	if c == nil {
-		c = catalog.DefaultCatalog()
-	}
-	return &TriggerService{Catalog: c}
-}
-
-// DefaultTriggerService is the Phase 0 trigger service.
-func DefaultTriggerService() *TriggerService {
-	return NewTriggerService(catalog.DefaultCatalog())
+// NewTriggerService builds the trigger service over a catalog and Run audit
+// writer.
+func NewTriggerService(c *catalog.Catalog, runWriter runs.RunWriter) *TriggerService {
+	return &TriggerService{Catalog: c, Runs: runWriter}
 }
 
 // Subscribe validates the token trigger grant and persists an active trigger.
@@ -126,7 +122,7 @@ func (s *TriggerService) execute(ctx context.Context, trigger *models.Trigger, o
 	}
 	started := time.Now()
 	out, conn, err := s.dispatch(ctx, trigger, op, input)
-	recordAudit(ctx, slog.Default(), auditRecorder(ctx), runs.RunOutcome{
+	s.recordAudit(ctx, runs.RunOutcome{
 		WorkspaceID:    trigger.WorkspaceID,
 		RuntimeTokenID: tokenID,
 		Caller:         caller,
@@ -267,6 +263,24 @@ func findTriggerByID(ctx context.Context, id int64) (models.Trigger, error) {
 		return models.Trigger{}, err
 	}
 	return trigger, nil
+}
+
+func (s *TriggerService) recordAudit(ctx context.Context, outcome runs.RunOutcome) {
+	recordAudit(ctx, slog.Default(), s.Runs, outcome)
+}
+
+// recordAudit writes one outcome and reports a failure through logger.
+// Auditing is best-effort: the execution already happened, so a failed audit
+// is logged and never replaces the real result with an error.
+func recordAudit(ctx context.Context, logger *slog.Logger, rec runs.RunWriter, outcome runs.RunOutcome) {
+	if err := rec.Record(ctx, outcome); err != nil {
+		logger.ErrorContext(ctx, "run audit failed", "error", err, "kind", outcome.Kind, "action", outcome.Action, "workspace_id", outcome.WorkspaceID)
+	}
+}
+
+func isNotFound(err error) bool {
+	var notFound *db.NotFoundError
+	return errors.As(err, &notFound)
 }
 
 func triggerAllows(def contract.TriggerDefinition, op models.TriggerOperation) bool {

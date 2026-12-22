@@ -1,10 +1,10 @@
-package services
+package mcp
 
 import (
 	"context"
 	"errors"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"app/models"
 	"app/services/catalog"
@@ -14,7 +14,7 @@ import (
 
 const mcpImplementationVersion = "0.1.0"
 
-var mcpSchemaCache = mcp.NewSchemaCache()
+var mcpSchemaCache = sdkmcp.NewSchemaCache()
 
 // MCPExecuteActionInput is the argument schema of the execute_action tool.
 type MCPExecuteActionInput struct {
@@ -48,13 +48,13 @@ type MCPExecuteActionOutput struct {
 
 // NewMCPServer builds the tool set for one authenticated runtime token.
 // A nil token still yields a server, but every tool call fails closed.
-func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "owl-connect", Version: mcpImplementationVersion}, &mcp.ServerOptions{SchemaCache: mcpSchemaCache})
+func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *sdkmcp.Server {
+	s := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "owl-connect", Version: mcpImplementationVersion}, &sdkmcp.ServerOptions{SchemaCache: mcpSchemaCache})
 
-	mcp.AddTool(s, &mcp.Tool{
+	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "list_actions",
 		Description: "List actions from ready providers in the runtime catalog.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoInput) (*mcp.CallToolResult, []MCPActionSummary, error) {
+	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, _ mcpNoInput) (*sdkmcp.CallToolResult, []MCPActionSummary, error) {
 		if token == nil {
 			return nil, nil, mcpTokenError()
 		}
@@ -79,10 +79,10 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		return nil, out, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "describe_action",
 		Description: "Describe one action, including its input and output schemas.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in MCPDescribeActionInput) (*mcp.CallToolResult, contract.ActionDefinition, error) {
+	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in MCPDescribeActionInput) (*sdkmcp.CallToolResult, contract.ActionDefinition, error) {
 		if token == nil {
 			return nil, contract.ActionDefinition{}, mcpTokenError()
 		}
@@ -95,10 +95,10 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		return nil, a, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "execute_action",
 		Description: "Execute one catalog action in the token's workspace.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in MCPExecuteActionInput) (*mcp.CallToolResult, MCPExecuteActionOutput, error) {
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in MCPExecuteActionInput) (*sdkmcp.CallToolResult, MCPExecuteActionOutput, error) {
 		if token == nil {
 			return nil, MCPExecuteActionOutput{}, mcpTokenError()
 		}

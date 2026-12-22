@@ -8,6 +8,7 @@ import (
 
 	"app/models"
 	"app/services"
+	mcpsvc "app/services/mcp"
 	"app/services/runtime"
 )
 
@@ -31,7 +32,7 @@ func serverFor(r *http.Request) *sdkmcp.Server {
 		token, _ = runtime.AuthenticateRuntimeToken(r.Context(), plain)
 	}
 
-	return services.NewMCPServer(svc.Runtime, svc.Catalog, token)
+	return mcpsvc.NewMCPServer(svc.Runtime, svc.Catalog, token)
 }
 
 func tokenFromRequest(r *http.Request) string {
