@@ -107,3 +107,13 @@
 - `go vet ./...`：通過
 - 前端 `npm run types:check`、`npm run check`：前次於整合分支通過；本次未變更前端程式碼
 - 既有 `rbac_test.go`、`auth_test.go`、`super_admin_test.go`：包含在 `go test ./...` 中，全綠
+
+## 更新（2026-12-21）
+
+第 1–4 節是 2026-12-20 的對照基線；之後的進展：
+
+- `src/saas` 不再「進行中」：saas-hosting 的 API/服務層與 Console 設定頁已交付（#88 已關閉）。
+- 第 4 節列為後續票的 #83、#84、#85、#86、#87、#88 全部已關閉；`provider_account_id` 的驗證、寫入與背景重驗已實作（`services/credential_validation.go`、`services/connection_transitions.go`）。
+- Provider 覆蓋率是唯一仍大的未完成範圍：目前 141 個公開 provider（139 個上游 + 內建 `example`、`mail`）。完整上游表面（1,680 個 provider）由 `services/provider_manifest.json` 與 `docs/catalog-import-backlog.md` 追蹤。
+- 第一批 provider 遷移完成（10 個：microsoft_teams_bot、upstash_redis、gatherup、vonage、formstack_documents、qdrant、customerio、cochrane、cloudflare_docs、taiga），全部進入 public catalog；進度由 `docs/catalog-import-backlog.md` 追蹤（149 ready／1,529 pending／2 blocked）。
+- 第二批 provider 遷移完成（10 個：odoo、paypal、krispcall、walmart_marketplace、mautic、clickhouse、twilio、cloudflare_email_routing、sage_sales_management、cloudflare_worker）。

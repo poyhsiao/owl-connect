@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -13,12 +14,18 @@ import (
 
 // ProviderReadiness cross-checks the readiness document, the public catalog
 // and imported metadata. Imported providers stay unpublished until ready.
-type ProviderReadiness struct{}
+type ProviderReadiness struct {
+	backlog bool
+}
 
 func (*ProviderReadiness) Name() string { return "providers:readiness" }
 
 func (*ProviderReadiness) Description() string {
 	return "Check provider readiness against the public catalog"
+}
+
+func (c *ProviderReadiness) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&c.backlog, "backlog", false, "print the provider backlog document instead")
 }
 
 func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
@@ -27,6 +34,15 @@ func (c *ProviderReadiness) Run(_ context.Context, out *console.Console) error {
 		return fmt.Errorf("read readiness document: %w", err)
 	}
 	text := string(doc)
+	if c.backlog {
+		backlog, err := RenderProviderBacklog(text)
+		if err != nil {
+			return err
+		}
+		out.Line(strings.TrimRight(backlog, "\n"))
+
+		return nil
+	}
 	if err := checkReadinessOrder(text); err != nil {
 		return err
 	}

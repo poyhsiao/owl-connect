@@ -1,0 +1,471 @@
+{
+  "service": "microsoft_teams_bot",
+  "displayName": "Microsoft Teams Bot",
+  "categories": [
+    "Communication"
+  ],
+  "authTypes": [
+    "custom_credential"
+  ],
+  "auth": [
+    {
+      "type": "custom_credential",
+      "fields": [
+        {
+          "key": "appId",
+          "label": "Application (client) ID",
+          "inputType": "text",
+          "required": true,
+          "secret": false,
+          "description": "The Microsoft Entra application (client) ID of the Azure Bot registration. Find it on the app registration overview page in the Azure portal."
+        },
+        {
+          "key": "clientSecret",
+          "label": "Client secret",
+          "inputType": "password",
+          "required": true,
+          "secret": true,
+          "description": "A client secret value of that app registration. Create one under Certificates & secrets and copy the value, not the secret ID."
+        },
+        {
+          "key": "tenantId",
+          "label": "Tenant ID",
+          "inputType": "text",
+          "required": true,
+          "secret": false,
+          "description": "The tenant used as the token authority. A single-tenant bot uses its own directory (tenant) ID; a multi-tenant bot uses botframework.com (public cloud) or MicrosoftServices.onmicrosoft.us (GCC High and DoD)."
+        },
+        {
+          "key": "serviceUrl",
+          "label": "Default service URL",
+          "inputType": "text",
+          "required": false,
+          "secret": false,
+          "placeholder": "https://smba.trafficmanager.net/teams/",
+          "description": "Optional fallback Bot Connector endpoint used when an action does not pass serviceUrl. Only Microsoft Teams Bot Connector hosts are accepted (public cloud, GCC, GCC High, DoD). Set this field when connecting a GCC High or DoD bot so token validation uses the government cloud."
+        }
+      ]
+    }
+  ],
+  "homepageUrl": "https://learn.microsoft.com/en-us/azure/bot-service/",
+  "actions": [
+    {
+      "id": "microsoft_teams_bot.create_conversation",
+      "service": "microsoft_teams_bot",
+      "name": "create_conversation",
+      "description": "Start a proactive one-on-one conversation with a user, or a new thread in a team's general channel, and optionally post a first message.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "memberId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams user ID (for example 29:...) to start a one-on-one conversation with; email and UPN are not supported. Omit when targeting a team."
+          },
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams team ID to start a new thread in the team's general channel. Requires text. Omit for a one-on-one chat."
+          },
+          "tenantId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tenant of the target user or team. Defaults to the credential's tenant."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "textFormat": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "markdown",
+              "xml"
+            ],
+            "description": "How the text is rendered. Defaults to markdown."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the created conversation."
+          },
+          "activityId": {
+            "type": "string",
+            "description": "ID of the first message, when text was sent."
+          },
+          "serviceUrl": {
+            "type": "string",
+            "description": "Service URL to use for follow-up actions in this conversation."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Created conversation reference."
+      }
+    },
+    {
+      "id": "microsoft_teams_bot.delete_message",
+      "service": "microsoft_teams_bot",
+      "name": "delete_message",
+      "description": "Delete a message the bot previously sent.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams conversation ID, taken from an inbound activity or a created conversation."
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Numeric ID of a channel thread's root message. Routes the call into that thread instead of the channel's main conversation."
+          },
+          "activityId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID of an existing activity in the conversation."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversationId",
+          "activityId"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "Whether the Bot Connector accepted the deletion."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "deleted"
+        ],
+        "description": "Action output."
+      }
+    },
+    {
+      "id": "microsoft_teams_bot.list_conversation_members",
+      "service": "microsoft_teams_bot",
+      "name": "list_conversation_members",
+      "description": "List one page of the members of a Teams conversation.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams conversation ID, taken from an inbound activity or a created conversation."
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 500,
+            "description": "Members per page, from 50 to 500. Teams defaults to 200."
+          },
+          "continuationToken": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Token from a previous page's continuationToken."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversationId"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Channel-specific account ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Account display name."
+                },
+                "aadObjectId": {
+                  "type": "string",
+                  "description": "Microsoft Entra object ID."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "Email address."
+                },
+                "userPrincipalName": {
+                  "type": "string",
+                  "description": "User principal name."
+                },
+                "givenName": {
+                  "type": "string",
+                  "description": "Given name."
+                },
+                "surname": {
+                  "type": "string",
+                  "description": "Surname."
+                },
+                "tenantId": {
+                  "type": "string",
+                  "description": "Microsoft Entra tenant ID."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id"
+              ],
+              "description": "Teams conversation member."
+            },
+            "description": "Members in this page."
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Token for the next page. Absent on the last page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "members"
+        ],
+        "description": "Page of conversation members."
+      }
+    },
+    {
+      "id": "microsoft_teams_bot.reply_to_message",
+      "service": "microsoft_teams_bot",
+      "name": "reply_to_message",
+      "description": "Reply to an existing activity in a Teams conversation.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams conversation ID, taken from an inbound activity or a created conversation."
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Numeric ID of a channel thread's root message. Routes the call into that thread instead of the channel's main conversation."
+          },
+          "activityId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID of an existing activity in the conversation."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "textFormat": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "markdown",
+              "xml"
+            ],
+            "description": "How the text is rendered. Defaults to markdown."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversationId",
+          "activityId",
+          "text"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the activity the Bot Connector created or changed."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Bot Connector resource response."
+      }
+    },
+    {
+      "id": "microsoft_teams_bot.send_message",
+      "service": "microsoft_teams_bot",
+      "name": "send_message",
+      "description": "Send a new message from the bot into an existing Teams conversation.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams conversation ID, taken from an inbound activity or a created conversation."
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Numeric ID of a channel thread's root message. Routes the call into that thread instead of the channel's main conversation."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "textFormat": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "markdown",
+              "xml"
+            ],
+            "description": "How the text is rendered. Defaults to markdown."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversationId",
+          "text"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the activity the Bot Connector created or changed."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Bot Connector resource response."
+      }
+    },
+    {
+      "id": "microsoft_teams_bot.update_message",
+      "service": "microsoft_teams_bot",
+      "name": "update_message",
+      "description": "Replace the text of a message the bot previously sent.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Bot Connector service URL for the conversation, taken from the inbound activity the bot received. Falls back to the credential's default service URL."
+          },
+          "conversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Teams conversation ID, taken from an inbound activity or a created conversation."
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Numeric ID of a channel thread's root message. Routes the call into that thread instead of the channel's main conversation."
+          },
+          "activityId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID of an existing activity in the conversation."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "textFormat": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "markdown",
+              "xml"
+            ],
+            "description": "How the text is rendered. Defaults to markdown."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversationId",
+          "activityId",
+          "text"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the activity the Bot Connector created or changed."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Bot Connector resource response."
+      }
+    }
+  ]
+}

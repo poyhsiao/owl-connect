@@ -32,14 +32,21 @@ anything else is absent — indistinguishable from nonexistent.
 | ChartMogul | `chartmogul` | api_key | ready | `chartmogul.get_account`, `chartmogul.get_customer`, `chartmogul.list_contacts`, `chartmogul.list_customers`, `chartmogul.list_sources` |
 | Cheaper Inference | `cheaperinference` | api_key | ready | `cheaperinference.create_chat_completion`, `cheaperinference.create_message`, `cheaperinference.list_models` |
 | Claid AI | `claid_ai` | api_key | ready | `claid_ai.edit_image`, `claid_ai.get_edit_task`, `claid_ai.submit_edit_image` |
+| ClickHouse | `clickhouse` | custom_credential | ready | `clickhouse.execute_query`, `clickhouse.get_database_schema`, `clickhouse.get_table_schema`, `clickhouse.list_databases`, `clickhouse.list_tables` |
 | ClinicalTrials.gov | `clinicaltrials_gov` | no_auth | ready | `clinicaltrials_gov.get_api_version`, `clinicaltrials_gov.get_field_value_statistics`, `clinicaltrials_gov.get_list_field_size_statistics`, `clinicaltrials_gov.get_registry_size_statistics`, `clinicaltrials_gov.get_studies_by_nct_ids`, `clinicaltrials_gov.get_study`, `clinicaltrials_gov.get_study_documents`, `clinicaltrials_gov.get_study_eligibility`, `clinicaltrials_gov.get_study_locations`, `clinicaltrials_gov.get_study_metadata`, `clinicaltrials_gov.get_study_results`, `clinicaltrials_gov.list_enums`, `clinicaltrials_gov.list_search_areas`, `clinicaltrials_gov.search_studies` |
+| Cloudflare Docs | `cloudflare_docs` | custom_credential | ready | `cloudflare_docs.get_pages_to_workers_migration_guide`, `cloudflare_docs.search_cloudflare_documentation` |
+| Cloudflare Email Routing | `cloudflare_email_routing` | custom_credential | ready | `cloudflare_email_routing.create_routing_rule`, `cloudflare_email_routing.delete_routing_rule`, `cloudflare_email_routing.list_destination_addresses`, `cloudflare_email_routing.list_routing_rules`, `cloudflare_email_routing.update_routing_rule` |
+| Cloudflare Worker | `cloudflare_worker` | custom_credential | ready | `cloudflare_worker.cancel_build`, `cloudflare_worker.create_manual_build`, `cloudflare_worker.create_worker`, `cloudflare_worker.delete_worker`, `cloudflare_worker.delete_worker_script`, `cloudflare_worker.delete_worker_script_secret`, `cloudflare_worker.edit_worker`, `cloudflare_worker.get_build`, `cloudflare_worker.get_build_logs`, `cloudflare_worker.get_worker`, `cloudflare_worker.get_worker_script_content`, `cloudflare_worker.get_worker_script_secret`, `cloudflare_worker.get_worker_script_settings`, `cloudflare_worker.list_accounts`, `cloudflare_worker.list_build_triggers`, `cloudflare_worker.list_builds`, `cloudflare_worker.list_worker_script_secrets`, `cloudflare_worker.list_worker_scripts`, `cloudflare_worker.list_workers`, `cloudflare_worker.patch_worker_script_settings`, `cloudflare_worker.put_worker_script_content`, `cloudflare_worker.put_worker_script_secret`, `cloudflare_worker.search_worker_scripts`, `cloudflare_worker.update_worker`, `cloudflare_worker.upload_worker_script` |
+| Cochrane | `cochrane` | custom_credential | ready | `cochrane.get_review_metadata`, `cochrane.get_review_roles`, `cochrane.list_review_translations`, `cochrane.list_review_versions` |
 | Collegiate Dictionary | `collegiate` | api_key | ready | `collegiate.lookup_word` |
 | Consensus | `consensus` | api_key | ready | `consensus.search_papers` |
 | Context7 | `context7` | api_key | ready | `context7.search_libraries`, `context7.get_documentation_context` |
 | Crossref | `crossref` | no_auth, api_key | ready | `crossref.get_work`, `crossref.get_work_agency`, `crossref.list_works`, `crossref.match_reference`, `crossref.list_changed_works`, `crossref.list_scoped_works`, `crossref.get_resource`, `crossref.list_resources`, `crossref.export_work_citation`, `crossref.list_citation_styles`, `crossref.list_citation_locales` |
 | crt.sh | `crtsh` | no_auth | ready | `crtsh.search_certificates` |
+| Customer.io | `customerio` | custom_credential | ready | `customerio.delete_customer`, `customerio.identify_customer`, `customerio.merge_customers`, `customerio.suppress_customer`, `customerio.track_anonymous_event`, `customerio.track_customer_event`, `customerio.unsuppress_customer` |
 | Cuttly | `cutt_ly` | api_key | ready | `cutt_ly.get_link_analytics`, `cutt_ly.shorten_url` |
 | DataCite | `datacite` | no_auth, api_key | ready | `datacite.get_doi`, `datacite.list_dois` |
+| DataForSEO | `dataforseo` | custom_credential | ready | `dataforseo.backlinks_anchors_live`, `dataforseo.backlinks_list_live`, `dataforseo.backlinks_referring_domains_live`, `dataforseo.backlinks_summary_live`, `dataforseo.get_amazon_asins_task`, `dataforseo.get_amazon_products_task`, `dataforseo.get_amazon_sellers_task`, `dataforseo.get_user_data`, `dataforseo.google_ads_search_volume_live`, `dataforseo.google_domain_rank_overview_live`, `dataforseo.google_keyword_ideas_live`, `dataforseo.google_keyword_overview_live`, `dataforseo.google_keyword_suggestions_live`, `dataforseo.google_keywords_for_site_live`, `dataforseo.google_organic_live_advanced`, `dataforseo.google_relevant_pages_live`, `dataforseo.google_serp_competitors_live`, `dataforseo.list_amazon_tasks_ready`, `dataforseo.submit_amazon_asins_task`, `dataforseo.submit_amazon_products_task`, `dataforseo.submit_amazon_sellers_task` |
 | DealNews | `dealnews` | no_auth | ready | `dealnews.list_blog_posts`, `dealnews.list_category_deals`, `dealnews.list_editors_choice_deals`, `dealnews.list_latest_deals`, `dealnews.list_popular_deals` |
 | Dealroom | `dealroom` | api_key | ready | `dealroom.search_companies`, `dealroom.search_investors`, `dealroom.search_transactions` |
 | DeepL | `deepl` | api_key | ready | `deepl.list_supported_languages`, `deepl.get_usage`, `deepl.translate_text` |
@@ -55,8 +62,10 @@ anything else is absent — indistinguishable from nonexistent.
 | Europe PMC | `europe_pmc` | no_auth | ready | `europe_pmc.search_publications`, `europe_pmc.get_publication`, `europe_pmc.get_references`, `europe_pmc.get_citations`, `europe_pmc.get_data_links`, `europe_pmc.get_full_text_xml`, `europe_pmc.get_evaluations`, `europe_pmc.check_article_status`, `europe_pmc.get_annotations_by_articles`, `europe_pmc.search_annotations_by_entity`, `europe_pmc.search_annotations_by_relationship`, `europe_pmc.search_annotations_by_provider`, `europe_pmc.search_annotations_by_section_or_type`, `europe_pmc.search_grants` |
 | 範例 Provider | `example` | no_auth | ready | `example.echo` |
 | Fairing | `fairing` | api_key | ready | `fairing.list_responses` |
+| Formstack Documents | `formstack_documents` | custom_credential | ready | `formstack_documents.copy_document`, `formstack_documents.create_document`, `formstack_documents.delete_document`, `formstack_documents.get_document`, `formstack_documents.get_document_fields`, `formstack_documents.list_documents`, `formstack_documents.update_document` |
 | FundzWatch | `fundzwatch` | no_auth, api_key | ready | `fundzwatch.add_to_watchlist`, `fundzwatch.get_benefit_plans`, `fundzwatch.get_brokers`, `fundzwatch.get_events`, `fundzwatch.get_funded_and_hiring`, `fundzwatch.get_lenders`, `fundzwatch.get_market_brief`, `fundzwatch.get_market_pulse`, `fundzwatch.get_money_in_motion`, `fundzwatch.get_renewal_radar`, `fundzwatch.get_scored_leads`, `fundzwatch.get_stacked_borrowers`, `fundzwatch.get_usage`, `fundzwatch.get_watchlist`, `fundzwatch.get_watchlist_events` |
 | FXMacroData | `fxmacrodata` | no_auth, api_key | ready | `fxmacrodata.get_announcements`, `fxmacrodata.get_latest_announcements`, `fxmacrodata.get_release_calendar`, `fxmacrodata.get_data_catalogue`, `fxmacrodata.get_forex`, `fxmacrodata.get_cot` |
+| GatherUp | `gatherup` | custom_credential | ready | `gatherup.get_business`, `gatherup.get_customer`, `gatherup.list_businesses`, `gatherup.list_customers` |
 | Geckoboard | `geckoboard` | api_key | ready | `geckoboard.find_or_create_dataset`, `geckoboard.append_dataset_data`, `geckoboard.replace_dataset_data`, `geckoboard.delete_dataset` |
 | Genderize | `genderize` | api_key | ready | `genderize.predict_gender`, `genderize.predict_gender_batch` |
 | Geokeo | `geokeo` | api_key | ready | `geokeo.geocode_forward`, `geokeo.geocode_reverse` |
@@ -81,6 +90,7 @@ anything else is absent — indistinguishable from nonexistent.
 | Kickbox | `kickbox` | api_key | ready | `kickbox.check_disposable_email`, `kickbox.verify_email` |
 | KIE.AI | `kie_ai` | api_key | ready | `kie_ai.get_account_credits`, `kie_ai.get_download_url` |
 | Kling AI | `kling` | api_key | ready | `kling.get_video_generation`, `kling.submit_video_generation` |
+| KrispCall | `krispcall` | custom_credential | ready | `krispcall.create_contact`, `krispcall.delete_contact`, `krispcall.get_contact`, `krispcall.get_member`, `krispcall.get_workspace`, `krispcall.list_contacts`, `krispcall.list_members`, `krispcall.update_contact` |
 | Lacuna | `lacuna` | no_auth | ready | `lacuna.search`, `lacuna.get_paper`, `lacuna.get_direction`, `lacuna.get_direction_papers`, `lacuna.get_author_context`, `lacuna.get_hypothesis` |
 | Latchshot | `latchshot` | api_key | ready | `latchshot.capture_page`, `latchshot.get_usage` |
 | LeadIQ | `leadiq` | api_key | ready | `leadiq.get_account`, `leadiq.search_people`, `leadiq.search_company`, `leadiq.flat_advanced_search`, `leadiq.grouped_advanced_search` |
@@ -91,16 +101,19 @@ anything else is absent — indistinguishable from nonexistent.
 | Loomio | `loomio` | api_key | ready | `loomio.get_poll`, `loomio.list_polls` |
 | Mail | `mail` | custom_credential | ready | `mail.list_folders`, `mail.send_email`, `mail.search_emails`, `mail.get_email`, `mail.download_attachment`, `mail.mark_email_read`, `mail.mark_email_unread`, `mail.move_email`, `mail.delete_email`, `mail.get_folder_status`, `mail.reply_email`, `mail.forward_email` |
 | Mailboxlayer | `mailboxlayer` | api_key | ready | `mailboxlayer.check_email` |
+| Mautic | `mautic` | custom_credential | ready | `mautic.add_contact_to_segment`, `mautic.create_contact`, `mautic.delete_contact`, `mautic.get_contact`, `mautic.list_contacts`, `mautic.list_segments`, `mautic.remove_contact_from_segment`, `mautic.update_contact` |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | ready | `mcdonalds_cn_mcp.call_tool`, `mcdonalds_cn_mcp.list_tools` |
 | Mediastack | `mediastack` | api_key | ready | `mediastack.search_live_news`, `mediastack.search_news_sources` |
 | Meituan | `meituan` | api_key | ready | `meituan.query_travel` |
 | Microsoft Clarity | `microsoft_clarity` | api_key | ready | `microsoft_clarity.export_live_insights` |
+| Microsoft Teams Bot | `microsoft_teams_bot` | custom_credential | ready | `microsoft_teams_bot.create_conversation`, `microsoft_teams_bot.delete_message`, `microsoft_teams_bot.list_conversation_members`, `microsoft_teams_bot.reply_to_message`, `microsoft_teams_bot.send_message`, `microsoft_teams_bot.update_message` |
 | Mindbody | `mindbody` | api_key | ready | `mindbody.list_businesses` |
 | Nationalize | `nationalize` | api_key | ready | `nationalize.predict_nationality`, `nationalize.predict_nationality_batch` |
 | Nightfall AI | `nightfall_ai` | api_key | ready | `nightfall_ai.scan_text` |
 | npm | `npm` | no_auth, api_key | ready | `npm.get_current_user`, `npm.search_packages`, `npm.get_package`, `npm.get_package_version`, `npm.get_package_download_counts`, `npm.get_package_download_trend`, `npm.get_version_download_counts`, `npm.audit_package_versions` |
 | ntfy | `ntfy` | api_key | ready | `ntfy.get_account`, `ntfy.publish_message` |
 | Numverify | `numverify` | api_key | ready | `numverify.list_countries`, `numverify.validate_phone_number` |
+| Odoo | `odoo` | custom_credential | ready | `odoo.create`, `odoo.execute_kw`, `odoo.fields_get`, `odoo.read`, `odoo.search`, `odoo.search_count`, `odoo.search_read`, `odoo.unlink`, `odoo.write` |
 | openFDA | `openfda` | no_auth, api_key | ready | `openfda.count_drug_values`, `openfda.search_drug_records` |
 | OpenFootball World Cup | `openfootball_worldcup` | no_auth | ready | `openfootball_worldcup.list_groups`, `openfootball_worldcup.list_matches`, `openfootball_worldcup.list_qualification_playoffs`, `openfootball_worldcup.list_squads`, `openfootball_worldcup.list_stadiums`, `openfootball_worldcup.list_teams` |
 | OpenPageRank | `openpagerank` | api_key | ready | `openpagerank.get_page_rank` |
@@ -109,6 +122,7 @@ anything else is absent — indistinguishable from nonexistent.
 | OSV | `osv` | no_auth | ready | `osv.get_vulnerability`, `osv.query_vulnerabilities` |
 | ParseHub | `parsehub` | api_key | ready | `parsehub.get_project`, `parsehub.list_projects` |
 | Passcreator | `passcreator` | api_key | ready | `passcreator.list_pass_templates`, `passcreator.get_pass_template_fields`, `passcreator.create_pass`, `passcreator.list_passes` |
+| PayPal | `paypal` | custom_credential | ready | `paypal.add_tracking`, `paypal.authorize_order`, `paypal.capture_authorization`, `paypal.capture_order`, `paypal.create_order`, `paypal.get_authorization`, `paypal.get_balances`, `paypal.get_capture`, `paypal.get_order`, `paypal.get_refund`, `paypal.list_transactions`, `paypal.refund_capture`, `paypal.update_tracking`, `paypal.void_authorization` |
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Pod AI | `pod_ai` | api_key | ready | `pod_ai.create_outbound_call` |
 | Poper | `poper` | api_key | ready | `poper.list_popups`, `poper.list_popup_responses` |
@@ -116,15 +130,18 @@ anything else is absent — indistinguishable from nonexistent.
 | profileAPI | `profileapi` | api_key | ready | `profileapi.reverse_lookup_email`, `profileapi.reverse_lookup_phone` |
 | PubMed | `pubmed` | no_auth, api_key | ready | `pubmed.convert_article_ids`, `pubmed.find_related_articles`, `pubmed.get_article`, `pubmed.get_article_references`, `pubmed.get_articles`, `pubmed.get_citing_articles`, `pubmed.match_citation`, `pubmed.search_articles` |
 | Pushinator | `pushinator` | api_key | ready | `pushinator.create_channel`, `pushinator.send_notification` |
+| Qdrant Cloud | `qdrant` | custom_credential | ready | `qdrant.create_collection`, `qdrant.get_collection`, `qdrant.get_point`, `qdrant.list_collections`, `qdrant.query_points`, `qdrant.scroll_points`, `qdrant.upsert_points` |
 | QuickChart | `quickchart` | no_auth | ready | `quickchart.build_chart_url`, `quickchart.build_qr_url`, `quickchart.create_chart_short_url` |
 | Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
+| Sage Sales Management | `sage_sales_management` | custom_credential | ready | `sage_sales_management.create_account`, `sage_sales_management.create_contact`, `sage_sales_management.create_opportunity`, `sage_sales_management.delete_account`, `sage_sales_management.delete_contact`, `sage_sales_management.delete_opportunity`, `sage_sales_management.get_account`, `sage_sales_management.get_accounts_schema`, `sage_sales_management.get_contact`, `sage_sales_management.get_contacts_schema`, `sage_sales_management.get_opportunities_schema`, `sage_sales_management.get_opportunity`, `sage_sales_management.list_accounts`, `sage_sales_management.list_contacts`, `sage_sales_management.list_opportunities`, `sage_sales_management.update_account`, `sage_sales_management.update_contact`, `sage_sales_management.update_opportunity` |
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | screenshot.fyi | `screenshot_fyi` | api_key | ready | `screenshot_fyi.take_screenshot` |
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
 | Streak | `streak` | api_key | ready | `streak.get_current_user`, `streak.list_pipelines`, `streak.get_pipeline`, `streak.get_box` |
+| Taiga | `taiga` | custom_credential | ready | `taiga.create_issue`, `taiga.create_project`, `taiga.create_task`, `taiga.create_user_story`, `taiga.get_issue`, `taiga.get_project`, `taiga.get_task`, `taiga.get_user_story`, `taiga.list_issues`, `taiga.list_projects`, `taiga.list_tasks`, `taiga.list_user_stories`, `taiga.update_issue`, `taiga.update_project`, `taiga.update_task`, `taiga.update_user_story` |
 | TalentHR | `talenthr` | api_key | ready | `talenthr.change_employee_role` |
 | Terminus App | `terminus_app` | api_key | ready | `terminus_app.list_projects`, `terminus_app.list_conventions`, `terminus_app.get_convention`, `terminus_app.list_links`, `terminus_app.create_link` |
 | The Companies API | `the_companies_api` | api_key | ready | `the_companies_api.get_company`, `the_companies_api.get_company_by_email`, `the_companies_api.get_company_by_social`, `the_companies_api.search_companies`, `the_companies_api.count_companies` |
@@ -134,11 +151,15 @@ anything else is absent — indistinguishable from nonexistent.
 | TrawlingWeb | `trawlingweb` | api_key | ready | `trawlingweb.search_news` |
 | Trent | `trent` | api_key | ready | `trent.send_chat` |
 | TRIGGERcmd | `triggercmd` | api_key | ready | `triggercmd.list_commands`, `triggercmd.trigger_command` |
+| Twilio | `twilio` | custom_credential | ready | `twilio.create_call`, `twilio.get_account`, `twilio.get_call`, `twilio.get_message`, `twilio.list_calls`, `twilio.list_messages`, `twilio.list_usage_records`, `twilio.send_message` |
 | TypeSafe AI | `typesafe_ai` | api_key | ready | `typesafe_ai.evaluate`, `typesafe_ai.list_models` |
+| Upstash Redis | `upstash_redis` | custom_credential | ready | `upstash_redis.delete`, `upstash_redis.exists`, `upstash_redis.expire`, `upstash_redis.get`, `upstash_redis.scan`, `upstash_redis.set`, `upstash_redis.ttl` |
 | URLhaus | `urlhaus` | api_key | ready | `urlhaus.lookup_url` |
 | Valyu | `valyu` | api_key | ready | `valyu.search` |
 | Veriphone | `veriphone` | api_key | ready | `veriphone.get_credits`, `veriphone.verify_phone_number` |
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
+| Vonage | `vonage` | custom_credential | ready | `vonage.get_balance`, `vonage.get_sms_record`, `vonage.list_sms_records`, `vonage.send_sms` |
+| Walmart Marketplace | `walmart_marketplace` | custom_credential | ready | `walmart_marketplace.get_inventory`, `walmart_marketplace.get_item`, `walmart_marketplace.get_order`, `walmart_marketplace.list_items`, `walmart_marketplace.list_orders`, `walmart_marketplace.update_inventory` |
 | Webvizio | `webvizio` | api_key | ready | `webvizio.create_rest_hook_subscription`, `webvizio.delete_rest_hook_subscription` |
 | Jam | `wejam_ai` | api_key | ready | `wejam_ai.export_data` |
 | WhatsAble | `whatsable` | api_key | ready | `whatsable.send_message` |

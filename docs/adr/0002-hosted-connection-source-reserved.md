@@ -16,3 +16,8 @@
 
 - 現階段 OAuth2 連接的憑證持有與刷新責任落在 Workspace（或平台預設 OAuth App，依 Q15 結果）。
 - 未來若決定接入託管來源，新增的是來源實作與介面方法，不需要改資料隔離邊界。
+
+## 更新（2026-12-21）
+
+- OAuth client 歸屬已定案：Workspace 自備 OAuth App（ADR-0007，Q15=A）；決策節第三點不再待決。
+- SaaS 部分的延後決策已由 ADR-0012 取代並交付；現況以 spec/gap-inventory.md 的更新段落與 docs/provider-readiness.md 為準。
