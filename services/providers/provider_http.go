@@ -89,6 +89,10 @@ type ProviderCall struct {
 	// ResponseHeader, when set, receives the upstream response headers so a
 	// provider executor can surface values such as Retry-After.
 	ResponseHeader *http.Header
+	// MaxResponseBytes overrides ProviderMaxResponseBytes for this call;
+	// zero keeps the shared default. Binary artifacts use it when the
+	// provider's own limit is larger than the JSON default.
+	MaxResponseBytes int64
 }
 
 // providerBodyPresent reports whether body carries a value to send. An
@@ -166,12 +170,16 @@ func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall)
 		*call.ResponseHeader = response.Header.Clone()
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(response.Body, ProviderMaxResponseBytes+1))
+	limit := int64(ProviderMaxResponseBytes)
+	if call.MaxResponseBytes > 0 {
+		limit = call.MaxResponseBytes
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "Reading the provider response failed: %s.", err)
 	}
-	if int64(len(raw)) > ProviderMaxResponseBytes {
-		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", ProviderMaxResponseBytes)
+	if int64(len(raw)) > limit {
+		return nil, response.StatusCode, contract.Errorf(contract.ErrProviderRequest, "The provider response exceeded %d bytes.", limit)
 	}
 
 	return raw, response.StatusCode, nil
