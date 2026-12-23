@@ -22,7 +22,7 @@
       "id": "imagetranslate_ai.translate_image",
       "service": "imagetranslate_ai",
       "name": "translate_image",
-      "description": "Translate text in a public image with ImageTranslate.AI, preserve the selected layout style, and return a rendered PNG up to 50 MB through transit storage. ImageTranslate.AI may charge before Connector can reject an oversized rendered result.",
+      "description": "Translate text in a public image with ImageTranslate.AI, preserve the selected layout style, and return a rendered PNG up to 10 MB through transit storage. ImageTranslate.AI may charge before Connector can reject an oversized rendered result.",
       "operationType": "read",
       "requiredScopes": [],
       "providerPermissions": [],
@@ -129,11 +129,11 @@
               "sizeBytes": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "The translated image size in bytes, up to 50 MB."
+                "description": "The translated image size in bytes, up to 10 MB."
               }
             },
             "additionalProperties": false,
-            "description": "The translated PNG, no larger than 50 MB, uploaded to connector transit storage."
+            "description": "The translated PNG, no larger than 10 MB, uploaded to connector transit storage."
           }
         },
         "additionalProperties": false,
