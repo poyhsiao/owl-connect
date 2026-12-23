@@ -1,0 +1,863 @@
+{
+  "service": "appgrowing_mcp",
+  "displayName": "AppGrowing Global MCP",
+  "homepageUrl": "https://appgrowing.net/",
+  "categories": [
+    "Marketing",
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "sk_...",
+      "description": "Copy your API key from Personal Center → Enterprise → Overview at https://appgrowing-global.youcloud.com/dashboard?finance=/team/info. Connecting checks only that the key is nonempty; business calls verify access and consume AppGrowing credits. Setup: https://docs.appgrowing.net/mcp/installation/."
+    }
+  ],
+  "actions": [
+    {
+      "id": "appgrowing_mcp.call_tool",
+      "service": "appgrowing_mcp",
+      "name": "call_tool",
+      "description": "Call any current AppGrowing Global MCP tool after inspecting list_tools. Arguments must match the live schema. Calls may consume AppGrowing credits; inspect behavior annotations before invoking newly added tools.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "toolName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The exact tool name returned by list_tools."
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Arguments matching the selected tool's live input schema."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "toolName"
+        ],
+        "description": "Call a live AppGrowing Global MCP tool."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    },
+    {
+      "id": "appgrowing_mcp.creativeAIAnalysisData",
+      "service": "appgrowing_mcp",
+      "name": "creativeAIAnalysisData",
+      "description": "Read narration, selling points and AI analysis for up to 100 creative resources. Pair each resource ID with one of its ad format IDs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Creative resource ID."
+            },
+            "description": "Resource IDs from material.creative.resource[].id, in their original form.",
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "format": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": "Ad format ID."
+            },
+            "description": "One material.format[].id for each resource, in the same order as ids.",
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ids",
+          "format"
+        ],
+        "description": "Creative resources to analyze."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    },
+    {
+      "id": "appgrowing_mcp.creativeResourceUrl",
+      "service": "appgrowing_mcp",
+      "name": "creativeResourceUrl",
+      "description": "Refresh expired creative download links using the resource filenames, including their extensions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Resource filename including its extension."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resource filename including its extension."
+            },
+            "description": "Resource filenames from expired URLs, not resource IDs.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "key"
+        ],
+        "description": "Resources whose download links should be refreshed."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    },
+    {
+      "id": "appgrowing_mcp.creativeSellingPointTrends",
+      "service": "appgrowing_mcp",
+      "name": "creativeSellingPointTrends",
+      "description": "Compare selling-point trends for games and apps by category, style and country.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "integer",
+            "description": "Promoted product: 1 game, 2 app.",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "category": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Store category ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store category ID."
+            },
+            "description": "Store categories for the selected product type; obtain IDs from filterOptions."
+          },
+          "appStyle": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "App style ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "App style ID."
+            },
+            "description": "App styles for the selected product type; obtain IDs from filterOptions."
+          },
+          "area": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Country code."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country code."
+            },
+            "description": "Countries to include; obtain codes from filterOptions."
+          },
+          "wordAttr": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Selling-point category from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Selling-point category from filterOptions."
+            },
+            "description": "Selling-point categories."
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Search keyword."
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "adverts_desc",
+              "material_cnt_desc",
+              "shot_cnt_desc",
+              "product_cnt_desc",
+              "ratio_desc"
+            ],
+            "description": "Sort order."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Each page contains up to 100 results."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "purpose"
+        ],
+        "description": "Selling-point trend filters for games and apps."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    },
+    {
+      "id": "appgrowing_mcp.filterOptions",
+      "service": "appgrowing_mcp",
+      "name": "filterOptions",
+      "description": "List the advertising filters available to your AppGrowing account. Business queries consume account credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    },
+    {
+      "id": "appgrowing_mcp.list_tools",
+      "service": "appgrowing_mcp",
+      "name": "list_tools",
+      "description": "Discover current AppGrowing Global MCP tools, live argument schemas and behavior annotations for advertising creative, app, publisher and developer research.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The exact tool name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The current official tool description."
+                },
+                "annotations": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Official MCP behavior annotations."
+                },
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "The current JSON Schema for tool arguments."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "inputSchema"
+              ],
+              "description": "One AppGrowing Global MCP tool."
+            },
+            "description": "Tools available to the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tools"
+        ],
+        "description": "The live AppGrowing Global MCP tool catalog."
+      },
+      "followUpActions": [
+        "appgrowing_mcp.call_tool"
+      ]
+    },
+    {
+      "id": "appgrowing_mcp.searchAdCreatives",
+      "service": "appgrowing_mcp",
+      "name": "searchAdCreatives",
+      "description": "Find global advertising creatives by product, audience and campaign filters. Use filterOptions for valid IDs and page to continue through results.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "integer",
+            "description": "Promoted product: 1 game, 2 app, 3 website.",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First date to include.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last date to include.",
+            "format": "date"
+          },
+          "isAllDate": {
+            "type": "integer",
+            "description": "Use 1 to search all dates, or 0 to use the date range."
+          },
+          "category": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Store category ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store category ID."
+            },
+            "description": "Store categories for the selected product type; obtain IDs from filterOptions."
+          },
+          "resourceElement": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Visual element tag ID from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Visual element tag ID from filterOptions."
+            },
+            "description": "Visual element tags for games or apps."
+          },
+          "appStyle": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "App style ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "App style ID."
+            },
+            "description": "App styles for the selected product type; obtain IDs from filterOptions."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Media channel ID from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media channel ID from filterOptions."
+            },
+            "description": "Advertising channels for the selected product type."
+          },
+          "area": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Country code."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Country code."
+            },
+            "description": "Countries to include; obtain codes from filterOptions."
+          },
+          "format": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Ad format ID from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ad format ID from filterOptions."
+            },
+            "description": "Advertising formats for the selected product type."
+          },
+          "platform": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Promotion platform ID from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Promotion platform ID from filterOptions."
+            },
+            "description": "Promotion platforms for games or apps."
+          },
+          "language": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Language value from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language value from filterOptions."
+            },
+            "description": "Creative languages."
+          },
+          "videoTime": {
+            "type": "integer",
+            "description": "Video duration filter ID from filterOptions, not seconds."
+          },
+          "minDuration": {
+            "type": "string",
+            "description": "Minimum advertising days as a numeric string.",
+            "pattern": "^[0-9]*$"
+          },
+          "maxDuration": {
+            "type": "string",
+            "description": "Maximum advertising days as a numeric string.",
+            "pattern": "^[0-9]*$"
+          },
+          "accurateSearch": {
+            "type": "integer",
+            "description": "Use 1 for an exact ordered keyword match, or 0 for broad matching."
+          },
+          "isNew": {
+            "type": "integer",
+            "description": "Use 1 for new creatives only, or 0 to include existing creatives."
+          },
+          "isNewAd": {
+            "type": "integer",
+            "description": "Use 1 for new advertisements only, or 0 to include existing advertisements."
+          },
+          "resolution": {
+            "type": "integer",
+            "description": "Use 1 for high-definition creatives, or 0 to include other resolutions."
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Search keyword."
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "_score_desc",
+              "max_dt_desc",
+              "max_dt",
+              "min_dt_desc",
+              "min_dt",
+              "cnt_ad_id_desc",
+              "cnt_dt_desc",
+              "cnt_dt",
+              "impression_inc_2y_desc",
+              "similar_cnt_desc"
+            ],
+            "description": "Sort order."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Each page contains up to 100 results."
+          },
+          "isCreative": {
+            "type": "integer",
+            "description": "Use 1 for innovative game or app creatives, or 0 for other creatives."
+          },
+          "gender": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Gender: 1 male, 2 female, 3 unknown."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Gender: 1 male, 2 female, 3 unknown."
+            },
+            "description": "Audience genders for games or apps."
+          },
+          "ageRange": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Age group: 13-17, 18-24, 25-34, 35-44, 45-54, 55-64 or 65+."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Age group: 13-17, 18-24, 25-34, 35-44, 45-54, 55-64 or 65+."
+            },
+            "description": "Audience age groups for games or apps."
+          },
+          "isW2a": {
+            "type": "integer",
+            "description": "Use 1 for web-to-app promotion; omit to leave it unfiltered."
+          },
+          "excludeW2a": {
+            "type": "integer",
+            "description": "For games or apps, use 0 with isW2a=1 or 1 with isW2a=0; otherwise omit."
+          },
+          "campaignTypeCombine": {
+            "type": "integer",
+            "description": "Use 1 when filtering game or app promotion types; otherwise omit."
+          },
+          "campaignType": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "Promotion type: 101/201/298/295 app downloads, 299 web-to-APK, 297 PWA/H5; omit for web-to-app."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Promotion type: 101/201/298/295 app downloads, 299 web-to-APK, 297 PWA/H5; omit for web-to-app."
+            },
+            "description": "Game or app promotion types."
+          },
+          "platformCampaignType": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "description": "App platform: 201 Google Play, 295 Galaxy, 298 RuStore, 299 APK, 101 App Store."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "App platform: 201 Google Play, 295 Galaxy, 298 RuStore, 299 APK, 101 App Store."
+            },
+            "description": "Platform-specific promotion types."
+          },
+          "appCashWay": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "iaa",
+                    "iap",
+                    "iaa_iap",
+                    "subscribable"
+                  ],
+                  "description": "Monetization method: ads, purchases, mixed, or subscriptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Monetization method: ads, purchases, mixed, or subscriptions."
+            },
+            "description": "Game or app monetization methods."
+          },
+          "materialRatio": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Aspect ratio from filterOptions."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Aspect ratio from filterOptions."
+            },
+            "description": "Creative aspect ratios."
+          },
+          "blockIds": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Creative ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Creative ID."
+            },
+            "description": "Creative IDs to exclude."
+          },
+          "blockAppIds": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Product ID."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product ID."
+            },
+            "description": "Promoted product IDs to exclude."
+          },
+          "isPre": {
+            "type": "integer",
+            "description": "Use 1 for games with preregistration campaigns, or 0 for other games."
+          },
+          "asr": {
+            "type": "integer",
+            "description": "Use 1 for narrated creatives, or 0 for creatives without narration."
+          },
+          "asrLanguage": {
+            "type": "string",
+            "description": "Narration language from filterOptions."
+          },
+          "searchDsl": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "campaign_name",
+                        "appid",
+                        "slogan",
+                        "asr",
+                        "brands_name",
+                        "developer_name",
+                        "website"
+                      ],
+                      "description": "Field to search."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "contain",
+                        "exclude",
+                        "equal",
+                        "notEqual"
+                      ],
+                      "description": "Matching operator."
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "Value to match."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "type",
+                    "value"
+                  ],
+                  "description": "A field-level search condition."
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A field-level search condition."
+            },
+            "description": "Field-level search conditions. The upstream equal operator may not narrow results; prefer contain when appropriate."
+          },
+          "isViolation": {
+            "type": "integer",
+            "description": "Use 1 for policy-violating game or app advertisements, or 0 for other advertisements."
+          },
+          "hasCooperate": {
+            "type": "integer",
+            "description": "Use 1 for ads featuring a collaborating creator, or 0 for other ads."
+          },
+          "marketingWord": {
+            "type": "string",
+            "description": "Game or app selling-point word returned by creativeSellingPointTrends."
+          },
+          "singleArea": {
+            "type": "integer",
+            "description": "Use 1 for ads running in a single region, or 0 for other ads."
+          },
+          "postpage": {
+            "type": "integer",
+            "description": "Use 1 to filter original advertising posts, or 0 for other creatives."
+          },
+          "hasPpid": {
+            "type": "integer",
+            "description": "Custom product page filter for games or apps."
+          },
+          "excludeLowQuality": {
+            "type": "integer",
+            "description": "Use 1 to exclude low-quality creatives, or 0 to include them. The provider excludes them by default."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "purpose",
+          "order"
+        ],
+        "description": "Advertising creative filters. Omit filters that do not apply to the selected product type."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected AppGrowing Global account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The AppGrowing Global MCP tool result."
+      }
+    }
+  ]
+}
