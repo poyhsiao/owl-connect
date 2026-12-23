@@ -1,0 +1,822 @@
+{
+  "service": "artificial_analysis",
+  "displayName": "Artificial Analysis",
+  "description": "Independent AI model benchmarks, pricing and performance data",
+  "homepageUrl": "https://artificialanalysis.ai",
+  "categories": [
+    "AI",
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "description": "Create an organization API key at https://artificialanalysis.ai/api-key-management-redirect. Connecting reads the first page of free model data and uses one API request from your shared quota."
+    }
+  ],
+  "actions": [
+    {
+      "id": "artificial_analysis.get_model",
+      "service": "artificial_analysis",
+      "name": "get_model",
+      "description": "Get one language model's evaluations, pricing and performance. Requires Pro or Commercial.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model or API provider slug from the corresponding list action.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ],
+        "description": "Model or provider lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable model ID."
+              },
+              "name": {
+                "type": "string",
+                "description": "Model display name."
+              },
+              "slug": {
+                "type": "string",
+                "description": "Model URL slug; it may change over time."
+              },
+              "model_creator": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Model creator identity."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Model creator identity."
+              },
+              "evaluations": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Benchmark scores and capability indices."
+              },
+              "pricing": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Model pricing reported by Artificial Analysis."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Model metadata, evaluations, pricing and performance. Unmeasured values remain null."
+          },
+          "intelligence_index_version": {
+            "type": "number",
+            "description": "Major.minor version of the Intelligence Index."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data",
+          "intelligence_index_version"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.get_model_performance",
+      "service": "artificial_analysis",
+      "name": "get_model_performance",
+      "description": "Get language model performance over time, grouped by API provider. Requires Commercial.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model or API provider slug from the corresponding list action.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "description": "Lookback period. Defaults to 90d."
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "description": "Aggregation interval. Defaults to daily for 7d/30d, weekly for 90d."
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ],
+        "description": "Performance history parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable model or API provider ID."
+              },
+              "name": {
+                "type": "string",
+                "description": "Model or API provider display name."
+              },
+              "slug": {
+                "type": "string",
+                "description": "Model or API provider URL slug."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Identity and performance series grouped by model or API provider, preserving endpoint labels."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.get_provider",
+      "service": "artificial_analysis",
+      "name": "get_provider",
+      "description": "Get an API provider and its language model pricing and performance. Requires Commercial.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model or API provider slug from the corresponding list action.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ],
+        "description": "Model or provider lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable API provider ID."
+              },
+              "name": {
+                "type": "string",
+                "description": "API provider display name."
+              },
+              "slug": {
+                "type": "string",
+                "description": "API provider URL slug."
+              }
+            },
+            "additionalProperties": true,
+            "description": "API provider identity and available model data."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.get_provider_measurements",
+      "service": "artificial_analysis",
+      "name": "get_provider_measurements",
+      "description": "Get raw model measurements for an API provider. Requires Commercial and an explicit provider grant. Dates earlier than one month ago are clamped by the API.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model or API provider slug from the corresponding list action.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Earliest measurement date (YYYY-MM-DD). Defaults to one month ago.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ],
+        "description": "Raw measurement parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable API provider ID."
+              },
+              "name": {
+                "type": "string",
+                "description": "API provider display name."
+              },
+              "slug": {
+                "type": "string",
+                "description": "API provider URL slug."
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Model metadata and measurements."
+                },
+                "description": "Models and their raw measurement data."
+              }
+            },
+            "additionalProperties": true,
+            "description": "API provider identity and raw measurements grouped by model."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.get_provider_performance",
+      "service": "artificial_analysis",
+      "name": "get_provider_performance",
+      "description": "Get an API provider's performance over time, grouped by model. Requires Commercial.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model or API provider slug from the corresponding list action.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "7d",
+              "30d",
+              "90d"
+            ],
+            "description": "Lookback period. Defaults to 90d."
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "description": "Aggregation interval. Defaults to daily for 7d/30d, weekly for 90d."
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ],
+        "description": "Performance history parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable model or API provider ID."
+              },
+              "name": {
+                "type": "string",
+                "description": "Model or API provider display name."
+              },
+              "slug": {
+                "type": "string",
+                "description": "Model or API provider URL slug."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Identity and performance series grouped by model or API provider, preserving endpoint labels."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.list_free_models",
+      "service": "artificial_analysis",
+      "name": "list_free_models",
+      "description": "List public language model benchmarks, median performance and input/output prices. Available to every API tier; returns the Free field set even with a paid key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Page number, starting at 1. Defaults to 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Free model list parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable model ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Model display name."
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "Model URL slug; it may change over time."
+                },
+                "model_creator": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Model creator identity."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Model creator identity."
+                },
+                "evaluations": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Benchmark scores and capability indices."
+                },
+                "pricing": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Model pricing reported by Artificial Analysis."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Model metadata, evaluations, pricing and performance. Unmeasured values remain null."
+            },
+            "description": "Language models on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "description": "Current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "Number of items per page."
+              },
+              "total_pages": {
+                "type": "integer",
+                "description": "Total number of pages."
+              },
+              "has_more": {
+                "type": "boolean",
+                "description": "Whether more pages are available."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "page",
+              "page_size",
+              "total_pages",
+              "has_more"
+            ],
+            "description": "Pagination metadata; request the next page while has_more is true."
+          },
+          "intelligence_index_version": {
+            "type": "number",
+            "description": "Major.minor version of the Intelligence Index."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data",
+          "pagination",
+          "intelligence_index_version"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.list_models",
+      "service": "artificial_analysis",
+      "name": "list_models",
+      "description": "List language model evaluations, pricing and performance with the full paid field set. Requires Pro or Commercial; use list_free_models with a Free key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "prompt_type": {
+            "type": "string",
+            "enum": [
+              "medium",
+              "long",
+              "100k",
+              "vision_single_image",
+              "medium_parallel"
+            ],
+            "description": "Benchmark preset. Defaults to long (10,000 input tokens, one query)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Model list parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable model ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Model display name."
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "Model URL slug; it may change over time."
+                },
+                "model_creator": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Model creator identity."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Model creator identity."
+                },
+                "evaluations": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Benchmark scores and capability indices."
+                },
+                "pricing": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Model pricing reported by Artificial Analysis."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Model metadata, evaluations, pricing and performance. Unmeasured values remain null."
+            },
+            "description": "Language models on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "description": "Current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "Number of items per page."
+              },
+              "total_pages": {
+                "type": "integer",
+                "description": "Total number of pages."
+              },
+              "has_more": {
+                "type": "boolean",
+                "description": "Whether more pages are available."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "page",
+              "page_size",
+              "total_pages",
+              "has_more"
+            ],
+            "description": "Pagination metadata; request the next page while has_more is true."
+          },
+          "intelligence_index_version": {
+            "type": "number",
+            "description": "Major.minor version of the Intelligence Index."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data",
+          "pagination",
+          "intelligence_index_version"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    },
+    {
+      "id": "artificial_analysis.list_providers",
+      "service": "artificial_analysis",
+      "name": "list_providers",
+      "description": "List language model API providers. Requires Commercial.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Page number, starting at 1. Defaults to 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Provider list parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Subscription tier serving this response."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable API provider ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "API provider display name."
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "API provider URL slug."
+                }
+              },
+              "additionalProperties": true,
+              "description": "API provider identity and available model data."
+            },
+            "description": "API providers on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "description": "Current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "Number of items per page."
+              },
+              "total_pages": {
+                "type": "integer",
+                "description": "Total number of pages."
+              },
+              "has_more": {
+                "type": "boolean",
+                "description": "Whether more pages are available."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "page",
+              "page_size",
+              "total_pages",
+              "has_more"
+            ],
+            "description": "Pagination metadata; request the next page while has_more is true."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "tier",
+          "data",
+          "pagination"
+        ],
+        "description": "Artificial Analysis response. Credit https://artificialanalysis.ai when displaying or sharing data."
+      }
+    }
+  ]
+}
