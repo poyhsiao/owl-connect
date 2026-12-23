@@ -247,5 +247,10 @@ func (p *benchmarkoneProxy) Proxy(ctx context.Context, req contract.ProxyRequest
 	}
 	req.Credentials = string(forwarded)
 
-	return p.forward.Proxy(ctx, req)
+	response, err := p.forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, apiKey)
+	}
+
+	return response, nil
 }
