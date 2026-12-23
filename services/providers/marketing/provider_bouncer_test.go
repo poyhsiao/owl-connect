@@ -61,6 +61,9 @@ func TestBouncerBatchFlow(t *testing.T) {
 		var body []any
 		raw, _ := io.ReadAll(r.Body)
 		if len(raw) > 0 {
+			if contentType := r.Header.Get("content-type"); contentType != "application/json" {
+				t.Errorf("content-type = %q", contentType)
+			}
 			_ = json.Unmarshal(raw, &body)
 			bodies = append(bodies, body)
 		}

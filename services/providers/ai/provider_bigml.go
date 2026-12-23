@@ -314,7 +314,11 @@ func bigmlListQuery(input map[string]any) (url.Values, error) {
 		query.Set("order_by", orderBy)
 	}
 	if project := bigmlTrimmed(input["project"]); project != "" {
-		query.Set("project", project)
+		resource, err := bigmlResource(project, "project", "project")
+		if err != nil {
+			return nil, err
+		}
+		query.Set("project", resource)
 	}
 	if nameContains := bigmlTrimmed(input["nameContains"]); nameContains != "" {
 		query.Set("name__icontains", nameContains)

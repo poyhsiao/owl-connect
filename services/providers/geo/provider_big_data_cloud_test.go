@@ -141,7 +141,7 @@ func TestBigDataCloudUpstreamErrors(t *testing.T) {
 		want   int
 	}{
 		{"rate limited", http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited", 429},
-		{"forbidden", http.StatusForbidden, `{"message":"blocked"}`, "provider_error", 403},
+		{"forbidden", http.StatusForbidden, `{"message":"blocked"}`, "provider_error", 502},
 		{"bad request", http.StatusBadRequest, `{"message":"bad ip"}`, "provider_error", 400},
 		{"not found", http.StatusNotFound, `{"description":"no such endpoint"}`, "provider_error", 400},
 		{"server error", http.StatusInternalServerError, ``, "provider_error", 502},

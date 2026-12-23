@@ -189,6 +189,15 @@ func TestBooqableCredentialErrors(t *testing.T) {
 	}
 }
 
+func TestBooqableProxyAuthorizesBearer(t *testing.T) {
+	t.Parallel()
+
+	name, value := NewBooqableProxy().forward.Authorize("secret")
+	if name != "Authorization" || value != "Bearer secret" {
+		t.Fatalf("authorize = %s %q", name, value)
+	}
+}
+
 func TestBooqableIdentity(t *testing.T) {
 	t.Parallel()
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {

@@ -164,8 +164,6 @@ func bigDataCloudErrorMessage(payload any, status int) string {
 
 func bigDataCloudStatusError(status int, message string) error {
 	switch status {
-	case http.StatusForbidden:
-		return &contract.RuntimeError{Code: "provider_error", Status: http.StatusForbidden, Message: message}
 	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed:
 		return providers.ProviderStatusError(http.StatusBadRequest, message)
 	default:

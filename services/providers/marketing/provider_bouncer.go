@@ -277,11 +277,15 @@ func (e *bouncerExecutor) request(
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
+	headers := map[string]string{auth.HeaderName: auth.HeaderValue}
+	if body != "" {
+		headers["content-type"] = "application/json"
+	}
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method:  method,
 		URL:     target,
 		RawBody: body,
-		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
+		Headers: headers,
 	})
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, secret)

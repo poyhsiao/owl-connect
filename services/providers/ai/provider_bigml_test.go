@@ -29,6 +29,20 @@ func newBigmlTestExecutor(t *testing.T, handler http.HandlerFunc) *bigmlExecutor
 	return executor
 }
 
+func TestBigmlListQueryNormalizesProject(t *testing.T) {
+	t.Parallel()
+
+	for _, project := range []string{"abc", "project/abc"} {
+		query, err := bigmlListQuery(map[string]any{"project": project})
+		if err != nil {
+			t.Fatalf("bigmlListQuery(%q): %v", project, err)
+		}
+		if got := query.Get("project"); got != "project/abc" {
+			t.Fatalf("project for %q = %q", project, got)
+		}
+	}
+}
+
 func TestBigmlActions(t *testing.T) {
 	t.Parallel()
 

@@ -456,6 +456,9 @@ func NewBooqableProxy() *booqableProxy {
 	return &booqableProxy{
 		forward: &providers.HTTPProxyExecutor{
 			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+			Authorize: func(apiKey string) (string, string) {
+				return "Authorization", "Bearer " + apiKey
+			},
 			Headers: func(string) map[string]string {
 				return map[string]string{"accept": "application/json"}
 			},
