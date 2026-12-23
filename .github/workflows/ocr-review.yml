@@ -1,0 +1,116 @@
+# OpenCodeReview PR 自動審查
+# 文件：docs/ocr-github-review-setup.md、https://open-codereview.ai/docs
+#
+# 每個非敏感參數都可透過 GitHub Variables 或 Secrets 覆寫，讀取順序：
+#   vars.<NAME> → secrets.<NAME> → 此檔的預設值
+# 唯一必須存在的 Secret：OCR_LLM_AUTH_TOKEN（OpenCode API key）。
+# GITHUB_TOKEN 由 Actions 自動提供。
+
+name: OpenCodeReview PR Review
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+on:
+    # pull_request_target 讓 fork 的 PR 也能取得 secrets。
+    # OCR 只讀取 diff，不會執行 PR 內的程式碼。
+    pull_request_target:
+        types: [opened, synchronize, reopened]
+
+permissions:
+    # resolve_outdated='true' 需要 contents: write；預設 'false' 用 read 即可。
+    contents: read
+    pull-requests: write
+
+jobs:
+    code-review:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        # 預設跳過 draft PR；要審查 draft 就把 OCR_REVIEW_DRAFTS 設成 true。
+        # secrets 不能用於 job-level if，因此這項只支援 Variables。
+        if: ${{ vars.OCR_REVIEW_DRAFTS == 'true' || github.event.pull_request.draft == false }}
+        env:
+            # 由 job-level env 讀取，讓 Secret 也能用於後續 step 的 if 條件。
+            OCR_FAIL_ON_SEVERITY: ${{ vars.OCR_FAIL_ON_SEVERITY || secrets.OCR_FAIL_ON_SEVERITY }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Run OpenCodeReview
+              # v1.15.0
+              uses: alibaba/open-code-review@b4f617a60f22ba6f158e41b7a3884681cac18ce0
+              with:
+                  # ---- LLM 連線（OpenCode Go）----
+                  llm_url: ${{ vars.OCR_LLM_URL || secrets.OCR_LLM_URL || 'https://opencode.ai/inference/go/openai/v1/chat/completions' }}
+                  llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+                  llm_model: ${{ vars.OCR_LLM_MODEL || secrets.OCR_LLM_MODEL || 'subq-savant-1.4-free' }}
+                  llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || secrets.OCR_LLM_USE_ANTHROPIC || 'false' }}
+                  llm_protocol: ${{ vars.OCR_LLM_PROTOCOL || secrets.OCR_LLM_PROTOCOL }}
+                  llm_auth_header: ${{ vars.OCR_LLM_AUTH_HEADER || secrets.OCR_LLM_AUTH_HEADER }}
+                  llm_extra_headers: ${{ vars.OCR_LLM_EXTRA_HEADERS || secrets.OCR_LLM_EXTRA_HEADERS || format('x-opencode-session=ocr-pr-{0}', github.event.pull_request.number) }}
+                  llm_extra_body: >-
+                      ${{ vars.OCR_LLM_EXTRA_BODY || secrets.OCR_LLM_EXTRA_BODY || '{"thinking": {"type": "disabled"}}' }}
+                  llm_reasoning_effort: ${{ vars.OCR_LLM_REASONING_EFFORT || secrets.OCR_LLM_REASONING_EFFORT }}
+                  llm_timeout: ${{ vars.OCR_LLM_TIMEOUT || secrets.OCR_LLM_TIMEOUT || '300' }}
+
+                  # ---- 審查行為 ----
+                  language: ${{ vars.OCR_LANGUAGE || secrets.OCR_LANGUAGE || 'Traditional Chinese' }}
+                  effort: ${{ vars.OCR_EFFORT || secrets.OCR_EFFORT || 'medium' }}
+                  review_concurrency: ${{ vars.OCR_REVIEW_CONCURRENCY || secrets.OCR_REVIEW_CONCURRENCY }}
+                  review_task_timeout: ${{ vars.OCR_REVIEW_TASK_TIMEOUT || secrets.OCR_REVIEW_TASK_TIMEOUT || '15' }}
+                  max_tokens_budget: ${{ vars.OCR_MAX_TOKENS_BUDGET || secrets.OCR_MAX_TOKENS_BUDGET }}
+                  background: ${{ vars.OCR_BACKGROUND || secrets.OCR_BACKGROUND }}
+                  rule: ${{ vars.OCR_RULE || secrets.OCR_RULE }}
+                  full_review: ${{ vars.OCR_FULL_REVIEW || secrets.OCR_FULL_REVIEW || 'false' }}
+                  checkpoint_range: ${{ vars.OCR_CHECKPOINT_RANGE || secrets.OCR_CHECKPOINT_RANGE || 'true' }}
+
+                  # ---- PR 來源與留言發佈 ----
+                  github_token: ${{ github.token }}
+                  head_sha: ${{ github.event.pull_request.head.sha }}
+                  sticky_summary: ${{ vars.OCR_STICKY_SUMMARY || secrets.OCR_STICKY_SUMMARY || 'true' }}
+                  incremental: ${{ vars.OCR_INCREMENTAL || secrets.OCR_INCREMENTAL || 'true' }}
+                  incremental_overlap_mode: ${{ vars.OCR_INCREMENTAL_OVERLAP_MODE || secrets.OCR_INCREMENTAL_OVERLAP_MODE || 'inclusive_iou' }}
+                  incremental_overlap_threshold: ${{ vars.OCR_INCREMENTAL_OVERLAP_THRESHOLD || secrets.OCR_INCREMENTAL_OVERLAP_THRESHOLD || '0.5' }}
+                  resolve_outdated: ${{ vars.OCR_RESOLVE_OUTDATED || secrets.OCR_RESOLVE_OUTDATED || 'false' }}
+                  review_comment_batch_size: ${{ vars.OCR_REVIEW_COMMENT_BATCH_SIZE || secrets.OCR_REVIEW_COMMENT_BATCH_SIZE || '50' }}
+                  route_severity_below: ${{ vars.OCR_ROUTE_SEVERITY_BELOW || secrets.OCR_ROUTE_SEVERITY_BELOW }}
+                  route_categories: ${{ vars.OCR_ROUTE_CATEGORIES || secrets.OCR_ROUTE_CATEGORIES || 'style,documentation' }}
+
+                  # ---- 執行環境與輸出 ----
+                  ocr_version: ${{ vars.OCR_VERSION || secrets.OCR_VERSION || '1.15.0' }}
+                  node_version: ${{ vars.OCR_NODE_VERSION || secrets.OCR_NODE_VERSION || '24' }}
+                  stream_progress: ${{ vars.OCR_STREAM_PROGRESS || secrets.OCR_STREAM_PROGRESS || 'true' }}
+                  upload_artifacts: ${{ vars.OCR_UPLOAD_ARTIFACTS || secrets.OCR_UPLOAD_ARTIFACTS || 'true' }}
+
+            # 選用：依嚴重度讓 job 失敗。GitHub Action 沒有內建此 input，
+            # 這裡改為解析 OCR 上傳的 JSON artifact。
+            # OCR_FAIL_ON_SEVERITY 空值＝關閉；需要 OCR_UPLOAD_ARTIFACTS 不為 false。
+            - name: Download OCR result
+              if: ${{ !cancelled() && env.OCR_FAIL_ON_SEVERITY != '' }}
+              uses: actions/download-artifact@v4
+              with:
+                  name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
+                  path: ocr-result
+
+            - name: Fail on severity
+              if: ${{ !cancelled() && env.OCR_FAIL_ON_SEVERITY != '' }}
+              run: |
+                  file="ocr-result/ocr-result.json"
+                  if [ ! -f "$file" ]; then
+                    echo "::error::OCR result artifact not found ($file); keep OCR_UPLOAD_ARTIFACTS=true to use OCR_FAIL_ON_SEVERITY."
+                    exit 1
+                  fi
+                  case "${OCR_FAIL_ON_SEVERITY,,}" in
+                    low) need=1 ;;
+                    medium) need=2 ;;
+                    high) need=3 ;;
+                    critical) need=4 ;;
+                    *) echo "::error::Unknown OCR_FAIL_ON_SEVERITY: $OCR_FAIL_ON_SEVERITY (use low, medium, high or critical)"; exit 1 ;;
+                  esac
+                  max=$(jq -r '[.comments[]? | (.severity // "" | ascii_downcase)] | map({"low": 1, "medium": 2, "high": 3, "critical": 4}[.] // 0) | max // 0' "$file")
+                  echo "Highest severity rank: $max, threshold: $need (${OCR_FAIL_ON_SEVERITY,,})"
+                  if [ "$max" -ge "$need" ]; then
+                    echo "::error::OCR found findings at or above '$OCR_FAIL_ON_SEVERITY' severity."
+                    exit 1
+                  fi
