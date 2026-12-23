@@ -229,6 +229,9 @@ type certifierProxy struct {
 
 func NewCertifierProxy() *certifierProxy {
 	forward := providers.NewHTTPProxyExecutor()
+	forward.Authorize = func(apiKey string) (string, string) {
+		return "Authorization", "Bearer " + apiKey
+	}
 	forward.Headers = func(string) map[string]string {
 		return map[string]string{"accept": "application/json", "certifier-version": certifierAPIVersion}
 	}

@@ -26,3 +26,11 @@ func TestBatchProxyCredentialValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestCertifierProxyAuthorizesBearer(t *testing.T) {
+	t.Parallel()
+
+	if header, value := NewCertifierProxy().forward.Authorize("secret"); header != "Authorization" || value != "Bearer secret" {
+		t.Fatalf("authorize = %s %q", header, value)
+	}
+}

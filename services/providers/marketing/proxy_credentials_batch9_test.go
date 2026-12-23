@@ -26,3 +26,20 @@ func TestBatch9ProxyCredentialValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestBatch10ProxyAuthorizesBearer(t *testing.T) {
+	t.Parallel()
+
+	for name, authorize := range map[string]func(string) (string, string){
+		"chatarmin":   NewChatarminProxy().forward.Authorize,
+		"chattermill": NewChattermillProxy().forward.Authorize,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if header, value := authorize("secret"); header != "Authorization" || value != "Bearer secret" {
+				t.Fatalf("authorize = %s %q", header, value)
+			}
+		})
+	}
+}
