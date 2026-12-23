@@ -121,11 +121,11 @@ func RenderProviderBacklog(readinessDoc string) (string, error) {
 		{backlogBlocked, "Blocked"},
 	}
 	for _, section := range sections {
-		fmt.Fprintf(&b, "\n## %s (%d)\n\n", section.title, counts[section.status])
+		fmt.Fprintf(&b, "\n## %s (%d)\n", section.title, counts[section.status])
 		if counts[section.status] == 0 {
 			continue
 		}
-		b.WriteString("| Provider | Service | Auth | Actions | Triggers |\n")
+		b.WriteString("\n| Provider | Service | Auth | Actions | Triggers |\n")
 		b.WriteString("|---|---|---|---|---|\n")
 		for _, entry := range entries {
 			if entry.Status != section.status {

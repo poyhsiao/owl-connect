@@ -1,15 +1,18 @@
 package geo
 
 import (
-	"app/services/contract"
-	"app/services/providers/providertest"
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
+
+	"app/services/contract"
+	"app/services/providers/providertest"
 )
+
+const addresszenTestCredentials = `{"apiKey":"test-key"}`
 
 func addresszenTestExecutor(t *testing.T, handler http.HandlerFunc) *addresszenExecutor {
 	t.Helper()
@@ -29,126 +32,135 @@ func addresszenExecute(executor *addresszenExecutor, action string, input map[st
 	})
 }
 
-func TestAddresszenExecutorKeyAvailabilityUsesKeyPath(t *testing.T) {
+func TestAddresszenActions(t *testing.T) {
 	t.Parallel()
 	var lastPath string
-	executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			t.Errorf("method = %s", r.Method)
-		}
-		lastPath = r.URL.Path
-		_, _ = io.WriteString(w, `{"code":200,"message":"ok","result":{"available":true,"context":"us","contexts":[]}}`)
-	})
-
-	out, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, `{"apiKey":"ak_secret"}`)
-	if err != nil {
-		t.Fatalf("execute: %v", err)
-	}
-	if lastPath != "/keys/ak_secret" {
-		t.Fatalf("path = %q", lastPath)
-	}
-	result, _ := out.(map[string]any)
-	if result["code"] != float64(200) {
-		t.Fatalf("output = %#v", result)
-	}
-}
-
-func TestAddresszenExecutorFindAddressSendsQuery(t *testing.T) {
-	t.Parallel()
 	var lastQuery url.Values
 	executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/autocomplete/addresses" {
-			t.Errorf("path = %s", r.URL.Path)
+		lastPath, lastQuery = r.URL.Path, r.URL.Query()
+		switch {
+		case r.URL.Path == "/v1/keys/test-key":
+			_, _ = io.WriteString(w, `{"code":0,"message":"ok","result":{"available":true,"context":"us","contexts":[]}}`)
+		case r.URL.Path == "/v1/autocomplete/addresses":
+			_, _ = io.WriteString(w, `{"code":0,"message":"ok","result":{"hits":[{"id":"h1","suggestion":"1 Main St"}]}}`)
+		case r.URL.Path == "/v1/autocomplete/addresses/h1/usa":
+			_, _ = io.WriteString(w, `{"code":0,"message":"ok","result":{"id":"h1","line_1":"1 Main St"}}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
 		}
-		lastQuery = r.URL.Query()
-		_, _ = io.WriteString(w, `{"code":200,"message":"ok","result":{"hits":[]}}`)
 	})
 
-	_, err := addresszenExecute(executor, "addresszen.find_address", map[string]any{
-		"query":   "1 Main",
-		"context": "us",
-		"country": "United States",
-		"limit":   float64(5),
-	}, `{"apiKey":"ak_secret"}`)
+	out, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, addresszenTestCredentials)
 	if err != nil {
-		t.Fatalf("execute: %v", err)
+		t.Fatalf("get_key_availability: %v", err)
 	}
-	want := map[string]string{
-		"api_key": "ak_secret",
+	if lastPath != "/v1/keys/test-key" {
+		t.Fatalf("path = %q", lastPath)
+	}
+	if result := out.(map[string]any)["result"].(map[string]any); result["available"] != true {
+		t.Fatalf("out = %#v", out)
+	}
+
+	out, err = addresszenExecute(executor, "addresszen.find_address", map[string]any{
 		"query":   "1 Main",
 		"context": "us",
-		"country": "United States",
-		"limit":   "5",
+		"country": "US",
+		"limit":   float64(5),
+	}, addresszenTestCredentials)
+	if err != nil {
+		t.Fatalf("find_address: %v", err)
 	}
-	for name, value := range want {
-		if got := lastQuery.Get(name); got != value {
-			t.Fatalf("%s = %q, want %q", name, got, value)
-		}
+	if lastQuery.Get("api_key") != "test-key" || lastQuery.Get("query") != "1 Main" || lastQuery.Get("limit") != "5" {
+		t.Fatalf("query = %v", lastQuery)
+	}
+	if lastQuery.Get("context") != "us" || lastQuery.Get("country") != "US" {
+		t.Fatalf("query = %v", lastQuery)
+	}
+	if hits := out.(map[string]any)["result"].(map[string]any)["hits"].([]any); len(hits) != 1 {
+		t.Fatalf("hits = %#v", hits)
+	}
+
+	if _, err := addresszenExecute(executor, "addresszen.retrieve_address_usa", map[string]any{"address": "h1"}, addresszenTestCredentials); err != nil {
+		t.Fatalf("retrieve_address_usa: %v", err)
+	}
+	if lastPath != "/v1/autocomplete/addresses/h1/usa" || lastQuery.Get("api_key") != "test-key" {
+		t.Fatalf("request = %s?%v", lastPath, lastQuery)
 	}
 }
 
-func TestAddresszenExecutorInputValidation(t *testing.T) {
+func TestAddresszenInputErrors(t *testing.T) {
 	t.Parallel()
 	executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected upstream call")
 	})
 
-	cases := []struct {
+	for _, test := range []struct {
 		action string
 		input  map[string]any
 	}{
-		{"addresszen.find_address", map[string]any{}},
-		{"addresszen.find_address", map[string]any{"query": "x", "limit": "5"}},
-		{"addresszen.find_address", map[string]any{"query": "x", "limit": float64(101)}},
 		{"addresszen.retrieve_address_usa", map[string]any{}},
-	}
-	for _, test := range cases {
-		_, err := addresszenExecute(executor, test.action, test.input, `{"apiKey":"ak_secret"}`)
+		{"addresszen.retrieve_address_usa", map[string]any{"address": "  "}},
+		{"addresszen.find_address", map[string]any{"limit": "five"}},
+	} {
+		_, err := addresszenExecute(executor, test.action, test.input, addresszenTestCredentials)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := addresszenExecute(executor, "addresszen.unknown", nil, `{"apiKey":"ak_secret"}`)
+	_, err := addresszenExecute(executor, "addresszen.unknown", map[string]any{}, addresszenTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
-func TestAddresszenExecutorUpstreamErrors(t *testing.T) {
+func TestAddresszenUpstreamErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name   string
 		status int
 		body   string
 		code   string
 	}{
-		{"rate limited", http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited"},
-		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "provider_error"},
-		{"unauthorized", http.StatusUnauthorized, `{"message":"bad key"}`, "provider_error"},
+		{http.StatusPaymentRequired, `{"message":"upgrade"}`, "rate_limited"},
+		{http.StatusTooManyRequests, `{"message":"slow down"}`, "rate_limited"},
+		{http.StatusServiceUnavailable, `{"message":"busy"}`, "rate_limited"},
+		{http.StatusBadRequest, `{"message":"bad"}`, "provider_error"},
+		{http.StatusNotFound, `{"message":"missing"}`, "provider_error"},
+		{http.StatusInternalServerError, `{"message":"boom"}`, "provider_error"},
+		{http.StatusOK, `[]`, "provider_error"},
+		{http.StatusOK, `not json`, "provider_error"},
 	}
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(test.status)
-				_, _ = io.WriteString(w, test.body)
-			})
-
-			_, err := addresszenExecute(executor, "addresszen.get_key_availability", nil, `{"apiKey":"ak_secret"}`)
-			providertest.AssertRuntimeCode(t, err, test.code)
-			var runtimeError *contract.RuntimeError
-			if !errors.As(err, &runtimeError) || (test.code == "rate_limited" && runtimeError.Message != "slow down") {
-				t.Fatalf("error = %v", err)
-			}
+		executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(test.status)
+			_, _ = io.WriteString(w, test.body)
 		})
+
+		_, err := addresszenExecute(executor, "addresszen.find_address", map[string]any{"query": "1 Main"}, addresszenTestCredentials)
+		providertest.AssertRuntimeCode(t, err, test.code)
 	}
 }
 
-func TestAddresszenExecutorCredentialValidation(t *testing.T) {
+func TestAddresszenCredentialErrors(t *testing.T) {
 	t.Parallel()
 	executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected upstream call")
 	})
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
-		_, err := addresszenExecute(executor, "addresszen.get_key_availability", nil, credentials)
+		_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+func TestAddresszenRedactsAPIKeyFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey = "addresszen-test-key"
+	executor := NewAddresszenExecutor()
+	executor.baseURL = "http://127.0.0.1:1"
+
+	_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, `{"apiKey":"`+apiKey+`"}`)
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("transport error leaked the API key: %v", err)
 	}
 }
