@@ -335,7 +335,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 				"subtitles": amaraSubtitleSegments(payload),
 			}, nil
 		}
-		text, err := e.text(ctx, auth, secret, amaraCall{path: path, query: query})
+		text, err := e.text(ctx, auth, secret, amaraCall{path: path, query: query, text: true})
 		if err != nil {
 			return nil, err
 		}
