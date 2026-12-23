@@ -102,6 +102,8 @@ func TestCartesInvalidInput(t *testing.T) {
 		{"cartes.search_maps", map[string]any{}},
 		{"cartes.get_marker", map[string]any{"mapUuid": "m1", "markerId": float64(0)}},
 		{"cartes.create_marker", map[string]any{"mapUuid": "m1", "lng": float64(2)}},
+		{"cartes.create_marker", map[string]any{"mapUuid": "m1", "lat": float64(1), "lng": float64(2)}},
+		{"cartes.create_marker", map[string]any{"mapUuid": "m1", "lat": float64(1), "lng": float64(2), "categoryId": float64(1), "categoryName": "x"}},
 	} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID:    test.action,

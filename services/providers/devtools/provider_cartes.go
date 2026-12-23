@@ -131,6 +131,14 @@ func (e *cartesExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		} else if input["lng"] == nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "lng is required.")
 		}
+		_, hasCategoryID := input["categoryId"]
+		categoryName := cartesTrimmed(input, "categoryName")
+		if !hasCategoryID && categoryName == "" {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Either categoryId or categoryName is required.")
+		}
+		if hasCategoryID && categoryName != "" {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Provide either categoryId or categoryName, not both.")
+		}
 		return e.writeObject(ctx, http.MethodPost, "marker", "maps/"+url.PathEscape(uuid)+"/markers", nil, cartesMarkerBody(input), auth, secret)
 	case "cartes.get_marker":
 		path, query, err := cartesMarkerPath(input)

@@ -88,6 +88,9 @@ func TestBusinessmapExecutorInvalidInput(t *testing.T) {
 		{"businessmap.get_card", map[string]any{"card_id": 0}},
 		{"businessmap.update_board", map[string]any{"board_id": 1}},
 		{"businessmap.create_card", map[string]any{"column_id": 1, "lane_id": 2}},
+		{"businessmap.create_board", map[string]any{}},
+		{"businessmap.create_board", map[string]any{"workspace_id": 0, "name": "Board"}},
+		{"businessmap.create_board", map[string]any{"workspace_id": 1}},
 	} {
 		_, err := businessmapExecute(executor, test.action, test.input, businessmapTestCredentials)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")

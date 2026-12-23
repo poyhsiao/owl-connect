@@ -100,6 +100,12 @@ func (e *businessmapExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		return map[string]any{"board": board}, nil
 
 	case "businessmap.create_board":
+		if _, err := businessmapPositiveInt(req.Input, "workspace_id"); err != nil {
+			return nil, err
+		}
+		if _, err := providers.ProviderInputString(req.Input, "name"); err != nil {
+			return nil, err
+		}
 		body := businessmapCompact(req.Input)
 		payload, err := e.request(ctx, apiKey, baseURL, "/boards", http.MethodPost, nil, body, false)
 		if err != nil {
