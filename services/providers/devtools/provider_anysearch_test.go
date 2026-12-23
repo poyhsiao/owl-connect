@@ -177,3 +177,19 @@ func TestAnysearchCredentialError(t *testing.T) {
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 }
+
+func TestAnysearchPrivateCapabilityIsInputError(t *testing.T) {
+	t.Parallel()
+
+	executor := newAnysearchTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"symbol":"private_capability_not_enabled","message":"private capability is not enabled"}`))
+	})
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "anysearch.search",
+		Input:       map[string]any{"query": "owl"},
+		Credentials: anysearchTestCredentials,
+	})
+	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+}

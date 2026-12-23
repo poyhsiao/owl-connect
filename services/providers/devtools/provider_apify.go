@@ -56,7 +56,12 @@ func (e *apifyExecutor) getCurrentUser(ctx context.Context, auth providers.APIKe
 		return nil, err
 	}
 
-	return map[string]any{"user": apifyUnwrapObject(payload, "Apify user")}, nil
+	user, err := apifyUnwrapObject(payload, "Apify user")
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"user": user}, nil
 }
 
 func (e *apifyExecutor) getActor(ctx context.Context, auth providers.APIKeyAuth, input map[string]any) (any, error) {
@@ -69,7 +74,12 @@ func (e *apifyExecutor) getActor(ctx context.Context, auth providers.APIKeyAuth,
 		return nil, err
 	}
 
-	return map[string]any{"actor": apifyUnwrapObject(payload, "Apify actor")}, nil
+	actor, err := apifyUnwrapObject(payload, "Apify actor")
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"actor": actor}, nil
 }
 
 func (e *apifyExecutor) runActor(ctx context.Context, auth providers.APIKeyAuth, input map[string]any) (any, error) {
@@ -103,7 +113,12 @@ func (e *apifyExecutor) runActor(ctx context.Context, auth providers.APIKeyAuth,
 		return nil, err
 	}
 
-	return map[string]any{"run": apifyUnwrapObject(payload, "Apify run")}, nil
+	run, err := apifyUnwrapObject(payload, "Apify run")
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"run": run}, nil
 }
 
 func (e *apifyExecutor) getRun(ctx context.Context, auth providers.APIKeyAuth, input map[string]any) (any, error) {
@@ -126,7 +141,12 @@ func (e *apifyExecutor) getRun(ctx context.Context, auth providers.APIKeyAuth, i
 		return nil, err
 	}
 
-	return map[string]any{"run": apifyUnwrapObject(payload, "Apify run")}, nil
+	run, err := apifyUnwrapObject(payload, "Apify run")
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"run": run}, nil
 }
 
 func (e *apifyExecutor) getDatasetItems(ctx context.Context, auth providers.APIKeyAuth, input map[string]any) (any, error) {
@@ -233,17 +253,19 @@ func apifyErrorMessage(payload any) string {
 	return ""
 }
 
-func apifyUnwrapObject(payload any, label string) map[string]any {
+func apifyUnwrapObject(payload any, label string) (map[string]any, error) {
 	record, ok := payload.(map[string]any)
 	if !ok {
-		return nil
+		return nil, contract.Errorf(contract.ErrProviderRequest, "%s response is not an object.", label)
 	}
 	if data, present := record["data"]; present {
-		if nested, ok := data.(map[string]any); ok {
-			return nested
+		nested, ok := data.(map[string]any)
+		if !ok {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "%s response data is not an object.", label)
 		}
-		return nil
+
+		return nested, nil
 	}
 
-	return record
+	return record, nil
 }

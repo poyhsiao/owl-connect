@@ -170,7 +170,8 @@ func (p *appcuesProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*c
 	if credential.Region == "eu" {
 		baseURL = appcuesEUBASEURL
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": baseURL, "apiKey": apiKey})
+	// Forward the key/secret pair so HTTPProxyExecutor redacts both from upstream errors.
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": baseURL, "apiKey": apiKey + ":" + credential.APISecret})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Appcues Connection credential is invalid.")
 	}

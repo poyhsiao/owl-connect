@@ -272,7 +272,7 @@ func appdragStatusError(status int, body any, secret string) error {
 	}
 	message = providers.ProviderRedactKey(message, secret)
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
+		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	}
 
 	return providers.ProviderStatusError(status, message)

@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -29,6 +30,15 @@ func (e *arcmiraExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		return nil, err
 	}
 
+	result, err := e.perform(ctx, auth, secret, req)
+	if err != nil {
+		return nil, arcmiraActionError(err)
+	}
+
+	return result, nil
+}
+
+func (e *arcmiraExecutor) perform(ctx context.Context, auth providers.APIKeyAuth, secret string, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "arcmira.get_account":
 		return e.request(ctx, auth, secret, "me", nil)
@@ -116,8 +126,8 @@ func arcmiraErrorMessage(payload any, status int) string {
 	return "Arcmira returned HTTP " + strconv.Itoa(status)
 }
 
-// arcmiraStatusError keeps the upstream status: a 401/403 here can mean a
-// refused plan, not a bad key, so it must not be rewritten as a gateway error.
+// arcmiraStatusError keeps the upstream status so QueryIdentity can tell a
+// rejected key from a gateway failure; action calls remap it.
 func arcmiraStatusError(status int, message string) error {
 	code := "provider_error"
 	switch status {
@@ -130,6 +140,17 @@ func arcmiraStatusError(status int, message string) error {
 	return &contract.RuntimeError{Code: code, Status: status, Message: message}
 }
 
+// arcmiraActionError reports a rejected key as a provider failure rather than
+// passing the raw 401/403 status through to the caller.
+func arcmiraActionError(err error) error {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) && (runtimeError.Status == http.StatusUnauthorized || runtimeError.Status == http.StatusForbidden) {
+		return providers.ProviderStatusError(runtimeError.Status, runtimeError.Message)
+	}
+
+	return err
+}
+
 // QueryIdentity reads the Arcmira account to prove the API key works.
 func (e *arcmiraExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	auth, secret, err := providers.ResolveAPIKeySecret(credential, "Arcmira", providers.APIKeyHeader("Authorization", "Bearer "))
@@ -138,6 +159,10 @@ func (e *arcmiraExecutor) QueryIdentity(ctx context.Context, credential string) 
 	}
 	payload, err := e.request(ctx, auth, secret, "me", nil)
 	if err != nil {
+		var runtimeError *contract.RuntimeError
+		if errors.As(err, &runtimeError) && (runtimeError.Status == http.StatusUnauthorized || runtimeError.Status == http.StatusForbidden) {
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "%s", providers.ProviderRedactKey(runtimeError.Message, secret))
+		}
 		return "", err
 	}
 	record, ok := payload.(map[string]any)

@@ -122,3 +122,14 @@ func TestApifyCredentialError(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "apify.get_current_user"})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 }
+
+func TestApifyNonObjectResponse(t *testing.T) {
+	t.Parallel()
+
+	executor := newApifyTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	})
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "apify.get_current_user", Credentials: apifyTestCredentials})
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+}

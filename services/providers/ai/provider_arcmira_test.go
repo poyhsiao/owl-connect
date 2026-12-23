@@ -131,8 +131,8 @@ func TestArcmiraUpstreamErrors(t *testing.T) {
 		wantCode   string
 		wantStatus int
 	}{
-		{"unauthorized", http.StatusUnauthorized, "provider_error", http.StatusUnauthorized},
-		{"forbidden", http.StatusForbidden, "provider_error", http.StatusForbidden},
+		{"unauthorized", http.StatusUnauthorized, "provider_error", http.StatusBadGateway},
+		{"forbidden", http.StatusForbidden, "provider_error", http.StatusBadGateway},
 		{"payment required", http.StatusPaymentRequired, "insufficient_credit", http.StatusPaymentRequired},
 		{"rate limited", http.StatusTooManyRequests, "rate_limited", http.StatusTooManyRequests},
 		{"server error", http.StatusInternalServerError, "provider_error", http.StatusInternalServerError},
@@ -181,7 +181,7 @@ func TestArcmiraCredentialAndIdentity(t *testing.T) {
 	for _, rejectedStatus := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		status = rejectedStatus
 		_, err = executor.QueryIdentity(context.Background(), arcmiraTestCredentials)
-		providertest.RequireRuntimeStatus(t, err, "provider_error", rejectedStatus)
+		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 
 	status = http.StatusTooManyRequests

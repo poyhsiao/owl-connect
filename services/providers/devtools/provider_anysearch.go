@@ -414,6 +414,8 @@ func anysearchStatusError(status int, payload any, secret string) error {
 	switch {
 	case status == http.StatusPaymentRequired || status == http.StatusTooManyRequests:
 		return providers.ProviderStatusError(http.StatusTooManyRequests, message)
+	case status == http.StatusForbidden && (anysearchErrorSymbol(payload) == "private_capability_not_enabled" || strings.Contains(strings.ToLower(message), "private capability")):
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 	case status == http.StatusBadRequest || status == http.StatusUnsupportedMediaType:
@@ -441,6 +443,16 @@ func anysearchErrorMessage(payload any) string {
 	}
 
 	return ""
+}
+
+func anysearchErrorSymbol(payload any) string {
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return ""
+	}
+	symbol, _ := record["symbol"].(string)
+
+	return symbol
 }
 
 func anysearchNonNegativeInteger(value any) (int, bool) {
