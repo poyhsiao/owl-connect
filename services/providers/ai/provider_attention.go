@@ -258,11 +258,11 @@ func NewAttentionProxy() *attentionProxy {
 }
 
 func (p *attentionProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	auth, _, err := providers.ResolveAPIKeySecret(req.Credentials, "Attention", providers.APIKeyHeader("Authorization", "Bearer "))
+	_, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "Attention", providers.APIKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": auth.HeaderValue})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": secret})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Attention Connection credential is invalid.")
 	}

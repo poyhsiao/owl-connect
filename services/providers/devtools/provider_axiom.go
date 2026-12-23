@@ -256,6 +256,9 @@ func (p *axiomProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*con
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Axiom Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
+	if req.Headers == nil {
+		req.Headers = map[string][]string{}
+	}
 	if len(req.Headers["accept"]) == 0 {
 		req.Headers["accept"] = []string{"application/json"}
 	}

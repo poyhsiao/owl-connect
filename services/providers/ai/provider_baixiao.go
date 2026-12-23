@@ -233,11 +233,11 @@ func (p *baixiaoProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*c
 	if strings.TrimSuffix(req.Path, "/") != "/mcp" || len(req.Query) > 0 {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Baixiao proxy only supports the official /mcp endpoint without query parameters")
 	}
-	auth, _, err := providers.ResolveAPIKeySecret(req.Credentials, "Baixiao MCP", providers.APIKeyHeader("Authorization", "Bearer "))
+	_, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "Baixiao MCP", providers.APIKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.origin, "apiKey": auth.HeaderValue})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.origin, "apiKey": secret})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Baixiao MCP Connection credential is invalid.")
 	}

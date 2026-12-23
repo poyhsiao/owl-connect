@@ -3,13 +3,19 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"app/services/contract"
 	"app/services/providers/providertest"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
 )
 
 func baixiaoTestExecutor(t *testing.T, server *mcp.Server) *baixiaoExecutor {
@@ -142,5 +148,27 @@ func TestBaixiaoCredentialErrors(t *testing.T) {
 			Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+func TestBaixiaoProxySendsSingleBearerPrefix(t *testing.T) {
+	t.Parallel()
+
+	var authorization string
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	proxy := NewBaixiaoProxy()
+	proxy.origin = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
+	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+
+	if _, err := proxy.Proxy(ctx, contract.ProxyRequest{Path: "/mcp", Credentials: `{"apiKey":"secret"}`}); err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if authorization != "Bearer secret" {
+		t.Fatalf("authorization = %q", authorization)
 	}
 }
