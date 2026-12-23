@@ -121,7 +121,7 @@ func TestBrexActions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list_primary_card_transactions: %v", err)
 	}
-	if lastQuery.Get("user_ids[]") != "u1" || lastQuery.Get("posted_at_start") != "2026-01-01T00:00:00Z" {
+	if lastQuery.Get("user_ids") != "u1" || lastQuery.Get("posted_at_start") != "2026-01-01T00:00:00Z" {
 		t.Fatalf("query = %v", lastQuery)
 	}
 	transaction := out.(map[string]any)["items"].([]any)[0].(map[string]any)

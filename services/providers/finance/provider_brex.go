@@ -71,7 +71,7 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		query := url.Values{}
 		brexSetString(query, "cursor", req.Input, "cursor")
 		brexSetInt(query, "limit", req.Input, "limit")
-		brexAppendArray(query, "user_ids[]", req.Input, "userIds")
+		brexAppendArray(query, "user_ids", req.Input, "userIds")
 		brexSetString(query, "posted_at_start", req.Input, "postedAtStart")
 		brexAppendArray(query, "expand[]", req.Input, "expand")
 		payload, err := e.get(ctx, auth, secret, "/v2/transactions/card/primary", query)
