@@ -386,7 +386,7 @@ func (e *clickMeetingExecutor) request(ctx context.Context, auth providers.APIKe
 	}
 	payload := clickMeetingPayload(raw)
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderStatusError(status, clickMeetingErrorMessage(payload))
+		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(clickMeetingErrorMessage(payload), secret))
 	}
 
 	return payload, nil

@@ -18,7 +18,7 @@ func clickhelpTestExecutor(t *testing.T, handler http.HandlerFunc) *clickhelpExe
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
-	return &clickhelpExecutor{client: server.Client(), baseURL: server.URL + "/api/v2/"}
+	return &clickhelpExecutor{AllowPrivateNetwork: true, client: server.Client(), baseURL: server.URL + "/api/v2/"}
 }
 
 func clickhelpExecute(executor *clickhelpExecutor, action string, input map[string]any, credentials string) (any, error) {
@@ -59,7 +59,7 @@ func TestClickhelpRequests(t *testing.T) {
 			t.Errorf("request = %s %s", method, path)
 		}
 	})
-	executor := &clickhelpExecutor{client: server.Client(), baseURL: server.URL + "/api/v2/"}
+	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: server.Client(), baseURL: server.URL + "/api/v2/"}
 
 	out, err := clickhelpExecute(executor, "clickhelp.list_projects", map[string]any{"type": "Project", "parentId": "p0"}, clickhelpTestCredentials)
 	if err != nil {
@@ -113,7 +113,7 @@ func TestClickhelpRequests(t *testing.T) {
 
 func TestClickhelpInvalidInput(t *testing.T) {
 	t.Parallel()
-	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
+	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
 
 	for _, tc := range []struct {
 		name   string
@@ -151,7 +151,7 @@ func TestClickhelpUpstreamErrors(t *testing.T) {
 
 func TestClickhelpCredentialErrors(t *testing.T) {
 	t.Parallel()
-	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
+	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
 
 	for _, credentials := range []string{
 		"",
@@ -165,4 +165,12 @@ func TestClickhelpCredentialErrors(t *testing.T) {
 		_, err := clickhelpExecute(executor, "clickhelp.list_projects", nil, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
+}
+
+func TestClickhelpRejectsPrivatePortal(t *testing.T) {
+	t.Parallel()
+	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
+
+	_, err := clickhelpExecute(executor, "clickhelp.list_projects", nil, `{"apiKey":"key","login":"login","portalUrl":"https://127.0.0.1"}`)
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

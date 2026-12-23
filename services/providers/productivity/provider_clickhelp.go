@@ -19,10 +19,12 @@ const clickhelpRequestTimeout = 60 * time.Second
 type clickhelpExecutor struct {
 	client  *http.Client
 	baseURL string
+	// AllowPrivateNetwork disables the public-target check for portalUrl.
+	AllowPrivateNetwork bool
 }
 
 func NewClickhelpExecutor() *clickhelpExecutor {
-	return &clickhelpExecutor{client: http.DefaultClient}
+	return &clickhelpExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
 }
 
 func (e *clickhelpExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -34,7 +36,7 @@ func (e *clickhelpExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if err != nil {
 		return nil, err
 	}
-	normalized, err := clickhelpNormalizeBaseURL(portalURL)
+	normalized, err := clickhelpNormalizeBaseURL(portalURL, e.AllowPrivateNetwork)
 	if err != nil {
 		return nil, err
 	}
@@ -229,13 +231,18 @@ func clickhelpCredentialFields(credentials string) (string, string, error) {
 	return login, credential.PortalURL, nil
 }
 
-func clickhelpNormalizeBaseURL(value string) (string, error) {
+func clickhelpNormalizeBaseURL(value string, allowPrivateNetwork bool) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "portalUrl must be a valid HTTPS URL.")
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "portalUrl must not include credentials, query parameters, or a fragment.")
+	}
+	if !allowPrivateNetwork {
+		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "portalUrl must not target a private address.")
+		}
 	}
 	parsed.Path = "/api/v2/"
 

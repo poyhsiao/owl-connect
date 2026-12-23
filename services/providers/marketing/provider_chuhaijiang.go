@@ -112,8 +112,11 @@ func (e *chuhaijiangExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if strings.TrimSpace(string(raw)) == "" {
 		parseErr = contract.Errorf(contract.ErrProviderRequest, "Chuhaijiang returned an empty response.")
 	}
-	if status < 200 || status >= 300 || parseErr != nil {
+	if status < 200 || status >= 300 {
 		return nil, providers.ProviderStatusError(chuhaijiangStatus(status), providers.ProviderRedactKey("Chuhaijiang request failed", secret))
+	}
+	if parseErr != nil {
+		return nil, providers.ProviderRedactError(parseErr, secret)
 	}
 	normalized, err := chuhaijiangNormalize(payload)
 	if err != nil {
