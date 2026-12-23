@@ -71,23 +71,30 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 }
 
 // objectSchema reports whether a schema describes an object, either
-// directly or as a oneOf union whose branches are all objects.
+// directly or as a union whose branches are all objects.
 func objectSchema(schema map[string]any) bool {
 	if schema["type"] == "object" {
 		return true
 	}
-	branches, _ := schema["oneOf"].([]any)
-	if len(branches) == 0 {
-		return false
-	}
-	for _, branch := range branches {
-		record, ok := branch.(map[string]any)
-		if !ok || record["type"] != "object" {
-			return false
+	for _, key := range []string{"oneOf", "anyOf"} {
+		branches, _ := schema[key].([]any)
+		if len(branches) == 0 {
+			continue
+		}
+		allObjects := true
+		for _, branch := range branches {
+			record, ok := branch.(map[string]any)
+			if !ok || record["type"] != "object" {
+				allObjects = false
+				break
+			}
+		}
+		if allObjects {
+			return true
 		}
 	}
 
-	return true
+	return false
 }
 
 // arraySchema reports whether a schema describes a top-level array, such as
