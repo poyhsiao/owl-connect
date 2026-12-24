@@ -85,6 +85,9 @@ func (e *anthropicExecutor) getModel(ctx context.Context, input map[string]any, 
 	if err != nil {
 		return nil, err
 	}
+	if modelID == "." || modelID == ".." || strings.ContainsAny(modelID, "/\\") {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "model_id must be a valid model identifier.")
+	}
 
 	return e.request(ctx, secret, providers.ProviderCall{
 		Method:  http.MethodGet,

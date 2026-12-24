@@ -46,7 +46,7 @@ func (e *amplemarketExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"account": payload}, nil
+		return map[string]any{"account": amplemarketAccount(payload)}, nil
 	case "amplemarket.get_contact":
 		id, err := amplemarketRequiredInput(req.Input, "id")
 		if err != nil {
@@ -271,6 +271,18 @@ func amplemarketStringArray(value any, field string) ([]string, error) {
 	}
 
 	return values, nil
+}
+
+func amplemarketAccount(payload any) map[string]any {
+	record, _ := payload.(map[string]any)
+	account := map[string]any{}
+	for _, field := range []string{"id", "name"} {
+		if value, ok := record[field]; ok {
+			account[field] = value
+		}
+	}
+
+	return account
 }
 
 func amplemarketPayload(raw []byte, status int) (any, error) {
