@@ -26,7 +26,8 @@ permissions:
 jobs:
     code-review:
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # 可由 GitHub Variables 覆寫；job-level 不支援 secrets，未設定時預設 60 分鐘。
+        timeout-minutes: ${{ fromJSON(vars.OCR_JOB_TIMEOUT_MINUTES || '60') }}
         # 預設跳過 draft PR；要審查 draft 就把 OCR_REVIEW_DRAFTS 設成 true。
         # secrets 不能用於 job-level if，因此這項只支援 Variables。
         if: ${{ vars.OCR_REVIEW_DRAFTS == 'true' || github.event.pull_request.draft == false }}

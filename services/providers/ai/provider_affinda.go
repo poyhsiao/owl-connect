@@ -89,10 +89,9 @@ func (e *affindaExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		}
 		return map[string]any{"documentTypes": documentTypes}, nil
 	case "affinda.create_document_from_url":
-		if wait, waitSet := req.Input["wait"].(bool); waitSet && !wait {
-			if deleteAfterParse, ok := req.Input["deleteAfterParse"].(bool); ok && deleteAfterParse {
-				return nil, contract.Errorf(contract.ErrInvalidInput, "deleteAfterParse is only compatible with wait true.")
-			}
+		wait, _ := req.Input["wait"].(bool)
+		if deleteAfterParse, ok := req.Input["deleteAfterParse"].(bool); ok && deleteAfterParse && !wait {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "deleteAfterParse is only compatible with wait true.")
 		}
 		payload, err := e.call(ctx, auth, secret, baseURL, affindaRequest{
 			Method:    http.MethodPost,
@@ -262,31 +261,31 @@ func affindaBaseURL(credentials string) (string, error) {
 
 func affindaDocumentForm(input map[string]any) *providers.MultipartBody {
 	form := &providers.MultipartBody{}
-	appendString := func(name string) {
-		if value, ok := input[name].(string); ok {
-			form.Parts = append(form.Parts, providers.MultipartPart{Name: name, Content: []byte(value)})
+	appendString := func(inputName, fieldName string) {
+		if value, ok := input[inputName].(string); ok {
+			form.Parts = append(form.Parts, providers.MultipartPart{Name: fieldName, Content: []byte(value)})
 		}
 	}
-	appendBool := func(name string) {
-		if value, ok := input[name].(bool); ok {
-			form.Parts = append(form.Parts, providers.MultipartPart{Name: name, Content: []byte(strconv.FormatBool(value))})
+	appendBool := func(inputName, fieldName string) {
+		if value, ok := input[inputName].(bool); ok {
+			form.Parts = append(form.Parts, providers.MultipartPart{Name: fieldName, Content: []byte(strconv.FormatBool(value))})
 		}
 	}
-	appendString("url")
-	appendString("workspace")
-	appendString("documentType")
-	appendBool("wait")
-	appendString("customIdentifier")
-	appendString("fileName")
-	appendString("expiryTime")
-	appendString("language")
-	appendBool("rejectDuplicates")
-	appendBool("lowPriority")
-	appendBool("compact")
-	appendBool("deleteAfterParse")
-	appendBool("enableValidationTool")
-	appendBool("useOcr")
-	appendString("llmHint")
+	appendString("url", "url")
+	appendString("workspace", "workspace")
+	appendString("documentType", "document_type")
+	appendBool("wait", "wait")
+	appendString("customIdentifier", "custom_identifier")
+	appendString("fileName", "file_name")
+	appendString("expiryTime", "expiry_time")
+	appendString("language", "language")
+	appendBool("rejectDuplicates", "reject_duplicates")
+	appendBool("lowPriority", "low_priority")
+	appendBool("compact", "compact")
+	appendBool("deleteAfterParse", "delete_after_parse")
+	appendBool("enableValidationTool", "enable_validation_tool")
+	appendBool("useOcr", "use_ocr")
+	appendString("llmHint", "llm_hint")
 
 	return form
 }
