@@ -386,17 +386,16 @@ func (p *anyapiProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*co
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The AnyAPI Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
-	headers := map[string]string{"X-API-Key": apiKey}
-	if len(req.Headers["accept"]) == 0 {
-		headers["accept"] = "application/json"
-	}
-	if len(req.Headers["user-agent"]) == 0 {
-		headers["user-agent"] = providers.ProviderUserAgent
-	}
 	forward := &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		Authorize: func(apiKey string) (string, string) {
+			return "X-API-Key", apiKey
+		},
 		Headers: func(string) map[string]string {
-			return headers
+			return map[string]string{
+				"accept":     "application/json",
+				"user-agent": providers.ProviderUserAgent,
+			}
 		},
 	}
 
