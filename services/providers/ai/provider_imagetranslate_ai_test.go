@@ -138,6 +138,28 @@ func TestImageTranslateAIInputErrors(t *testing.T) {
 	}
 }
 
+func TestImageTranslateAISourceRedirectRechecksTarget(t *testing.T) {
+	t.Parallel()
+
+	executor := NewImageTranslateAIExecutor(nil)
+	redirect := func() error {
+		request, err := http.NewRequest(http.MethodGet, "http://169.254.169.254/latest/meta-data", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return executor.sourceClient().CheckRedirect(request, []*http.Request{{}})
+	}
+
+	if err := redirect(); err == nil {
+		t.Fatal("redirect to a private address was allowed")
+	}
+	executor.AllowPrivateNetwork = true
+	if err := redirect(); err != nil {
+		t.Fatalf("redirect with private targets allowed: %v", err)
+	}
+}
+
 func TestImageTranslateAIInvalidSourceImage(t *testing.T) {
 	t.Parallel()
 
@@ -178,7 +200,7 @@ func TestImageTranslateAIInvalidResult(t *testing.T) {
 		code string
 	}{
 		{"missing PNG prefix", `{"resultImage":"data:image/jpeg;base64,AAAA","recordId":"r","remainingCredit":1}`, "provider_error"},
-		{"empty PNG", `{"resultImage":"data:image/png;base64,","recordId":"r","remainingCredit":1}`, "file_too_large"},
+		{"empty PNG", `{"resultImage":"data:image/png;base64,","recordId":"r","remainingCredit":1}`, "provider_error"},
 		{"missing credit", `{"resultImage":"data:image/png;base64,` + base64.StdEncoding.EncodeToString(imagetranslateAITestPNG) + `","recordId":"r"}`, "provider_error"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
