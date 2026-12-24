@@ -193,18 +193,23 @@ func (e *agentMailExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	return payload, nil
 }
 
-// QueryIdentity lists one inbox to prove the API key works.
+// QueryIdentity reads the authenticated credential's organization to prove the
+// API key works and to give each account a stable identity.
 func (e *agentMailExecutor) QueryIdentity(ctx context.Context, credentials string) (string, error) {
 	auth, secret, err := providers.ResolveAPIKeySecret(credentials, "AgentMail", providers.APIKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return "", err
 	}
-	_, err = e.request(ctx, auth.HeaderValue, secret, http.MethodGet, "/v0/inboxes", url.Values{"limit": {"1"}}, nil, true, false)
+	record, err := e.request(ctx, auth.HeaderValue, secret, http.MethodGet, "/v0/auth/me", nil, nil, true, false)
 	if err != nil {
 		return "", err
 	}
+	organizationID, _ := record["organization_id"].(string)
+	if organizationID = strings.TrimSpace(organizationID); organizationID == "" {
+		return "", contract.Errorf(contract.ErrProviderRequest, "AgentMail identity response is missing organization_id.")
+	}
 
-	return "agent_mail:api_key", nil
+	return "agent_mail:" + organizationID, nil
 }
 
 func agentMailOperationPath(operation agentMailOperation, input map[string]any) (string, error) {
@@ -305,7 +310,7 @@ func (e *agentMailExecutor) request(ctx context.Context, authorization, secret, 
 	if status < 200 || status >= 300 {
 		message := providers.ProviderRedactKey(agentMailErrorMessage(payload, status), secret)
 		switch {
-		case status == http.StatusUnauthorized && validate:
+		case (status == http.StatusUnauthorized || status == http.StatusForbidden) && validate:
 			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		case status == http.StatusNotFound && notFoundAsInvalidInput:
 			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
