@@ -98,7 +98,7 @@ func (e *autobloggerExecutor) createArticle(ctx context.Context, input map[strin
 		body["project_name"] = projectName
 	}
 
-	payload, err := e.request(ctx, body)
+	payload, err := e.request(ctx, body, apiKey, dashboardEmail)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func (e *autobloggerExecutor) fetchArticle(ctx context.Context, input map[string
 		"api_key":         apiKey,
 		"request_type":    "fetch_article",
 		"url_token":       urlToken,
-	})
+	}, apiKey, dashboardEmail)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (e *autobloggerExecutor) fetchArticle(ctx context.Context, input map[string
 	return result, nil
 }
 
-func (e *autobloggerExecutor) request(ctx context.Context, body map[string]any) (any, error) {
+func (e *autobloggerExecutor) request(ctx context.Context, body map[string]any, apiKey, dashboardEmail string) (any, error) {
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method:  http.MethodPost,
 		URL:     e.baseURL + "/articles",
@@ -169,7 +169,7 @@ func (e *autobloggerExecutor) request(ctx context.Context, body map[string]any) 
 		Headers: map[string]string{"content-type": "application/json"},
 	})
 	if err != nil {
-		return nil, err
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, apiKey), dashboardEmail)
 	}
 
 	var payload any
@@ -180,6 +180,7 @@ func (e *autobloggerExecutor) request(ctx context.Context, body map[string]any) 
 			}
 			return nil, contract.Errorf(contract.ErrProviderRequest, "autoblogger returned invalid JSON.")
 		}
+		payload = autobloggerRedactPayload(payload, apiKey, dashboardEmail)
 	}
 
 	if status < 200 || status >= 300 {
@@ -187,6 +188,23 @@ func (e *autobloggerExecutor) request(ctx context.Context, body map[string]any) 
 	}
 
 	return payload, nil
+}
+
+func autobloggerRedactPayload(value any, apiKey, dashboardEmail string) any {
+	switch typed := value.(type) {
+	case string:
+		return providers.ProviderRedactKey(providers.ProviderRedactKey(typed, apiKey), dashboardEmail)
+	case map[string]any:
+		for key, item := range typed {
+			typed[key] = autobloggerRedactPayload(item, apiKey, dashboardEmail)
+		}
+	case []any:
+		for index, item := range typed {
+			typed[index] = autobloggerRedactPayload(item, apiKey, dashboardEmail)
+		}
+	}
+
+	return value
 }
 
 func autobloggerString(input map[string]any, name, fallback string) string {
