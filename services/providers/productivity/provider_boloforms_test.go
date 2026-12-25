@@ -91,6 +91,18 @@ func TestBoloFormsActions(t *testing.T) {
 		t.Fatalf("signer = %#v", signer)
 	}
 
+	out, err = boloformsExecute(executor, "boloforms.send_template_for_signing", map[string]any{
+		"documentId":  "tpl-2",
+		"signingType": "FORM_TEMPLATE",
+		"signers":     []any{map[string]any{"name": "A", "email": "a@b.c"}},
+	}, boloformsTestCredentials)
+	if err != nil {
+		t.Fatalf("send form template: %v", err)
+	}
+	if path != "/signature/pdf-template-lambda" || body["signingType"] != "FORM_TEMPLATE" {
+		t.Fatalf("form request = %s %#v", path, body)
+	}
+
 	response = `{"data":{"formId":"f1","page":1,"limit":10,"totalCount":2,"responses":[{"responseId":"r1","answers":{"q":"a"}}]}}`
 	out, err = boloformsExecute(executor, "boloforms.get_form_responses", map[string]any{"formId": "f1"}, boloformsTestCredentials)
 	if err != nil {

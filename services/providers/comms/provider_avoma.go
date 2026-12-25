@@ -2,6 +2,7 @@ package comms
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -25,7 +26,7 @@ func NewAvomaExecutor() *avomaExecutor {
 }
 
 func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	auth, err := providers.ResolveAPIKey(req.Credentials, "Avoma", providers.APIKeyHeader("Authorization", "Bearer "))
+	auth, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "Avoma", providers.APIKeyBasic(""))
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +40,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err := avomaMeetingFilters(query, req.Input); err != nil {
 			return nil, err
 		}
-		payload, _, err := e.request(ctx, auth, "/v1/meetings/", query)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/meetings/", query)
 		if err != nil {
 			return nil, err
 		}
@@ -51,7 +52,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		query := url.Values{}
 		avomaSetBool(query, "include_crm_associations", req.Input, "includeCrmAssociations")
-		payload, _, err := e.request(ctx, auth, "/v1/meetings/"+providers.JSEncode(meetingUUID)+"/", query)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/meetings/"+providers.JSEncode(meetingUUID)+"/", query)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +66,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		payload, _, err := e.request(ctx, auth, "/v1/meetings/"+providers.JSEncode(meetingUUID)+"/insights/", nil)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/meetings/"+providers.JSEncode(meetingUUID)+"/insights/", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +83,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err := avomaTranscriptionFilters(query, req.Input); err != nil {
 			return nil, err
 		}
-		payload, _, err := e.request(ctx, auth, "/v1/transcriptions/", query)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/transcriptions/", query)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +93,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		payload, _, err := e.request(ctx, auth, "/v1/transcriptions/"+providers.JSEncode(transcriptionUUID)+"/", nil)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/transcriptions/"+providers.JSEncode(transcriptionUUID)+"/", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +107,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		payload, status, err := e.request(ctx, auth, "/v1/recordings/", url.Values{"meeting_uuid": {meetingUUID}})
+		payload, status, err := e.request(ctx, auth, secret, "/v1/recordings/", url.Values{"meeting_uuid": {meetingUUID}})
 		if err != nil {
 			return nil, err
 		}
@@ -120,7 +121,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		payload, status, err := e.request(ctx, auth, "/v1/recordings/"+providers.JSEncode(recordingUUID)+"/", nil)
+		payload, status, err := e.request(ctx, auth, secret, "/v1/recordings/"+providers.JSEncode(recordingUUID)+"/", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +131,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"status": status, "recording": recording}, nil
 	case "avoma.list_users":
-		payload, _, err := e.request(ctx, auth, "/v1/users/", nil)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/users/", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -152,7 +153,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		payload, _, err := e.request(ctx, auth, "/v1/users/"+providers.JSEncode(userUUID)+"/", nil)
+		payload, _, err := e.request(ctx, auth, secret, "/v1/users/"+providers.JSEncode(userUUID)+"/", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -166,7 +167,7 @@ func (e *avomaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	}
 }
 
-func (e *avomaExecutor) request(ctx context.Context, auth providers.APIKeyAuth, path string, query url.Values) (any, int, error) {
+func (e *avomaExecutor) request(ctx context.Context, auth providers.APIKeyAuth, secret, path string, query url.Values) (any, int, error) {
 	target := e.baseURL + path
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
@@ -178,6 +179,7 @@ func (e *avomaExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
 	})
 	if err != nil {
+		err = providers.ProviderRedactError(err, secret)
 		return nil, 0, providers.ProviderRedactError(err, auth.HeaderValue)
 	}
 	payload := avomaPayload(raw)
@@ -189,6 +191,7 @@ func (e *avomaExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 		if message == "" {
 			message = "Avoma request failed"
 		}
+		message = providers.ProviderRedactKey(message, secret)
 		message = providers.ProviderRedactKey(message, auth.HeaderValue)
 		if status == http.StatusBadRequest || status == http.StatusNotFound {
 			return nil, status, providers.ProviderStatusError(http.StatusBadRequest, message)
@@ -394,24 +397,25 @@ func avomaSetCSV(query url.Values, name string, input map[string]any, field stri
 
 type avomaProxy struct {
 	forward *providers.HTTPProxyExecutor
+	baseURL string
 }
 
 func NewAvomaProxy() *avomaProxy {
-	return &avomaProxy{forward: &providers.HTTPProxyExecutor{
+	return &avomaProxy{baseURL: avomaAPIBaseURL, forward: &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
 		Authorize: func(apiKey string) (string, string) {
-			return "Authorization", "Bearer " + apiKey
+			return "Authorization", "Basic " + base64.StdEncoding.EncodeToString([]byte(apiKey))
 		},
 	}}
 }
 
-// Proxy forwards caller requests to the Avoma API with Bearer auth.
+// Proxy forwards caller requests to the Avoma API with HTTP Basic auth.
 func (p *avomaProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	apiKey, err := providers.ParseAPIKeyCredential(req.Credentials, "Avoma")
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": avomaAPIBaseURL, "apiKey": apiKey})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": apiKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Avoma Connection credential is invalid.")
 	}

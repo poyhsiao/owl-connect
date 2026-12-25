@@ -89,6 +89,48 @@ func TestCartesCreateMarker(t *testing.T) {
 	}
 }
 
+func TestCartesMarkerMapTokenQuery(t *testing.T) {
+	t.Parallel()
+
+	var path, query string
+	var body map[string]any
+	executor := newCartesTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		path, query = r.URL.Path, r.URL.Query().Get("map_token")
+		body = nil
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+		_, _ = w.Write([]byte(`{"id":5}`))
+	})
+	ctx := context.Background()
+	input := map[string]any{"mapUuid": "m1", "markerId": float64(5), "mapToken": "tok"}
+
+	for _, action := range []string{"cartes.update_marker", "cartes.create_marker_location"} {
+		if action == "cartes.create_marker_location" {
+			input["lat"], input["lng"] = float64(1), float64(2)
+		}
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{
+			ActionID:    action,
+			Input:       input,
+			Credentials: cartesTestCredentials,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		if query != "tok" {
+			t.Fatalf("%s map_token query = %q", action, query)
+		}
+		if _, ok := body["map_token"]; ok {
+			t.Fatalf("%s unexpected map_token in body: %#v", action, body)
+		}
+		if action == "cartes.update_marker" && path != "/maps/m1/markers/5" {
+			t.Fatalf("path = %q", path)
+		}
+		if action == "cartes.create_marker_location" && path != "/maps/m1/markers/5/locations" {
+			t.Fatalf("path = %q", path)
+		}
+	}
+}
+
 func TestCartesInvalidInput(t *testing.T) {
 	t.Parallel()
 

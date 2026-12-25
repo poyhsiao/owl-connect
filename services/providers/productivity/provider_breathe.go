@@ -159,7 +159,7 @@ func (e *breatheExecutor) request(
 		}
 	}
 	if status < 200 || status >= 300 {
-		return nil, breatheStatusError(status, payload, validate)
+		return nil, breatheStatusError(status, payload, secret, validate)
 	}
 	payloadRecord, ok := payload.(map[string]any)
 	if !ok {
@@ -169,8 +169,8 @@ func (e *breatheExecutor) request(
 	return payloadRecord, nil
 }
 
-func breatheStatusError(status int, payload any, validate bool) error {
-	message := breatheErrorMessage(payload)
+func breatheStatusError(status int, payload any, secret string, validate bool) error {
+	message := providers.ProviderRedactKey(breatheErrorMessage(payload), secret)
 	if message == "" {
 		message = fmt.Sprintf("Breathe request failed with status %d", status)
 	}

@@ -265,10 +265,34 @@
             "description": "Comma-separated Baserow sort expression, using '-' for descending fields."
           },
           "filters": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "Baserow field filters keyed by field name or field ID."
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "description": "Field ID or name to filter on."
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Baserow filter type, such as equal, contains, or higher_than."
+                },
+                "value": {
+                  "description": "Comparison value for the filter."
+                }
+              },
+              "required": [
+                "field",
+                "type",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Baserow filters as an array of {field, type, value} objects."
           },
           "filterType": {
             "type": "string",

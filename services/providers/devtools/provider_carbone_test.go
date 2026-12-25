@@ -129,6 +129,23 @@ func TestCarboneUpstreamError(t *testing.T) {
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 }
 
+func TestCarboneUpstreamAuthErrors(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		executor := newCarboneTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"message":"bad key"}`))
+		})
+
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID:    "carbone.list_template_tags",
+			Credentials: carboneTestCredentials,
+		})
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	}
+}
+
 func TestCarboneCredentialError(t *testing.T) {
 	t.Parallel()
 

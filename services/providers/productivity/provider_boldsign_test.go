@@ -176,6 +176,28 @@ func TestBoldSignUpstreamErrors(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
+func TestBoldSignFileURLsRejectPrivateTargets(t *testing.T) {
+	t.Parallel()
+	executor := boldsignTestExecutor(providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected upstream call %s", r.URL.Path)
+	}))
+	for _, fileURL := range []string{
+		"http://127.0.0.1/secret.pdf",
+		"https://127.0.0.1/secret.pdf",
+		"https://10.0.0.1/secret.pdf",
+		"http://example.com/secret.pdf",
+		"file:///etc/passwd",
+		"not-a-url",
+	} {
+		_, err := boldsignExecute(executor, "boldsign.send_document_from_template", map[string]any{
+			"templateId": "tpl-1",
+			"title":      "Agreement",
+			"fileUrls":   []any{fileURL},
+		}, boldsignTestCredentials)
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
+	}
+}
+
 func TestBoldSignCredentialErrors(t *testing.T) {
 	t.Parallel()
 	executor := boldsignTestExecutor(providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
