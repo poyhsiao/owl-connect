@@ -90,6 +90,13 @@ func (e *bettercontactExecutor) Execute(ctx context.Context, req contract.Execut
 			"enrich_phone_number":  enrichPhone,
 		}
 		if value := providers.ProviderOptionalString(req.Input, "webhookUrl"); value != "" {
+			parsed, err := url.Parse(value)
+			if err != nil || parsed.Scheme != "https" || parsed.Host == "" || !parsed.IsAbs() {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "webhookUrl must be an absolute https URL.")
+			}
+			if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "webhookUrl must target a public host.")
+			}
 			body["webhook"] = value
 		}
 		if value := providers.ProviderOptionalString(req.Input, "processFlowId"); value != "" {
