@@ -165,7 +165,10 @@ func TestBotpressProxyOverridesWorkspaceHeader(t *testing.T) {
 	_, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{
 		Path:        "/bots",
 		Credentials: botpressTestCredentials,
-		Headers:     map[string][]string{"X-Workspace-Id": {"attacker-workspace"}},
+		Headers: map[string][]string{
+			"X-Workspace-Id":   {"attacker-workspace"},
+			" x-workspace-id ": {"attacker-workspace-2"},
+		},
 	})
 	if err != nil {
 		t.Fatalf("proxy: %v", err)

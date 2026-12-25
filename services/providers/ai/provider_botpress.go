@@ -183,7 +183,7 @@ func (p *botpressProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 		req.Headers = map[string][]string{}
 	}
 	for name := range req.Headers {
-		if strings.EqualFold(name, "x-workspace-id") {
+		if strings.EqualFold(strings.TrimSpace(name), "x-workspace-id") {
 			delete(req.Headers, name)
 		}
 	}
