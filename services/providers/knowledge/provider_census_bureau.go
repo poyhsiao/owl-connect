@@ -339,8 +339,8 @@ func censusDatasetQuery(input map[string]any) (url.Values, error) {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		switch key {
-		case "get", "for", "in", "key":
+		switch strings.ToLower(key) {
+		case "get", "for", "in", "key", "api_key":
 			return nil, contract.Errorf(contract.ErrInvalidInput, "predicates must not include reserved Census query parameter: %s", key)
 		}
 		values, err := censusPredicateValues(predicates[key], key)
@@ -795,5 +795,10 @@ func (p *censusBureauProxy) Proxy(ctx context.Context, req contract.ProxyRequest
 		},
 	}
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, apiKey)
+	}
+
+	return response, nil
 }

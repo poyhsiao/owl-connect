@@ -120,3 +120,25 @@ func TestCeligoCredentialError(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "celigo.list_flows"})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 }
+
+func TestCeligoMapError(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name         string
+		status       int
+		code         string
+		mappedStatus int
+	}{
+		{"bad request", http.StatusBadRequest, "invalid_input", http.StatusUnprocessableEntity},
+		{"unauthorized", http.StatusUnauthorized, "provider_error", http.StatusBadGateway},
+		{"forbidden", http.StatusForbidden, "provider_error", http.StatusBadGateway},
+		{"rate limited", http.StatusTooManyRequests, "rate_limited", http.StatusTooManyRequests},
+		{"server error", http.StatusInternalServerError, "provider_error", http.StatusBadGateway},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			providertest.RequireRuntimeStatus(t, celigoMapError(test.status, "boom", false), test.code, test.mappedStatus)
+		})
+	}
+}

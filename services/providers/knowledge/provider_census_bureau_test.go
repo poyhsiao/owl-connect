@@ -216,6 +216,20 @@ func TestCensusBureauExecutorInvalidInput(t *testing.T) {
 
 			return err
 		},
+		"reserved predicate casing": func() error {
+			_, err := censusBureauExecute(t, executor, "query_dataset", map[string]any{
+				"datasetPath": "2022/acs/acs5", "variables": []any{"NAME"}, "for": "us:*", "predicates": map[string]any{"KEY": "x"},
+			})
+
+			return err
+		},
+		"credential predicate alias": func() error {
+			_, err := censusBureauExecute(t, executor, "query_dataset", map[string]any{
+				"datasetPath": "2022/acs/acs5", "variables": []any{"NAME"}, "for": "us:*", "predicates": map[string]any{"api_key": "x"},
+			})
+
+			return err
+		},
 		"empty predicate array": func() error {
 			_, err := censusBureauExecute(t, executor, "query_dataset", map[string]any{
 				"datasetPath": "2022/acs/acs5", "variables": []any{"NAME"}, "for": "us:*", "predicates": map[string]any{"s": []any{}},

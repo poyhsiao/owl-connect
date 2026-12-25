@@ -173,6 +173,31 @@ func TestCertnProxyCredentialValidation(t *testing.T) {
 	}
 }
 
+func TestCertnProxyRestrictsEndpoints(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/public/admin/"},
+		{http.MethodPost, "/api/public/cases/"},
+		{http.MethodDelete, "/api/public/cases/case_1/"},
+		{http.MethodGet, "/api/private/cases/"},
+		{http.MethodGet, "/api/public/cases/?admin=true"},
+		{http.MethodGet, "/api/public/cases/#frag"},
+		{http.MethodGet, "/api/public/cases/..%2Fadmin"},
+		{http.MethodGet, "https://evil.example/api/public/cases/"},
+	} {
+		_, err := NewCertnProxy().Proxy(context.Background(), contract.ProxyRequest{
+			Method:      test.method,
+			Path:        test.path,
+			Credentials: certnTestCredentials,
+		})
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	}
+}
+
 func TestCertnIdentity(t *testing.T) {
 	t.Parallel()
 
