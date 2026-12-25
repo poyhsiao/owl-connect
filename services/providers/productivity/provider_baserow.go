@@ -138,9 +138,9 @@ func (e *baserowExecutor) listTableRows(ctx context.Context, req contract.Execut
 		}
 	}
 	if raw, ok := req.Input["filters"]; ok && raw != nil {
-		filters, ok := raw.(map[string]any)
+		filters, ok := raw.([]any)
 		if !ok {
-			return nil, contract.Errorf(contract.ErrInvalidInput, "filters must be an object.")
+			return nil, contract.Errorf(contract.ErrInvalidInput, "filters must be an array.")
 		}
 		encoded, err := json.Marshal(filters)
 		if err != nil {

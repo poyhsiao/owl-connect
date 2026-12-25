@@ -102,7 +102,7 @@ func (e *boxheroExecutor) request(
 	}
 	payload := boxheroPayload(raw)
 	if providerError := boxheroErrorPayload(payload); providerError != nil {
-		return nil, boxheroMapError(providerError, validate)
+		return nil, boxheroMapError(providerError, secret, validate)
 	}
 	if status < 200 || status >= 300 {
 		message := http.StatusText(status)
@@ -141,8 +141,8 @@ func boxheroErrorPayload(payload any) map[string]string {
 	return map[string]string{"type": errorType, "title": title}
 }
 
-func boxheroMapError(providerError map[string]string, validate bool) error {
-	errorType, title := providerError["type"], providerError["title"]
+func boxheroMapError(providerError map[string]string, secret string, validate bool) error {
+	errorType, title := providerError["type"], providers.ProviderRedactKey(providerError["title"], secret)
 	switch errorType {
 	case "/errors/tokens/required", "/errors/tokens/invalid":
 		if validate {

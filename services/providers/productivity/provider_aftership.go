@@ -80,7 +80,7 @@ func (e *aftershipExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
-	payload, err := e.request(ctx, auth, secret, method, path, query, body)
+	payload, err := e.request(ctx, auth, secret, method, path, query, body, false)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (e *aftershipExecutor) QueryIdentity(ctx context.Context, credential string
 	if err != nil {
 		return "", err
 	}
-	payload, err := e.request(ctx, auth, secret, http.MethodGet, "/couriers", url.Values{"active": {"true"}}, nil)
+	payload, err := e.request(ctx, auth, secret, http.MethodGet, "/couriers", url.Values{"active": {"true"}}, nil, true)
 	if err != nil {
 		return "", err
 	}
@@ -113,7 +113,7 @@ func (e *aftershipExecutor) QueryIdentity(ctx context.Context, credential string
 	return "", nil
 }
 
-func (e *aftershipExecutor) request(ctx context.Context, auth providers.APIKeyAuth, secret, method, path string, query url.Values, body map[string]any) (any, error) {
+func (e *aftershipExecutor) request(ctx context.Context, auth providers.APIKeyAuth, secret, method, path string, query url.Values, body map[string]any, validate bool) (any, error) {
 	target := strings.TrimRight(e.baseURL, "/") + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
@@ -147,8 +147,10 @@ func (e *aftershipExecutor) request(ctx context.Context, auth providers.APIKeyAu
 			message = "AfterShip request failed with HTTP " + strconv.Itoa(status)
 		}
 		message = providers.ProviderRedactKey(message, secret)
-		switch status {
-		case http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity:
+		switch {
+		case validate && (status == http.StatusUnauthorized || status == http.StatusForbidden):
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
+		case status == http.StatusBadRequest, status == http.StatusNotFound, status == http.StatusUnprocessableEntity:
 			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		default:
 			return nil, providers.ProviderStatusError(status, message)

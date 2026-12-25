@@ -106,6 +106,9 @@ func (e *botpressExecutor) request(ctx context.Context, credential botpressCrede
 	}
 	payload, parseErr := providers.ProviderJSONValue(raw)
 	if parseErr != nil {
+		if status >= 200 && status < 300 {
+			return nil, providers.ProviderRedactError(parseErr, credential.APIKey)
+		}
 		payload = map[string]any{"message": string(raw)}
 	}
 	if status < 200 || status >= 300 {
@@ -181,6 +184,11 @@ func (p *botpressProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	}
 	if req.Headers == nil {
 		req.Headers = map[string][]string{}
+	}
+	for name := range req.Headers {
+		if strings.EqualFold(strings.TrimSpace(name), "x-workspace-id") {
+			delete(req.Headers, name)
+		}
 	}
 	req.Headers["x-workspace-id"] = []string{credential.WorkspaceID}
 	if _, ok := req.Headers["accept"]; !ok {

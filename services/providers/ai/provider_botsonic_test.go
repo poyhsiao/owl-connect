@@ -90,6 +90,25 @@ func TestBotsonicActions(t *testing.T) {
 	}
 }
 
+func TestBotsonicConversationPathEncoding(t *testing.T) {
+	t.Parallel()
+
+	var gotRawPath string
+	executor := newBotsonicTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		gotRawPath = r.URL.EscapedPath()
+		_, _ = io.WriteString(w, `{"chat_id":"c1#x?y"}`)
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "botsonic.get_conversation", Credentials: botsonicTestCredentials, Input: map[string]any{"chat_id": "c1#x?y"},
+	})
+	if err != nil {
+		t.Fatalf("get_conversation: %v", err)
+	}
+	if gotRawPath != "/v1/business/bot-data/conversations/c1%23x%3Fy" {
+		t.Fatalf("path = %q", gotRawPath)
+	}
+}
+
 func TestBotsonicCredentialErrors(t *testing.T) {
 	t.Parallel()
 

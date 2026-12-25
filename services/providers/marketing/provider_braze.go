@@ -3,6 +3,7 @@ package marketing
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -23,6 +24,30 @@ type brazeExecutor struct {
 
 func NewBrazeExecutor() *brazeExecutor {
 	return &brazeExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+}
+
+// redirectClient re-checks every redirect target unless private networks are
+// explicitly allowed, so a public REST endpoint cannot bounce into a private host.
+func (e *brazeExecutor) redirectClient() *http.Client {
+	client := *e.client
+	previous := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previous != nil {
+			if err := previous(request, via); err != nil {
+				return err
+			}
+		}
+		if e.AllowPrivateNetwork {
+			return nil
+		}
+
+		return providers.CheckPublicProviderTarget(request.URL.Hostname())
+	}
+
+	return &client
 }
 
 func (e *brazeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -121,7 +146,7 @@ func (e *brazeExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
 		Method:  http.MethodGet,
 		URL:     target,
 		Headers: map[string]string{"accept": "application/json", auth.HeaderName: auth.HeaderValue},
@@ -133,7 +158,7 @@ func (e *brazeExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 	ok := status >= 200 && status < 300
 	payload, parseErr := brazePayload(raw, ok)
 	if !ok {
-		return nil, brazeStatusError(status, payload)
+		return nil, brazeStatusError(status, payload, secret)
 	}
 	if parseErr != nil {
 		return nil, parseErr
@@ -157,8 +182,8 @@ func brazePayload(raw []byte, ok bool) (any, error) {
 	return payload, nil
 }
 
-func brazeStatusError(status int, payload any) error {
-	message := brazeErrorMessage(payload)
+func brazeStatusError(status int, payload any, secret string) error {
+	message := providers.ProviderRedactKey(brazeErrorMessage(payload), secret)
 	if message == "" {
 		message = fmt.Sprintf("Braze request failed with status %d", status)
 	}

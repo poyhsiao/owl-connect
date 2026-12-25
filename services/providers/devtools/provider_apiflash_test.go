@@ -2,13 +2,21 @@ package devtools
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
 	"app/services/providers/providertest"
 )
+
+type apiflashRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f apiflashRoundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
 
 const apiflashTestCredentials = `{"apiKey":"test-key"}`
 
@@ -115,6 +123,37 @@ func TestApiflashGetScreenshotMetadata(t *testing.T) {
 	payload := out.(map[string]any)
 	if payload["content_type"] != "image/png" || payload["content_length"] != 12 || payload["etag"] != `"abc"` {
 		t.Fatalf("payload = %#v", payload)
+	}
+}
+
+func TestApiflashMetadataRedirectToPrivateBlocked(t *testing.T) {
+	t.Parallel()
+
+	var reachedPrivate bool
+	executor := NewApiflashExecutor()
+	executor.AllowPrivateNetwork = false
+	executor.client = &http.Client{Transport: apiflashRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Hostname() != "public.example" {
+			reachedPrivate = true
+			return nil, io.ErrUnexpectedEOF
+		}
+		return &http.Response{
+			StatusCode: http.StatusFound,
+			Header:     http.Header{"Location": {"http://127.0.0.1:9/private"}},
+			Body:       io.NopCloser(strings.NewReader("")),
+			Request:    req,
+		}, nil
+	})}
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "apiflash.get_screenshot_metadata",
+		Input:    map[string]any{"url": "https://public.example/start"},
+	})
+	if err == nil {
+		t.Fatal("expected redirect to private address to be blocked")
+	}
+	if reachedPrivate {
+		t.Fatal("request followed redirect into private address")
 	}
 }
 

@@ -141,14 +141,14 @@ func (e *bidsketchExecutor) request(ctx context.Context, token, secret, path str
 		}
 	}
 	if status < 200 || status >= 300 {
-		return nil, bidsketchStatusError(status, payload, validate)
+		return nil, bidsketchStatusError(status, payload, validate, secret)
 	}
 
 	return payload, nil
 }
 
-func bidsketchStatusError(status int, payload any, validate bool) error {
-	message := bidsketchErrorMessage(payload)
+func bidsketchStatusError(status int, payload any, validate bool, secret string) error {
+	message := providers.ProviderRedactKey(bidsketchErrorMessage(payload), secret)
 	if message == "" {
 		message = "BidSketch request failed with status " + strconv.Itoa(status)
 	}

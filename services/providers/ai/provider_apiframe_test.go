@@ -161,6 +161,7 @@ func TestApiframeUpstreamErrors(t *testing.T) {
 		wantStatus int
 	}{
 		{"rate limited", http.StatusTooManyRequests, `{"error":"slow down"}`, "rate_limited", http.StatusTooManyRequests},
+		{"non-JSON rate limited", http.StatusTooManyRequests, "Too Many Requests", "rate_limited", http.StatusTooManyRequests},
 		{"unauthorized", http.StatusUnauthorized, `{"error":"bad key"}`, "provider_error", http.StatusBadGateway},
 		{"inactive key", http.StatusForbidden, `{"error":"API key is inactive"}`, "provider_error", http.StatusBadGateway},
 		{"bad request", http.StatusBadRequest, `{"error":"bad model"}`, "invalid_input", http.StatusUnprocessableEntity},
