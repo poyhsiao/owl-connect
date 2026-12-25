@@ -14,7 +14,7 @@
       "type": "api_key",
       "label": "API Key",
       "placeholder": "CLIENT_KEY:CLIENT_SECRET",
-      "description": "Avoma API key sent as a Bearer token. Admins can create or copy scoped API keys in Avoma under Settings > Organization > Developer: https://help.avoma.com/api-integration-for-avoma.",
+      "description": "Avoma API key in CLIENT_KEY:CLIENT_SECRET format sent as HTTP Basic auth. Admins can create or copy scoped API keys in Avoma under Settings > Organization > Developer: https://help.avoma.com/api-integration-for-avoma.",
       "extraFields": []
     }
   ],

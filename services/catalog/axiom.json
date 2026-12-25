@@ -376,7 +376,6 @@
           "format": {
             "type": "string",
             "enum": [
-              "legacy",
               "tabular"
             ],
             "description": "The Axiom query result format."

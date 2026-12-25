@@ -692,6 +692,13 @@ func boldsignSendBody(input map[string]any) (map[string]any, error) {
 		if items, ok, err := boldsignInputStringArray(input, field[0]); err != nil {
 			return nil, err
 		} else if ok {
+			if field[0] == "fileUrls" {
+				for _, item := range items {
+					if err := boldsignValidateFileURL(item.(string)); err != nil {
+						return nil, err
+					}
+				}
+			}
 			body[field[1]] = items
 		}
 	}
@@ -726,6 +733,20 @@ func boldsignSendBody(input map[string]any) (map[string]any, error) {
 	}
 
 	return body, nil
+}
+
+// boldsignValidateFileURL rejects non-public URLs that BoldSign would fetch
+// server-side from fileUrls.
+func boldsignValidateFileURL(value string) error {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || !parsed.IsAbs() {
+		return contract.Errorf(contract.ErrInvalidInput, "fileUrls must contain absolute https URLs.")
+	}
+	if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+		return contract.Errorf(contract.ErrInvalidInput, "fileUrls must target a public host.")
+	}
+
+	return nil
 }
 
 type boldsignProxy struct {

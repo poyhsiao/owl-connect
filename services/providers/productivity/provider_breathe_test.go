@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -138,6 +139,20 @@ func TestBreatheUpstreamErrors(t *testing.T) {
 			_, err := breatheExecute(executor, "breathe.get_account", nil, breatheTestCredentials)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
+	}
+}
+
+func TestBreatheUpstreamErrorsRedactSecret(t *testing.T) {
+	t.Parallel()
+
+	executor := newBreatheTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"invalid breathe-key"}`)
+	})
+	_, err := breatheExecute(executor, "breathe.get_account", nil, breatheTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "breathe-key") {
+		t.Fatalf("upstream error leaked credential: %v", err)
 	}
 }
 

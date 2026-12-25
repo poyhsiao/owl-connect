@@ -391,7 +391,7 @@ func (e *ayrshareExecutor) request(ctx context.Context, method, path string, que
 		Headers: headers,
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, secret), profileKey)
 	}
 
 	payload := any(nil)
@@ -405,14 +405,16 @@ func (e *ayrshareExecutor) request(ctx context.Context, method, path string, que
 		if message == "" {
 			message = http.StatusText(status)
 		}
+		message = providers.ProviderRedactKey(message, secret)
+		message = providers.ProviderRedactKey(message, profileKey)
 		if status == http.StatusTooManyRequests {
-			return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))
+			return nil, providers.ProviderStatusError(status, message)
 		}
 		if status >= 400 && status < 500 && status != http.StatusUnauthorized && status != http.StatusForbidden {
-			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", providers.ProviderRedactKey(message, secret))
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
 
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))
+		return nil, providers.ProviderStatusError(status, message)
 	}
 
 	return payload, nil

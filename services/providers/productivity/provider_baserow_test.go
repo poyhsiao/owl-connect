@@ -59,7 +59,7 @@ func TestBaserowActions(t *testing.T) {
 	response = `{"count":2,"next":"https://next","previous":null,"results":[{"id":1},{"id":2}]}`
 	out, err = baserowExecute(executor, "baserow.list_table_rows", map[string]any{
 		"tableId": float64(5), "userFieldNames": true, "search": "ada", "orderBy": "-id",
-		"filters": map[string]any{"field_1": "value"}, "filterType": "OR", "page": float64(2), "size": float64(50),
+		"filters": []any{map[string]any{"field": "field_1", "type": "equal", "value": "value"}}, "filterType": "OR", "page": float64(2), "size": float64(50),
 	}, baserowTestCredentials)
 	if err != nil {
 		t.Fatalf("list rows: %v", err)
@@ -68,7 +68,7 @@ func TestBaserowActions(t *testing.T) {
 		t.Fatalf("path = %s", path)
 	}
 	if query.Get("user_field_names") != "true" || query.Get("search") != "ada" || query.Get("order_by") != "-id" ||
-		query.Get("filter_type") != "OR" || query.Get("filters") != `{"field_1":"value"}` ||
+		query.Get("filter_type") != "OR" || query.Get("filters") != `[{"field":"field_1","type":"equal","value":"value"}]` ||
 		query.Get("page") != "2" || query.Get("size") != "50" {
 		t.Fatalf("query = %s", query.Encode())
 	}

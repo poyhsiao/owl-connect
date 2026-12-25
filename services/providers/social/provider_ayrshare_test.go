@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -241,6 +242,24 @@ func TestAyrshareInvalidResponse(t *testing.T) {
 		Credentials: ayrshareTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+}
+
+func TestAyrshareRedactsProfileKeyInError(t *testing.T) {
+	t.Parallel()
+
+	executor := newAyrshareTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"message":"invalid secret / profile-1"}`)
+	})
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "ayrshare.get_user_profile",
+		Credentials: ayrshareTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
+	if strings.Contains(err.Error(), "profile-1") || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("credentials leaked in error: %v", err)
+	}
 }
 
 func TestAyrshareCredentialErrors(t *testing.T) {

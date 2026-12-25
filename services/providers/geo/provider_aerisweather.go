@@ -142,7 +142,7 @@ func (e *aerisweatherExecutor) request(ctx context.Context, path string, query u
 		URL:    strings.TrimRight(e.baseURL, "/") + path + "?" + query.Encode(),
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, auth.QueryValue)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, auth.QueryValue), query.Get("client_id"))
 	}
 
 	payload, err := providers.ProviderJSONValue(raw)
@@ -157,7 +157,11 @@ func (e *aerisweatherExecutor) request(ctx context.Context, path string, query u
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Xweather returned a non-object JSON response.")
 	}
 	if success, ok := record["success"].(bool); ok && !success {
-		return nil, providers.ProviderStatusError(http.StatusBadGateway, providers.ProviderRedactKey(aerisweatherErrorMessage(record, status), auth.QueryValue))
+		effectiveStatus := status
+		if effectiveStatus < http.StatusBadRequest {
+			effectiveStatus = http.StatusBadGateway
+		}
+		return nil, providers.ProviderStatusError(effectiveStatus, providers.ProviderRedactKey(aerisweatherErrorMessage(record, status), auth.QueryValue))
 	}
 	if status < 200 || status >= 300 {
 		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(aerisweatherErrorMessage(record, status), auth.QueryValue))
