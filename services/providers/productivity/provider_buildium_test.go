@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -209,4 +210,46 @@ func TestBuildiumQueryIdentity(t *testing.T) {
 	status = http.StatusUnauthorized
 	_, err = executor.QueryIdentity(context.Background(), buildiumTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+}
+
+func TestBuildiumUpstreamErrorRedactsSecret(t *testing.T) {
+	t.Parallel()
+
+	executor := newBuildiumTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"Message":"invalid buildium-secret"}`)
+	})
+	_, err := buildiumExecute(executor, "buildium.list_properties", nil, buildiumTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
+	if strings.Contains(err.Error(), "buildium-secret") {
+		t.Fatalf("upstream error leaked client secret: %v", err)
+	}
+}
+
+func TestBuildiumProxyOverridesClientIDHeader(t *testing.T) {
+	t.Parallel()
+
+	var clientIDs []string
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		clientIDs = r.Header.Values("x-buildium-client-id")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	proxy := NewBuildiumProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Path:        "/v1/rentals/properties",
+		Credentials: buildiumTestCredentials,
+		Headers: map[string][]string{
+			"X-Buildium-Client-Id":   {"attacker-client"},
+			" x-buildium-client-id ": {"attacker-client-2"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if len(clientIDs) != 1 || clientIDs[0] != "buildium-client" {
+		t.Fatalf("client id headers = %v", clientIDs)
+	}
 }

@@ -161,6 +161,8 @@ func (e *bingWebmasterExecutor) Execute(ctx context.Context, req contract.Execut
 	}
 	if action.post {
 		call.Method = http.MethodPost
+		// Bing's WCF JSON POST endpoints use WrappedRequest bodies: the upstream
+		// parameter names are the top-level keys of the JSON object.
 		call.Body = req.Input
 	}
 

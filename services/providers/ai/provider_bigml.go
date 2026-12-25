@@ -705,5 +705,16 @@ func (p *bigmlProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*con
 	}
 	req.Credentials = string(forwarded)
 
-	return p.forward.Proxy(ctx, req)
+	response, err := p.forward.Proxy(ctx, req)
+	if err != nil {
+		err = providers.ProviderRedactError(err, credential.APIKey)
+		return nil, providers.ProviderRedactError(err, credential.Username)
+	}
+	if response != nil {
+		body := providers.ProviderRedactKey(string(response.Body), credential.APIKey)
+		body = providers.ProviderRedactKey(body, credential.Username)
+		response.Body = []byte(body)
+	}
+
+	return response, nil
 }

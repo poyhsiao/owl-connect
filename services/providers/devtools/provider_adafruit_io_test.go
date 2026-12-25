@@ -67,6 +67,13 @@ func TestAdafruitIOUserAndFeeds(t *testing.T) {
 	if feed["key"] != "temp" || feed["history"] != true || feed["enabled"] != nil {
 		t.Fatalf("feed = %#v", feed)
 	}
+
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "adafruit_io.list_feeds",
+		Credentials: adafruitIOTestCredentials,
+	}); err != nil {
+		t.Fatalf("list_feeds without username: %v", err)
+	}
 }
 
 func TestAdafruitIOFeedData(t *testing.T) {
@@ -118,6 +125,13 @@ func TestAdafruitIOFeedData(t *testing.T) {
 	if body["value"] != "true" || body["created_at"] != "2026-01-01T00:00:00Z" || body["lat"] != 1.5 {
 		t.Fatalf("body = %#v", body)
 	}
+
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "adafruit_io.create_feed_data",
+		Input:       map[string]any{"username": "alice", "feedKey": "temp", "value": map[string]any{}},
+		Credentials: adafruitIOTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	created := out.(map[string]any)["data"].(map[string]any)
 	if created["id"] != "10" || created["lat"] != 1.5 {
 		t.Fatalf("created = %#v", created)
@@ -165,12 +179,6 @@ func TestAdafruitIOInvalidInputAndCredentials(t *testing.T) {
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID:    "adafruit_io.list_feeds",
-		Credentials: adafruitIOTestCredentials,
-	})
-	providertest.AssertRuntimeCode(t, err, "invalid_input")
-
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "adafruit_io.get_feed",
 		Input:       map[string]any{"username": "alice"},
 		Credentials: adafruitIOTestCredentials,

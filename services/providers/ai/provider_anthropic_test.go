@@ -100,6 +100,23 @@ func TestAnthropicGetModelRequiresModelID(t *testing.T) {
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 }
 
+func TestAnthropicGetModelRejectsPathSegments(t *testing.T) {
+	t.Parallel()
+
+	executor := newAnthropicTestExecutor(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("invalid input must not reach the upstream")
+	})
+
+	for _, modelID := range []string{".", "..", "../v1/models", "claude/sonnet"} {
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID:    "anthropic.get_model",
+			Credentials: anthropicTestCredentials,
+			Input:       map[string]any{"model_id": modelID},
+		})
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	}
+}
+
 func TestAnthropicCreateMessage(t *testing.T) {
 	t.Parallel()
 

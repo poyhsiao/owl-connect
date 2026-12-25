@@ -453,7 +453,7 @@ func (e *baiduMapsExecutor) get(ctx context.Context, path string, query url.Valu
 		URL:    strings.TrimRight(e.baseURL, "/") + path + "?" + baiduMapsQueryString(signed),
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, sk), secret)
 	}
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
@@ -469,13 +469,13 @@ func (e *baiduMapsExecutor) get(ctx context.Context, path string, query url.Valu
 	}
 	code, hasCode := baiduMapsInteger(record["status"])
 	if status < 200 || status >= 300 || !hasCode || code != 0 {
-		return nil, baiduMapsRequestError(status, record, secret)
+		return nil, baiduMapsRequestError(status, record, secret, sk)
 	}
 
 	return record, nil
 }
 
-func baiduMapsRequestError(httpStatus int, payload map[string]any, secret string) error {
+func baiduMapsRequestError(httpStatus int, payload map[string]any, secret, sk string) error {
 	code, hasCode := baiduMapsInteger(payload["status"])
 	message := baiduMapsTrimmedString(payload["message"])
 	if message == "" {
@@ -486,6 +486,7 @@ func baiduMapsRequestError(httpStatus int, payload map[string]any, secret string
 		}
 	}
 	text := providers.ProviderRedactKey(message, secret)
+	text = providers.ProviderRedactKey(text, sk)
 
 	if hasCode {
 		switch {
@@ -857,14 +858,33 @@ func (p *baiduMapsProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (
 	if err != nil {
 		return nil, err
 	}
+	endpoint, err := contract.NormalizeProxyEndpoint(req.Path)
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy endpoint is invalid.")
+	}
+	path := endpoint
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		path = path[:i]
+	}
 	query := url.Values{}
+	for name, values := range parsed.Query() {
+		for _, value := range values {
+			query.Add(name, value)
+		}
+	}
 	for name, values := range req.Query {
 		for _, value := range values {
 			query.Add(name, value)
 		}
 	}
+	sk := baiduMapsSK(req.Credentials)
 	query.Set("ak", apiKey)
-	req.Query = baiduMapsSignProxyQuery(req.Path, query, baiduMapsSK(req.Credentials))
+	req.Path = path
+	req.Query = baiduMapsSignProxyQuery(path, query, sk)
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Baidu Maps Connection credential is invalid.")
@@ -873,8 +893,10 @@ func (p *baiduMapsProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (
 
 	response, err := p.forward.Proxy(ctx, req)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, apiKey)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, sk), apiKey)
 	}
+	body := providers.ProviderRedactKey(string(response.Body), apiKey)
+	response.Body = []byte(providers.ProviderRedactKey(body, sk))
 
 	return response, nil
 }

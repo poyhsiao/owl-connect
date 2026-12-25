@@ -283,25 +283,14 @@
         "description": "Path parameters for a Basin form endpoint."
       },
       "outputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "Basin resource response."
-          },
-          {
-            "type": "object",
-            "properties": {
-              "success": {
-                "type": "boolean",
-                "description": "Whether Basin accepted the operation."
-              }
-            },
-            "additionalProperties": false,
-            "description": "Success marker returned after a Basin response with no JSON body."
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether Basin accepted the operation."
           }
-        ],
+        },
+        "additionalProperties": true,
         "description": "Basin form deletion response."
       }
     },
@@ -326,25 +315,14 @@
         "description": "Path parameters for a Basin form webhook endpoint."
       },
       "outputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "Basin resource response."
-          },
-          {
-            "type": "object",
-            "properties": {
-              "success": {
-                "type": "boolean",
-                "description": "Whether Basin accepted the operation."
-              }
-            },
-            "additionalProperties": false,
-            "description": "Success marker returned after a Basin response with no JSON body."
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether Basin accepted the operation."
           }
-        ],
+        },
+        "additionalProperties": true,
         "description": "Basin form webhook deletion response."
       }
     },
@@ -369,25 +347,14 @@
         "description": "Path parameters for a Basin project endpoint."
       },
       "outputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "Basin resource response."
-          },
-          {
-            "type": "object",
-            "properties": {
-              "success": {
-                "type": "boolean",
-                "description": "Whether Basin accepted the operation."
-              }
-            },
-            "additionalProperties": false,
-            "description": "Success marker returned after a Basin response with no JSON body."
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether Basin accepted the operation."
           }
-        ],
+        },
+        "additionalProperties": true,
         "description": "Basin project deletion response."
       }
     },

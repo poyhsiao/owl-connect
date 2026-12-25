@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -459,10 +460,13 @@ func blazeMeterOptionalEnum(input map[string]any, field string, allowed []string
 
 // blazeMeterProxy forwards caller requests to the BlazeMeter API with the
 // connection's Basic credentials, reusing the bounded generic proxy.
-type blazeMeterProxy struct{}
+type blazeMeterProxy struct {
+	baseURL string
+	resolve func(host string) ([]net.IP, error)
+}
 
 func NewBlazeMeterPerformanceProxy() *blazeMeterProxy {
-	return &blazeMeterProxy{}
+	return &blazeMeterProxy{baseURL: blazeMeterAPIBaseURL}
 }
 
 func (p *blazeMeterProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
@@ -470,13 +474,18 @@ func (p *blazeMeterProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": blazeMeterAPIBaseURL, "apiKey": credential.APIKey})
+	baseURL := p.baseURL
+	if baseURL == "" {
+		baseURL = blazeMeterAPIBaseURL
+	}
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": baseURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The BlazeMeter Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 	forward := &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		Resolve:          p.resolve,
 		Headers: func(apiKey string) map[string]string {
 			return map[string]string{
 				"authorization": blazeMeterAuthorization(credential.APIKeyID, apiKey),
@@ -486,5 +495,22 @@ func (p *blazeMeterProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 		},
 	}
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		err = blazeMeterRedact(err, blazeMeterAuthorization(credential.APIKeyID, credential.APIKey))
+		err = providers.ProviderRedactError(err, credential.APIKeyID+":"+credential.APIKey)
+
+		return nil, providers.ProviderRedactError(err, credential.APIKey)
+	}
+	if response != nil {
+		body := string(response.Body)
+		authorization := blazeMeterAuthorization(credential.APIKeyID, credential.APIKey)
+		body = providers.ProviderRedactKey(body, authorization)
+		body = providers.ProviderRedactKey(body, strings.TrimPrefix(authorization, "Basic "))
+		body = providers.ProviderRedactKey(body, credential.APIKeyID+":"+credential.APIKey)
+		body = providers.ProviderRedactKey(body, credential.APIKey)
+		response.Body = []byte(body)
+	}
+
+	return response, nil
 }

@@ -254,3 +254,22 @@ func TestBigmlProxy(t *testing.T) {
 		t.Fatalf("path = %q, query = %v", gotPath, gotQuery)
 	}
 }
+
+func TestBigmlProxyRedactsEchoedCredentials(t *testing.T) {
+	t.Parallel()
+
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"api_key":"test-key","username":"alice","url":"https://api.bigml.com/model?api_key=test-key&username=alice"}`)
+	})
+	proxy := NewBigmlProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+
+	response, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{Path: "/model", Credentials: bigmlTestCredentials})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if strings.Contains(string(response.Body), "test-key") || strings.Contains(string(response.Body), "alice") {
+		t.Fatalf("credentials leaked in response: %s", response.Body)
+	}
+}

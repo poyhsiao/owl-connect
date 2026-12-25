@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -240,6 +241,25 @@ func TestBtcpayServerCredentialErrors(t *testing.T) {
 	} {
 		_, err := btcpayExecute(executor, "btcpay_server.list_stores", map[string]any{}, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+func TestBtcpayServerRedirectClientRechecksTargets(t *testing.T) {
+	t.Parallel()
+
+	executor := NewBtcpayServerExecutor()
+	client := executor.redirectClient()
+	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
+	if err := client.CheckRedirect(private, nil); err == nil {
+		t.Fatal("redirect to private address was allowed")
+	}
+	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/api/v1/stores", nil)
+	if err := client.CheckRedirect(public, nil); err != nil {
+		t.Fatalf("redirect to public address failed: %v", err)
+	}
+	executor.AllowPrivateNetwork = true
+	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
 

@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -263,6 +264,30 @@ func btcpayArray(value any, field string) ([]any, error) {
 	return out, nil
 }
 
+// redirectClient re-checks every redirect target unless private networks are
+// explicitly allowed, so a public instance cannot bounce into a private host.
+func (e *btcpayServerExecutor) redirectClient() *http.Client {
+	client := *e.client
+	previous := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previous != nil {
+			if err := previous(request, via); err != nil {
+				return err
+			}
+		}
+		if e.AllowPrivateNetwork {
+			return nil
+		}
+
+		return providers.CheckPublicProviderTarget(request.URL.Hostname())
+	}
+
+	return &client
+}
+
 func (e *btcpayServerExecutor) call(ctx context.Context, credential btcpayServerContext, secret, method, path string, query url.Values, body any, notFoundAsInvalidInput bool) (any, error) {
 	target := strings.TrimRight(credential.BaseURL, "/") + "/" + btcpayServerAPISegment + path
 	if len(query) > 0 {
@@ -272,7 +297,7 @@ func (e *btcpayServerExecutor) call(ctx context.Context, credential btcpayServer
 	if body != nil {
 		headers["content-type"] = "application/json"
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
 		Method:  method,
 		URL:     target,
 		Body:    body,

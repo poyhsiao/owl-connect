@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -101,6 +102,23 @@ func TestBusinessmapExecutorInvalidInput(t *testing.T) {
 
 	_, err = businessmapExecute(executor, "businessmap.unknown", nil, businessmapTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
+}
+
+func TestBusinessmapExecutorRedactsAPIKeyInUpstreamError(t *testing.T) {
+	t.Parallel()
+	executor := businessmapTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"invalid apikey secret"}`)
+	})
+
+	_, err := businessmapExecute(executor, "businessmap.list_workspaces", nil, businessmapTestCredentials)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if strings.Contains(err.Error(), "secret") {
+		t.Fatalf("apiKey leaked in error: %v", err)
+	}
+	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
 func TestBusinessmapExecutorUpstreamError(t *testing.T) {
