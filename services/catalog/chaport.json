@@ -1,0 +1,331 @@
+{
+  "service": "chaport",
+  "displayName": "Chaport",
+  "homepageUrl": "https://www.chaport.com/",
+  "categories": [
+    "Communication"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "Access Token",
+      "placeholder": "CHAPORT_ACCESS_TOKEN",
+      "description": "Chaport access token. Generate or copy it in Settings > API at https://app.chaport.com/. REST API access requires a paid plan."
+    }
+  ],
+  "actions": [
+    {
+      "id": "chaport.get_chat",
+      "service": "chaport",
+      "name": "get_chat",
+      "description": "Retrieve a specific chat for a visitor.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitorId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Visitor ID."
+          },
+          "chatId": {
+            "type": "integer",
+            "description": "Chat ID."
+          },
+          "transcript": {
+            "type": "boolean",
+            "description": "Return message events as a transcript."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Chat event type."
+            },
+            "description": "Filter returned events by type. Ignored when transcript is true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "visitorId",
+          "chatId"
+        ],
+        "description": "Chat lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "The requested record, including provider-defined fields."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    },
+    {
+      "id": "chaport.get_chat_event",
+      "service": "chaport",
+      "name": "get_chat_event",
+      "description": "Retrieve a specific event in a visitor's chat.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitorId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Visitor ID."
+          },
+          "chatId": {
+            "type": "integer",
+            "description": "Chat ID."
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Chat event ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "visitorId",
+          "chatId",
+          "eventId"
+        ],
+        "description": "Chat event lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "The requested record, including provider-defined fields."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    },
+    {
+      "id": "chaport.get_latest_chat",
+      "service": "chaport",
+      "name": "get_latest_chat",
+      "description": "Retrieve a visitor's current or most recent chat and links to older chats.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitorId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Visitor ID."
+          },
+          "transcript": {
+            "type": "boolean",
+            "description": "Return message events as a transcript."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Chat event type."
+            },
+            "description": "Filter returned events by type. Ignored when transcript is true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "visitorId"
+        ],
+        "description": "Latest chat input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "The requested record, including provider-defined fields."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    },
+    {
+      "id": "chaport.get_visitor",
+      "service": "chaport",
+      "name": "get_visitor",
+      "description": "Retrieve a visitor by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitorId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Visitor ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "visitorId"
+        ],
+        "description": "Visitor lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "The requested record, including provider-defined fields."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    },
+    {
+      "id": "chaport.list_chat_events",
+      "service": "chaport",
+      "name": "list_chat_events",
+      "description": "Retrieve all events for a visitor's chat.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitorId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Visitor ID."
+          },
+          "chatId": {
+            "type": "integer",
+            "description": "Chat ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "visitorId",
+          "chatId"
+        ],
+        "description": "Chat events input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "A record including provider-defined fields."
+            },
+            "description": "The requested records."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    },
+    {
+      "id": "chaport.list_visitors",
+      "service": "chaport",
+      "name": "list_visitors",
+      "description": "List visitors ordered by their most recent chat, one page at a time.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Visitor list input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "A record including provider-defined fields."
+            },
+            "description": "The requested records."
+          },
+          "links": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Related API links, including pagination or older chats."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Chaport response."
+      }
+    }
+  ]
+}
