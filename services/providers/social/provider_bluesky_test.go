@@ -324,7 +324,7 @@ func TestBlueskyGraphemeCount(t *testing.T) {
 func TestBlueskyProxyRedactsSecret(t *testing.T) {
 	t.Parallel()
 	server := providertest.NewProviderTestServer(t, blueskySessionHandler(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"echo":"app-password access-token"}`)
+		_, _ = io.WriteString(w, `{"echo":"app-password access-token refresh-token"}`)
 	}))
 	proxy := NewBlueskyProxy()
 	proxy.executor.client = server.Client()
@@ -342,7 +342,7 @@ func TestBlueskyProxyRedactsSecret(t *testing.T) {
 		t.Fatalf("proxy: %v", err)
 	}
 	body := string(response.Body)
-	if strings.Contains(body, "app-password") || strings.Contains(body, "access-token") {
+	if strings.Contains(body, "app-password") || strings.Contains(body, "access-token") || strings.Contains(body, "refresh-token") {
 		t.Fatalf("proxy response leaked credentials: %s", body)
 	}
 }

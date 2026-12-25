@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"io"
+	"net"
 	"net/http"
 	"reflect"
 	"strings"
@@ -11,6 +12,9 @@ import (
 
 	"app/services/contract"
 	"app/services/providers/providertest"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
 )
 
 const blazeMeterTestCredentials = `{"apiKey":"secret","apiKeyId":"key-id"}`
@@ -162,6 +166,34 @@ func TestBlazeMeterPerformanceProxyCredentialValidation(t *testing.T) {
 	for _, credentials := range []string{"", "not-json", `{"apiKey":"secret"}`, `{"apiKeyId":"key-id"}`} {
 		_, err := NewBlazeMeterPerformanceProxy().Proxy(context.Background(), contract.ProxyRequest{Path: "/accounts", Credentials: credentials})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestBlazeMeterProxyRedactsBasicCredentials(t *testing.T) {
+	t.Parallel()
+	encoded := base64.StdEncoding.EncodeToString([]byte("key-id:secret"))
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"echo":["`+blazeMeterTestAuthorization+`","`+encoded+`","key-id:secret","secret"]}`)
+	})
+	proxy := NewBlazeMeterPerformanceProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+
+	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
+	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
+		Method:      http.MethodGet,
+		Path:        "/user",
+		Credentials: blazeMeterTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	body := string(response.Body)
+	for _, secret := range []string{blazeMeterTestAuthorization, encoded, "key-id:secret", "secret"} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("proxy response leaked %q: %s", secret, body)
+		}
 	}
 }
 

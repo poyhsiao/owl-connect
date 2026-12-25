@@ -117,6 +117,7 @@ func TestBotpressUpstreamErrors(t *testing.T) {
 		{"unauthorized", http.StatusUnauthorized, `{"message":"no"}`, "provider_error", http.StatusBadGateway},
 		{"rate limit", http.StatusTooManyRequests, `{"message":"slow"}`, "rate_limited", http.StatusTooManyRequests},
 		{"not found", http.StatusNotFound, `{"message":"gone"}`, "provider_error", http.StatusBadRequest},
+		{"invalid json success", http.StatusOK, `<html>boom test-key</html>`, "provider_error", http.StatusBadGateway},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

@@ -559,11 +559,15 @@ func (p *blueskyProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*c
 
 	response, err := p.forward.Proxy(ctx, req)
 	if err != nil {
-		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, secret), session.AccessJWT)
+		err = providers.ProviderRedactError(err, secret)
+		err = providers.ProviderRedactError(err, session.AccessJWT)
+
+		return nil, providers.ProviderRedactError(err, session.RefreshJWT)
 	}
 	if response != nil {
 		body := providers.ProviderRedactKey(string(response.Body), secret)
 		body = providers.ProviderRedactKey(body, session.AccessJWT)
+		body = providers.ProviderRedactKey(body, session.RefreshJWT)
 		response.Body = []byte(body)
 	}
 

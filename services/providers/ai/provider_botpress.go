@@ -106,6 +106,9 @@ func (e *botpressExecutor) request(ctx context.Context, credential botpressCrede
 	}
 	payload, parseErr := providers.ProviderJSONValue(raw)
 	if parseErr != nil {
+		if status >= 200 && status < 300 {
+			return nil, providers.ProviderRedactError(parseErr, credential.APIKey)
+		}
 		payload = map[string]any{"message": string(raw)}
 	}
 	if status < 200 || status >= 300 {
