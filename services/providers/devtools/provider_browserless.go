@@ -15,14 +15,20 @@ import (
 const browserlessBaseURL = "https://production-sfo.browserless.io"
 
 type browserlessExecutor struct {
-	client  *http.Client
-	baseURL string
+	client              *http.Client
+	baseURL             string
+	AllowPrivateNetwork bool
 	// upload stores generated screenshots and PDFs in transit storage; tests replace it.
 	upload providers.TransitUploader
 }
 
 func NewBrowserlessExecutor(upload providers.TransitUploader) *browserlessExecutor {
-	return &browserlessExecutor{client: http.DefaultClient, baseURL: browserlessBaseURL, upload: upload}
+	return &browserlessExecutor{
+		client:              http.DefaultClient,
+		baseURL:             browserlessBaseURL,
+		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		upload:              upload,
+	}
 }
 
 func (e *browserlessExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -36,7 +42,7 @@ func (e *browserlessExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if err != nil {
 		return nil, err
 	}
-	body, err := browserlessRequestBody(req.Input)
+	body, err := e.browserlessRequestBody(req.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -123,12 +129,26 @@ func browserlessURL(baseURL, path, token string) string {
 	return baseURL + path + "?token=" + url.QueryEscape(token)
 }
 
-func browserlessRequestBody(input map[string]any) (map[string]any, error) {
+func (e *browserlessExecutor) browserlessRequestBody(input map[string]any) (map[string]any, error) {
 	body := map[string]any{}
 	for _, name := range []string{"url", "html"} {
-		if value := providers.ProviderOptionalString(input, name); value != "" {
-			body[name] = value
+		value := providers.ProviderOptionalString(input, name)
+		if value == "" {
+			continue
 		}
+		if name == "url" {
+			parsed, err := url.Parse(strings.TrimSpace(value))
+			if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL without credentials.")
+			}
+			if !e.AllowPrivateNetwork {
+				if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+					return nil, contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
+				}
+			}
+			value = parsed.String()
+		}
+		body[name] = value
 	}
 	if value, ok := input["bestAttempt"].(bool); ok {
 		body["bestAttempt"] = value
