@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"app/services/contract"
@@ -169,6 +170,25 @@ func TestBarkCredentialErrors(t *testing.T) {
 			ActionID: "bark.send_notification", Credentials: credentials, Input: map[string]any{"body": "hi"},
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestBarkRedirectClientRechecksTargets(t *testing.T) {
+	t.Parallel()
+
+	executor := NewBarkExecutor()
+	client := executor.redirectClient()
+	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
+	if err := client.CheckRedirect(private, nil); err == nil {
+		t.Fatal("redirect to private address was allowed")
+	}
+	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/push", nil)
+	if err := client.CheckRedirect(public, nil); err != nil {
+		t.Fatalf("redirect to public address failed: %v", err)
+	}
+	executor.allowPrivateNetwork = true
+	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
 
