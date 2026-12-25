@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -195,6 +196,75 @@ func TestBannerbearCredentialErrors(t *testing.T) {
 			ActionID: "bannerbear.get_auth", Credentials: credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestBannerbearUsesCredentialProjectID(t *testing.T) {
+	t.Parallel()
+
+	var gotQuery string
+	var gotBody map[string]any
+	executor := NewBannerbearExecutor()
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		} else {
+			gotQuery = r.URL.Query().Get("project_id")
+		}
+		_, _ = io.WriteString(w, `{"message":"ok","id":"img-1"}`)
+	})
+	executor.client, executor.baseURL, executor.syncURL = server.Client(), server.URL, server.URL
+	credentials := `{"apiKey":"secret","projectId":"proj-cred"}`
+
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "bannerbear.get_auth", Credentials: credentials,
+	}); err != nil {
+		t.Fatalf("get_auth: %v", err)
+	}
+	if gotQuery != "proj-cred" {
+		t.Fatalf("project_id = %q, want proj-cred", gotQuery)
+	}
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "bannerbear.create_image_sync",
+		Credentials: credentials,
+		Input:       map[string]any{"template": "tpl-1", "modifications": []any{map[string]any{"name": "title", "text": "hi"}}},
+	})
+	if err != nil {
+		t.Fatalf("create_image_sync: %v", err)
+	}
+	if gotBody["project_id"] != "proj-cred" {
+		t.Fatalf("body project_id = %v, want proj-cred", gotBody["project_id"])
+	}
+}
+
+func TestBannerbearProxyUsesSyncHostForSyncImages(t *testing.T) {
+	t.Parallel()
+
+	var syncBody map[string]any
+	syncServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&syncBody)
+		_, _ = io.WriteString(w, `{"id":"img-1"}`)
+	})
+	apiServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("sync image request hit api host: %s", r.URL.Path)
+	})
+	proxy := NewBannerbearProxy()
+	proxy.baseURL = strings.Replace(apiServer.URL, "127.0.0.1", "localhost", 1)
+	proxy.syncURL = strings.Replace(syncServer.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method:      http.MethodPost,
+		Path:        "/v2/images",
+		Body:        []byte(`{"template":"tpl-1"}`),
+		Credentials: `{"apiKey":"secret","projectId":"proj-cred"}`,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if syncBody["template"] != "tpl-1" || syncBody["project_id"] != "proj-cred" {
+		t.Fatalf("sync body = %#v", syncBody)
 	}
 }
 

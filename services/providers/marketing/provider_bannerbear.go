@@ -44,11 +44,20 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	if err != nil {
 		return nil, err
 	}
+	input := req.Input
+	if projectID := bannerbearCredentialProjectID(req.Credentials); projectID != "" && input["project_id"] == nil {
+		cloned := make(map[string]any, len(input)+1)
+		for name, value := range input {
+			cloned[name] = value
+		}
+		cloned["project_id"] = projectID
+		input = cloned
+	}
 
 	switch req.ActionID {
 	case "bannerbear.get_auth":
 		query := url.Values{}
-		bannerbearStringQuery(query, req.Input, "project_id", "project_id")
+		bannerbearStringQuery(query, input, "project_id", "project_id")
 		payload, err := e.call(ctx, http.MethodGet, e.baseURL, "/v2/auth", query, nil, auth, secret)
 		if err != nil {
 			return nil, err
@@ -58,15 +67,15 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	case "bannerbear.list_templates":
 		query := url.Values{}
 		for _, name := range []string{"tag", "name"} {
-			bannerbearStringQuery(query, req.Input, name, name)
+			bannerbearStringQuery(query, input, name, name)
 		}
 		for _, name := range []string{"page", "limit"} {
-			if err := bannerbearIntQuery(query, req.Input, name); err != nil {
+			if err := bannerbearIntQuery(query, input, name); err != nil {
 				return nil, err
 			}
 		}
-		bannerbearStringQuery(query, req.Input, "project_id", "project_id")
-		bannerbearBoolQuery(query, req.Input, "extended")
+		bannerbearStringQuery(query, input, "project_id", "project_id")
+		bannerbearBoolQuery(query, input, "extended")
 		payload, err := e.call(ctx, http.MethodGet, e.baseURL, "/v2/templates", query, nil, auth, secret)
 		if err != nil {
 			return nil, err
@@ -74,13 +83,13 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 		return map[string]any{"templates": bannerbearArray(payload, "templates")}, nil
 	case "bannerbear.get_template":
-		uid, err := providers.ProviderInputString(req.Input, "uid")
+		uid, err := providers.ProviderInputString(input, "uid")
 		if err != nil {
 			return nil, err
 		}
 		query := url.Values{}
-		bannerbearStringQuery(query, req.Input, "project_id", "project_id")
-		bannerbearBoolQuery(query, req.Input, "extended")
+		bannerbearStringQuery(query, input, "project_id", "project_id")
+		bannerbearBoolQuery(query, input, "extended")
 		payload, err := e.call(ctx, http.MethodGet, e.baseURL, "/v2/templates/"+providers.JSEncode(uid), query, nil, auth, secret)
 		if err != nil {
 			return nil, err
@@ -88,23 +97,23 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 		return map[string]any{"template": bannerbearRecord(payload)}, nil
 	case "bannerbear.create_image_sync":
-		template, err := providers.ProviderInputString(req.Input, "template")
+		template, err := providers.ProviderInputString(input, "template")
 		if err != nil {
 			return nil, err
 		}
-		modifications, ok := req.Input["modifications"].([]any)
+		modifications, ok := input["modifications"].([]any)
 		if !ok || len(modifications) == 0 {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "modifications must be a non-empty array.")
 		}
 		body := map[string]any{"template": template, "modifications": modifications}
-		if transparent, ok := req.Input["transparent"].(bool); ok {
+		if transparent, ok := input["transparent"].(bool); ok {
 			body["transparent"] = transparent
 		}
-		if renderPDF, ok := req.Input["render_pdf"].(bool); ok {
+		if renderPDF, ok := input["render_pdf"].(bool); ok {
 			body["render_pdf"] = renderPDF
 		}
 		for _, name := range []string{"metadata", "project_id"} {
-			if value := providers.ProviderOptionalString(req.Input, name); value != "" {
+			if value := providers.ProviderOptionalString(input, name); value != "" {
 				body[name] = value
 			}
 		}
@@ -115,12 +124,12 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 		return map[string]any{"image": bannerbearRecord(payload)}, nil
 	default: // bannerbear.get_image
-		uid, err := providers.ProviderInputString(req.Input, "uid")
+		uid, err := providers.ProviderInputString(input, "uid")
 		if err != nil {
 			return nil, err
 		}
 		query := url.Values{}
-		bannerbearStringQuery(query, req.Input, "project_id", "project_id")
+		bannerbearStringQuery(query, input, "project_id", "project_id")
 		payload, err := e.call(ctx, http.MethodGet, e.baseURL, "/v2/images/"+providers.JSEncode(uid), query, nil, auth, secret)
 		if err != nil {
 			return nil, err
@@ -128,6 +137,17 @@ func (e *bannerbearExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 		return map[string]any{"image": bannerbearRecord(payload)}, nil
 	}
+}
+
+func bannerbearCredentialProjectID(credentials string) string {
+	var credential struct {
+		ProjectID string `json:"projectId"`
+	}
+	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
+		return ""
+	}
+
+	return strings.TrimSpace(credential.ProjectID)
 }
 
 func (e *bannerbearExecutor) call(ctx context.Context, method, baseURL, path string, query url.Values, body any, auth providers.APIKeyAuth, secret string) (any, error) {
@@ -238,12 +258,18 @@ func bannerbearStatusError(status int, message string) error {
 // connection's API key.
 type bannerbearProxy struct {
 	forward *providers.HTTPProxyExecutor
+	baseURL string
+	syncURL string
 }
 
 func NewBannerbearProxy() *bannerbearProxy {
-	return &bannerbearProxy{forward: &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-	}}
+	return &bannerbearProxy{
+		baseURL: bannerbearBaseURL,
+		syncURL: bannerbearSyncBaseURL,
+		forward: &providers.HTTPProxyExecutor{
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		},
+	}
 }
 
 func (p *bannerbearProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
@@ -251,7 +277,38 @@ func (p *bannerbearProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": bannerbearBaseURL, "apiKey": apiKey})
+	projectID := bannerbearCredentialProjectID(req.Credentials)
+	endpoint, err := contract.NormalizeProxyEndpoint(req.Path)
+	if err != nil {
+		return nil, err
+	}
+	baseURL := p.baseURL
+	if req.Method == http.MethodPost && endpoint == "/v2/images" {
+		baseURL = p.syncURL
+		if projectID != "" {
+			body := map[string]any{}
+			if len(req.Body) > 0 {
+				if err := json.Unmarshal(req.Body, &body); err != nil {
+					return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy request body must be a JSON object.")
+				}
+			}
+			if body["project_id"] == nil {
+				body["project_id"] = projectID
+				req.Body, err = json.Marshal(body)
+				if err != nil {
+					return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy request body is invalid.")
+				}
+			}
+		}
+	} else if projectID != "" && len(req.Query["project_id"]) == 0 {
+		query := url.Values{}
+		for name, values := range req.Query {
+			query[name] = append([]string(nil), values...)
+		}
+		query.Set("project_id", projectID)
+		req.Query = query
+	}
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": baseURL, "apiKey": apiKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Bannerbear Connection credential is invalid.")
 	}

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -56,7 +57,7 @@ func TestAvomaListMeetingsFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list_meetings: %v", err)
 	}
-	if authorization != "Bearer secret" {
+	if authorization != "Basic c2VjcmV0" {
 		t.Fatalf("authorization = %q", authorization)
 	}
 	if query.Get("from_date") != "2026-01-01T00:00:00Z" || query.Get("to_date") != "2026-02-01T00:00:00Z" {
@@ -251,6 +252,30 @@ func TestAvomaUpstreamErrors(t *testing.T) {
 			})
 			providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 		})
+	}
+}
+
+func TestAvomaProxySendsBasicAuth(t *testing.T) {
+	t.Parallel()
+
+	var authorization string
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	proxy := NewAvomaProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	if _, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method:      http.MethodGet,
+		Path:        "/v1/users/",
+		Credentials: avomaTestCredentials,
+	}); err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if authorization != "Basic c2VjcmV0" {
+		t.Fatalf("authorization = %q", authorization)
 	}
 }
 
