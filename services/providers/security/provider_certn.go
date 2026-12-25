@@ -395,11 +395,18 @@ func (p *certnProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*con
 		},
 	}
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, credential.APIKey)
+	}
+
+	return response, nil
 }
 
 func certnProxyEndpointAllowed(endpoint string) bool {
-	if strings.ContainsAny(endpoint, "?#") || strings.Contains(strings.ToLower(endpoint), "%2f") {
+	lower := strings.ToLower(endpoint)
+	if strings.ContainsAny(endpoint, "?#") ||
+		strings.Contains(lower, "%2f") || strings.Contains(lower, "%2e") || strings.Contains(lower, "%5c") {
 		return false
 	}
 	for _, prefix := range certnProxyReadPrefixes {

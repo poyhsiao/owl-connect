@@ -187,6 +187,9 @@ func TestCertnProxyRestrictsEndpoints(t *testing.T) {
 		{http.MethodGet, "/api/public/cases/?admin=true"},
 		{http.MethodGet, "/api/public/cases/#frag"},
 		{http.MethodGet, "/api/public/cases/..%2Fadmin"},
+		{http.MethodGet, "/api/public/cases/..%2e/admin/"},
+		{http.MethodGet, "/api/public/cases/%2e%2e/admin/"},
+		{http.MethodGet, "/api/public/cases/%5cadmin"},
 		{http.MethodGet, "https://evil.example/api/public/cases/"},
 	} {
 		_, err := NewCertnProxy().Proxy(context.Background(), contract.ProxyRequest{
