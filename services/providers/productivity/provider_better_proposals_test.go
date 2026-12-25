@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -153,6 +154,27 @@ func TestBetterProposalsUpstreamErrors(t *testing.T) {
 	response = `not json`
 	_, err := betterProposalsExecute(executor, "better_proposals.list_templates", map[string]any{}, betterProposalsTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
+func TestBetterProposalsRedactsSecret(t *testing.T) {
+	t.Parallel()
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"Invalid Bptoken: bp-key"}`)
+	})
+	executor := betterProposalsTestExecutor(server)
+
+	_, err := betterProposalsExecute(executor, "better_proposals.list_templates", map[string]any{}, betterProposalsTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "bp-key") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("execute error leaked secret: %v", err)
+	}
+
+	_, err = executor.QueryIdentity(context.Background(), betterProposalsTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	if strings.Contains(err.Error(), "bp-key") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("identity error leaked secret: %v", err)
+	}
 }
 
 func TestBetterProposalsCredentialErrors(t *testing.T) {
