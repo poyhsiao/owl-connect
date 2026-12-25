@@ -268,6 +268,49 @@ func TestBannerbearProxyUsesSyncHostForSyncImages(t *testing.T) {
 	}
 }
 
+func TestBannerbearProxySyncBodyEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name       string
+		body       string
+		wantStatus int
+	}{
+		{name: "null body", body: `null`},
+		{name: "non-object body", body: `[]`, wantStatus: http.StatusUnprocessableEntity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var gotBody map[string]any
+			server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewDecoder(r.Body).Decode(&gotBody)
+				_, _ = io.WriteString(w, `{"id":"img-1"}`)
+			})
+			proxy := NewBannerbearProxy()
+			proxy.syncURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+			proxy.forward.Resolve = providertest.PublicResolve
+
+			_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+				Method:      http.MethodPost,
+				Path:        "/v2/images",
+				Body:        []byte(tc.body),
+				Credentials: `{"apiKey":"secret","projectId":"proj-cred"}`,
+			})
+			if tc.wantStatus != 0 {
+				providertest.RequireRuntimeStatus(t, err, "invalid_input", tc.wantStatus)
+				return
+			}
+			if err != nil {
+				t.Fatalf("proxy: %v", err)
+			}
+			if gotBody["project_id"] != "proj-cred" {
+				t.Fatalf("body = %#v, want project_id proj-cred", gotBody)
+			}
+		})
+	}
+}
+
 func TestBannerbearUnknownAction(t *testing.T) {
 	t.Parallel()
 

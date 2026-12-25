@@ -292,6 +292,9 @@ func (p *bannerbearProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 					return nil, contract.Errorf(contract.ErrInvalidInput, "The proxy request body must be a JSON object.")
 				}
 			}
+			if body == nil {
+				body = map[string]any{}
+			}
 			if body["project_id"] == nil {
 				body["project_id"] = projectID
 				req.Body, err = json.Marshal(body)
