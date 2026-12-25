@@ -74,7 +74,7 @@ func (e *appdragExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		call.Body = parameters
 	}
 
-	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
+	raw, status, err := providers.DoProviderCall(ctx, e.callClient(), call)
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, apiKey)
 	}
@@ -86,12 +86,13 @@ func (e *appdragExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		return nil, appdragStatusError(status, body, apiKey)
 	}
 
+	safeRoute := appdragRedactedRoute(route, apiKey)
 	if rawResponse {
 		return map[string]any{
 			"successful":     true,
 			"rawBody":        body,
 			"responseFormat": format,
-			"route":          route,
+			"route":          safeRoute,
 		}, nil
 	}
 
@@ -103,13 +104,44 @@ func (e *appdragExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		"successful":     true,
 		"data":           wrapped,
 		"responseFormat": format,
-		"route":          route,
+		"route":          safeRoute,
 	}
 	if message := appdragTopLevelError(body); message != "" {
 		out["error"] = message
 	}
 
 	return out, nil
+}
+
+// callClient disables redirects so the APIKey in the body or query is never
+// forwarded to a redirect target.
+func (e *appdragExecutor) callClient() *http.Client {
+	client := e.client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	noRedirect := *client
+	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+
+	return &noRedirect
+}
+
+func appdragRedactedRoute(route, apiKey string) string {
+	redacted := providers.ProviderRedactKey(route, apiKey)
+	parsed, err := url.Parse(redacted)
+	if err != nil {
+		return redacted
+	}
+	query := parsed.Query()
+	if !query.Has("APIKey") {
+		return redacted
+	}
+	query.Del("APIKey")
+	parsed.RawQuery = query.Encode()
+
+	return parsed.String()
 }
 
 func appdragMethod(value string) (string, error) {

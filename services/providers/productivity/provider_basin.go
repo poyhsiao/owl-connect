@@ -94,7 +94,7 @@ func basinActionRequest(action string, input map[string]any) (string, string, ur
 	case "basin.list_forms":
 		return http.MethodGet, "/api/v1/forms", basinListQuery(input), nil, nil
 	case "basin.get_form":
-		id, err := providers.ProviderInputString(input, "form_id")
+		id, err := basinFormID(input)
 		if err != nil {
 			return "", "", nil, nil, err
 		}
@@ -110,13 +110,13 @@ func basinActionRequest(action string, input map[string]any) (string, string, ur
 		}
 		return http.MethodPost, "/api/v1/forms/", nil, map[string]any{"form": basinFormFields(input)}, nil
 	case "basin.update_form":
-		id, err := providers.ProviderInputString(input, "form_id")
+		id, err := basinFormID(input)
 		if err != nil {
 			return "", "", nil, nil, err
 		}
 		return http.MethodPut, "/api/v1/forms/" + url.PathEscape(id), nil, map[string]any{"form": basinFormFields(input)}, nil
 	case "basin.delete_form":
-		id, err := providers.ProviderInputString(input, "form_id")
+		id, err := basinFormID(input)
 		if err != nil {
 			return "", "", nil, nil, err
 		}
@@ -186,6 +186,20 @@ func basinListQuery(input map[string]any) url.Values {
 	}
 
 	return query
+}
+
+func basinFormID(input map[string]any) (string, error) {
+	id, err := providers.ProviderInputString(input, "form_id")
+	if err != nil {
+		return "", err
+	}
+	for _, r := range id {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_') {
+			return "", contract.Errorf(contract.ErrInvalidInput, "form_id may contain only letters, digits, '-' and '_'.")
+		}
+	}
+
+	return id, nil
 }
 
 func basinPositiveID(input map[string]any, name string) (int, error) {

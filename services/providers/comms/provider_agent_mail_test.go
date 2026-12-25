@@ -26,7 +26,7 @@ func agentMailTestExecutor(t *testing.T) (*agentMailExecutor, *string, *string, 
 			_, _ = io.WriteString(w, `{"message":"upstream said no"}`)
 			return
 		}
-		_, _ = io.WriteString(w, `{"ok":true,"inbox_id":"i1"}`)
+		_, _ = io.WriteString(w, `{"ok":true,"inbox_id":"i1","organization_id":"org_1"}`)
 	})
 
 	return &agentMailExecutor{client: server.Client(), apiURL: server.URL}, &lastMethod, &lastPath, &lastQuery, &lastBody, &status
@@ -205,17 +205,19 @@ func TestAgentMailErrors(t *testing.T) {
 
 func TestAgentMailIdentity(t *testing.T) {
 	t.Parallel()
-	executor, _, lastPath, lastQuery, _, status := agentMailTestExecutor(t)
+	executor, _, lastPath, _, _, status := agentMailTestExecutor(t)
 
 	identity, err := executor.QueryIdentity(context.Background(), `{"apiKey":"am_key"}`)
-	if err != nil || identity != "agent_mail:api_key" {
+	if err != nil || identity != "agent_mail:org_1" {
 		t.Fatalf("identity = %q, %v", identity, err)
 	}
-	if *lastPath != "/v0/inboxes" || *lastQuery != "limit=1" {
-		t.Fatalf("identity request = %s?%s", *lastPath, *lastQuery)
+	if *lastPath != "/v0/auth/me" {
+		t.Fatalf("identity request = %s", *lastPath)
 	}
 
-	*status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), `{"apiKey":"am_key"}`)
-	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	for _, forbidden := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		*status = forbidden
+		_, err = executor.QueryIdentity(context.Background(), `{"apiKey":"am_key"}`)
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
 }

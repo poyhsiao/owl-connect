@@ -156,7 +156,8 @@ func TestBainiuUpstreamErrors(t *testing.T) {
 		code   string
 		want   int
 	}{
-		{"http error", http.StatusInternalServerError, `{"code":"500","message":"boom"}`, "provider_error", http.StatusInternalServerError},
+		{"http error", http.StatusInternalServerError, `{"code":"500","message":"boom"}`, "provider_error", http.StatusBadGateway},
+		{"unauthorized", http.StatusUnauthorized, `{"code":"401","message":"invalid client-id"}`, "provider_error", http.StatusBadGateway},
 		{"business error", http.StatusOK, `{"code":"500","message":"failed for client-key and client-id"}`, "provider_error", http.StatusBadGateway},
 		{"invalid json", http.StatusOK, `nope`, "provider_error", http.StatusBadGateway},
 		{"not object", http.StatusOK, `[]`, "provider_error", http.StatusBadGateway},
@@ -177,6 +178,29 @@ func TestBainiuUpstreamErrors(t *testing.T) {
 				t.Fatalf("error was not redacted: %v", err)
 			}
 		})
+	}
+}
+
+func TestBainiuProxyRedactsClientID(t *testing.T) {
+	t.Parallel()
+
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"echo":"client-id client-key"}`)
+	})
+	proxy := NewBainiuProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method:      http.MethodGet,
+		Path:        "/openapi/v1/company",
+		Credentials: bainiuTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if strings.Contains(string(response.Body), "client-id") || strings.Contains(string(response.Body), "client-key") {
+		t.Fatalf("credentials leaked in proxy body: %s", response.Body)
 	}
 }
 
