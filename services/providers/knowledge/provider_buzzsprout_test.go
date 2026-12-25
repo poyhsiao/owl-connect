@@ -251,6 +251,11 @@ func TestBuzzsproutExecutorInvalidInput(t *testing.T) {
 
 			return err
 		},
+		"missing episode downloads date": func() error {
+			_, err := buzzsproutExecute(t, executor, "list_episode_downloads", map[string]any{"podcastId": 1, "episodeId": 2})
+
+			return err
+		},
 		"unknown action": func() error {
 			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID:    "buzzsprout.unknown",
@@ -320,7 +325,7 @@ func TestBuzzsproutExecutorResponseErrors(t *testing.T) {
 			input := map[string]any{}
 			if strings.Contains(name, "downloads") || strings.Contains(name, "pagination") {
 				action = "list_episode_downloads"
-				input = map[string]any{"podcastId": 1, "episodeId": 2}
+				input = map[string]any{"podcastId": 1, "episodeId": 2, "date": "2024-01-02"}
 			}
 			_, err := buzzsproutExecute(t, executor, action, input)
 			providertest.AssertRuntimeCode(t, err, "provider_error")

@@ -56,6 +56,15 @@ func (e *businessmapExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		baseURL = e.baseURL
 	}
 
+	output, err := e.run(ctx, req, apiKey, baseURL)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, apiKey)
+	}
+
+	return output, nil
+}
+
+func (e *businessmapExecutor) run(ctx context.Context, req contract.ExecuteRequest, apiKey, baseURL string) (any, error) {
 	switch req.ActionID {
 	case "businessmap.list_workspaces":
 		query := businessmapQuery(req.Input)
