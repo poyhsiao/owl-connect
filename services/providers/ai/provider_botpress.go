@@ -182,6 +182,11 @@ func (p *botpressProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	if req.Headers == nil {
 		req.Headers = map[string][]string{}
 	}
+	for name := range req.Headers {
+		if strings.EqualFold(name, "x-workspace-id") {
+			delete(req.Headers, name)
+		}
+	}
 	req.Headers["x-workspace-id"] = []string{credential.WorkspaceID}
 	if _, ok := req.Headers["accept"]; !ok {
 		req.Headers["accept"] = []string{"application/json"}

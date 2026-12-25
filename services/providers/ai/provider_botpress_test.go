@@ -149,3 +149,28 @@ func TestBotpressProxy(t *testing.T) {
 		t.Fatalf("authorization = %q, workspace = %q, path = %q", gotAuthorization, gotWorkspace, gotPath)
 	}
 }
+
+func TestBotpressProxyOverridesWorkspaceHeader(t *testing.T) {
+	t.Parallel()
+
+	var workspaces []string
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		workspaces = r.Header.Values("x-workspace-id")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	proxy := NewBotpressProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+
+	_, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{
+		Path:        "/bots",
+		Credentials: botpressTestCredentials,
+		Headers:     map[string][]string{"X-Workspace-Id": {"attacker-workspace"}},
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if len(workspaces) != 1 || workspaces[0] != "wkspace_1" {
+		t.Fatalf("workspace headers = %v", workspaces)
+	}
+}

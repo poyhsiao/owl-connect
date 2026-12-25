@@ -325,11 +325,12 @@ func blueskyPostCreatedAt(input map[string]any) string {
 
 // blueskyGraphemeCount approximates the extended grapheme clusters of UAX #29:
 // combining marks, variation selectors, emoji modifiers, tags, keycaps and
-// zero-width-joiner sequences attach to the preceding cluster, and regional
-// indicator pairs count as one.
+// ZWJ-joined pictographic sequences attach to the preceding cluster, and
+// consecutive regional indicator pairs count as one.
 func blueskyGraphemeCount(text string) int {
 	count := 0
-	joined := false
+	zwj := false
+	pictographic := false
 	regionalIndicators := 0
 	previous := rune(0)
 	for _, r := range text {
@@ -337,20 +338,33 @@ func blueskyGraphemeCount(text string) int {
 			previous = r
 			continue
 		}
-		switch {
-		case blueskyGraphemeExtend(r):
-		case r == '\u200d':
-			joined = true
-		case joined:
-			joined = false
-		case r >= 0x1F1E6 && r <= 0x1F1FF:
+		if blueskyGraphemeExtend(r) {
+			previous = r
+			continue
+		}
+		if r == '\u200d' {
+			zwj = pictographic
+			regionalIndicators = 0
+			previous = r
+			continue
+		}
+		if zwj && blueskyIsPictographic(r) {
+			zwj = false
+			pictographic = true
+			previous = r
+			continue
+		}
+		zwj = false
+		if r >= 0x1F1E6 && r <= 0x1F1FF {
 			if regionalIndicators%2 == 0 {
 				count++
 			}
 			regionalIndicators++
-		default:
+			pictographic = false
+		} else {
 			count++
 			regionalIndicators = 0
+			pictographic = blueskyIsPictographic(r)
 		}
 		previous = r
 	}
@@ -362,6 +376,10 @@ func blueskyGraphemeExtend(r rune) bool {
 	return unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Mc, r) || unicode.Is(unicode.Me, r) ||
 		(r >= 0xFE00 && r <= 0xFE0F) || (r >= 0xE0100 && r <= 0xE01EF) ||
 		(r >= 0x1F3FB && r <= 0x1F3FF) || r == 0x20E3 || (r >= 0xE0020 && r <= 0xE007F)
+}
+
+func blueskyIsPictographic(r rune) bool {
+	return (r >= 0x1F000 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF)
 }
 
 func (e *blueskyExecutor) request(
@@ -542,6 +560,11 @@ func (p *blueskyProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*c
 	response, err := p.forward.Proxy(ctx, req)
 	if err != nil {
 		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, secret), session.AccessJWT)
+	}
+	if response != nil {
+		body := providers.ProviderRedactKey(string(response.Body), secret)
+		body = providers.ProviderRedactKey(body, session.AccessJWT)
+		response.Body = []byte(body)
 	}
 
 	return response, nil

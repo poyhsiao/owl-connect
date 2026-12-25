@@ -5,12 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
 
 	"app/services/contract"
 	"app/services/providers/providertest"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
 )
 
 const blueskyTestCredentials = `{"apiKey":"app-password","handle":"alice.bsky.social"}`
@@ -293,6 +297,53 @@ func TestBlueskyCredentialErrors(t *testing.T) {
 			ActionID: "bluesky.get_profile", Input: map[string]any{"actor": "alice"}, Credentials: credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestBlueskyGraphemeCount(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		text string
+		want int
+	}{
+		{"", 0},
+		{"abc", 3},
+		{"e\u0301", 1},
+		{"\U0001F469\u200D\U0001F4BB", 1},
+		{"a\u200Db", 2},
+		{"\U0001F1FA\u200D\U0001F1F8", 2},
+		{"\U0001F1FA\U0001F1F8", 1},
+		{"a\r\nb", 3},
+	} {
+		if got := blueskyGraphemeCount(test.text); got != test.want {
+			t.Errorf("blueskyGraphemeCount(%q) = %d, want %d", test.text, got, test.want)
+		}
+	}
+}
+
+func TestBlueskyProxyRedactsSecret(t *testing.T) {
+	t.Parallel()
+	server := providertest.NewProviderTestServer(t, blueskySessionHandler(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"echo":"app-password access-token"}`)
+	}))
+	proxy := NewBlueskyProxy()
+	proxy.executor.client = server.Client()
+	proxy.executor.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+
+	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
+	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
+		Method:      http.MethodGet,
+		Path:        "/xrpc/app.bsky.feed.getTimeline",
+		Credentials: blueskyTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	body := string(response.Body)
+	if strings.Contains(body, "app-password") || strings.Contains(body, "access-token") {
+		t.Fatalf("proxy response leaked credentials: %s", body)
 	}
 }
 
