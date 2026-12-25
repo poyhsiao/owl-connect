@@ -3,8 +3,10 @@ package marketing
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -174,6 +176,71 @@ func TestAutobloggerUpstreamErrors(t *testing.T) {
 			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
 		})
 	}
+}
+
+type autobloggerRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f autobloggerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestAutobloggerRedactsCredentials(t *testing.T) {
+	t.Parallel()
+
+	request := contract.ExecuteRequest{
+		ActionID:    "autoblogger.fetch_article",
+		Credentials: autobloggerTestCredentials,
+		Input:       map[string]any{"url_token": "a1"},
+	}
+
+	t.Run("upstream error", func(t *testing.T) {
+		t.Parallel()
+
+		executor := newAutobloggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"error":"invalid api key secret for you@example.com"}`)
+		})
+
+		_, err := executor.Execute(context.Background(), request)
+		providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "you@example.com") {
+			t.Fatalf("error = %q, want credentials redacted", err)
+		}
+	})
+
+	t.Run("transport error", func(t *testing.T) {
+		t.Parallel()
+
+		executor := &autobloggerExecutor{
+			client: &http.Client{Transport: autobloggerRoundTripper(func(*http.Request) (*http.Response, error) {
+				return nil, errors.New("failed with api_key=secret, dashboard_email=you@example.com")
+			})},
+			baseURL: "https://dash.autoblogging.ai/api/v1",
+		}
+
+		_, err := executor.Execute(context.Background(), request)
+		providertest.AssertRuntimeCode(t, err, "provider_error")
+		if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "you@example.com") {
+			t.Fatalf("error = %q, want credentials redacted", err)
+		}
+	})
+
+	t.Run("success payload", func(t *testing.T) {
+		t.Parallel()
+
+		executor := newAutobloggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `{"status":"completed","final_article":"used secret for you@example.com"}`)
+		})
+
+		out, err := executor.Execute(context.Background(), request)
+		if err != nil {
+			t.Fatalf("fetch_article: %v", err)
+		}
+		article := out.(map[string]any)["final_article"].(string)
+		if strings.Contains(article, "secret") || strings.Contains(article, "you@example.com") {
+			t.Fatalf("final_article = %q, want credentials redacted", article)
+		}
+	})
 }
 
 func TestAutobloggerCredentialErrors(t *testing.T) {

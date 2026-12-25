@@ -94,7 +94,7 @@ func (e *bainiuExecutor) request(ctx context.Context, credential bainiuCredentia
 		Headers:   bainiuSignedHeaders(credential.ClientID, credential.APIKey),
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, credential.APIKey)
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, credential.ClientID), credential.APIKey)
 	}
 
 	var payload any
@@ -112,13 +112,13 @@ func (e *bainiuExecutor) request(ctx context.Context, credential bainiuCredentia
 		if code != "" {
 			detail = code + ": " + message
 		}
-		detail = strings.ReplaceAll(detail, credential.APIKey, "[REDACTED]")
-		detail = strings.ReplaceAll(detail, credential.ClientID, "[REDACTED]")
+		detail = providers.ProviderRedactKey(detail, credential.APIKey)
+		detail = providers.ProviderRedactKey(detail, credential.ClientID)
 		errorStatus := status
 		if errorStatus >= 200 && errorStatus < 300 || errorStatus == 0 {
 			errorStatus = http.StatusBadGateway
 		}
-		return nil, &contract.RuntimeError{Code: "provider_error", Status: errorStatus, Message: "Bainiu request failed: " + detail}
+		return nil, providers.ProviderStatusError(errorStatus, "Bainiu request failed: "+detail)
 	}
 
 	result, ok := payload.(map[string]any)
@@ -228,10 +228,18 @@ func bainiuSignedHeaders(clientID, clientKey string) map[string]string {
 	}
 }
 
-type bainiuProxy struct{}
+type bainiuProxy struct {
+	baseURL string
+	forward *providers.HTTPProxyExecutor
+}
 
 func NewBainiuProxy() *bainiuProxy {
-	return &bainiuProxy{}
+	return &bainiuProxy{
+		baseURL: bainiuAPIBaseURL,
+		forward: &providers.HTTPProxyExecutor{
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		},
+	}
 }
 
 // Proxy forwards caller requests to the Bainiu API with signed headers.
@@ -247,17 +255,22 @@ func (p *bainiuProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*co
 	if endpoint != "/openapi" && !strings.HasPrefix(endpoint, "/openapi/") {
 		return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadRequest, Message: "endpoint is not supported for this provider"}
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": bainiuAPIBaseURL, "apiKey": credential.APIKey})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Bainiu Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
-	forward := &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Headers: func(string) map[string]string {
-			return bainiuSignedHeaders(credential.ClientID, credential.APIKey)
-		},
+	forward := *p.forward
+	forward.Headers = func(string) map[string]string {
+		return bainiuSignedHeaders(credential.ClientID, credential.APIKey)
 	}
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(providers.ProviderRedactError(err, credential.ClientID), credential.APIKey)
+	}
+	body := providers.ProviderRedactKey(string(response.Body), credential.APIKey)
+	response.Body = []byte(providers.ProviderRedactKey(body, credential.ClientID))
+
+	return response, nil
 }

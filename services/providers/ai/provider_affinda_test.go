@@ -84,7 +84,7 @@ func TestAffindaCreateDocumentFromURL(t *testing.T) {
 	if contentType == "" || form["url"][0] != "https://example.com/file.pdf" || form["workspace"][0] != "ws_1" {
 		t.Fatalf("form = %#v, content-type %q", form, contentType)
 	}
-	if form["wait"][0] != "true" || form["useOcr"][0] != "false" || form["llmHint"][0] != "invoice" {
+	if form["wait"][0] != "true" || form["use_ocr"][0] != "false" || form["llm_hint"][0] != "invoice" {
 		t.Fatalf("form booleans = %#v", form)
 	}
 	if _, ok := form["compact"]; ok {

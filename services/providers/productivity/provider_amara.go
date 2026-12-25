@@ -72,7 +72,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return amaraList(payload, "videos", amaraVideoSummary), nil
 	case "amara.get_video", "amara.view_video_details":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -108,7 +108,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"video": payload}, nil
 	case "amara.update_video":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -131,7 +131,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"video": payload}, nil
 	case "amara.list_video_activity":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -148,7 +148,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return amaraList(payload, "activities", amaraActivity), nil
 	case "amara.list_video_urls":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -165,7 +165,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return amaraList(payload, "urls", amaraVideoURL), nil
 	case "amara.get_video_url":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -179,7 +179,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"videoUrl": amaraVideoURL(amaraRecord(payload))}, nil
 	case "amara.add_video_url":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -195,7 +195,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"videoUrl": amaraVideoURL(amaraRecord(payload))}, nil
 	case "amara.delete_video_url":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -208,7 +208,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"success": true, "message": "Video URL deleted successfully"}, nil
 	case "amara.make_video_url_primary":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -240,7 +240,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"videoUrl": payload}, nil
 	case "amara.list_subtitle_languages":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +250,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return amaraList(payload, "languages", amaraSubtitleLanguage), nil
 	case "amara.create_subtitle_language":
-		videoID, err := amaraRequiredString(input, "videoId")
+		videoID, err := amaraRequiredPathSegment(input, "videoId")
 		if err != nil {
 			return nil, err
 		}
@@ -503,7 +503,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"activity": payload}, nil
 	case "amara.get_user":
-		identifier, err := amaraRequiredString(input, "userIdentifier")
+		identifier, err := amaraRequiredPathSegment(input, "userIdentifier")
 		if err != nil {
 			return nil, err
 		}
@@ -520,7 +520,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"user": amaraUser(record)}, nil
 	case "amara.get_user_data":
-		identifier, err := amaraRequiredString(input, "identifier")
+		identifier, err := amaraRequiredPathSegment(input, "identifier")
 		if err != nil {
 			return nil, err
 		}
@@ -530,7 +530,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"user": payload}, nil
 	case "amara.get_user_activity":
-		identifier, err := amaraRequiredString(input, "identifier")
+		identifier, err := amaraRequiredPathSegment(input, "identifier")
 		if err != nil {
 			return nil, err
 		}
@@ -560,7 +560,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return amaraList(payload, "teams", amaraTeam), nil
 	case "amara.get_team_details":
-		slug, err := amaraRequiredString(input, "slug")
+		slug, err := amaraRequiredPathSegment(input, "slug")
 		if err != nil {
 			return nil, err
 		}
@@ -570,7 +570,7 @@ func (e *amaraExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		return map[string]any{"team": payload}, nil
 	case "amara.get_team_languages":
-		slug, err := amaraRequiredString(input, "slug")
+		slug, err := amaraRequiredPathSegment(input, "slug")
 		if err != nil {
 			return nil, err
 		}
@@ -1063,12 +1063,24 @@ func amaraBodyBool(body map[string]any, name string, input map[string]any, key s
 	}
 }
 
+func amaraRequiredPathSegment(input map[string]any, key string) (string, error) {
+	value, err := amaraRequiredString(input, key)
+	if err != nil {
+		return "", err
+	}
+	if value == "." || value == ".." || strings.ContainsAny(value, "/\\?#%") {
+		return "", contract.Errorf(contract.ErrInvalidInput, "%s must not contain path separators or reserved characters.", key)
+	}
+
+	return url.PathEscape(value), nil
+}
+
 func amaraLanguagePath(input map[string]any) (string, string, error) {
-	videoID, err := amaraRequiredString(input, "videoId")
+	videoID, err := amaraRequiredPathSegment(input, "videoId")
 	if err != nil {
 		return "", "", err
 	}
-	languageCode, err := amaraRequiredString(input, "languageCode")
+	languageCode, err := amaraRequiredPathSegment(input, "languageCode")
 	if err != nil {
 		return "", "", err
 	}

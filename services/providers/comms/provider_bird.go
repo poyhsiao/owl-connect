@@ -155,8 +155,8 @@ func (e *birdExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		for _, item := range messages {
-			if err := birdValidateMessage(item.(map[string]any)); err != nil {
+		for _, message := range messages {
+			if err := birdValidateMessage(message); err != nil {
 				return nil, err
 			}
 		}
@@ -296,8 +296,9 @@ func (e *birdExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := e.request(ctx, authorization, secret, http.MethodDelete,
-			"/workspaces/"+providers.JSEncode(workspaceID)+"/contacts/"+providers.JSEncode(contactID), nil, nil, false); err != nil {
+		_, err = e.request(ctx, authorization, secret, http.MethodDelete,
+			"/workspaces/"+providers.JSEncode(workspaceID)+"/contacts/"+providers.JSEncode(contactID), nil, nil, false)
+		if err != nil {
 			return nil, err
 		}
 
@@ -441,12 +442,12 @@ func birdInputObject(input map[string]any, field string) (map[string]any, error)
 	return record, nil
 }
 
-func birdInputObjectArray(input map[string]any, field string) ([]any, error) {
+func birdInputObjectArray(input map[string]any, field string) ([]map[string]any, error) {
 	value, ok := input[field].([]any)
 	if !ok {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an array.", field)
 	}
-	items := make([]any, 0, len(value))
+	items := make([]map[string]any, 0, len(value))
 	for _, item := range value {
 		record, ok := item.(map[string]any)
 		if !ok {

@@ -117,7 +117,7 @@ func TestBalldontlieWorldCupUpstreamErrors(t *testing.T) {
 		want   int
 	}{
 		{"bad request", http.StatusBadRequest, `{"message":"bad"}`, "invalid_input", http.StatusUnprocessableEntity},
-		{"unauthorized", http.StatusUnauthorized, `{"message":"key"}`, "invalid_input", http.StatusUnprocessableEntity},
+		{"unauthorized", http.StatusUnauthorized, `{"message":"key"}`, "provider_error", http.StatusBadGateway},
 		{"rate limited", http.StatusTooManyRequests, `{"message":"slow"}`, "rate_limited", http.StatusTooManyRequests},
 		{"server error", http.StatusInternalServerError, `{"message":"boom"}`, "provider_error", http.StatusBadGateway},
 		{"invalid json", http.StatusOK, `not json`, "provider_error", http.StatusBadGateway},

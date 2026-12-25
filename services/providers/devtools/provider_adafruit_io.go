@@ -49,7 +49,7 @@ func (e *adafruitIOExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		}
 		return map[string]any{"user": user}, nil
 	case "adafruit_io.list_feeds":
-		username, err := adafruitIOUsername(req.Input)
+		username, err := e.adafruitIOUsername(ctx, req.Input, auth)
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +71,7 @@ func (e *adafruitIOExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		}
 		return map[string]any{"feeds": feeds}, nil
 	case "adafruit_io.get_feed":
-		username, err := adafruitIOUsername(req.Input)
+		username, err := e.adafruitIOUsername(ctx, req.Input, auth)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +89,7 @@ func (e *adafruitIOExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		}
 		return map[string]any{"feed": feed}, nil
 	case "adafruit_io.list_feed_data":
-		username, err := adafruitIOUsername(req.Input)
+		username, err := e.adafruitIOUsername(ctx, req.Input, auth)
 		if err != nil {
 			return nil, err
 		}
@@ -120,7 +120,7 @@ func (e *adafruitIOExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 }
 
 func (e *adafruitIOExecutor) createFeedData(ctx context.Context, req contract.ExecuteRequest, auth providers.APIKeyAuth) (any, error) {
-	username, err := adafruitIOUsername(req.Input)
+	username, err := e.adafruitIOUsername(ctx, req.Input, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +131,11 @@ func (e *adafruitIOExecutor) createFeedData(ctx context.Context, req contract.Ex
 	value, ok := req.Input["value"]
 	if !ok || value == nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "value is required.")
+	}
+	switch value.(type) {
+	case string, float64, bool:
+	default:
+		return nil, contract.Errorf(contract.ErrInvalidInput, "value must be a string, number or boolean.")
 	}
 	body := map[string]any{"value": providers.ProviderStringValue(value)}
 	if createdAt, ok := req.Input["createdAt"].(string); ok {
@@ -172,13 +177,14 @@ func (e *adafruitIOExecutor) request(ctx context.Context, auth providers.APIKeyA
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, auth.HeaderValue)
 	}
+	if status < 200 || status >= 300 {
+		payload, _ := adafruitIOPayload(raw)
+		message := providers.ProviderRedactKey(adafruitIOErrorMessage(payload, status), auth.HeaderValue)
+		return nil, providers.ProviderStatusError(status, message)
+	}
 	payload, parseErr := adafruitIOPayload(raw)
 	if parseErr != nil {
 		return nil, parseErr
-	}
-	if status < 200 || status >= 300 {
-		message := providers.ProviderRedactKey(adafruitIOErrorMessage(payload, status), auth.HeaderValue)
-		return nil, providers.ProviderStatusError(status, message)
 	}
 
 	return payload, nil
@@ -219,12 +225,24 @@ func adafruitIOErrorMessage(payload any, status int) string {
 	return "Adafruit IO request failed with status " + strconv.Itoa(status)
 }
 
-func adafruitIOUsername(input map[string]any) (string, error) {
-	if username := providers.ProviderOptionalString(input, "username"); username != "" {
+func (e *adafruitIOExecutor) adafruitIOUsername(ctx context.Context, input map[string]any, auth providers.APIKeyAuth) (string, error) {
+	if username := strings.TrimSpace(providers.ProviderOptionalString(input, "username")); username != "" {
 		return username, nil
 	}
+	payload, err := e.request(ctx, auth, http.MethodGet, "/user", nil, nil)
+	if err != nil {
+		return "", err
+	}
+	user, err := adafruitIOUser(payload)
+	if err != nil {
+		return "", err
+	}
+	username, _ := user["username"].(string)
+	if username = strings.TrimSpace(username); username == "" {
+		return "", contract.Errorf(contract.ErrInvalidInput, "Adafruit IO username is required. Reconnect the account or pass username explicitly.")
+	}
 
-	return "", contract.Errorf(contract.ErrInvalidInput, "Adafruit IO username is required. Reconnect the account or pass username explicitly.")
+	return username, nil
 }
 
 func adafruitIOListDataQuery(input map[string]any) url.Values {
