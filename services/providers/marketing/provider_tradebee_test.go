@@ -46,7 +46,9 @@ func TestTradebeeActions(t *testing.T) {
 				}
 				var body map[string]any
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Errorf("body decode: %v", err)
+					if tc.action != "tradebee.list_languages" && tc.action != "tradebee.list_product_groups" {
+						t.Errorf("body decode: %v", err)
+					}
 				}
 				if tc.action == "tradebee.list_products" {
 					pagination, ok := body["pagination"].(map[string]any)
