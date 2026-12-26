@@ -62,9 +62,9 @@ func (e *itGlueExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		path, listKey = "/organizations", "organizations"
 		itGlueSetQuery(query, req.Input, map[string]string{
 			"sort": "sort", "include": "include", "name": "filter[name]",
-			"organizationTypeId": "filter[organization_type_id]",
+			"organizationTypeId":   "filter[organization_type_id]",
 			"organizationStatusId": "filter[organization_status_id]",
-			"primary": "filter[primary]", "createdAtRange": "filter[created_at]",
+			"primary":              "filter[primary]", "createdAtRange": "filter[created_at]",
 			"updatedAtRange": "filter[updated_at]",
 		})
 		itGluePagination(query, req.Input)
@@ -95,9 +95,9 @@ func (e *itGlueExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		itGlueSetQuery(query, req.Input, map[string]string{
 			"sort": "sort", "include": "include", "organizationId": "filter[organization_id]",
 			"name": "filter[name]", "serialNumber": "filter[serial_number]", "assetTag": "filter[asset_tag]",
-			"configurationTypeId": "filter[configuration_type_id]",
+			"configurationTypeId":   "filter[configuration_type_id]",
 			"configurationStatusId": "filter[configuration_status_id]",
-			"archived": "filter[archived]",
+			"archived":              "filter[archived]",
 		})
 		itGluePagination(query, req.Input)
 	case "get_configuration":

@@ -73,8 +73,8 @@ func TestInvestodayMCPExecutorActions(t *testing.T) {
 	}
 
 	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "investoday_mcp.call_tool",
-		Input:    map[string]any{"toolName": "echo", "arguments": map[string]any{"value": "hello"}},
+		ActionID:    "investoday_mcp.call_tool",
+		Input:       map[string]any{"toolName": "echo", "arguments": map[string]any{"value": "hello"}},
 		Credentials: creds,
 	})
 	if err != nil {
@@ -85,8 +85,8 @@ func TestInvestodayMCPExecutorActions(t *testing.T) {
 	}
 
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "investoday_mcp.entity_recognition",
-		Input:    map[string]any{"input": "some text"},
+		ActionID:    "investoday_mcp.entity_recognition",
+		Input:       map[string]any{"input": "some text"},
 		Credentials: creds,
 	}); err != nil {
 		t.Fatalf("entity_recognition: %v", err)

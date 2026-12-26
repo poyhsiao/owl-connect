@@ -60,8 +60,8 @@ func TestIXSPYExecutorActions(t *testing.T) {
 		t.Fatalf("calls=%#v auth=%q", calls, auth)
 	}
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "ixspy.get_product_rank",
-		Input:    map[string]any{"rankType": "normalRank", "priceMin": float64(10)},
+		ActionID:    "ixspy.get_product_rank",
+		Input:       map[string]any{"rankType": "normalRank", "priceMin": float64(10)},
 		Credentials: creds,
 	}); err != nil {
 		t.Fatalf("rank mapping: %v", err)

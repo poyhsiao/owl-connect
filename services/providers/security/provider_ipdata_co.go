@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	ipdataCoDefaultBaseURL    = "https://api.ipdata.co"
-	ipdataCoDefaultEuBaseURL  = "https://eu-api.ipdata.co"
+	ipdataCoDefaultBaseURL   = "https://api.ipdata.co"
+	ipdataCoDefaultEuBaseURL = "https://eu-api.ipdata.co"
 )
 
 var ipdataCoScalarFields = map[string]string{

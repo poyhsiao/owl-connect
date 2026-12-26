@@ -49,18 +49,6 @@ func ProviderPositiveInt(input map[string]any, name string) (int, error) {
 	return value, nil
 }
 
-// ProviderOptionalBool validates an optional boolean input.
-func ProviderOptionalBool(input map[string]any, name string) (bool, bool, error) {
-	switch value := input[name].(type) {
-	case nil:
-		return false, false, nil
-	case bool:
-		return value, true, nil
-	default:
-		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
-	}
-}
-
 // ProviderStringSlice converts an array input into strings.
 func ProviderStringSlice(value any, name string) ([]string, error) {
 	items, ok := value.([]any)

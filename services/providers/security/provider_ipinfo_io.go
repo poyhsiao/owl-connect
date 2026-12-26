@@ -33,18 +33,18 @@ var (
 )
 
 var ipinfoIOLegacyTextFields = map[string]string{
-	"get_current_ip":      "ip",
-	"get_current_loc":     "loc",
-	"get_current_region":  "region",
-	"get_ip_by_ip":        "ip",
-	"get_location_by_ip":  "loc",
-	"get_city_by_ip":      "city",
-	"get_region_by_ip":    "region",
-	"get_country_by_ip":   "country",
-	"get_postal_by_ip":    "postal",
-	"get_timezone_by_ip":  "timezone",
-	"get_hostname_by_ip":  "hostname",
-	"get_org_by_ip":       "org",
+	"get_current_ip":     "ip",
+	"get_current_loc":    "loc",
+	"get_current_region": "region",
+	"get_ip_by_ip":       "ip",
+	"get_location_by_ip": "loc",
+	"get_city_by_ip":     "city",
+	"get_region_by_ip":   "region",
+	"get_country_by_ip":  "country",
+	"get_postal_by_ip":   "postal",
+	"get_timezone_by_ip": "timezone",
+	"get_hostname_by_ip": "hostname",
+	"get_org_by_ip":      "org",
 }
 
 type ipinfoIOExecutor struct {

@@ -82,8 +82,8 @@ func TestInstatusExecutorValidationAndCredentialErrors(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`} {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "instatus.get_component",
-			Input:    map[string]any{"pageId": "p1", "componentId": "c1"},
+			ActionID:    "instatus.get_component",
+			Input:       map[string]any{"pageId": "p1", "componentId": "c1"},
 			Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")

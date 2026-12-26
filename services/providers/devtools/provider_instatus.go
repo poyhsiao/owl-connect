@@ -14,11 +14,11 @@ import (
 const instatusDefaultBaseURL = "https://api.instatus.com"
 
 var (
-	instatusComponentFields        = []string{"name", "description", "status", "order", "showUptime", "grouped", "group", "archived", "translations"}
-	instatusComponentUpdateFields  = []string{"name", "description", "status", "order", "showUptime", "grouped", "archived", "translations"}
-	instatusIncidentFields         = []string{"name", "message", "components", "started", "status", "notify", "shouldPublish", "statuses", "translations"}
-	instatusIncidentEditFields     = []string{"name", "components", "started", "status", "notify", "statuses", "translations"}
-	instatusIncidentUpdateFields   = []string{"message", "components", "started", "status", "notify", "statuses", "translations"}
+	instatusComponentFields       = []string{"name", "description", "status", "order", "showUptime", "grouped", "group", "archived", "translations"}
+	instatusComponentUpdateFields = []string{"name", "description", "status", "order", "showUptime", "grouped", "archived", "translations"}
+	instatusIncidentFields        = []string{"name", "message", "components", "started", "status", "notify", "shouldPublish", "statuses", "translations"}
+	instatusIncidentEditFields    = []string{"name", "components", "started", "status", "notify", "statuses", "translations"}
+	instatusIncidentUpdateFields  = []string{"message", "components", "started", "status", "notify", "statuses", "translations"}
 )
 
 type instatusExecutor struct {

@@ -140,8 +140,8 @@ func (e *invoiceNinjaExecutor) Execute(ctx context.Context, req contract.Execute
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method: method, URL: requestURL, Body: body,
 		Headers: map[string]string{
-			"x-api-token":       apiKey,
-			"x-requested-with":  "XMLHttpRequest",
+			"x-api-token":      apiKey,
+			"x-requested-with": "XMLHttpRequest",
 		},
 	})
 	if err != nil {

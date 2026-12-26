@@ -30,15 +30,15 @@ func TestIntuifaceExecutorActions(t *testing.T) {
 
 	creds := `{"apiKey":"secret"}`
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "intuiface.list_available_experiences",
-		Input:    map[string]any{"playerTags": []any{"lobby"}},
+		ActionID:    "intuiface.list_available_experiences",
+		Input:       map[string]any{"playerTags": []any{"lobby"}},
 		Credentials: creds,
 	}); err != nil {
 		t.Fatalf("list: %v", err)
 	}
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "intuiface.send_message",
-		Input:    map[string]any{"message": "hello", "parameter1": "42"},
+		ActionID:    "intuiface.send_message",
+		Input:       map[string]any{"message": "hello", "parameter1": "42"},
 		Credentials: creds,
 	}); err != nil {
 		t.Fatalf("send: %v", err)
