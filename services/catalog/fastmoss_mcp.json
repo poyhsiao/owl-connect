@@ -1,0 +1,4201 @@
+{
+  "service": "fastmoss_mcp",
+  "displayName": "FastMoss MCP",
+  "homepageUrl": "https://www.fastmoss.com/zh",
+  "categories": [
+    "Data",
+    "Marketing",
+    "Cross-border Ecommerce"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "MCP API Key",
+      "placeholder": "Paste your FastMoss MCP API key",
+      "description": "Sign in to https://developers.fastmoss.com/ to create an MCP API key and manage MCP Credits. Copy the key following https://developer.fastmoss.com/zh/docs/mcp/setup. Use a key enabled for MCP; REST API purchases and website memberships do not establish MCP access."
+    }
+  ],
+  "actions": [
+    {
+      "id": "fastmoss_mcp.ad_data_overview",
+      "service": "fastmoss_mcp",
+      "name": "ad_data_overview",
+      "description": "Read a video's advertising spend, ROAS and engagement over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "video_id": {
+                "type": "string",
+                "description": "Video ID; use video_search first if only a title/creator is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "video_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.ad_search",
+      "service": "fastmoss_mcp",
+      "name": "ad_search",
+      "description": "Search advertisements by category, spend, ROAS and activity dates.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "ad_type": {
+                "type": "integer",
+                "description": "Ad type: 1 TikTok Shop commerce ad, 2 non-commerce/planting ad."
+              },
+              "category_l1_id": {
+                "type": "integer",
+                "description": "Level 1 category ID."
+              },
+              "category_l2_id": {
+                "type": "integer",
+                "description": "Level 2 category ID."
+              },
+              "category_l3_id": {
+                "type": "integer",
+                "description": "Level 3 category ID."
+              },
+              "estimated_ad_spend_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Estimated advertising spend range."
+              },
+              "keywords": {
+                "type": "string",
+                "description": "Search keywords: product, shop, creator, video, live, or category terms."
+              },
+              "last_seen_ad_date_range": {
+                "type": "object",
+                "properties": {
+                  "start_date": {
+                    "type": "string",
+                    "description": "Start date, YYYY-MM-DD."
+                  },
+                  "end_date": {
+                    "type": "string",
+                    "description": "End date, YYYY-MM-DD."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Last observed advertising date range."
+              },
+              "observed_active_days_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Observed active-day count range."
+              },
+              "play_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Video play-count range."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "roas_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Return on advertising spend range."
+              },
+              "video_create_date_range": {
+                "type": "object",
+                "properties": {
+                  "start_date": {
+                    "type": "string",
+                    "description": "Start date, YYYY-MM-DD."
+                  },
+                  "end_date": {
+                    "type": "string",
+                    "description": "End date, YYYY-MM-DD."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Video creation date range."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_creator_analysis",
+      "service": "fastmoss_mcp",
+      "name": "agency_creator_analysis",
+      "description": "Analyze creators associated with an MCN agency.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "agency_id": {
+                "type": "string",
+                "description": "Unique MCN agency ID; use agency_search first when only the agency name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "agency_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_product_analysis",
+      "service": "fastmoss_mcp",
+      "name": "agency_product_analysis",
+      "description": "Analyze an MCN agency's product performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "agency_id": {
+                "type": "string",
+                "description": "Unique MCN agency ID; use agency_search first when only the agency name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "agency_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_product_list",
+      "service": "fastmoss_mcp",
+      "name": "agency_product_list",
+      "description": "List an MCN agency's products by category and price.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "agency_id": {
+                "type": "string",
+                "description": "Unique MCN agency ID; use agency_search first when only the agency name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "product_category_id": {
+                "type": "integer",
+                "description": "Product category ID."
+              },
+              "minimum_price": {
+                "type": "number",
+                "description": "Minimum product price."
+              },
+              "maximum_price": {
+                "type": "number",
+                "description": "Maximum product price."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "agency_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_profile_overview",
+      "service": "fastmoss_mcp",
+      "name": "agency_profile_overview",
+      "description": "Read an MCN agency's profile and performance overview.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "agency_id": {
+                "type": "string",
+                "description": "Unique MCN agency ID; use agency_search first when only the agency name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "agency_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_rank_top",
+      "service": "fastmoss_mcp",
+      "name": "agency_rank_top",
+      "description": "Rank MCN agencies for a completed week or month.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_search",
+      "service": "fastmoss_mcp",
+      "name": "agency_search",
+      "description": "Search MCN agencies by name and region.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "search_keyword": {
+                "type": "string",
+                "description": "Agency name or search keyword."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.agency_shop_analysis",
+      "service": "fastmoss_mcp",
+      "name": "agency_shop_analysis",
+      "description": "Analyze shops associated with an MCN agency.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "agency_id": {
+                "type": "string",
+                "description": "Unique MCN agency ID; use agency_search first when only the agency name is known."
+              },
+              "product_category_id": {
+                "type": "integer",
+                "description": "Product category ID."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "agency_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.call_tool",
+      "service": "fastmoss_mcp",
+      "name": "call_tool",
+      "description": "Call any current FastMoss MCP tool after inspecting list_tools. Arguments must match the live schema. Calls may consume FastMoss Credits; inspect behavior annotations before invoking newly added tools.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "toolName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The exact tool name returned by list_tools."
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Arguments matching the selected tool's live input schema."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "toolName"
+        ],
+        "description": "Call a live FastMoss MCP tool."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_cargo_summary",
+      "service": "fastmoss_mcp",
+      "name": "creator_cargo_summary",
+      "description": "Read a creator's commerce performance summary.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "uid"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_data_trends",
+      "service": "fastmoss_mcp",
+      "name": "creator_data_trends",
+      "description": "Read a creator's metric trends over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "date_type": {
+                "type": "integer",
+                "description": "Date period selector."
+              },
+              "field_type": {
+                "type": "string",
+                "description": "Metric: follower_change/play/like/comment/collect_count/share/units_sold/gmv; video_*=video commerce, live_*=live commerce, showcase_*=showcase commerce."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "field_type",
+              "uid"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_fans_distribution",
+      "service": "fastmoss_mcp",
+      "name": "creator_fans_distribution",
+      "description": "Read a creator's audience demographics and distribution.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "uid"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_product_list",
+      "service": "fastmoss_mcp",
+      "name": "creator_product_list",
+      "description": "List products promoted by a creator and their sales performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              },
+              "time_range_days": {
+                "type": "string",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "uid"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options. Only the first sort rule takes effect. Fields: units_sold, gmv, commission_rate_percent."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_profile_overview",
+      "service": "fastmoss_mcp",
+      "name": "creator_profile_overview",
+      "description": "Read a creator's profile and account overview.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              },
+              "lang": {
+                "type": "string",
+                "description": "Language. Default EN_US, optional ZH_CN."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "uid"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_rank_top_ecommerce",
+      "service": "fastmoss_mcp",
+      "name": "creator_rank_top_ecommerce",
+      "description": "Rank commerce creators for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "creator_category_id": {
+                "type": "integer",
+                "description": "Creator category ID."
+              },
+              "product_category_id": {
+                "type": "integer",
+                "description": "Product category ID."
+              },
+              "account_type": {
+                "type": "integer",
+                "description": "Account type filter."
+              },
+              "ecommerce_type": {
+                "type": "integer",
+                "description": "Commerce type filter."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_rank_top_growth",
+      "service": "fastmoss_mcp",
+      "name": "creator_rank_top_growth",
+      "description": "Rank creators by growth for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "verify_type": {
+                "type": "integer",
+                "description": "Verification type: 1 regular creators, 2 Blue V creators."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_rank_top_potential",
+      "service": "fastmoss_mcp",
+      "name": "creator_rank_top_potential",
+      "description": "Rank promising creators by category and audience for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "category_path": {
+                "type": "array",
+                "items": {
+                  "description": "An item accepted by the live FastMoss tool schema."
+                },
+                "description": "Category path from level 1 to level 3, e.g. [100, 200, 300]."
+              },
+              "creator_category_id": {
+                "type": "integer",
+                "description": "Creator category ID."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "ecommerce_type": {
+                "type": "integer",
+                "description": "Commerce type filter."
+              },
+              "follower_age_type": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Audience age filter accepted by FastMoss."
+              },
+              "follower_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Follower count range."
+              },
+              "follower_gender_type": {
+                "type": "integer",
+                "description": "Audience gender filter."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_search",
+      "service": "fastmoss_mcp",
+      "name": "creator_search",
+      "description": "Search creators by identity, category, audience and commerce activity.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "creator_type": {
+                "type": "integer",
+                "description": "Creator type: 1 personal, 2 shop."
+              },
+              "follower_age_type": {
+                "type": "integer",
+                "description": "Follower age: 1=18-24, 2=25-34, 3=35+."
+              },
+              "follower_gender_type": {
+                "type": "integer",
+                "description": "Audience gender filter."
+              },
+              "follower_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Follower count range."
+              },
+              "is_ecommerce_creator": {
+                "type": "boolean",
+                "description": "Whether the creator participates in commerce."
+              },
+              "is_mcn_creator": {
+                "type": "boolean",
+                "description": "Whether the creator belongs to an MCN agency."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              },
+              "unique_id": {
+                "type": "string",
+                "description": "Creator handle."
+              },
+              "verify_type": {
+                "type": "integer",
+                "description": "Verification type: 1 regular creators, 2 Blue V creators."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search keywords: product, shop, creator, video, live, or category terms."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.creator_video_analysis",
+      "service": "fastmoss_mcp",
+      "name": "creator_video_analysis",
+      "description": "Analyze a creator's videos over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "Creator UID; use creator_search first if only a handle/nickname is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "orderby": {
+                "type": "array",
+                "items": {
+                  "description": "An item accepted by the live FastMoss tool schema."
+                },
+                "description": "Sort options."
+              },
+              "page": {
+                "type": "integer",
+                "description": "Page number. Default 1, max 10."
+              },
+              "pagesize": {
+                "type": "integer",
+                "description": "Page size. Default 10, max 10."
+              },
+              "type": {
+                "type": "string",
+                "description": "Video analysis type."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "uid"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.credit_usage_summary",
+      "service": "fastmoss_mcp",
+      "name": "credit_usage_summary",
+      "description": "Read the connected account's FastMoss Credits usage.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.fastmoss_detail_url_examples",
+      "service": "fastmoss_mcp",
+      "name": "fastmoss_detail_url_examples",
+      "description": "Read FastMoss detail-page URL examples for research results.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.list_tools",
+      "service": "fastmoss_mcp",
+      "name": "list_tools",
+      "description": "Discover current FastMoss MCP tools, live argument schemas and behavior annotations for TikTok Shop product, creator, shop, advertising, agency and market research.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The exact tool name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The current official tool description."
+                },
+                "annotations": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Official MCP behavior annotations."
+                },
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "The current JSON Schema for tool arguments."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "inputSchema"
+              ],
+              "description": "One FastMoss MCP tool."
+            },
+            "description": "Tools available to the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tools"
+        ],
+        "description": "The live FastMoss MCP tool catalog."
+      },
+      "followUpActions": [
+        "fastmoss_mcp.call_tool"
+      ]
+    },
+    {
+      "id": "fastmoss_mcp.live_detail_analysis",
+      "service": "fastmoss_mcp",
+      "name": "live_detail_analysis",
+      "description": "Analyze a live session's audience and commerce performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "room_id": {
+                "type": "string",
+                "description": "Live room ID."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "room_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.live_products_list",
+      "service": "fastmoss_mcp",
+      "name": "live_products_list",
+      "description": "List products promoted in a live session.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "room_id": {
+                "type": "string",
+                "description": "Live room ID."
+              },
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "room_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.live_search",
+      "service": "fastmoss_mcp",
+      "name": "live_search",
+      "description": "Search live sessions by start time, audience and commerce performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "creator_category": {
+                "type": "integer",
+                "description": "Creator category ID."
+              },
+              "follower_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Follower count range."
+              },
+              "live_type": {
+                "type": "integer",
+                "description": "Live type: 1 shop live, 2 creator live."
+              },
+              "product_category": {
+                "type": "integer",
+                "description": "Product category ID."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "room_id": {
+                "type": "string",
+                "description": "Live room ID."
+              },
+              "sold_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Units sold range."
+              },
+              "start_time": {
+                "type": "integer",
+                "description": "Live-session start time."
+              },
+              "viewer_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Viewer count range."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "start_time"
+            ],
+            "description": "Filter parameters."
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search keywords: product, shop, creator, video, live, or category terms."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.market_category_analysis",
+      "service": "fastmoss_mcp",
+      "name": "market_category_analysis",
+      "description": "Analyze a market category by region and period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "analysis_type": {
+            "type": "string",
+            "description": "Category analysis type."
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "analysis_type",
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.market_category_author_sales_matrix",
+      "service": "fastmoss_mcp",
+      "name": "market_category_author_sales_matrix",
+      "description": "Read the creator sales matrix for a market category.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "sold_type": {
+                "type": "integer",
+                "description": "Sales metric selector."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.market_category_ranking",
+      "service": "fastmoss_mcp",
+      "name": "market_category_ranking",
+      "description": "Rank market categories by performance for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_category_info",
+      "service": "fastmoss_mcp",
+      "name": "product_category_info",
+      "description": "Read the product category tree. Use search_category_by_words to resolve category names.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_creator_analysis",
+      "service": "fastmoss_mcp",
+      "name": "product_creator_analysis",
+      "description": "Analyze the creators selling a product, including audience and sales contributions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_detail_info",
+      "service": "fastmoss_mcp",
+      "name": "product_detail_info",
+      "description": "Read a product's price, shop, ratings, logistics and media.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_investment",
+      "service": "fastmoss_mcp",
+      "name": "product_investment",
+      "description": "Analyze a product's advertising spend, ROAS and paid-traffic trends.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_overview",
+      "service": "fastmoss_mcp",
+      "name": "product_overview",
+      "description": "Read a product's sales channels, momentum and paid-versus-organic performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_rank_new_listed",
+      "service": "fastmoss_mcp",
+      "name": "product_rank_new_listed",
+      "description": "Rank recently listed products by sales performance in a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "is_cross_border": {
+                "type": "boolean",
+                "description": "Whether it is cross-border."
+              },
+              "is_fully_managed": {
+                "type": "boolean",
+                "description": "Whether it is fully managed."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_rank_top_selling",
+      "service": "fastmoss_mcp",
+      "name": "product_rank_top_selling",
+      "description": "Rank bestselling products in a market or category for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_review_list",
+      "service": "fastmoss_mcp",
+      "name": "product_review_list",
+      "description": "Read one page of product reviews and buyer feedback.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_sales_trend",
+      "service": "fastmoss_mcp",
+      "name": "product_sales_trend",
+      "description": "Read daily product GMV and units sold for a selected period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id",
+              "time_range_days"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_search",
+      "service": "fastmoss_mcp",
+      "name": "product_search",
+      "description": "Find products by keyword, category, price, sales and fulfilment filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "string",
+            "description": "Search keywords: product, shop, creator, video, live, or category terms."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "category_path": {
+                "type": "array",
+                "items": {
+                  "description": "An item accepted by the live FastMoss tool schema."
+                },
+                "description": "Category path from level 1 to level 3, e.g. [100, 200, 300]."
+              },
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "shop_type": {
+                "type": "integer",
+                "description": "Shop type: 1 local, 2 cross-border; deprecated."
+              },
+              "commission_rate_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Commission rate range."
+              },
+              "creator_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Promoting creator count range."
+              },
+              "day28_gmv_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "GMV range over the last 28 days."
+              },
+              "day28_units_sold_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Units sold range over the last 28 days."
+              },
+              "day7_gmv_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "GMV range over the last 7 days."
+              },
+              "day7_units_sold_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Units sold range over the last 7 days."
+              },
+              "floor_price_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Minimum product price range."
+              },
+              "total_gmv_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Cumulative GMV range."
+              },
+              "units_sold_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Units sold range."
+              },
+              "is_cross_border": {
+                "type": "boolean",
+                "description": "Whether it is cross-border."
+              },
+              "is_fully_managed": {
+                "type": "boolean",
+                "description": "Whether it is fully managed."
+              },
+              "is_free_shipping": {
+                "type": "boolean",
+                "description": "Whether shipping is free."
+              },
+              "is_local_warehouse": {
+                "type": "boolean",
+                "description": "Whether fulfilment uses a local warehouse."
+              },
+              "is_new_listed": {
+                "type": "boolean",
+                "description": "Whether the product was recently listed."
+              },
+              "is_sshop": {
+                "type": "boolean",
+                "description": "Whether it is fully managed."
+              },
+              "is_top_selling": {
+                "type": "boolean",
+                "description": "Whether the product is a bestseller."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_sku",
+      "service": "fastmoss_mcp",
+      "name": "product_sku",
+      "description": "Read product SKU sales and inventory shares.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.product_video_list",
+      "service": "fastmoss_mcp",
+      "name": "product_video_list",
+      "description": "List videos promoting a product, optionally filtered by publish time and ad traffic.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "description": "Product ID; use product_search first if only a product name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "create_time_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Creation or publish time range in Unix timestamps."
+              },
+              "is_ad": {
+                "type": "boolean",
+                "description": "Whether it uses ad traffic."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "product_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.search_category_by_words",
+      "service": "fastmoss_mcp",
+      "name": "search_category_by_words",
+      "description": "Resolve category names or keywords to FastMoss category IDs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Search query."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "One search query."
+                },
+                "description": "Search queries."
+              }
+            ],
+            "description": "Search query or queries."
+          },
+          "max_total_results": {
+            "type": "integer",
+            "description": "Maximum total results."
+          },
+          "top_k": {
+            "type": "integer",
+            "description": "Number of matches per query."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.search_fastmoss_documents",
+      "service": "fastmoss_mcp",
+      "name": "search_fastmoss_documents",
+      "description": "Search FastMoss documentation for metrics, filters and research guidance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Search query."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "One search query."
+                },
+                "description": "Search queries."
+              }
+            ],
+            "description": "Search query or queries."
+          },
+          "source_file": {
+            "type": "string",
+            "description": "Documentation source file filter."
+          },
+          "top_k": {
+            "type": "integer",
+            "description": "Number of matches per query."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_base_info",
+      "service": "fastmoss_mcp",
+      "name": "shop_base_info",
+      "description": "Read a shop's profile and basic information.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_creator_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_creator_analysis",
+      "description": "Analyze creators promoting a shop's products.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "author_product_type": {
+                "type": "integer",
+                "description": "Selling mode: 1 video, 2 live."
+              },
+              "follower_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Follower count range."
+              },
+              "sold_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Units sold range."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_data_trends",
+      "service": "fastmoss_mcp",
+      "name": "shop_data_trends",
+      "description": "Read a shop's performance trends over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_investment_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_investment_analysis",
+      "description": "Analyze a shop's advertising investment over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_live_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_live_analysis",
+      "description": "Analyze live sessions associated with a shop.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "is_shop": {
+                "type": "integer",
+                "description": "Live type: 0 all, 1 shop live, 2 affiliate live."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_product_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_product_analysis",
+      "description": "Analyze a shop's products by category and listing age.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "listing_time_range_days": {
+                "type": "integer",
+                "description": "Product listing age in days."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_rank_top_selling",
+      "service": "fastmoss_mcp",
+      "name": "shop_rank_top_selling",
+      "description": "Rank shops by sales for a completed period.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "date_type": {
+                "type": "string",
+                "description": "Ranking period: day, week, or month; MCN agency rankings support only week/month."
+              },
+              "date_value": {
+                "type": "string",
+                "description": "Completed period only: yesterday YYYY-MM-DD, last week YYYY-ww or YYYY-Www, last month YYYY-MM; do not use the current period."
+              },
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "is_cross_border": {
+                "type": "boolean",
+                "description": "Whether it is cross-border."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "shop_type": {
+                "type": "integer",
+                "description": "Shop type: 1 brand shop, 2 retail shop."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "date_type",
+              "date_value"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_sale_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_sale_analysis",
+      "description": "Analyze a shop's sales over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_search",
+      "service": "fastmoss_mcp",
+      "name": "shop_search",
+      "description": "Search shops by name, region, category and creator relationships.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "brand_name": {
+                "type": "string",
+                "description": "Brand name."
+              },
+              "category_id": {
+                "type": "integer",
+                "description": "Category ID; confirm category first if only a category name is known."
+              },
+              "creator_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Creator count range."
+              },
+              "creator_uid": {
+                "type": "string",
+                "description": "Creator UID."
+              },
+              "creator_unique_id": {
+                "type": "string",
+                "description": "Creator handle."
+              },
+              "is_fully_managed": {
+                "type": "boolean",
+                "description": "Whether it is fully managed."
+              },
+              "is_local": {
+                "type": "boolean",
+                "description": "Whether the shop is local."
+              },
+              "rating_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Shop rating range."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              },
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "shop_name": {
+                "type": "string",
+                "description": "Shop name."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Filter parameters."
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search keywords: product, shop, creator, video, live, or category terms."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.shop_video_analysis",
+      "service": "fastmoss_mcp",
+      "name": "shop_video_analysis",
+      "description": "Analyze videos promoting a shop's products.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "seller_id": {
+                "type": "string",
+                "description": "Shop seller_id; use shop_search first if only a shop name is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              },
+              "is_ad": {
+                "type": "boolean",
+                "description": "Whether it uses ad traffic."
+              },
+              "publish_time_range_days": {
+                "type": "integer",
+                "description": "Video publish age in days."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "seller_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.video_data_trends",
+      "service": "fastmoss_mcp",
+      "name": "video_data_trends",
+      "description": "Read a video's performance trends over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "video_id": {
+                "type": "string",
+                "description": "Video ID; use video_search first if only a title/creator is known."
+              },
+              "start_date": {
+                "type": "string",
+                "description": "Start date, YYYY-MM-DD."
+              },
+              "end_date": {
+                "type": "string",
+                "description": "End date, YYYY-MM-DD."
+              },
+              "time_range_days": {
+                "type": "integer",
+                "description": "Days: 7/14/28/90; recent=28; -1=cumulative."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "video_id"
+            ],
+            "description": "Filter parameters."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.video_detail_analysis",
+      "service": "fastmoss_mcp",
+      "name": "video_detail_analysis",
+      "description": "Analyze a video's engagement and commerce performance.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "video_id": {
+                "type": "string",
+                "description": "Video ID; use video_search first if only a title/creator is known."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "video_id"
+            ],
+            "description": "Filter parameters."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "filter"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.video_script_info",
+      "service": "fastmoss_mcp",
+      "name": "video_script_info",
+      "description": "Read the script or transcript of a video.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "video_id": {
+            "type": "string",
+            "description": "Video ID; use video_search first if only a title/creator is known."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "video_id"
+        ],
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    },
+    {
+      "id": "fastmoss_mcp.video_search",
+      "service": "fastmoss_mcp",
+      "name": "video_search",
+      "description": "Search videos by creation time, creator, engagement and commerce activity.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "properties": {
+              "create_time_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Creation or publish time range in Unix timestamps."
+              },
+              "creator_category_id": {
+                "type": "integer",
+                "description": "Creator category ID."
+              },
+              "creator_uid": {
+                "type": "integer",
+                "description": "Creator UID."
+              },
+              "creator_unique_id": {
+                "type": "string",
+                "description": "Creator handle."
+              },
+              "digg_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Like count range."
+              },
+              "follower_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Follower count range."
+              },
+              "interact_rate_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Engagement rate range."
+              },
+              "is_ecommerce": {
+                "type": "boolean",
+                "description": "Whether the video promotes products."
+              },
+              "play_count_range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number",
+                    "description": "Minimum value."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Maximum value."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Video play-count range."
+              },
+              "product_category_id": {
+                "type": "integer",
+                "description": "Product category ID."
+              },
+              "region": {
+                "type": "string",
+                "description": "Country or region code, e.g. US, UK, ID."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "create_time_range"
+            ],
+            "description": "Filter parameters."
+          },
+          "keywords": {
+            "type": "string",
+            "description": "Search keywords: product, shop, creator, video, live, or category terms."
+          },
+          "lang": {
+            "type": "string",
+            "description": "Language. Default EN_US, optional ZH_CN."
+          },
+          "orderby": {
+            "type": "array",
+            "items": {
+              "description": "An item accepted by the live FastMoss tool schema."
+            },
+            "description": "Sort options."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page number. Default 1, max 10."
+          },
+          "pagesize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Page size. Default 10, max 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "FastMoss request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Structured MCP content when available; otherwise the complete MCP content envelope. Data availability and Credits depend on the connected FastMoss account."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "The FastMoss MCP tool result."
+      }
+    }
+  ]
+}
