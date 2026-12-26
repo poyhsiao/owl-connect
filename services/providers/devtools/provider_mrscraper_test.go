@@ -57,10 +57,11 @@ func TestMrScraperActions(t *testing.T) {
 	}
 
 	cases := []struct {
-		action, agent string
-		extra         map[string]any
+		action string
+		agent  any
+		extra  map[string]any
 	}{
-		{"mrscraper.scrape_markdown", "", map[string]any{"markdown": true}},
+		{"mrscraper.scrape_markdown", nil, map[string]any{"markdown": true}},
 		{"mrscraper.scrape_json", "general", map[string]any{"prompt": "extract title"}},
 		{"mrscraper.scrape_listing", "listing", map[string]any{"maxPages": float64(2), "super": true}},
 		{"mrscraper.scrape_sitemap", "map", map[string]any{"maxDepth": float64(3)}},

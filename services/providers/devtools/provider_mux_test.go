@@ -34,7 +34,11 @@ func TestMuxActions(t *testing.T) {
 		if r.Body != nil {
 			_ = json.NewDecoder(r.Body).Decode(&gotBody)
 		}
-		_, _ = io.WriteString(w, `{"data":{"id":"a1"},"next_cursor":"c2"}`)
+		if r.URL.Path == "/video/v1/assets" && r.Method == http.MethodGet || r.URL.Path == "/video/v1/uploads" && r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, `{"data":[{"id":"a1"}],"next_cursor":"c2"}`)
+		} else {
+			_, _ = io.WriteString(w, `{"data":{"id":"a1"},"next_cursor":"c2"}`)
+		}
 	})
 
 	cases := []struct {
