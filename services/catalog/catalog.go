@@ -125,11 +125,7 @@ func DefaultCatalog() *Catalog {
 // artifacts and mail attachments those providers produce; the root New passes
 // its configured Service so transit retention is applied everywhere, while
 // callers that only need provider metadata may pass nil.
-func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...providers.TransitReader) *Catalog {
-	var reader providers.TransitReader
-	if len(readTransit) > 0 {
-		reader = readTransit[0]
-	}
+func NewDefaultCatalog(uploadTransit providers.TransitUploader) *Catalog {
 	return NewCatalog(
 		providers.ExampleProvider(),
 		mail.MailProvider(mail.ProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mail.TransitUploader(uploadTransit)}),
@@ -1111,8 +1107,28 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("pushbullet", comms.NewPushbulletExecutor()),
 		mustImportedProvider("pushinator", comms.NewPushinatorExecutor()),
 		mustImportedProvider("pushover", comms.NewPushoverExecutor()),
+		mustImportedProvider("pushsafer", comms.NewPushsaferExecutor()),
+		mustImportedProvider("pylon", comms.NewPylonExecutor()),
+		mustImportedProvider("qase", devtools.NewQaseExecutor()),
 		mustImportedProviderWithProxy("qdrant", devtools.NewQdrantExecutor(), devtools.NewQdrantProxy()),
+		mustImportedProvider("qianfan", ai.NewQianfanExecutor()),
+		mustImportedProvider("qingflow", productivity.NewQingflowExecutor()),
+		mustImportedProvider("qiuxiaoce", knowledge.NewQiuxiaoceExecutor()),
+		mustImportedProvider("qlty", devtools.NewQltyExecutor()),
+		mustImportedProvider("qqmusic", knowledge.NewQqmusicExecutor()),
+		mustImportedProvider("quaderno", finance.NewQuadernoExecutor()),
+		mustImportedProvider("quant_data", finance.NewQuantDataExecutor()),
+		mustImportedProvider("quentn", marketing.NewQuentnExecutor()),
+		mustImportedProvider("quickbase", productivity.NewQuickbaseExecutor()),
 		mustImportedProvider("quickchart", devtools.QuickChartExecutor{}),
+		mustImportedProvider("quintadb", productivity.NewQuintadbExecutor()),
+		mustImportedProvider("quipteams", productivity.NewQuipteamsExecutor()),
+		mustImportedProvider("quo", comms.NewQuoExecutor()),
+		mustImportedProvider("quriiri", comms.NewQuriiriExecutor()),
+		mustImportedProvider("qwen", ai.NewQwenExecutor()),
+		mustImportedProvider("radar", geo.NewRadarExecutor()),
+		mustImportedProvider("ragie", devtools.NewRagieExecutor()),
+		mustImportedProvider("railway", devtools.NewRailwayExecutor()),
 		mustImportedProvider("realphonevalidation", comms.NewRealPhoneValidationExecutor()),
 		mustImportedProvider("reversecontact", marketing.NewReversecontactExecutor()),
 		mustImportedProvider("riveter", ai.NewRiveterExecutor()),

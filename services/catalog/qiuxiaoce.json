@@ -1,0 +1,915 @@
+{
+  "service": "qiuxiaoce",
+  "displayName": "QiuXiaoCe",
+  "homepageUrl": "https://www.qiuxiaoce.com/",
+  "categories": [
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Sign in at https://www.qiuxiaoce.com/data-account/ and copy your API key. Data queries consume prepaid credits; checking the balance is free."
+    }
+  ],
+  "actions": [
+    {
+      "id": "qiuxiaoce.get_daily_digest",
+      "service": "qiuxiaoce",
+      "name": "get_daily_digest",
+      "description": "List matches for a sales date, including fixture IDs and report availability. Omit date for the current sales day.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date in YYYY-MM-DD format.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parameters for get_daily_digest."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "date": {
+            "type": "string",
+            "description": "Calendar date in YYYY-MM-DD format.",
+            "format": "date"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matches."
+          },
+          "summary": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Report and data readiness counts."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Matches on the selected sales day."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_daily_digest response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_fixture",
+      "service": "qiuxiaoce",
+      "name": "get_fixture",
+      "description": "Read a fixture's kickoff, score, status and teams.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_fixture."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_fixture response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_fixture_events",
+      "service": "qiuxiaoce",
+      "name": "get_fixture_events",
+      "description": "Read goals, cards and substitutions for a fixture.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_fixture_events."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Fixture events."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_fixture_events response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_fixture_lineups",
+      "service": "qiuxiaoce",
+      "name": "get_fixture_lineups",
+      "description": "Read announced starting lineups and substitutes for a fixture.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_fixture_lineups."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_fixture_lineups response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_fixture_players",
+      "service": "qiuxiaoce",
+      "name": "get_fixture_players",
+      "description": "Read player-by-player post-match statistics for a fixture.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_fixture_players."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_fixture_players response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_fixture_stats",
+      "service": "qiuxiaoce",
+      "name": "get_fixture_stats",
+      "description": "Read post-match technical statistics for a fixture.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_fixture_stats."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_fixture_stats response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_league",
+      "service": "qiuxiaoce",
+      "name": "get_league",
+      "description": "Read league details and current standings.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_league."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_league response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_quota",
+      "service": "qiuxiaoce",
+      "name": "get_quota",
+      "description": "Read remaining credits, expiration and today's usage without consuming credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Parameters for get_quota."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "credits_remaining": {
+                "type": "integer",
+                "description": "Remaining API credits."
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Credit expiration reported by the provider."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Credit expiration reported by the provider."
+              },
+              "today_used": {
+                "type": "integer",
+                "description": "Credits consumed today."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Credit balance and usage."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_quota response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_standings",
+      "service": "qiuxiaoce",
+      "name": "get_standings",
+      "description": "Read league standings for a season, defaulting to the latest available season.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "league"
+        ],
+        "description": "Parameters for get_standings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "League standings."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_standings response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.get_team",
+      "service": "qiuxiaoce",
+      "name": "get_team",
+      "description": "Read a team's names, country, venue and founding information.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for get_team."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Upstream detail fields, preserved without filtering."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The get_team response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_fixtures",
+      "service": "qiuxiaoce",
+      "name": "list_fixtures",
+      "description": "Find fixtures by date, date range, league, team, round, status or fixture ID. Use either date or from/to.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date in YYYY-MM-DD format.",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "description": "Calendar date in YYYY-MM-DD format.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Calendar date in YYYY-MM-DD format.",
+            "format": "date"
+          },
+          "league": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          },
+          "team": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "round": {
+            "type": "string",
+            "description": "Round name; requires league and season."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NS",
+              "FT",
+              "LIVE"
+            ],
+            "description": "Fixture status: not started, finished, or live."
+          },
+          "last": {
+            "type": "integer",
+            "description": "Most recent number of matches; requires team."
+          },
+          "next": {
+            "type": "integer",
+            "description": "Upcoming number of matches; requires team."
+          },
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parameters for list_fixtures.",
+        "dependentRequired": {
+          "from": [
+            "to"
+          ],
+          "to": [
+            "from"
+          ],
+          "round": [
+            "league",
+            "season"
+          ],
+          "last": [
+            "team"
+          ],
+          "next": [
+            "team"
+          ]
+        },
+        "not": {
+          "required": [
+            "date"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "from"
+              ]
+            },
+            {
+              "required": [
+                "to"
+              ]
+            }
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "count": {
+            "type": "integer",
+            "description": "Number of returned fixtures."
+          },
+          "fixtures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Matching fixtures."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_fixtures response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_league_fixtures",
+      "service": "qiuxiaoce",
+      "name": "list_league_fixtures",
+      "description": "List all league fixtures and scores for a season.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for list_league_fixtures."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Season records returned by the provider."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_league_fixtures response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_league_seasons",
+      "service": "qiuxiaoce",
+      "name": "list_league_seasons",
+      "description": "List available season years before querying historical league data.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for list_league_seasons."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": "Season starting year. Omit to use the provider default season."
+            },
+            "description": "Available season starting years."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_league_seasons response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_league_teams",
+      "service": "qiuxiaoce",
+      "name": "list_league_teams",
+      "description": "List participating teams for a league season.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for list_league_teams."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Season records returned by the provider."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_league_teams response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_league_top_assists",
+      "service": "qiuxiaoce",
+      "name": "list_league_top_assists",
+      "description": "Read a league season's assist leaders.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for list_league_top_assists."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Season records returned by the provider."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_league_top_assists response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_league_top_scorers",
+      "service": "qiuxiaoce",
+      "name": "list_league_top_scorers",
+      "description": "Read a league season's top scorers.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The provider entity ID returned by a discovery action."
+          },
+          "season": {
+            "type": "integer",
+            "description": "Season starting year. Omit to use the provider default season."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Parameters for list_league_top_scorers."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Season records returned by the provider."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_league_top_scorers response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.list_leagues",
+      "service": "qiuxiaoce",
+      "name": "list_leagues",
+      "description": "List supported leagues, optionally searching by name or Chinese alias.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Optional league name keyword."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parameters for list_leagues."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "leagues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Matching leagues."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The list_leagues response from QiuXiaoCe."
+      }
+    },
+    {
+      "id": "qiuxiaoce.search_teams",
+      "service": "qiuxiaoce",
+      "name": "search_teams",
+      "description": "Search teams by name, including Chinese aliases. Verify the returned identity before selecting an ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Team name keyword, including Chinese aliases."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "search"
+        ],
+        "description": "Parameters for search_teams."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the provider reports success."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "One upstream record, including provider-specific fields."
+            },
+            "description": "Matching teams."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The search_teams response from QiuXiaoCe."
+      }
+    }
+  ]
+}
