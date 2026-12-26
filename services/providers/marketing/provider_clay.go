@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"app/services/contract"
 	"app/services/providers"
@@ -206,7 +207,7 @@ func (e *clayExecutor) runBatch(
 	}
 	if value, present := input["webhook_id"]; present {
 		webhookID, ok := value.(string)
-		if !ok || len(webhookID) == 0 || len(webhookID) > clayMaxWebhookIDLength {
+		if !ok || len(webhookID) == 0 || utf8.RuneCountInString(webhookID) > clayMaxWebhookIDLength {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "webhook_id must be a string of 1 to %d characters.", clayMaxWebhookIDLength)
 		}
 	}

@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -139,8 +140,33 @@ func TestCin7CoreUpstreamError(t *testing.T) {
 		Credentials: cin7CoreTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
-	if got := err.Error(); got != "boom [REDACTED] [REDACTED]" {
+	if got := err.Error(); strings.Contains(got, "test-key") || strings.Contains(got, "acct-1") || !strings.Contains(got, "[REDACTED]") {
 		t.Fatalf("message = %q", got)
+	}
+}
+
+func TestCin7CoreShortNumericAccountIDKeepsProxyJSONValid(t *testing.T) {
+	t.Parallel()
+
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"quantity":1,"url":"https://inventory.dearsystems.com/me?api-auth-accountid=1"}`)
+	})
+	proxy := NewCin7CoreProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method: http.MethodGet, Path: "/me", Credentials: `{"apiKey":"test-key","accountId":"1"}`,
+	})
+	if err != nil {
+		t.Fatalf("Proxy() error = %v", err)
+	}
+	if strings.Contains(string(response.Body), "api-auth-accountid=1") || !strings.Contains(string(response.Body), "api-auth-accountid=[REDACTED]") {
+		t.Fatalf("body = %q", response.Body)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(response.Body, &payload); err != nil {
+		t.Fatalf("body is not valid JSON: %v (%s)", err, response.Body)
 	}
 }
 

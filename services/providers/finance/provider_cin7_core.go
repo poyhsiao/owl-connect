@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -141,8 +142,7 @@ func (e *cin7CoreExecutor) request(ctx context.Context, auth providers.APIKeyAut
 		},
 	})
 	if err != nil {
-		err = providers.ProviderRedactError(err, secret)
-		return nil, providers.ProviderRedactError(err, accountID)
+		return nil, cin7CoreRedactAccountIDError(providers.ProviderRedactError(err, secret), accountID)
 	}
 
 	var payload any
@@ -160,11 +160,38 @@ func (e *cin7CoreExecutor) request(ctx context.Context, auth providers.APIKeyAut
 	}
 	if status < 200 || status >= 300 {
 		message := providers.ProviderRedactKey(cin7CoreErrorMessage(payload, status), secret)
-		message = providers.ProviderRedactKey(message, accountID)
+		message = cin7CoreRedactAccountID(message, accountID)
 		return nil, providers.ProviderStatusError(status, message)
 	}
 
 	return payload, nil
+}
+
+// cin7CoreRedactAccountID scrubs echoed account IDs without corrupting short numeric values in JSON bodies.
+func cin7CoreRedactAccountID(message, accountID string) string {
+	if accountID == "" {
+		return message
+	}
+	for _, prefix := range []string{"api-auth-accountid=", "api-auth-accountid: "} {
+		message = strings.ReplaceAll(message, prefix+accountID, prefix+"[REDACTED]")
+	}
+	message = strings.ReplaceAll(message, `"`+accountID+`"`, `"[REDACTED]"`)
+	if _, numericErr := strconv.Atoi(accountID); len(accountID) >= 6 && numericErr != nil {
+		message = providers.ProviderRedactKey(message, accountID)
+	}
+
+	return message
+}
+
+func cin7CoreRedactAccountIDError(err error, accountID string) error {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) && runtimeError != nil {
+		redacted := *runtimeError
+		redacted.Message = cin7CoreRedactAccountID(redacted.Message, accountID)
+		return &redacted
+	}
+
+	return contract.Errorf(contract.ErrProviderRequest, "%s", cin7CoreRedactAccountID(err.Error(), accountID))
 }
 
 func cin7CoreAccountID(credentials string) (string, error) {
@@ -338,12 +365,11 @@ func (p *cin7CoreProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 
 	response, err := forward.Proxy(ctx, req)
 	if err != nil {
-		err = providers.ProviderRedactError(err, secret)
-		return nil, providers.ProviderRedactError(err, accountID)
+		return nil, cin7CoreRedactAccountIDError(providers.ProviderRedactError(err, secret), accountID)
 	}
 	if response != nil {
 		body := providers.ProviderRedactKey(string(response.Body), secret)
-		body = providers.ProviderRedactKey(body, accountID)
+		body = cin7CoreRedactAccountID(body, accountID)
 		response.Body = []byte(body)
 	}
 
