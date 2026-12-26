@@ -1017,6 +1017,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Readwise | `readwise` | api_key | ready | `readwise.create_highlights`, `readwise.export_highlights`, `readwise.list_books`, `readwise.list_documents`, `readwise.save_document`, `readwise.update_document` |
 | RealPhoneValidation | `realphonevalidation` | api_key | ready | `realphonevalidation.validate_phone_standard`, `realphonevalidation.validate_phone_v3` |
 | Rebrandly | `rebrandly` | api_key | ready | `rebrandly.create_link`, `rebrandly.delete_link`, `rebrandly.get_account`, `rebrandly.get_link`, `rebrandly.list_domains`, `rebrandly.list_links`, `rebrandly.update_link` |
+| Recall.ai | `recallai` | api_key | ready | `recallai.create_bot`, `recallai.delete_bot_media`, `recallai.get_bot`, `recallai.list_bots`, `recallai.remove_bot_from_call` |
+| Recharge | `recharge` | api_key | ready | `recharge.get_charge`, `recharge.get_customer`, `recharge.get_order`, `recharge.get_product`, `recharge.get_subscription`, `recharge.list_charges`, `recharge.list_customers`, `recharge.list_orders`, `recharge.list_products`, `recharge.list_subscriptions` |
+| Recruit CRM | `recruitcrm` | api_key | ready | `recruitcrm.get_candidate`, `recruitcrm.get_company`, `recruitcrm.get_contact`, `recruitcrm.get_job`, `recruitcrm.list_candidates`, `recruitcrm.list_companies`, `recruitcrm.list_contacts`, `recruitcrm.list_jobs` |
+| Recruitee | `recruitee` | api_key | ready | `recruitee.create_candidate`, `recruitee.get_offer`, `recruitee.list_offers`, `recruitee.search_candidates` |
+| Recruiterflow | `recruiterflow` | api_key | ready | `recruiterflow.get_candidate`, `recruiterflow.get_job`, `recruiterflow.get_user`, `recruiterflow.list_candidates`, `recruiterflow.list_jobs`, `recruiterflow.list_users` |
 | Reverse Contact | `reversecontact` | api_key | ready | `reversecontact.enrich_company`, `reversecontact.enrich_person` |
 | Riveter | `riveter` | api_key | ready | `riveter.get_account`, `riveter.scrape` |
 | Rocket.Chat | `rocket_chat` | custom_credential | ready | `rocket_chat.get_me`, `rocket_chat.list_rooms`, `rocket_chat.get_room`, `rocket_chat.list_channel_messages`, `rocket_chat.get_message`, `rocket_chat.post_message`, `rocket_chat.update_message`, `rocket_chat.delete_message` |
