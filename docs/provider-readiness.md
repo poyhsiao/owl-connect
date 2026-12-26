@@ -1019,12 +1019,16 @@ anything else is absent — indistinguishable from nonexistent.
 | ScanMalware | `scanmalware` | no_auth | ready | `scanmalware.submit_scan`, `scanmalware.get_scan_summary`, `scanmalware.search_scans`, `scanmalware.get_domain_scans`, `scanmalware.get_domain_dns` |
 | Scopus | `scopus` | api_key | ready | `scopus.get_abstract`, `scopus.get_affiliation`, `scopus.get_author`, `scopus.search_affiliations`, `scopus.search_authors`, `scopus.search_documents`, `scopus.search_sources` |
 | Scrape Creators | `scrape_creators` | api_key | ready | `scrape_creators.discover_endpoints`, `scrape_creators.get_credit_balance`, `scrape_creators.invoke_endpoint` |
+| Scrape.do | `scrape_do` | api_key | ready | `scrape_do.fetch_html`, `scrape_do.fetch_json`, `scrape_do.get_account_info`, `scrape_do.take_screenshot` |
+| ScrapeGraphAI | `scrape_graph_ai` | api_key | ready | `scrape_graph_ai.extract`, `scrape_graph_ai.get_credits`, `scrape_graph_ai.get_history`, `scrape_graph_ai.list_history`, `scrape_graph_ai.scrape`, `scrape_graph_ai.search` |
 | ScraperAPI | `scraperapi` | api_key | ready | `scraperapi.get_account_usage`, `scraperapi.scrape_url`, `scraperapi.submit_url` |
 | Scrapfly | `scrapfly` | api_key | ready | `scrapfly.get_monitoring_metrics`, `scrapfly.scrape` |
 | ScrapingBee | `scrapingbee` | api_key | ready | `scrapingbee.extract_data`, `scrapingbee.fetch_html`, `scrapingbee.get_usage_stats` |
+| Scrapingdog | `scrapingdog` | api_key | ready | `scrapingdog.fetch_html`, `scrapingdog.get_account_usage`, `scrapingdog.google_maps_place`, `scrapingdog.google_maps_search`, `scrapingdog.google_scholar_search`, `scrapingdog.google_search` |
 | Screendesk | `screendesk` | api_key | ready | `screendesk.get_recording`, `screendesk.get_recording_transcript`, `screendesk.list_recordings`, `screendesk.list_users`, `screendesk.search_user`, `screendesk.update_recording` |
 | screenshot.fyi | `screenshot_fyi` | api_key | ready | `screenshot_fyi.take_screenshot` |
 | screenshotbase | `screenshotbase` | api_key | ready | `screenshotbase.get_quota_status`, `screenshotbase.take_screenshot` |
+| ScreenshotOne | `screenshotone` | api_key | ready | `screenshotone.get_usage`, `screenshotone.list_devices`, `screenshotone.take_animated_screenshot`, `screenshotone.take_bulk_screenshots`, `screenshotone.take_screenshot` |
 | SearchApi | `search_api` | api_key | ready | `search_api.get_account_info`, `search_api.get_cached_search_html`, `search_api.get_cached_search_json`, `search_api.get_locations`, `search_api.search` |
 | SeaTable | `seatable` | api_key | ready | `seatable.append_rows`, `seatable.delete_rows`, `seatable.get_metadata`, `seatable.get_row`, `seatable.list_rows`, `seatable.update_rows` |
 | SecurityScorecard | `securityscorecard` | api_key | ready | `securityscorecard.add_portfolio_company`, `securityscorecard.create_portfolio`, `securityscorecard.delete_portfolio`, `securityscorecard.get_company`, `securityscorecard.get_company_factors`, `securityscorecard.get_company_score_history`, `securityscorecard.list_portfolio_companies`, `securityscorecard.list_portfolios`, `securityscorecard.remove_portfolio_company`, `securityscorecard.update_portfolio` |
