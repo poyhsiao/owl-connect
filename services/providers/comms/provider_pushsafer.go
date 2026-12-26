@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -127,9 +128,14 @@ func (e *pushsaferExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		if !ok {
 			return nil, contract.Errorf(contract.ErrProviderRequest, "Pushsafer returned an invalid devices field.")
 		}
+		ids := make([]string, 0, len(devices))
+		for id := range devices {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
 		out := make([]map[string]string, 0, len(devices))
-		for id, name := range devices {
-			text, ok := name.(string)
+		for _, id := range ids {
+			text, ok := devices[id].(string)
 			if !ok {
 				return nil, contract.Errorf(contract.ErrProviderRequest, "Pushsafer returned an invalid device name.")
 			}

@@ -125,7 +125,11 @@ func DefaultCatalog() *Catalog {
 // artifacts and mail attachments those providers produce; the root New passes
 // its configured Service so transit retention is applied everywhere, while
 // callers that only need provider metadata may pass nil.
-func NewDefaultCatalog(uploadTransit providers.TransitUploader) *Catalog {
+func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...providers.TransitReader) *Catalog {
+	var reader providers.TransitReader
+	if len(readTransit) > 0 {
+		reader = readTransit[0]
+	}
 	return NewCatalog(
 		providers.ExampleProvider(),
 		mail.MailProvider(mail.ProviderOptions{Protocol: mail.NewIMAPSMTPProtocol(), UploadTransit: mail.TransitUploader(uploadTransit)}),
