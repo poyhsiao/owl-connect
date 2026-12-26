@@ -36,8 +36,8 @@ func TestMonicaCrmActions(t *testing.T) {
 		{"monica_crm.get_contact", http.MethodGet, "/contacts/7", map[string]any{"contactId": 7}, nil},
 		{"monica_crm.list_notes", http.MethodGet, "/contacts/7/notes", map[string]any{"contactId": 7}, nil},
 		{"monica_crm.get_note", http.MethodGet, "/notes/9", map[string]any{"noteId": 9}, nil},
-		{"monica_crm.create_note", http.MethodPost, "/notes", map[string]any{"body": "Hello", "contactId": 7, "isFavorited": true}, map[string]any{"body": "Hello", "contact_id": 7, "is_favorited": 1}},
-		{"monica_crm.update_note", http.MethodPut, "/notes/9", map[string]any{"noteId": 9, "body": "Updated", "contactId": 7, "isFavorited": false}, map[string]any{"body": "Updated", "contact_id": 7, "is_favorited": 0}},
+		{"monica_crm.create_note", http.MethodPost, "/notes", map[string]any{"body": "Hello", "contactId": 7, "isFavorited": true}, map[string]any{"body": "Hello", "contact_id": float64(7), "is_favorited": float64(1)}},
+		{"monica_crm.update_note", http.MethodPut, "/notes/9", map[string]any{"noteId": 9, "body": "Updated", "contactId": 7, "isFavorited": false}, map[string]any{"body": "Updated", "contact_id": float64(7), "is_favorited": float64(0)}},
 		{"monica_crm.delete_note", http.MethodDelete, "/notes/9", map[string]any{"noteId": 9}, nil},
 	}
 

@@ -116,7 +116,7 @@ func (e *msg91Executor) Execute(ctx context.Context, req contract.ExecuteRequest
 				query.Set(target, value)
 			}
 		}
-		query.Set(auth.QueryName, auth.QueryValue)
+		query.Set("authkey", secret)
 		if n, ok, err := providers.ProviderOptionalInt(req.Input, "otpLength"); err != nil {
 			return nil, err
 		} else if ok {
@@ -160,7 +160,7 @@ func (e *msg91Executor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 		query.Set("retrytype", retryType)
 		query.Set("mobile", mobile)
-		query.Set(auth.QueryName, auth.QueryValue)
+		query.Set("authkey", secret)
 		path = "/api/v5/otp/retry"
 	}
 

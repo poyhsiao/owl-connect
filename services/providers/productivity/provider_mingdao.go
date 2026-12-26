@@ -127,18 +127,18 @@ func (e *mingdaoExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	}
 	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactAll(err, secret, sign)
 	}
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactAll(err, secret, sign)
 	}
 	if status == http.StatusTooManyRequests {
-		return nil, providers.ProviderRedactError(contract.Errorf(&contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}, "Mingdao request rate limit exceeded."), secret)
+		return nil, providers.ProviderRedactAll(contract.Errorf(&contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}, "Mingdao request rate limit exceeded."), secret, sign)
 	}
 	envelope, ok := payload.(map[string]any)
 	if !ok {
-		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Mingdao returned an invalid response."), secret)
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Mingdao returned an invalid response."), secret, sign)
 	}
 	successCode := 1
 	if route.successZero {
@@ -146,12 +146,12 @@ func (e *mingdaoExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	}
 	code, hasCode, err := providers.ProviderOptionalInt(envelope, "error_code")
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactAll(err, secret, sign)
 	}
 	if !hasCode {
 		code, hasCode, err = providers.ProviderOptionalInt(envelope, "errorCode")
 		if err != nil {
-			return nil, providers.ProviderRedactError(err, secret)
+			return nil, providers.ProviderRedactAll(err, secret, sign)
 		}
 	}
 	failed := status < 200 || status >= 300 || envelope["success"] == false || (hasCode && code != successCode)
@@ -161,16 +161,16 @@ func (e *mingdaoExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 			message = providers.ProviderOptionalString(envelope, "errorMsg")
 		}
 		if code == 51 || code == 90000 || code == 90001 {
-			return nil, providers.ProviderRedactError(contract.Errorf(&contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}, "%s", mingdaoErrorMessage(message, code)), secret)
+			return nil, providers.ProviderRedactAll(contract.Errorf(&contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests}, "%s", mingdaoErrorMessage(message, code)), secret, sign)
 		}
 		if status < 200 || status >= 300 {
-			return nil, providers.ProviderRedactError(providers.ProviderStatusError(status, mingdaoErrorMessage(message, code)), secret)
+			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, mingdaoErrorMessage(message, code)), secret, sign)
 		}
-		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "%s", mingdaoErrorMessage(message, code)), secret)
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "%s", mingdaoErrorMessage(message, code)), secret, sign)
 	}
 	data, exists := envelope["data"]
 	if !exists {
-		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Mingdao response is missing data."), secret)
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Mingdao response is missing data."), secret, sign)
 	}
 	return map[string]any{"data": data}, nil
 }

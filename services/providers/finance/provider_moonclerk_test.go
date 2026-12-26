@@ -44,7 +44,11 @@ func TestMoonclerkActions(t *testing.T) {
 			executor := newMoonclerkTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
 				gotAuth, gotAccept = r.Header.Get("Authorization"), r.Header.Get("Accept")
-				_, _ = io.WriteString(w, `{"`+tc.field+`":[]}`)
+				if tc.field == "form" || tc.field == "customer" || tc.field == "payment" {
+					_, _ = io.WriteString(w, `{"`+tc.field+`":{}}`)
+				} else {
+					_, _ = io.WriteString(w, `{"`+tc.field+`":[]}`)
+				}
 			})
 			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: moonclerkTestCredentials,

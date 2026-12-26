@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,7 +47,11 @@ func TestMingdaoActions(t *testing.T) {
 			executor := newMingdaoTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				gotMethod, gotPath, gotQuery = r.Method, r.URL.Path, r.URL.RawQuery
 				gotAppKey, gotSign = r.Header.Get("HAP-Appkey"), r.Header.Get("HAP-Sign")
-				_, _ = io.WriteString(w, `{"success":true,"error_code":1,"data":{"ok":true}}`)
+				code := 1
+				if r.URL.Path == "/v3/app/knowledge/list" || r.URL.Path == "/v3/app/knowledge/search" {
+					code = 0
+				}
+				_, _ = io.WriteString(w, `{"success":true,"error_code":`+strconv.Itoa(code)+`,"data":{"ok":true}}`)
 			})
 			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: mingdaoTestCredentials,
@@ -73,7 +78,11 @@ func TestMingdaoAllActionsRouted(t *testing.T) {
 	t.Parallel()
 
 	executor := newMingdaoTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"success":true,"error_code":1,"data":{}}`)
+		code := 1
+		if r.URL.Path == "/v3/app/knowledge/list" || r.URL.Path == "/v3/app/knowledge/search" {
+			code = 0
+		}
+		_, _ = io.WriteString(w, `{"success":true,"error_code":`+strconv.Itoa(code)+`,"data":{}}`)
 	})
 	for action, route := range mingdaoRoutes {
 		input := map[string]any{"parameters": map[string]any{"a": 1}}

@@ -145,7 +145,7 @@ func (e *mixpanelExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 			}
 			events = append(events, event)
 		}
-		return map[string]any{"jsonl": string(raw), "event_count": len(events), "events": events}, nil
+		return map[string]any{"jsonl": string(raw), "event_count": float64(len(events)), "events": events}, nil
 	}
 
 	if payload == nil {
@@ -164,7 +164,7 @@ func mixpanelBuildRequest(action string, input map[string]any, defaultProjectID 
 		q.Set("workspace_id", workspace)
 	}
 	addRequiredString := func(name string) error {
-		value := providers.ProviderOptionalString(input, name)
+		value := strings.TrimSpace(providers.ProviderStringValue(input[name]))
 		if value == "" {
 			return contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 		}

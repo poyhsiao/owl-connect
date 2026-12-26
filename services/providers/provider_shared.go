@@ -93,8 +93,14 @@ func ProviderStringValue(value any) string {
 	switch typed := value.(type) {
 	case string:
 		return typed
+	case int:
+		return strconv.Itoa(typed)
+	case int64:
+		return strconv.FormatInt(typed, 10)
 	case float64:
 		return strconv.FormatFloat(typed, 'f', -1, 64)
+	case json.Number:
+		return typed.String()
 	case bool:
 		return strconv.FormatBool(typed)
 	default:
@@ -195,10 +201,17 @@ func ProviderNullableBool(value any) any {
 
 // ProviderInteger converts a JSON number that is exactly an integer.
 func ProviderInteger(value any) (int, bool) {
-	number, ok := value.(float64)
-	if !ok || number != float64(int(number)) {
+	switch typed := value.(type) {
+	case int:
+		return typed, true
+	case int64:
+		return int(typed), typed == int64(int(typed))
+	case float64:
+		if typed != float64(int(typed)) {
+			return 0, false
+		}
+		return int(typed), true
+	default:
 		return 0, false
 	}
-
-	return int(number), true
 }

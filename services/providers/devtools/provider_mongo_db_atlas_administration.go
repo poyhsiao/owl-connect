@@ -59,14 +59,14 @@ func (e *mongoDbAtlasExecutor) Execute(ctx context.Context, req contract.Execute
 		ResponseHeader: &responseHeader,
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactAll(err, secret, privateKey)
 	}
 	if status == http.StatusUnauthorized {
 		challenge := responseHeader.Get("WWW-Authenticate")
 		if mongoDbAtlasWantsDigest(challenge) {
 			authorization, err := mongoDbAtlasDigestHeader(challenge, auth.HeaderValue, privateKey, http.MethodGet, requestURL)
 			if err != nil {
-				return nil, providers.ProviderRedactError(err, secret)
+				return nil, providers.ProviderRedactAll(err, secret, privateKey)
 			}
 			headers["Authorization"] = authorization
 			raw, status, err = providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
@@ -75,17 +75,17 @@ func (e *mongoDbAtlasExecutor) Execute(ctx context.Context, req contract.Execute
 				Headers: headers,
 			})
 			if err != nil {
-				return nil, providers.ProviderRedactError(err, secret)
+				return nil, providers.ProviderRedactAll(err, secret, privateKey)
 			}
 		}
 	}
 
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactAll(err, secret, privateKey)
 	}
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderRedactError(providers.ProviderStatusError(status, mongoDbAtlasErrorMessage(payload)), secret)
+		return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, mongoDbAtlasErrorMessage(payload)), secret, privateKey)
 	}
 
 	record, ok := payload.(map[string]any)
