@@ -49,7 +49,7 @@ func TestStorecensusActions(t *testing.T) {
 			response: `{"data":[{"id":"1"}],"pagination":{"total":1}}`,
 		},
 		{
-			action: "storecensus.list_app_categories",
+			action:   "storecensus.list_app_categories",
 			wantPath: "/app-categories",
 			response: `{"data":[{"name":"Analytics"}],"total":1}`,
 		},

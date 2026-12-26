@@ -35,8 +35,8 @@ func TestPodscribeActions(t *testing.T) {
 			_, _ = io.WriteString(w, `{"status":"ok"}`)
 		})
 		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "podscribe.get_integration_health",
-			Input: map[string]any{"advertiserName": "Acme", "withPixels": true},
+			ActionID:    "podscribe.get_integration_health",
+			Input:       map[string]any{"advertiserName": "Acme", "withPixels": true},
 			Credentials: podscribeTestCredentials,
 		})
 		if err != nil {
@@ -61,8 +61,8 @@ func TestPodscribeActions(t *testing.T) {
 			_, _ = io.WriteString(w, `{"episodes":[]}`)
 		})
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "podscribe.search_episodes",
-			Input: map[string]any{"search": "AI", "timeFrame": float64(30), "exact": true, "showFilterIds": []any{float64(1), float64(2)}, "mediaType": []any{"podcast"}},
+			ActionID:    "podscribe.search_episodes",
+			Input:       map[string]any{"search": "AI", "timeFrame": float64(30), "exact": true, "showFilterIds": []any{float64(1), float64(2)}, "mediaType": []any{"podcast"}},
 			Credentials: podscribeTestCredentials,
 		})
 		if err != nil {
@@ -98,7 +98,10 @@ func TestPodscribeValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"podscribe-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"podscribe.get_integration_health", map[string]any{"withPixels": true}},
 		{"podscribe.search_episodes", map[string]any{}},
 		{"podscribe.get_show_info", map[string]any{}},

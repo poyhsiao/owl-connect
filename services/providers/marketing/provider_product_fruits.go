@@ -22,9 +22,9 @@ func NewProductFruitsExecutor() *productFruitsExecutor {
 }
 
 var productFruitsActionNames = map[string]bool{
-	"product_fruits.list_knowledge_base_categories": true,
-	"product_fruits.get_knowledge_base_category":    true,
-	"product_fruits.list_knowledge_base_articles":   true,
+	"product_fruits.list_knowledge_base_categories":     true,
+	"product_fruits.get_knowledge_base_category":        true,
+	"product_fruits.list_knowledge_base_articles":       true,
 	"product_fruits.get_knowledge_base_article_content": true,
 }
 
