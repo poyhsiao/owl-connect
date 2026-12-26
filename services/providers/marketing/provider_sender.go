@@ -2,6 +2,7 @@ package marketing
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -26,11 +27,11 @@ type senderRoute struct {
 
 var senderRoutes = map[string]senderRoute{
 	"sender.list_subscribers":              {path: "/subscribers", queryKeys: []string{"page", "limit"}, listKey: "subscribers"},
-	"sender.get_subscriber":                {path: "/subscribers/{id}", pathKey: "id", objectKey: "subscriber"},
+	"sender.get_subscriber":                {path: "/subscribers/{id}", pathKey: "identifier", objectKey: "subscriber"},
 	"sender.create_subscriber":             {method: http.MethodPost, path: "/subscribers", bodyKeys: []string{"email", "firstname", "lastname", "groups", "fields", "phone", "trigger_automation"}, mutationKey: "subscriber"},
-	"sender.update_subscriber":             {method: http.MethodPatch, path: "/subscribers/{id}", pathKey: "id", bodyKeys: []string{"firstname", "lastname", "groups", "fields", "phone", "trigger_automation", "subscriber_status", "sms_status", "transactional_email_status"}, mutationKey: "subscriber"},
-	"sender.add_subscribers_to_group":      {method: http.MethodPost, path: "/subscribers/groups/{id}", pathKey: "id", bodyKeys: []string{"subscribers", "conditions", "trigger_automation"}, generic: true},
-	"sender.remove_subscribers_from_group": {method: http.MethodDelete, path: "/subscribers/groups/{id}", pathKey: "id", bodyKeys: []string{"subscribers", "conditions"}, generic: true},
+	"sender.update_subscriber":             {method: http.MethodPatch, path: "/subscribers/{id}", pathKey: "identifier", bodyKeys: []string{"firstname", "lastname", "groups", "fields", "phone", "trigger_automation", "subscriber_status", "sms_status", "transactional_email_status"}, mutationKey: "subscriber"},
+	"sender.add_subscribers_to_group":      {method: http.MethodPost, path: "/subscribers/groups/{id}", pathKey: "groupId", bodyKeys: []string{"subscribers", "conditions", "trigger_automation"}, generic: true},
+	"sender.remove_subscribers_from_group": {method: http.MethodDelete, path: "/subscribers/groups/{id}", pathKey: "groupId", bodyKeys: []string{"subscribers", "conditions"}, generic: true},
 	"sender.list_groups":                   {path: "/groups", queryKeys: []string{"page", "limit"}, listKey: "groups"},
 	"sender.get_group":                     {path: "/groups/{id}", pathKey: "id", objectKey: "group"},
 	"sender.list_fields":                   {path: "/fields", queryKeys: []string{"page", "limit"}, listKey: "fields"},
@@ -201,8 +202,8 @@ func senderErrorMessage(payload any) string {
 			return strings.Join(parts, "; ")
 		}
 	case map[string]any:
-		if raw, err := providers.ProviderJSONValue([]byte(senderJSON(message))); err == nil {
-			return senderJSON(raw)
+		if raw, err := json.Marshal(message); err == nil {
+			return string(raw)
 		}
 	}
 	if text, ok := record["error"].(string); ok && text != "" {
