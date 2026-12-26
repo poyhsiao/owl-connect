@@ -306,11 +306,31 @@ Upstream providers: 1680; ready: 498; pending: 1182; blocked: 0.
 | CraftMyPDF | `craftmypdf` | api_key | 4 | 0 |
 | CrateDB Cloud | `cratedb_cloud` | api_key | 9 | 0 |
 | Credit Repair Cloud | `credit_repair_cloud` | api_key | 8 | 0 |
+| Crisp | `crisp` | api_key | 5 | 0 |
+| Cronfree | `cronfree` | api_key | 2 | 0 |
+| Cronitor | `cronitor` | api_key | 5 | 0 |
+| Cronly | `cronly` | api_key | 8 | 0 |
+| Cronlytic | `cronlytic` | api_key | 8 | 0 |
 | Crossref | `crossref` | no_auth, api_key | 11 | 0 |
 | crt.sh | `crtsh` | no_auth | 1 | 0 |
+| Crunchbase | `crunchbase` | api_key | 7 | 0 |
+| Crustdata | `crustdata` | api_key | 4 | 0 |
+| Crypto APIs | `crypto_apis` | api_key | 5 | 0 |
 | Cubox | `cubox` | custom_credential | 1 | 0 |
+| CUFinder | `cufinder` | api_key | 5 | 0 |
+| currencyapi | `currencyapi` | api_key | 5 | 0 |
+| CurrencyBeacon | `currencyscoop` | api_key | 5 | 0 |
+| Currents API | `currents_api` | api_key | 5 | 0 |
+| Cursor | `cursor` | api_key | 15 | 0 |
 | Customer.io | `customerio` | custom_credential | 7 | 0 |
+| CustomGPT.ai | `customgpt` | api_key | 7 | 0 |
 | Cuttly | `cutt_ly` | api_key | 2 | 0 |
+| Cyberimpact | `cyberimpact` | api_key | 15 | 0 |
+| DACHSER | `dachser` | api_key | 3 | 0 |
+| DaData.ru | `dadata_ru` | api_key | 5 | 0 |
+| Daffy | `daffy` | api_key | 10 | 0 |
+| Daily | `daily` | api_key | 7 | 0 |
+| Dailybot | `dailybot` | api_key | 10 | 0 |
 | Dandelion API | `dandelion` | api_key | 4 | 0 |
 | Dart | `dart` | api_key | 6 | 0 |
 | Data247 | `data247` | api_key | 5 | 0 |
@@ -399,26 +419,6 @@ Upstream providers: 1680; ready: 498; pending: 1182; blocked: 0.
 | Loomio | `loomio` | api_key | 2 | 0 |
 | MailboxValidator | `mailbox_validator` | api_key | 3 | 0 |
 | Mailboxlayer | `mailboxlayer` | api_key | 1 | 0 |
-| Mailcheck | `mailcheck` | api_key | 3 | 0 |
-| Mailcoach | `mailcoach` | api_key | 13 | 0 |
-| Mailercloud | `mailercloud` | api_key | 6 | 0 |
-| MailerLite | `mailerlite` | api_key | 13 | 0 |
-| MailerSend | `mailersend` | api_key | 12 | 0 |
-| MailGenius | `mailgenius` | api_key | 4 | 0 |
-| Mailgun | `mailgun` | api_key | 17 | 0 |
-| Mailjet | `mailjet` | api_key | 4 | 0 |
-| Mailosaur | `mailosaur` | api_key | 12 | 0 |
-| Mails | `mails_so` | api_key | 3 | 0 |
-| Mailsoftly | `mailsoftly` | api_key | 11 | 0 |
-| Mailtrap | `mailtrap` | api_key | 50 | 0 |
-| MailWizz | `mailwizz` | api_key | 6 | 0 |
-| MaintainX | `maintainx` | api_key | 16 | 0 |
-| Make | `make` | api_key | 9 | 0 |
-| Manatal | `manatal` | api_key | 16 | 0 |
-| Manus | `manus` | api_key | 17 | 0 |
-| Mapbox | `mapbox` | api_key | 5 | 0 |
-| Measure | `maple_billing` | api_key | 12 | 0 |
-| Marketstack | `marketstack` | api_key | 6 | 0 |
 | Mautic | `mautic` | custom_credential | 8 | 0 |
 | McDonald's China MCP | `mcdonalds_cn_mcp` | api_key | 2 | 0 |
 | Mediastack | `mediastack` | api_key | 2 | 0 |
@@ -549,27 +549,7 @@ Upstream providers: 1680; ready: 498; pending: 1182; blocked: 0.
 | Confluence | `confluence` | oauth2, api_key | 5 | 0 |
 | Convex | `convex` | oauth2, api_key | 23 | 0 |
 | Coupang | `coupang` | custom_credential | 8 | 0 |
-| Crisp | `crisp` | api_key | 5 | 0 |
-| Cronfree | `cronfree` | api_key | 2 | 0 |
-| Cronitor | `cronitor` | api_key | 5 | 0 |
-| Cronly | `cronly` | api_key | 8 | 0 |
-| Cronlytic | `cronlytic` | api_key | 8 | 0 |
 | Crowdin | `crowdin` | oauth2, api_key | 7 | 0 |
-| Crunchbase | `crunchbase` | api_key | 7 | 0 |
-| Crustdata | `crustdata` | api_key | 4 | 0 |
-| Crypto APIs | `crypto_apis` | api_key | 5 | 0 |
-| CUFinder | `cufinder` | api_key | 5 | 0 |
-| currencyapi | `currencyapi` | api_key | 5 | 0 |
-| CurrencyBeacon | `currencyscoop` | api_key | 5 | 0 |
-| Currents API | `currents_api` | api_key | 5 | 0 |
-| Cursor | `cursor` | api_key | 15 | 0 |
-| CustomGPT.ai | `customgpt` | api_key | 7 | 0 |
-| Cyberimpact | `cyberimpact` | api_key | 15 | 0 |
-| DACHSER | `dachser` | api_key | 3 | 0 |
-| DaData.ru | `dadata_ru` | api_key | 5 | 0 |
-| Daffy | `daffy` | api_key | 10 | 0 |
-| Daily | `daily` | api_key | 7 | 0 |
-| Dailybot | `dailybot` | api_key | 10 | 0 |
 | Datadog | `datadog` | oauth2, api_key | 7 | 0 |
 | Detect Language | `detect_language` | api_key | 4 | 0 |
 | Detrack | `detrack` | api_key | 7 | 0 |
@@ -985,7 +965,27 @@ Upstream providers: 1680; ready: 498; pending: 1182; blocked: 0.
 | Magic Hour | `magichour` | api_key | 42 | 0 |
 | Magileads | `magileads` | api_key | 5 | 0 |
 | MailBluster | `mailbluster` | api_key | 5 | 0 |
+| Mailcheck | `mailcheck` | api_key | 3 | 0 |
 | Mailchimp | `mailchimp` | oauth2, api_key | 11 | 0 |
+| Mailcoach | `mailcoach` | api_key | 13 | 0 |
+| Mailercloud | `mailercloud` | api_key | 6 | 0 |
+| MailerLite | `mailerlite` | api_key | 13 | 0 |
+| MailerSend | `mailersend` | api_key | 12 | 0 |
+| MailGenius | `mailgenius` | api_key | 4 | 0 |
+| Mailgun | `mailgun` | api_key | 17 | 0 |
+| Mailjet | `mailjet` | api_key | 4 | 0 |
+| Mailosaur | `mailosaur` | api_key | 12 | 0 |
+| Mails | `mails_so` | api_key | 3 | 0 |
+| Mailsoftly | `mailsoftly` | api_key | 11 | 0 |
+| Mailtrap | `mailtrap` | api_key | 50 | 0 |
+| MailWizz | `mailwizz` | api_key | 6 | 0 |
+| MaintainX | `maintainx` | api_key | 16 | 0 |
+| Make | `make` | api_key | 9 | 0 |
+| Manatal | `manatal` | api_key | 16 | 0 |
+| Manus | `manus` | api_key | 17 | 0 |
+| Mapbox | `mapbox` | api_key | 5 | 0 |
+| Measure | `maple_billing` | api_key | 12 | 0 |
+| Marketstack | `marketstack` | api_key | 6 | 0 |
 | MarketTime | `markettime` | api_key | 3 | 0 |
 | Mattermost | `mattermost` | api_key | 7 | 0 |
 | McDonald's China | `mcdonalds_cn` | custom_credential | 7 | 0 |
