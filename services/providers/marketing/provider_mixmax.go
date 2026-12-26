@@ -101,6 +101,10 @@ func mixmaxBuildRequest(action string, input map[string]any) (string, string, ur
 				query.Set(key, value)
 			}
 		}
+		query.Set("limit", strconv.Itoa(limit))
+		if offset > 0 {
+			query.Set("offset", strconv.Itoa(offset))
+		}
 		return http.MethodGet, "/v1/sequences/" + providers.JSEncode(sequenceID) + "/recipients", query, nil, nil
 	case "mixmax.add_sequence_recipients":
 		sequenceID, err := providers.ProviderInputString(input, "sequenceId")
