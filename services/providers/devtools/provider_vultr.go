@@ -58,7 +58,7 @@ var vultrRoutes = map[string]providers.RESTRoute{
 	},
 	"vultr.manage_instance_power": {
 		Method:     http.MethodPost,
-		Path:       "/instances/{instanceId}/{operation}",
+		Path:       "/instances/{instanceId}",
 		PathParams: map[string]string{"instanceId": "instanceId"},
 	},
 	"vultr.list_regions": {

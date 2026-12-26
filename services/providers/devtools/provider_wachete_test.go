@@ -101,7 +101,9 @@ func TestWacheteActions(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		action, input, wantPath string
+		action   string
+		input    map[string]any
+		wantPath string
 	}{
 		{"wachete.get_monitor", map[string]any{"id": "t1"}, "/thirdparty/v1/task/t1"},
 		{"wachete.get_monitor_history", map[string]any{"id": "t1"}, "/thirdparty/v1/data/list/t1"},
@@ -120,6 +122,11 @@ func TestWacheteActions(t *testing.T) {
 func TestWacheteValidationAndErrors(t *testing.T) {
 	t.Parallel()
 	executor := newWacheteTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/user/apilogin") {
+			w.Header().Set("content-type", "application/json")
+			_, _ = w.Write([]byte(`{"token":"test-token"}`))
+			return
+		}
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":"bad wachete-secret"}`))
 	})
