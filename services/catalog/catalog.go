@@ -1403,7 +1403,12 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("z_api", comms.NewZAPIExecutor()),
 		mustImportedProvider("zammad", productivity.NewZammadExecutor()),
 		mustImportedProvider("zenkit", productivity.NewZenkitExecutor()),
+		mustImportedProvider("zenrows", devtools.NewZenRowsExecutor()),
 		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),
+		mustImportedProvider("zenserp", devtools.NewZenserpExecutor()),
+		mustImportedProvider("zenventory", productivity.NewZenventoryExecutor()),
+		mustImportedProvider("zep", ai.NewZepExecutor()),
+		mustImportedProvider("zerobounce", marketing.NewZeroBounceExecutor()),
 		mustImportedProvider("zyte_api", devtools.NewZyteAPIExecutor()),
 	)
 }

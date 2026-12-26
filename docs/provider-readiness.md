@@ -1278,7 +1278,12 @@ anything else is absent — indistinguishable from nonexistent.
 | Z-API | `z_api` | api_key | ready | `z_api.get_instance_status`, `z_api.send_image`, `z_api.send_location`, `z_api.send_text` |
 | Zammad | `zammad` | api_key | ready | `zammad.create_ticket`, `zammad.create_ticket_article`, `zammad.get_current_user`, `zammad.get_ticket`, `zammad.list_ticket_articles`, `zammad.list_tickets`, `zammad.search_tickets`, `zammad.search_users`, `zammad.update_ticket` |
 | Zenkit | `zenkit` | api_key | ready | `zenkit.create_entry`, `zenkit.delete_entry`, `zenkit.get_entry`, `zenkit.get_list`, `zenkit.get_workspace`, `zenkit.list_workspaces_and_lists`, `zenkit.search_entries`, `zenkit.update_entry` |
+| ZenRows | `zenrows` | api_key | ready | `zenrows.extract_css`, `zenrows.fetch_html`, `zenrows.fetch_plaintext`, `zenrows.get_usage` |
 | Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
+| Zenserp | `zenserp` | api_key | ready | `zenserp.google_image_search`, `zenserp.google_maps_search`, `zenserp.google_news_search`, `zenserp.search` |
+| Zenventory | `zenventory` | api_key | ready | `zenventory.create_item`, `zenventory.get_item`, `zenventory.list_items`, `zenventory.update_item` |
+| Zep | `zep` | api_key | ready | `zep.add_thread_messages`, `zep.create_thread`, `zep.create_user`, `zep.delete_thread`, `zep.delete_user`, `zep.get_project`, `zep.get_thread_context`, `zep.get_thread_messages`, `zep.get_user`, `zep.list_threads`, `zep.list_users`, `zep.update_user` |
+| ZeroBounce | `zerobounce` | api_key | ready | `zerobounce.create_filter_rule`, `zerobounce.get_activity_data`, `zerobounce.get_api_usage`, `zerobounce.get_credit_balance`, `zerobounce.list_filter_rules`, `zerobounce.validate_email` |
 | Zyte API | `zyte_api` | api_key | ready | `zyte_api.fetch_browser_html`, `zyte_api.extract_product`, `zyte_api.extract_article`, `zyte_api.extract_page_content` |
 
 ## Imported catalog assets
