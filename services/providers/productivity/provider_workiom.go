@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	workiomAPIBaseURL     = "https://api.workiom.com"
-	workiomAPIPathPrefix  = "/api/services/app"
+	workiomAPIBaseURL    = "https://api.workiom.com"
+	workiomAPIPathPrefix = "/api/services/app"
 )
 
 type workiomExecutor struct {
