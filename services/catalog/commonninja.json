@@ -1,0 +1,1060 @@
+{
+  "service": "commonninja",
+  "displayName": "Common Ninja",
+  "homepageUrl": "https://www.commoninja.com/",
+  "categories": [
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "Account API Key",
+      "placeholder": "YOUR_ACCOUNT_API_KEY",
+      "description": "Copy your Account Level API Key from https://www.commoninja.com/account to manage your own Common Ninja widgets and projects."
+    }
+  ],
+  "actions": [
+    {
+      "id": "commonninja.create_widget",
+      "service": "commonninja",
+      "name": "create_widget",
+      "description": "Create a Common Ninja widget. Choose draft or published explicitly. Omit data to use the type defaults, or obtain its configuration schema with get_widget_type_schema.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The widget type ID.",
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The widget name.",
+            "pattern": "\\S"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "description": "The publication status."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "A widget configuration value."
+            },
+            "description": "Widget configuration matching the widget type schema."
+          },
+          "description": {
+            "type": "string",
+            "description": "The widget description."
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The associated project ID.",
+            "pattern": "\\S"
+          },
+          "modelVersion": {
+            "type": "integer",
+            "description": "The widget data model version; omitted uses the latest version."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "name",
+          "status"
+        ],
+        "description": "New widget parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The widget ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The widget name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The widget description."
+          },
+          "type": {
+            "type": "string",
+            "description": "The widget type ID."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "The associated project ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "The publication status."
+          },
+          "modelVersion": {
+            "type": "integer",
+            "description": "The widget data model version."
+          },
+          "previewImage": {
+            "type": "string",
+            "description": "The preview image URL."
+          },
+          "created": {
+            "type": "string",
+            "description": "The creation timestamp."
+          },
+          "updated": {
+            "type": "string",
+            "description": "The last update timestamp."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "A widget configuration value."
+            },
+            "description": "Widget configuration matching the widget type schema."
+          },
+          "embedCode": {
+            "type": "object",
+            "properties": {
+              "html": {
+                "type": "string",
+                "description": "Widget container HTML."
+              },
+              "script": {
+                "type": "string",
+                "description": "SDK script tag; include once per page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "HTML and script for embedding the widget."
+          },
+          "editorUrl": {
+            "type": "string",
+            "description": "The widget editor URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Widget metadata and type-specific configuration."
+      }
+    },
+    {
+      "id": "commonninja.delete_widget",
+      "service": "commonninja",
+      "name": "delete_widget",
+      "description": "Delete a Common Ninja widget. Set permanent to true only when it must be irrecoverably removed.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          },
+          "permanent": {
+            "type": "boolean",
+            "description": "Permanently delete the widget; the API defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget deletion input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true,
+        "description": "Deletion response; the API normally returns an empty object."
+      }
+    },
+    {
+      "id": "commonninja.get_project",
+      "service": "commonninja",
+      "name": "get_project",
+      "description": "Get a Common Ninja project by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Project lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project ID."
+          },
+          "userId": {
+            "type": "string",
+            "description": "The project owner ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The project name."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The project slug."
+          },
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A project domain."
+            },
+            "description": "Associated domains."
+          },
+          "description": {
+            "type": "string",
+            "description": "The project description."
+          },
+          "thumbnail": {
+            "type": "string",
+            "description": "The project thumbnail URL."
+          },
+          "created": {
+            "type": "string",
+            "description": "The creation timestamp."
+          },
+          "updated": {
+            "type": "string",
+            "description": "The last update timestamp."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Project metadata."
+      }
+    },
+    {
+      "id": "commonninja.get_user",
+      "service": "commonninja",
+      "name": "get_user",
+      "description": "Get the authenticated Common Ninja account profile.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The account ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The account name."
+          },
+          "email": {
+            "type": "string",
+            "description": "The account email address."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Account profile."
+      }
+    },
+    {
+      "id": "commonninja.get_widget",
+      "service": "commonninja",
+      "name": "get_widget",
+      "description": "Get a Common Ninja widget, including its type-specific configuration.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The widget ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The widget name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The widget description."
+          },
+          "type": {
+            "type": "string",
+            "description": "The widget type ID."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "The associated project ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "The publication status."
+          },
+          "modelVersion": {
+            "type": "integer",
+            "description": "The widget data model version."
+          },
+          "previewImage": {
+            "type": "string",
+            "description": "The preview image URL."
+          },
+          "created": {
+            "type": "string",
+            "description": "The creation timestamp."
+          },
+          "updated": {
+            "type": "string",
+            "description": "The last update timestamp."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "A widget configuration value."
+            },
+            "description": "Widget configuration matching the widget type schema."
+          },
+          "embedCode": {
+            "type": "object",
+            "properties": {
+              "html": {
+                "type": "string",
+                "description": "Widget container HTML."
+              },
+              "script": {
+                "type": "string",
+                "description": "SDK script tag; include once per page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "HTML and script for embedding the widget."
+          },
+          "editorUrl": {
+            "type": "string",
+            "description": "The widget editor URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Widget metadata and type-specific configuration."
+      }
+    },
+    {
+      "id": "commonninja.get_widget_editor_url",
+      "service": "commonninja",
+      "name": "get_widget_editor_url",
+      "description": "Get a Common Ninja widget editor URL, which can be embedded in an iframe.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The widget editor URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Widget editor link."
+      }
+    },
+    {
+      "id": "commonninja.get_widget_embed_code",
+      "service": "commonninja",
+      "name": "get_widget_embed_code",
+      "description": "Get the HTML container and SDK script for embedding a Common Ninja widget.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "Widget container HTML."
+          },
+          "script": {
+            "type": "string",
+            "description": "SDK script tag; include once per page."
+          }
+        },
+        "additionalProperties": true,
+        "description": "HTML and script for embedding the widget."
+      }
+    },
+    {
+      "id": "commonninja.get_widget_type",
+      "service": "commonninja",
+      "name": "get_widget_type",
+      "description": "Get metadata for a Common Ninja widget type.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget type lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The widget type ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The widget type name."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The widget type slug."
+          },
+          "buttonText": {
+            "type": "string",
+            "description": "The creation button label."
+          },
+          "teaser": {
+            "type": "string",
+            "description": "A short widget type description."
+          },
+          "logo": {
+            "type": "string",
+            "description": "The widget type logo URL."
+          },
+          "promotionImage": {
+            "type": "string",
+            "description": "The promotional image URL."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A category name."
+            },
+            "description": "Widget type categories."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Available widget type metadata."
+      }
+    },
+    {
+      "id": "commonninja.get_widget_type_schema",
+      "service": "commonninja",
+      "name": "get_widget_type_schema",
+      "description": "Get the JSON Schema for a Common Ninja widget type before supplying widget configuration.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget type lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "$id": {
+            "type": "string",
+            "description": "The schema identifier."
+          },
+          "$schema": {
+            "type": "string",
+            "description": "The JSON Schema dialect URI."
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "An upstream property schema."
+            },
+            "description": "Schema properties."
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "An upstream schema definition."
+            },
+            "description": "Reusable schema definitions."
+          },
+          "allOf": {
+            "type": "array",
+            "items": {
+              "description": "An upstream schema or reference."
+            },
+            "description": "Schemas combined by intersection."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Type-specific JSON Schema, including upstream references and definitions."
+      }
+    },
+    {
+      "id": "commonninja.list_projects",
+      "service": "commonninja",
+      "name": "list_projects",
+      "description": "List Common Ninja projects. Only the documented limit is supported; automatic pagination is not available.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of results; the API defaults to 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Project list options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "docs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "projectId": {
+                  "type": "string",
+                  "description": "The project ID."
+                },
+                "userId": {
+                  "type": "string",
+                  "description": "The project owner ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The project name."
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "The project slug."
+                },
+                "domains": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A project domain."
+                  },
+                  "description": "Associated domains."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The project description."
+                },
+                "thumbnail": {
+                  "type": "string",
+                  "description": "The project thumbnail URL."
+                },
+                "created": {
+                  "type": "string",
+                  "description": "The creation timestamp."
+                },
+                "updated": {
+                  "type": "string",
+                  "description": "The last update timestamp."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Project metadata."
+            },
+            "description": "Returned resources."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matching resources."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The result limit."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "The result offset."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The current page."
+          },
+          "pages": {
+            "type": "integer",
+            "description": "The total page count."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Result list with upstream pagination metadata."
+      }
+    },
+    {
+      "id": "commonninja.list_widget_types",
+      "service": "commonninja",
+      "name": "list_widget_types",
+      "description": "List Common Ninja widget types. Only documented limit and field selection are supported; automatic pagination is not available.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of results; the API defaults to 10."
+          },
+          "fields": {
+            "type": "string",
+            "description": "Comma-separated response fields to include."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Widget type list options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "docs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The widget type ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The widget type name."
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "The widget type slug."
+                },
+                "buttonText": {
+                  "type": "string",
+                  "description": "The creation button label."
+                },
+                "teaser": {
+                  "type": "string",
+                  "description": "A short widget type description."
+                },
+                "logo": {
+                  "type": "string",
+                  "description": "The widget type logo URL."
+                },
+                "promotionImage": {
+                  "type": "string",
+                  "description": "The promotional image URL."
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A category name."
+                  },
+                  "description": "Widget type categories."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Available widget type metadata."
+            },
+            "description": "Returned resources."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matching resources."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The result limit."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "The result offset."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The current page."
+          },
+          "pages": {
+            "type": "integer",
+            "description": "The total page count."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Result list with upstream pagination metadata."
+      }
+    },
+    {
+      "id": "commonninja.list_widgets",
+      "service": "commonninja",
+      "name": "list_widgets",
+      "description": "List Common Ninja widgets with optional filters. Results exclude widget configuration; use get_widget to read it. Only documented list filters are supported; automatic pagination is not available.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of results; the API defaults to 10."
+          },
+          "fields": {
+            "type": "string",
+            "description": "Comma-separated response fields to include."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "Filter by project ID."
+          },
+          "search": {
+            "type": "string",
+            "description": "Filter by widget search query."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by widget type ID."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Widget list filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "docs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The widget ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The widget name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The widget description."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "The widget type ID."
+                },
+                "projectId": {
+                  "type": "string",
+                  "description": "The associated project ID."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "The publication status."
+                },
+                "modelVersion": {
+                  "type": "integer",
+                  "description": "The widget data model version."
+                },
+                "previewImage": {
+                  "type": "string",
+                  "description": "The preview image URL."
+                },
+                "created": {
+                  "type": "string",
+                  "description": "The creation timestamp."
+                },
+                "updated": {
+                  "type": "string",
+                  "description": "The last update timestamp."
+                },
+                "data": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "description": "A widget configuration value."
+                  },
+                  "description": "Widget configuration matching the widget type schema."
+                },
+                "embedCode": {
+                  "type": "object",
+                  "properties": {
+                    "html": {
+                      "type": "string",
+                      "description": "Widget container HTML."
+                    },
+                    "script": {
+                      "type": "string",
+                      "description": "SDK script tag; include once per page."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "HTML and script for embedding the widget."
+                },
+                "editorUrl": {
+                  "type": "string",
+                  "description": "The widget editor URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Widget metadata and type-specific configuration."
+            },
+            "description": "Returned resources."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matching resources."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The result limit."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "The result offset."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The current page."
+          },
+          "pages": {
+            "type": "integer",
+            "description": "The total page count."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Result list with upstream pagination metadata."
+      }
+    },
+    {
+      "id": "commonninja.update_widget",
+      "service": "commonninja",
+      "name": "update_widget",
+      "description": "Update selected Common Ninja widget fields. Omitted fields remain unchanged; configuration must match the widget type schema.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The resource ID.",
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "description": "The widget name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The widget description."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "description": "The publication status."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "A widget configuration value."
+            },
+            "description": "Widget configuration matching the widget type schema."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Widget update parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The widget ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The widget name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The widget description."
+          },
+          "type": {
+            "type": "string",
+            "description": "The widget type ID."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "The associated project ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "The publication status."
+          },
+          "modelVersion": {
+            "type": "integer",
+            "description": "The widget data model version."
+          },
+          "previewImage": {
+            "type": "string",
+            "description": "The preview image URL."
+          },
+          "created": {
+            "type": "string",
+            "description": "The creation timestamp."
+          },
+          "updated": {
+            "type": "string",
+            "description": "The last update timestamp."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "description": "A widget configuration value."
+            },
+            "description": "Widget configuration matching the widget type schema."
+          },
+          "embedCode": {
+            "type": "object",
+            "properties": {
+              "html": {
+                "type": "string",
+                "description": "Widget container HTML."
+              },
+              "script": {
+                "type": "string",
+                "description": "SDK script tag; include once per page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "HTML and script for embedding the widget."
+          },
+          "editorUrl": {
+            "type": "string",
+            "description": "The widget editor URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Widget metadata and type-specific configuration."
+      }
+    }
+  ]
+}
