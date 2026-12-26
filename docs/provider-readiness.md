@@ -954,6 +954,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Placekey | `placekey` | api_key | ready | `placekey.get_geocode_from_address`, `placekey.get_placekey`, `placekey.get_placekey_from_address`, `placekey.get_placekeys_bulk` |
 | Placid | `placid` | api_key | ready | `placid.create_image`, `placid.delete_image`, `placid.get_image`, `placid.get_template`, `placid.list_templates` |
 | Plain | `plain` | api_key | ready | `plain.get_customer_by_email`, `plain.get_customer_by_external_id`, `plain.search_customers`, `plain.upsert_customer` |
+| Plane | `plane` | api_key | ready | `plane.create_work_item`, `plane.delete_work_item`, `plane.get_current_user`, `plane.get_project`, `plane.get_work_item`, `plane.list_labels`, `plane.list_project_members`, `plane.list_projects`, `plane.list_states`, `plane.list_work_items`, `plane.update_work_item` |
+| PlanetScale | `planetscale` | api_key | ready | `planetscale.create_branch`, `planetscale.create_database`, `planetscale.delete_branch`, `planetscale.delete_database`, `planetscale.get_branch`, `planetscale.get_database`, `planetscale.get_organization`, `planetscale.list_branches`, `planetscale.list_databases`, `planetscale.list_organizations` |
+| Planhat | `planhat` | api_key | ready | `planhat.create_company`, `planhat.create_enduser`, `planhat.get_company`, `planhat.get_enduser`, `planhat.list_companies`, `planhat.list_endusers`, `planhat.update_company`, `planhat.update_enduser` |
+| Planly | `planly` | api_key | ready | `planly.create_schedules`, `planly.delete_media`, `planly.import_media`, `planly.list_channels`, `planly.list_media`, `planly.list_pinterest_boards`, `planly.list_schedules`, `planly.list_teams` |
+| Plasmic | `plasmic` | api_key | ready | `plasmic.count_items`, `plasmic.list_items` |
 | Plate Recognizer | `platerecognizer` | api_key | ready | `platerecognizer.get_statistics`, `platerecognizer.read_number_plates` |
 | Plausible Analytics | `plausible_analytics` | api_key | ready | `plausible_analytics.get_breakdown_stats`, `plausible_analytics.get_timeseries_stats`, `plausible_analytics.query_stats`, `plausible_analytics.record_event` |
 | Plisio | `plisio` | api_key | ready | `plisio.create_invoice`, `plisio.get_balance`, `plisio.get_operation`, `plisio.list_operations` |
