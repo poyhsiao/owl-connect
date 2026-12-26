@@ -1284,6 +1284,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Zenventory | `zenventory` | api_key | ready | `zenventory.create_item`, `zenventory.get_item`, `zenventory.list_items`, `zenventory.update_item` |
 | Zep | `zep` | api_key | ready | `zep.add_thread_messages`, `zep.create_thread`, `zep.create_user`, `zep.delete_thread`, `zep.delete_user`, `zep.get_project`, `zep.get_thread_context`, `zep.get_thread_messages`, `zep.get_user`, `zep.list_threads`, `zep.list_users`, `zep.update_user` |
 | ZeroBounce | `zerobounce` | api_key | ready | `zerobounce.create_filter_rule`, `zerobounce.get_activity_data`, `zerobounce.get_api_usage`, `zerobounce.get_credit_balance`, `zerobounce.list_filter_rules`, `zerobounce.validate_email` |
+| Zhihu | `zhihu` | api_key | ready | `zhihu.favlist_contents`, `zhihu.get_pdf_parse`, `zhihu.get_ppt_generation`, `zhihu.global_search`, `zhihu.hot_list`, `zhihu.knowledge_base_items`, `zhihu.knowledge_bases`, `zhihu.knowledge_file_upload`, `zhihu.knowledge_search`, `zhihu.submit_pdf_parse`, `zhihu.submit_ppt_generation`, `zhihu.user_collections`, `zhihu.user_contents`, `zhihu.user_favlists`, `zhihu.user_followees`, `zhihu.zhida`, `zhihu.zhihu_search` |
+| Zhiliao Biaoxun | `zhiliaobiaoxun` | api_key | ready | `zhiliaobiaoxun.get_account_balance`, `zhiliaobiaoxun.get_bid_detail`, `zhiliaobiaoxun.get_bid_timeline`, `zhiliaobiaoxun.search_bids` |
+| Zigpoll | `zigpoll` | api_key | ready | `zigpoll.generate_survey_link`, `zigpoll.get_current_user`, `zigpoll.get_poll`, `zigpoll.list_accounts`, `zigpoll.list_participants`, `zigpoll.list_polls`, `zigpoll.list_responses`, `zigpoll.list_slides` |
+| Zip Archive API | `zip_archive_api` | api_key | ready | `zip_archive_api.compress_files`, `zip_archive_api.extract_archive` |
+| Zipcodebase | `zipcodebase` | api_key | ready | `zipcodebase.calculate_distance`, `zipcodebase.get_status`, `zipcodebase.list_postal_codes_by_city`, `zipcodebase.list_postal_codes_by_state`, `zipcodebase.list_postal_codes_within_radius`, `zipcodebase.match_postal_codes_by_distance`, `zipcodebase.search_postal_codes` |
 | Zyte API | `zyte_api` | api_key | ready | `zyte_api.fetch_browser_html`, `zyte_api.extract_product`, `zyte_api.extract_article`, `zyte_api.extract_page_content` |
 
 ## Imported catalog assets

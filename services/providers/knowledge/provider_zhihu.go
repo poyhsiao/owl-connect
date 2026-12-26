@@ -288,7 +288,7 @@ func (e *ZhihuExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		method = http.MethodGet
 	}
 
-	headers := map[string]string{"accept": "application/json", "content-type": "application/json"}
+	headers := map[string]string{"accept": "application/json", "content-type": "application/json", "authorization": "Bearer " + secret}
 	if idempotencyKey := providers.ProviderStringOrEmpty(input["idempotencyKey"]); idempotencyKey != "" {
 		headers["idempotency-key"] = idempotencyKey
 	}

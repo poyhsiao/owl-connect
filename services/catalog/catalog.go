@@ -1409,6 +1409,11 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("zenventory", productivity.NewZenventoryExecutor()),
 		mustImportedProvider("zep", ai.NewZepExecutor()),
 		mustImportedProvider("zerobounce", marketing.NewZeroBounceExecutor()),
+		mustImportedProvider("zhihu", knowledge.NewZhihuExecutor()),
+		mustImportedProvider("zhiliaobiaoxun", knowledge.NewZhiliaoBiaoxunExecutor()),
+		mustImportedProvider("zigpoll", marketing.NewZigpollExecutor()),
+		mustImportedProvider("zip_archive_api", devtools.NewZipArchiveAPIExecutor()),
+		mustImportedProvider("zipcodebase", geo.NewZipcodebaseExecutor()),
 		mustImportedProvider("zyte_api", devtools.NewZyteAPIExecutor()),
 	)
 }
