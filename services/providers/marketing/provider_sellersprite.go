@@ -84,7 +84,7 @@ func (e *sellerspriteExecutor) Execute(ctx context.Context, req contract.Execute
 		Method: method,
 		URL:    strings.TrimRight(e.baseURL, "/") + path,
 		Headers: map[string]string{
-			"secret-key":  secret,
+			"secret-key":   secret,
 			"x-request-id": providers.RandomUUID(),
 		},
 		Body: callBody,
@@ -155,7 +155,7 @@ func sellerspriteNormalizeBody(input map[string]any, mode string) (map[string]an
 	switch mode {
 	case "competitor":
 		for _, key := range []string{"brand", "sellerName", "nodeIdPath", "keyword"} {
-			text, err := sellerspriteOptionalString(input, key)
+			text, err := sellerspriteOptionalString(input[key], key)
 			if err != nil {
 				return nil, err
 			}
@@ -182,7 +182,7 @@ func sellerspriteNormalizeBody(input map[string]any, mode string) (map[string]an
 		}
 	case "research":
 		for _, key := range []string{"keyword", "includeSellers", "excludeSellers", "excludeKeywords", "weightUnit", "includeBrands", "excludeBrands", "dimensionType", "sellerNation", "fulfillment"} {
-			text, err := sellerspriteOptionalString(input, key)
+			text, err := sellerspriteOptionalString(input[key], key)
 			if err != nil {
 				return nil, err
 			}
@@ -193,7 +193,7 @@ func sellerspriteNormalizeBody(input map[string]any, mode string) (map[string]an
 			}
 		}
 		for _, key := range []string{"nodeIdPaths"} {
-			values, err := sellerspriteOptionalStrings(input, key)
+			values, err := sellerspriteOptionalStrings(input[key], key)
 			if err != nil {
 				return nil, err
 			}
@@ -209,7 +209,7 @@ func sellerspriteNormalizeBody(input map[string]any, mode string) (map[string]an
 			return nil, err
 		}
 		body["asin"] = asin
-		keyword, err := sellerspriteOptionalString(input, "keyword")
+		keyword, err := sellerspriteOptionalString(input["keyword"], "keyword")
 		if err != nil {
 			return nil, err
 		}
@@ -219,7 +219,7 @@ func sellerspriteNormalizeBody(input map[string]any, mode string) (map[string]an
 			delete(body, "keyword")
 		}
 		for _, key := range []string{"badges", "trafficKeywordTypes", "conversionKeywordTypes"} {
-			values, err := sellerspriteOptionalStrings(input, key)
+			values, err := sellerspriteOptionalStrings(input[key], key)
 			if err != nil {
 				return nil, err
 			}
