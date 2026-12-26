@@ -33,14 +33,14 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
-	auth, err := providers.ResolveAPIKey(req.Credentials, "Circle", providers.APIKeyHeader("Authorization", "Bearer "))
+	auth, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "Circle", providers.APIKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
 	}
 
 	switch req.ActionID {
 	case "circle.get_community":
-		payload, err := e.request(ctx, auth, "/community", nil)
+		payload, err := e.request(ctx, auth, secret, "/community", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -62,7 +62,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		} else if tags != "" {
 			query.Set("member_tag_ids", tags)
 		}
-		payload, err := e.request(ctx, auth, "/community_members", query)
+		payload, err := e.request(ctx, auth, secret, "/community_members", query)
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +76,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if err != nil {
 			return nil, err
 		}
-		payload, err := e.request(ctx, auth, "/community_members/"+strconv.Itoa(id), nil)
+		payload, err := e.request(ctx, auth, secret, "/community_members/"+strconv.Itoa(id), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -107,7 +107,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 				query.Set(name, text)
 			}
 		}
-		payload, err := e.request(ctx, auth, "/posts", query)
+		payload, err := e.request(ctx, auth, secret, "/posts", query)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +121,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if err != nil {
 			return nil, err
 		}
-		payload, err := e.request(ctx, auth, "/posts/"+strconv.Itoa(id), nil)
+		payload, err := e.request(ctx, auth, secret, "/posts/"+strconv.Itoa(id), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if name := providers.ProviderOptionalString(req.Input, "name"); name != "" {
 			query.Set("name", name)
 		}
-		payload, err := e.request(ctx, auth, "/space_groups", query)
+		payload, err := e.request(ctx, auth, secret, "/space_groups", query)
 		if err != nil {
 			return nil, err
 		}
@@ -152,7 +152,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if err != nil {
 			return nil, err
 		}
-		payload, err := e.request(ctx, auth, "/space_groups/"+strconv.Itoa(id), nil)
+		payload, err := e.request(ctx, auth, secret, "/space_groups/"+strconv.Itoa(id), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -174,7 +174,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if status := providers.ProviderOptionalString(req.Input, "status"); status != "" {
 			query.Set("status", status)
 		}
-		payload, err := e.request(ctx, auth, "/space_members", query)
+		payload, err := e.request(ctx, auth, secret, "/space_members", query)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +186,7 @@ func (e *circleExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	}
 }
 
-func (e *circleExecutor) request(ctx context.Context, auth providers.APIKeyAuth, path string, query url.Values) (map[string]any, error) {
+func (e *circleExecutor) request(ctx context.Context, auth providers.APIKeyAuth, secret, path string, query url.Values) (map[string]any, error) {
 	target := strings.TrimRight(e.baseURL, "/") + path
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
@@ -198,11 +198,13 @@ func (e *circleExecutor) request(ctx context.Context, auth providers.APIKeyAuth,
 		Headers: map[string]string{auth.HeaderName: auth.HeaderValue},
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, auth.HeaderValue)
+		err = providers.ProviderRedactError(err, auth.HeaderValue)
+		return nil, providers.ProviderRedactError(err, secret)
 	}
 	payload := circlePayload(raw)
 	if status < 200 || status >= 300 {
 		message := providers.ProviderRedactKey(circleErrorMessage(payload), auth.HeaderValue)
+		message = providers.ProviderRedactKey(message, secret)
 		return nil, providers.ProviderStatusError(status, message)
 	}
 	record, ok := payload.(map[string]any)

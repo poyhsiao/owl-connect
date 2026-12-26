@@ -227,8 +227,28 @@ func (e *cloudinaryExecutor) uploadSource(input map[string]any) (string, error) 
 	if strings.TrimSpace(fileURL) != "" {
 		return e.publicURL(strings.TrimSpace(fileURL), "fileUrl")
 	}
+	value := strings.TrimSpace(fileDataURI)
+	if !cloudinaryValidDataURI(value) {
+		return "", contract.Errorf(contract.ErrInvalidInput, "fileDataUri must be a valid base64 data URI.")
+	}
 
-	return strings.TrimSpace(fileDataURI), nil
+	return value, nil
+}
+
+// cloudinaryValidDataURI checks the RFC 2397 data URI form Cloudinary accepts
+// for inline uploads, rejecting ordinary URLs and malformed base64 payloads.
+func cloudinaryValidDataURI(value string) bool {
+	metadata, payload, ok := strings.Cut(value, ",")
+	if !ok || !strings.HasPrefix(strings.ToLower(metadata), "data:") {
+		return false
+	}
+	metadata = metadata[len("data:"):]
+	if !strings.HasSuffix(strings.ToLower(metadata), ";base64") || payload == "" {
+		return false
+	}
+	_, err := base64.StdEncoding.DecodeString(payload)
+
+	return err == nil
 }
 
 // publicURL validates the remote upload URL, blocking private targets.

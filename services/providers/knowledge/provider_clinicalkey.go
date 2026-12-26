@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"app/services/contract"
 	"app/services/providers"
@@ -63,7 +64,7 @@ func (e *clinicalKeyExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		if err != nil {
 			return nil, err
 		}
-		status, err := clinicalKeyObject(payload, "ClinicalKey COUNTER service status")
+		status, err := clinicalKeyObjectArray(payload, "ClinicalKey COUNTER service status")
 		if err != nil {
 			return nil, err
 		}
@@ -101,7 +102,15 @@ func (e *clinicalKeyExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		if err != nil {
 			return nil, err
 		}
-		if beginDate > endDate {
+		begin, err := time.Parse("2006-01-02", beginDate)
+		if err != nil {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "beginDate must use YYYY-MM-DD format.")
+		}
+		end, err := time.Parse("2006-01-02", endDate)
+		if err != nil {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "endDate must use YYYY-MM-DD format.")
+		}
+		if begin.After(end) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "beginDate must be on or before endDate.")
 		}
 		query.Set("begin_date", beginDate)
@@ -122,7 +131,14 @@ func (e *clinicalKeyExecutor) Execute(ctx context.Context, req contract.ExecuteR
 				query.Set(name, value)
 			}
 		}
-		for field, name := range map[string]string{"database": "database", "itemId": "item_id", "granularity": "granularity"} {
+		if value, present := req.Input["granularity"]; present && value != nil {
+			granularity, ok := value.(string)
+			if !ok || (granularity != "Month" && granularity != "Totals") {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "granularity must be one of Month, Totals.")
+			}
+			query.Set("granularity", granularity)
+		}
+		for field, name := range map[string]string{"database": "database", "itemId": "item_id"} {
 			if value := providers.ProviderOptionalString(req.Input, field); value != "" {
 				query.Set(name, value)
 			}
@@ -180,14 +196,14 @@ func clinicalKeyFilter(input map[string]any, field string) (string, bool, error)
 		return "", false, nil
 	}
 	items, ok := value.([]any)
-	if !ok {
-		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be an array.", field)
+	if !ok || len(items) == 0 {
+		return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be a non-empty array.", field)
 	}
 	parts := make([]string, 0, len(items))
 	for _, item := range items {
 		text, ok := item.(string)
-		if !ok || strings.TrimSpace(text) == "" {
-			return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of non-empty strings.", field)
+		if !ok || strings.TrimSpace(text) == "" || strings.Contains(text, "|") {
+			return "", false, contract.Errorf(contract.ErrInvalidInput, "%s must be an array of non-empty strings without the | separator.", field)
 		}
 		parts = append(parts, strings.TrimSpace(text))
 	}

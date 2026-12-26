@@ -49,7 +49,7 @@ func TestCloudinaryRequests(t *testing.T) {
 	executor := &cloudinaryExecutor{client: server.Client(), baseURL: server.URL + "/v1_1", AllowPrivateNetwork: true}
 
 	out, err := cloudinaryExecute(executor, "cloudinary.upload_asset", map[string]any{
-		"fileDataUri": "data:text/plain;base64,aGk=", "publicId": "p1", "tags": []any{"a", "b"},
+		"fileDataUri": "  data:text/plain;base64,aGk=  ", "publicId": "p1", "tags": []any{"a", "b"},
 	}, cloudinaryTestCredentials)
 	if err != nil || path != "/v1_1/demo/image/upload" || form["file"][0] != "data:text/plain;base64,aGk=" || form["tags"][0] != "a,b" {
 		t.Fatalf("upload: %v %s %v", err, path, form)
@@ -99,6 +99,10 @@ func TestCloudinaryInvalidInput(t *testing.T) {
 	}{
 		{name: "no upload source", action: "cloudinary.upload_asset", input: map[string]any{}},
 		{name: "two upload sources", action: "cloudinary.upload_asset", input: map[string]any{"fileUrl": "https://example.com/a", "fileDataUri": "data:x"}},
+		{name: "http url as data uri", action: "cloudinary.upload_asset", input: map[string]any{"fileDataUri": "https://example.com/a.jpg"}},
+		{name: "data uri without base64", action: "cloudinary.upload_asset", input: map[string]any{"fileDataUri": "data:text/plain,hello"}},
+		{name: "malformed base64 data uri", action: "cloudinary.upload_asset", input: map[string]any{"fileDataUri": "data:text/plain;base64,!!!"}},
+		{name: "empty base64 data uri", action: "cloudinary.upload_asset", input: map[string]any{"fileDataUri": "data:text/plain;base64,"}},
 		{name: "bad resource type", action: "cloudinary.list_assets", input: map[string]any{"resourceType": "audio"}},
 		{name: "no update fields", action: "cloudinary.update_asset", input: map[string]any{"publicId": "p1"}},
 		{name: "missing public id", action: "cloudinary.update_asset", input: map[string]any{"tags": []any{"a"}}},

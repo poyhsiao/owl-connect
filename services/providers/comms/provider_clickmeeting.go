@@ -75,7 +75,7 @@ func (e *clickMeetingExecutor) Execute(ctx context.Context, req contract.Execute
 		}
 		return map[string]any{"conferences": clickMeetingConferences(conferences)}, nil
 	case "clickmeeting.create_conference":
-		payload, err := e.request(ctx, auth, secret, http.MethodPost, "/conferences", nil, clickMeetingConferenceForm(req.Input))
+		payload, err := e.request(ctx, auth, secret, http.MethodPost, "/conferences", nil, clickMeetingConferenceForm(req.Input, false))
 		if err != nil {
 			return nil, err
 		}
@@ -103,7 +103,7 @@ func (e *clickMeetingExecutor) Execute(ctx context.Context, req contract.Execute
 		if err != nil {
 			return nil, err
 		}
-		form := clickMeetingConferenceForm(req.Input)
+		form := clickMeetingConferenceForm(req.Input, true)
 		if len(form) == 0 {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "at least one ClickMeeting room field is required for update.")
 		}
@@ -467,7 +467,9 @@ func clickMeetingInputPositiveInteger(input map[string]any, field string) (int, 
 	return value, nil
 }
 
-func clickMeetingConferenceForm(input map[string]any) url.Values {
+// clickMeetingConferenceForm builds the room form. allowEmptyStrings preserves
+// explicitly supplied empty strings for the clearable fields on update.
+func clickMeetingConferenceForm(input map[string]any, allowEmptyStrings bool) url.Values {
 	form := url.Values{}
 	for inputKey, formKey := range map[string]string{
 		"name":              "name",
@@ -475,7 +477,6 @@ func clickMeetingConferenceForm(input map[string]any) url.Values {
 		"permanentRoom":     "permanent_room",
 		"accessType":        "access_type",
 		"customRoomUrlName": "custom_room_url_name",
-		"lobbyDescription":  "lobby_description",
 		"lobbyEnabled":      "lobby_enabled",
 		"startsAt":          "starts_at",
 		"duration":          "duration",
@@ -486,6 +487,7 @@ func clickMeetingConferenceForm(input map[string]any) url.Values {
 	} {
 		clickMeetingAppendForm(form, formKey, input[inputKey])
 	}
+	clickMeetingAppendClearableString(form, "lobby_description", input["lobbyDescription"], allowEmptyStrings)
 	clickMeetingAppendNestedForm(form, "registration", input["registration"], map[string]string{
 		"enabled":  "enabled",
 		"template": "template",
@@ -499,9 +501,13 @@ func clickMeetingConferenceForm(input map[string]any) url.Values {
 		"roomInviteButtonEnabled":   "room_invite_button_enabled",
 		"socialMediaSharingEnabled": "social_media_sharing_enabled",
 		"connectionStatusEnabled":   "connection_status_enabled",
-		"thankYouPageUrl":           "thank_you_page_url",
 		"encryptionEnabled":         "encryption_enabled",
 	})
+	var thankYouPageURL any
+	if settings, ok := clickMeetingOptionalRecord(input["settings"]); ok {
+		thankYouPageURL = settings["thankYouPageUrl"]
+	}
+	clickMeetingAppendClearableString(form, "settings[thank_you_page_url]", thankYouPageURL, allowEmptyStrings)
 
 	return form
 }
@@ -540,6 +546,16 @@ func clickMeetingAppendNestedForm(form url.Values, key string, value any, childK
 	for inputKey, formKey := range childKeyByInputKey {
 		clickMeetingAppendForm(form, key+"["+formKey+"]", record[inputKey])
 	}
+}
+
+func clickMeetingAppendClearableString(form url.Values, key string, value any, allowEmpty bool) {
+	if allowEmpty {
+		if text, ok := value.(string); ok {
+			form.Set(key, text)
+			return
+		}
+	}
+	clickMeetingAppendForm(form, key, value)
 }
 
 func clickMeetingAppendForm(form url.Values, key string, value any) {

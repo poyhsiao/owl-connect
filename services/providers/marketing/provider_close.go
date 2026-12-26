@@ -607,6 +607,9 @@ func closeOpportunityBody(input map[string]any, isUpdate bool) (map[string]any, 
 			body[field.body] = value
 		case float64:
 			if value == math.Trunc(value) {
+				if value < float64(math.MinInt) || value >= float64(math.MaxInt) {
+					return nil, contract.Errorf(contract.ErrInvalidInput, "%s is outside the supported range.", field.input)
+				}
 				body[field.body] = int(value)
 			}
 		}

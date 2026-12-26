@@ -149,6 +149,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "customer_id"
+        ],
         "description": "Input parameters for deleting a Checkout.com customer."
       },
       "outputSchema": {
@@ -182,6 +185,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "identifier"
+        ],
         "description": "Input parameters for retrieving a Checkout.com customer."
       },
       "outputSchema": {

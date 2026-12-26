@@ -69,6 +69,45 @@ func TestClinicalKeyGetUsageReport(t *testing.T) {
 	}
 }
 
+func TestClinicalKeyGetServiceStatus(t *testing.T) {
+	t.Parallel()
+
+	var gotPath string
+	executor := newClinicalKeyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		_, _ = io.WriteString(w, `[{"Service":"ClinicalKey","Status":"OK"}]`)
+	})
+
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "clinicalkey.get_service_status",
+		Credentials: clinicalKeyTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("get_service_status: %v", err)
+	}
+	if gotPath != "/status" {
+		t.Errorf("path = %q", gotPath)
+	}
+	status, ok := out.(map[string]any)["status"].([]any)
+	if !ok || len(status) != 1 || status[0].(map[string]any)["Status"] != "OK" {
+		t.Fatalf("status = %#v", out)
+	}
+}
+
+func TestClinicalKeyServiceStatusInvalidShape(t *testing.T) {
+	t.Parallel()
+
+	executor := newClinicalKeyTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"Status":"OK"}`)
+	})
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "clinicalkey.get_service_status",
+		Credentials: clinicalKeyTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
 func TestClinicalKeyListReports(t *testing.T) {
 	t.Parallel()
 
@@ -105,6 +144,12 @@ func TestClinicalKeyInputErrors(t *testing.T) {
 		{"missing report", map[string]any{"beginDate": "2024-01-01", "endDate": "2024-01-31"}},
 		{"missing dates", map[string]any{"reportId": "PR"}},
 		{"reversed dates", map[string]any{"reportId": "PR", "beginDate": "2024-02-01", "endDate": "2024-01-31"}},
+		{"invalid begin date", map[string]any{"reportId": "PR", "beginDate": "2024-13-01", "endDate": "2024-01-31"}},
+		{"invalid end date", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "Jan 31, 2024"}},
+		{"invalid granularity", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "2024-01-31", "granularity": "Day"}},
+		{"granularity not string", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "2024-01-31", "granularity": float64(1)}},
+		{"data type with separator", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "2024-01-31", "dataTypes": []any{"Book|Journal"}}},
+		{"empty data types", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "2024-01-31", "dataTypes": []any{}}},
 		{"filter not array", map[string]any{"reportId": "PR", "beginDate": "2024-01-01", "endDate": "2024-01-31", "dataTypes": "Book"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

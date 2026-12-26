@@ -98,8 +98,9 @@ func (e *classmarkerExecutor) request(ctx context.Context, apiKey, apiSecret, pa
 		query = url.Values{}
 	}
 	timestamp := e.now().Unix()
+	signature := classmarkerSignature(apiKey, apiSecret, timestamp)
 	query.Set("api_key", apiKey)
-	query.Set("signature", classmarkerSignature(apiKey, apiSecret, timestamp))
+	query.Set("signature", signature)
 	query.Set("timestamp", strconv.FormatInt(timestamp, 10))
 
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
@@ -108,7 +109,7 @@ func (e *classmarkerExecutor) request(ctx context.Context, apiKey, apiSecret, pa
 		Headers: map[string]string{"accept": "application/json"},
 	})
 	if err != nil {
-		return nil, err
+		return nil, providers.ProviderRedactError(err, signature)
 	}
 	body, err := providers.ProviderJSONObject(raw, "ClassMarker response")
 	if err != nil {

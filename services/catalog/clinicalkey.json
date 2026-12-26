@@ -51,10 +51,14 @@
         "type": "object",
         "properties": {
           "status": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": true,
-            "description": "The raw COUNTER 5.1 JSON object returned by Elsevier."
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "The raw COUNTER 5.1 JSON object returned by Elsevier."
+            },
+            "description": "The COUNTER 5.1 service status records returned by Elsevier."
           }
         },
         "additionalProperties": false,

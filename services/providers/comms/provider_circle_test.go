@@ -2,9 +2,12 @@ package comms
 
 import (
 	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -221,4 +224,59 @@ func TestCircleCredentialErrors(t *testing.T) {
 
 	_, err := NewCircleProxy().Proxy(context.Background(), contract.ProxyRequest{Path: "/community", Credentials: "not json"})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+}
+
+func TestCircleRedactsRawAPIKey(t *testing.T) {
+	t.Parallel()
+
+	const secret = "circle-secret-token"
+	credentials := `{"apiKey":"` + secret + `"}`
+	assertRedacted := func(t *testing.T, text string) {
+		t.Helper()
+		if strings.Contains(text, secret) || !strings.Contains(text, "[REDACTED]") {
+			t.Fatalf("raw API key leaked in %q", text)
+		}
+	}
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"raw token", `{"message":"bad ` + secret + `"}`},
+		{"bearer value", `{"message":"bad Bearer ` + secret + `"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			executor := newCircleTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = io.WriteString(w, tc.body)
+			})
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+				ActionID: "circle.get_community", Credentials: credentials,
+			})
+			var runtimeError *contract.RuntimeError
+			if !errors.As(err, &runtimeError) {
+				t.Fatalf("error = %v, want a contract.RuntimeError", err)
+			}
+			assertRedacted(t, runtimeError.Message)
+		})
+	}
+
+	t.Run("transport error", func(t *testing.T) {
+		t.Parallel()
+		executor := NewCircleExecutor()
+		executor.client = &http.Client{Transport: &http.Transport{
+			DialContext: func(context.Context, string, string) (net.Conn, error) {
+				return nil, errors.New("dial failed: " + secret)
+			},
+		}}
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: "circle.get_community", Credentials: credentials,
+		})
+		var runtimeError *contract.RuntimeError
+		if !errors.As(err, &runtimeError) {
+			t.Fatalf("error = %v, want a contract.RuntimeError", err)
+		}
+		assertRedacted(t, runtimeError.Message)
+	})
 }

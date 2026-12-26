@@ -8,12 +8,15 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"app/services/contract"
 	"app/services/providers"
 )
 
 const clayBaseURL = "https://api.clay.com/public/v0"
+const clayTransferTimeout = 5 * time.Minute
+const clayMaxWebhookIDLength = 64
 
 // clayExecutor implements the Clay search, routine and table actions.
 type clayExecutor struct {
@@ -161,6 +164,16 @@ func (e *clayExecutor) call(
 // explicitly allowed, so an external fileUrl or upload URL cannot bounce into
 // a private host.
 func (e *clayExecutor) redirectClient() *http.Client {
+	return e.checkedClient(false)
+}
+
+// uploadRedirectClient also enforces HTTPS on upload PUT redirects unless
+// private networks are explicitly allowed.
+func (e *clayExecutor) uploadRedirectClient() *http.Client {
+	return e.checkedClient(true)
+}
+
+func (e *clayExecutor) checkedClient(requireHTTPS bool) *http.Client {
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -175,6 +188,9 @@ func (e *clayExecutor) redirectClient() *http.Client {
 		if e.AllowPrivateNetwork {
 			return nil
 		}
+		if requireHTTPS && request.URL.Scheme != "https" {
+			return errors.New("Clay upload redirects must use HTTPS")
+		}
 
 		return providers.CheckPublicProviderTarget(request.URL.Hostname())
 	}
@@ -187,6 +203,12 @@ func (e *clayExecutor) runBatch(
 ) (any, error) {
 	if e.upload == nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Clay batch upload requires streaming transit storage")
+	}
+	if value, present := input["webhook_id"]; present {
+		webhookID, ok := value.(string)
+		if !ok || len(webhookID) == 0 || len(webhookID) > clayMaxWebhookIDLength {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "webhook_id must be a string of 1 to %d characters.", clayMaxWebhookIDLength)
+		}
 	}
 	routineID, err := providers.ProviderInputString(input, "routine_id")
 	if err != nil {
@@ -209,6 +231,7 @@ func (e *clayExecutor) runBatch(
 	body, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
 		Method:           http.MethodGet,
 		URL:              fileURL,
+		Timeout:          clayTransferTimeout,
 		MaxResponseBytes: contract.MaxFileBytes,
 	})
 	if err != nil {
@@ -241,9 +264,15 @@ func (e *clayExecutor) runBatch(
 	if err != nil || target.Host == "" || (target.Scheme != "https" && !(e.AllowPrivateNetwork && target.Scheme == "http")) {
 		return nil, providers.ProviderStatusError(http.StatusBadGateway, "Clay upload_url must use HTTPS")
 	}
-	_, status, err = providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	if !e.AllowPrivateNetwork {
+		if err := providers.CheckPublicProviderTarget(target.Hostname()); err != nil {
+			return nil, providers.ProviderStatusError(http.StatusBadGateway, "Clay upload_url must target a public address")
+		}
+	}
+	_, status, err = providers.DoProviderCall(ctx, e.uploadRedirectClient(), providers.ProviderCall{
 		Method:  http.MethodPut,
 		URL:     uploadURL,
+		Timeout: clayTransferTimeout,
 		RawBody: string(body),
 		Headers: map[string]string{
 			"content-type":   "application/x-ndjson",

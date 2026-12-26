@@ -85,10 +85,10 @@ func (e *clariCopilotExecutor) Execute(ctx context.Context, req contract.Execute
 	}
 
 	payload, decodeErr := providers.ProviderJSONValue(raw)
-	if decodeErr != nil {
-		payload = strings.TrimSpace(string(raw))
-	}
 	if status < 200 || status >= 300 {
+		if decodeErr != nil {
+			payload = strings.TrimSpace(string(raw))
+		}
 		message := clariCopilotErrorMessage(payload)
 		if message == "" {
 			message = http.StatusText(status)
@@ -98,8 +98,49 @@ func (e *clariCopilotExecutor) Execute(ctx context.Context, req contract.Execute
 		}
 		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))
 	}
+	if decodeErr != nil {
+		return nil, providers.ProviderRedactError(decodeErr, secret)
+	}
+	if err := clariCopilotValidateResponse(req.ActionID, payload); err != nil {
+		return nil, err
+	}
 
 	return payload, nil
+}
+
+type clariCopilotResponseField struct {
+	name    string
+	isArray bool
+}
+
+var clariCopilotResponseFields = map[string]clariCopilotResponseField{
+	"clari_copilot.list_users":       {name: "users", isArray: true},
+	"clari_copilot.list_topics":      {name: "topics", isArray: true},
+	"clari_copilot.list_calls":       {name: "calls", isArray: true},
+	"clari_copilot.get_call_details": {name: "call"},
+	"clari_copilot.list_scorecards":  {name: "scorecards", isArray: true},
+}
+
+func clariCopilotValidateResponse(action string, payload any) error {
+	field, ok := clariCopilotResponseFields[action]
+	if !ok {
+		return nil
+	}
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return contract.Errorf(contract.ErrProviderRequest, "Clari Copilot returned an invalid %s response.", field.name)
+	}
+	if field.isArray {
+		if _, ok := record[field.name].([]any); !ok {
+			return contract.Errorf(contract.ErrProviderRequest, "Clari Copilot returned an invalid %s field.", field.name)
+		}
+		return nil
+	}
+	if _, ok := record[field.name].(map[string]any); !ok {
+		return contract.Errorf(contract.ErrProviderRequest, "Clari Copilot returned an invalid %s field.", field.name)
+	}
+
+	return nil
 }
 
 func clariCopilotAPIPassword(credentials string) (string, error) {

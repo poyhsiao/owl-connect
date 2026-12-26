@@ -141,7 +141,8 @@ func (e *cin7CoreExecutor) request(ctx context.Context, auth providers.APIKeyAut
 		},
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
+		err = providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactError(err, accountID)
 	}
 
 	var payload any
@@ -158,7 +159,9 @@ func (e *cin7CoreExecutor) request(ctx context.Context, auth providers.APIKeyAut
 		}
 	}
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(cin7CoreErrorMessage(payload, status), secret))
+		message := providers.ProviderRedactKey(cin7CoreErrorMessage(payload, status), secret)
+		message = providers.ProviderRedactKey(message, accountID)
+		return nil, providers.ProviderStatusError(status, message)
 	}
 
 	return payload, nil
@@ -300,11 +303,17 @@ func cin7CoreErrorMessage(payload any, status int) string {
 // cin7CoreProxy forwards caller requests to the Cin7 Core API with the stored
 // application key and account ID.
 type cin7CoreProxy struct {
+	forward *providers.HTTPProxyExecutor
 	baseURL string
 }
 
 func NewCin7CoreProxy() *cin7CoreProxy {
-	return &cin7CoreProxy{baseURL: cin7CoreAPIBaseURL}
+	return &cin7CoreProxy{
+		baseURL: cin7CoreAPIBaseURL,
+		forward: &providers.HTTPProxyExecutor{
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+		},
+	}
 }
 
 func (p *cin7CoreProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
@@ -316,12 +325,10 @@ func (p *cin7CoreProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	forward := &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Authorize:        func(apiKey string) (string, string) { return "api-auth-applicationkey", apiKey },
-		Headers: func(string) map[string]string {
-			return map[string]string{"api-auth-accountid": accountID, "user-agent": providers.ProviderUserAgent}
-		},
+	forward := *p.forward
+	forward.Authorize = func(apiKey string) (string, string) { return "api-auth-applicationkey", apiKey }
+	forward.Headers = func(string) map[string]string {
+		return map[string]string{"api-auth-accountid": accountID, "user-agent": providers.ProviderUserAgent}
 	}
 	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": secret})
 	if err != nil {
@@ -329,5 +336,16 @@ func (p *cin7CoreProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	}
 	req.Credentials = string(forwarded)
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		err = providers.ProviderRedactError(err, secret)
+		return nil, providers.ProviderRedactError(err, accountID)
+	}
+	if response != nil {
+		body := providers.ProviderRedactKey(string(response.Body), secret)
+		body = providers.ProviderRedactKey(body, accountID)
+		response.Body = []byte(body)
+	}
+
+	return response, nil
 }

@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -165,4 +168,77 @@ func TestClickSendCredentialErrors(t *testing.T) {
 
 	_, err := NewClickSendProxy().Proxy(context.Background(), contract.ProxyRequest{Path: "/account", Credentials: `{"apiKey":"key"}`})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+}
+
+func TestClickSendRedactsCredentialVariants(t *testing.T) {
+	t.Parallel()
+
+	const credentials = `{"apiKey":"s3cr3t","username":"user"}`
+	token := base64.StdEncoding.EncodeToString([]byte("user:s3cr3t"))
+	authorization := "Basic " + token
+	secrets := []string{authorization, token, "s3cr3t"}
+
+	assertRedacted := func(t *testing.T, text string) {
+		t.Helper()
+		for _, secret := range secrets {
+			if strings.Contains(text, secret) {
+				t.Fatalf("credential %q leaked in %q", secret, text)
+			}
+		}
+		if !strings.Contains(text, "[REDACTED]") {
+			t.Fatalf("expected [REDACTED] in %q", text)
+		}
+	}
+
+	t.Run("status error", func(t *testing.T) {
+		t.Parallel()
+		executor := newClickSendTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"response_msg":"failed `+authorization+` `+token+` s3cr3t"}`)
+		})
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: "clicksend.get_account", Credentials: credentials,
+		})
+		var runtimeError *contract.RuntimeError
+		if !errors.As(err, &runtimeError) {
+			t.Fatalf("error = %v, want a contract.RuntimeError", err)
+		}
+		assertRedacted(t, runtimeError.Message)
+	})
+
+	t.Run("transport error", func(t *testing.T) {
+		t.Parallel()
+		executor := NewClickSendExecutor()
+		executor.client = &http.Client{Transport: &http.Transport{
+			DialContext: func(context.Context, string, string) (net.Conn, error) {
+				return nil, errors.New("dial failed: " + authorization + " " + token + " s3cr3t")
+			},
+		}}
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: "clicksend.get_account", Credentials: credentials,
+		})
+		var runtimeError *contract.RuntimeError
+		if !errors.As(err, &runtimeError) {
+			t.Fatalf("error = %v, want a contract.RuntimeError", err)
+		}
+		assertRedacted(t, runtimeError.Message)
+	})
+
+	t.Run("proxy response", func(t *testing.T) {
+		t.Parallel()
+		server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `{"authorization":"`+r.Header.Get("Authorization")+`","token":"`+token+`","apiKey":"s3cr3t"}`)
+		})
+		proxy := NewClickSendProxy()
+		proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+		proxy.forward.Resolve = providertest.PublicResolve
+
+		response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+			Method: http.MethodGet, Path: "/account", Credentials: credentials,
+		})
+		if err != nil {
+			t.Fatalf("proxy: %v", err)
+		}
+		assertRedacted(t, string(response.Body))
+	})
 }

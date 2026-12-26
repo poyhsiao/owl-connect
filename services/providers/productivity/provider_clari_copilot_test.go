@@ -107,6 +107,44 @@ func TestClariCopilotUpstreamError(t *testing.T) {
 	}
 }
 
+func TestClariCopilotInvalidResponse(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		action string
+		body   string
+	}{
+		{name: "invalid JSON", action: "clari_copilot.list_users", body: "not json"},
+		{name: "missing users", action: "clari_copilot.list_users", body: `{"topics":[]}`},
+		{name: "users wrong type", action: "clari_copilot.list_users", body: `{"users":{}}`},
+		{name: "missing topics", action: "clari_copilot.list_topics", body: `{}`},
+		{name: "missing calls", action: "clari_copilot.list_calls", body: `{}`},
+		{name: "missing call", action: "clari_copilot.get_call_details", body: `{"id":"c1"}`},
+		{name: "missing scorecards", action: "clari_copilot.list_scorecards", body: `{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			executor := clariCopilotTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(tc.body))
+			})
+			_, err := clariCopilotExecute(executor, tc.action, map[string]any{"id": "c1"}, clariCopilotTestCredentials)
+			providertest.AssertRuntimeCode(t, err, "provider_error")
+		})
+	}
+}
+
+func TestClariCopilotPlainTextError(t *testing.T) {
+	t.Parallel()
+	executor := clariCopilotTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("upstream unavailable"))
+	})
+	_, err := clariCopilotExecute(executor, "clari_copilot.list_users", nil, clariCopilotTestCredentials)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	if err == nil || err.Error() != "upstream unavailable" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestClariCopilotCredentialErrors(t *testing.T) {
 	t.Parallel()
 	executor := &clariCopilotExecutor{client: http.DefaultClient, baseURL: "https://rest-api.copilot.clari.com"}

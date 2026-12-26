@@ -5,12 +5,19 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"app/models"
 	"app/services/contract"
 	"app/services/providers/providertest"
 )
+
+type clayRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f clayRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
 
 func clayTestExecutor(t *testing.T, handler http.HandlerFunc) *clayExecutor {
 	t.Helper()
@@ -72,11 +79,15 @@ func TestClayExecutorRoutinePaths(t *testing.T) {
 	executor := clayTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		lastPath = r.URL.Path
 		lastBody, _ = io.ReadAll(r.Body)
-		if r.URL.Path == "/routines/run/r1/results" {
+		switch r.URL.Path {
+		case "/routines/function:t1/run":
+		case "/routines/run/r1/results":
 			if r.URL.Query().Get("cursor") != "c1" || r.URL.Query().Get("limit") != "10" {
 				t.Errorf("query = %v", r.URL.Query())
 			}
-			_, _ = io.WriteString(w, `{"routine_run_id":"r1","status":"in_progress"}`)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		_, _ = io.WriteString(w, `{"routine_run_id":"r1","status":"in_progress"}`)
@@ -101,6 +112,9 @@ func TestClayExecutorRoutinePaths(t *testing.T) {
 	}, `{"apiKey":"secret"}`)
 	if err != nil {
 		t.Fatalf("execute: %v", err)
+	}
+	if lastPath != "/routines/run/r1/results" {
+		t.Fatalf("path = %s", lastPath)
 	}
 }
 
@@ -220,10 +234,80 @@ func TestClayExecutorRunRoutineBatch(t *testing.T) {
 	}
 }
 
+func TestClayExecutorRunRoutineBatchWebhookValidation(t *testing.T) {
+	t.Parallel()
+	executor := clayTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected upstream call %s", r.URL.Path)
+	})
+	executor.upload = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+		t.Error("unexpected transit upload")
+		return nil, nil
+	}
+
+	for _, webhookID := range []any{"", strings.Repeat("w", 65), float64(123), nil} {
+		_, err := clayExecute(executor, "clay.run_routine_batch", map[string]any{
+			"routine_id": "r1",
+			"fileUrl":    "https://93.184.216.34/input.jsonl",
+			"webhook_id": webhookID,
+		}, `{"apiKey":"secret"}`)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestClayExecutorRejectsPrivateUploadTarget(t *testing.T) {
+	t.Parallel()
+	const batch = "{\"id\":\"i1\",\"inputs\":{}}\n"
+	var putReached bool
+	executor := clayTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/routines/r1/run-batch/upload-url":
+			_, _ = io.WriteString(w, `{"upload_url":"https://localhost/upload","file_id":"f1"}`)
+		case "/upload":
+			putReached = true
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	})
+	executor.AllowPrivateNetwork = false
+	transport := executor.client.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	executor.client.Transport = clayRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Host {
+		case "93.184.216.34":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader(batch)),
+				Request:    request,
+			}, nil
+		default:
+			return transport.RoundTrip(request)
+		}
+	})
+	executor.upload = func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
+		return &models.FileRecord{ID: 1}, nil
+	}
+
+	_, err := clayExecute(executor, "clay.run_routine_batch", map[string]any{
+		"routine_id": "r1",
+		"fileUrl":    "https://93.184.216.34/input.jsonl",
+	}, `{"apiKey":"secret"}`)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	if !strings.Contains(err.Error(), "public address") {
+		t.Fatalf("error = %v, want private upload target rejection", err)
+	}
+	if putReached {
+		t.Fatal("private upload target was requested")
+	}
+}
+
 func TestClayRedirectClientRechecksTargets(t *testing.T) {
 	t.Parallel()
 
 	executor := NewClayExecutor(nil)
+	executor.AllowPrivateNetwork = false
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
 	if err := executor.redirectClient().CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
@@ -232,9 +316,19 @@ func TestClayRedirectClientRechecksTargets(t *testing.T) {
 	if err := executor.redirectClient().CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
+	if err := executor.uploadRedirectClient().CheckRedirect(public, nil); err == nil {
+		t.Fatal("non-HTTPS upload redirect was allowed")
+	}
+	secure := httptest.NewRequest(http.MethodPut, "https://93.184.216.34/upload", nil)
+	if err := executor.uploadRedirectClient().CheckRedirect(secure, nil); err != nil {
+		t.Fatalf("HTTPS upload redirect failed: %v", err)
+	}
 	executor.AllowPrivateNetwork = true
 	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
+	}
+	if err := executor.uploadRedirectClient().CheckRedirect(public, nil); err != nil {
+		t.Fatalf("private network upload redirect should be allowed: %v", err)
 	}
 }
 

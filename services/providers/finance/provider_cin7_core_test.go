@@ -2,9 +2,11 @@ package finance
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -129,7 +131,7 @@ func TestCin7CoreUpstreamError(t *testing.T) {
 
 	executor := newCin7CoreTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = io.WriteString(w, `{"Message":"boom test-key"}`)
+		_, _ = io.WriteString(w, `{"Message":"boom test-key acct-1"}`)
 	})
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -137,8 +139,61 @@ func TestCin7CoreUpstreamError(t *testing.T) {
 		Credentials: cin7CoreTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
-	if got := err.Error(); got != "boom [REDACTED]" {
+	if got := err.Error(); got != "boom [REDACTED] [REDACTED]" {
 		t.Fatalf("message = %q", got)
+	}
+}
+
+type cin7CoreErrorTransport struct{ err error }
+
+func (t cin7CoreErrorTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, t.err
+}
+
+func TestCin7CoreRedactsCredentialsFromTransportError(t *testing.T) {
+	t.Parallel()
+
+	executor := NewCin7CoreExecutor()
+	executor.client = &http.Client{Transport: cin7CoreErrorTransport{
+		err: errors.New("failed with key test-key and account acct-1"),
+	}}
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "cin7_core.get_current_account", Credentials: cin7CoreTestCredentials,
+	})
+	if err == nil {
+		t.Fatal("expected a transport error")
+	}
+	if strings.Contains(err.Error(), "test-key") || strings.Contains(err.Error(), "acct-1") {
+		t.Fatalf("transport error leaked credentials: %v", err)
+	}
+}
+
+func TestCin7CoreProxyRedactsEchoedCredentials(t *testing.T) {
+	t.Parallel()
+
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("api-auth-applicationkey") != "test-key" || r.Header.Get("api-auth-accountid") != "acct-1" {
+			t.Errorf("headers = %v", r.Header)
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"key":"test-key","account":"acct-1","url":"https://inventory.dearsystems.com/me?api-auth-accountid=acct-1"}`)
+	})
+	proxy := NewCin7CoreProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method: http.MethodGet, Path: "/me", Credentials: cin7CoreTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if response.Status != http.StatusAccepted {
+		t.Errorf("status = %d, want %d", response.Status, http.StatusAccepted)
+	}
+	if strings.Contains(string(response.Body), "test-key") || strings.Contains(string(response.Body), "acct-1") {
+		t.Fatalf("credentials leaked in response: %s", response.Body)
 	}
 }
 

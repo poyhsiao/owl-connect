@@ -3,6 +3,7 @@ package marketing
 import (
 	"context"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"testing"
@@ -135,6 +136,55 @@ func TestCloseExecutorUpstreamErrors(t *testing.T) {
 			_, err := closeExecute(executor, "close.list_contacts", map[string]any{}, `{"apiKey":"secret"}`)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
+	}
+}
+
+func TestCloseExecutorOpportunityNumericFields(t *testing.T) {
+	t.Parallel()
+
+	var bodies []string
+	executor := closeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(raw))
+		_, _ = io.WriteString(w, `{"id":"o1"}`)
+	})
+
+	_, err := closeExecute(executor, "close.create_opportunity", map[string]any{
+		"leadId": "l1", "confidence": float64(80), "value": float64(12000),
+	}, `{"apiKey":"secret"}`)
+	if err != nil {
+		t.Fatalf("create_opportunity: %v", err)
+	}
+	_, err = closeExecute(executor, "close.update_opportunity", map[string]any{
+		"opportunityId": "o1", "confidence": 90, "value": float64(25000),
+	}, `{"apiKey":"secret"}`)
+	if err != nil {
+		t.Fatalf("update_opportunity: %v", err)
+	}
+	want := []string{
+		`{"confidence":80,"lead_id":"l1","value":12000}`,
+		`{"confidence":90,"value":25000}`,
+	}
+	if len(bodies) != len(want) || bodies[0] != want[0] || bodies[1] != want[1] {
+		t.Fatalf("bodies = %v, want %v", bodies, want)
+	}
+}
+
+func TestCloseExecutorOpportunityNumericRange(t *testing.T) {
+	t.Parallel()
+
+	executor := closeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected upstream call")
+	})
+
+	for _, action := range []string{"close.create_opportunity", "close.update_opportunity"} {
+		for _, field := range []string{"confidence", "value"} {
+			for _, value := range []float64{1e30, -1e30, math.Inf(1), float64(math.MaxInt)} {
+				input := map[string]any{"leadId": "l1", "opportunityId": "o1", field: value}
+				_, err := closeExecute(executor, action, input, `{"apiKey":"secret"}`)
+				providertest.AssertRuntimeCode(t, err, "invalid_input")
+			}
+		}
 	}
 }
 

@@ -220,6 +220,7 @@
         "properties": {
           "finishedAfterTimestamp": {
             "type": "integer",
+            "minimum": 1,
             "description": "The UNIX timestamp in seconds used to fetch only newer ClassMarker results."
           },
           "limit": {
@@ -839,6 +840,7 @@
         "properties": {
           "finishedAfterTimestamp": {
             "type": "integer",
+            "minimum": 1,
             "description": "The UNIX timestamp in seconds used to fetch only newer ClassMarker results."
           },
           "limit": {
@@ -1468,6 +1470,7 @@
           },
           "finishedAfterTimestamp": {
             "type": "integer",
+            "minimum": 1,
             "description": "The UNIX timestamp in seconds used to fetch only newer ClassMarker results."
           },
           "limit": {
@@ -2099,6 +2102,7 @@
           },
           "finishedAfterTimestamp": {
             "type": "integer",
+            "minimum": 1,
             "description": "The UNIX timestamp in seconds used to fetch only newer ClassMarker results."
           },
           "limit": {

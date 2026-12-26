@@ -207,6 +207,60 @@ func TestClickMeetingActions(t *testing.T) {
 	}
 }
 
+func TestClickMeetingUpdateClearableFields(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		action string
+		input  map[string]any
+		check  func(t *testing.T, form url.Values)
+	}{
+		{"update clears empty strings", "clickmeeting.update_conference", map[string]any{
+			"roomId": 5, "lobbyDescription": "", "settings": map[string]any{"thankYouPageUrl": ""},
+		}, func(t *testing.T, form url.Values) {
+			for _, key := range []string{"lobby_description", "settings[thank_you_page_url]"} {
+				if values, ok := form[key]; !ok || len(values) != 1 || values[0] != "" {
+					t.Fatalf("cleared form %q = %#v", key, form[key])
+				}
+			}
+		}},
+		{"update omits absent fields", "clickmeeting.update_conference", map[string]any{
+			"roomId": 5, "name": "Room",
+		}, func(t *testing.T, form url.Values) {
+			for _, key := range []string{"lobby_description", "settings[thank_you_page_url]"} {
+				if _, ok := form[key]; ok {
+					t.Fatalf("omitted field %q was sent: %#v", key, form[key])
+				}
+			}
+		}},
+		{"create omits empty strings", "clickmeeting.create_conference", map[string]any{
+			"name": "Room", "lobbyDescription": "", "settings": map[string]any{"thankYouPageUrl": ""},
+		}, func(t *testing.T, form url.Values) {
+			for _, key := range []string{"lobby_description", "settings[thank_you_page_url]"} {
+				if _, ok := form[key]; ok {
+					t.Fatalf("empty field %q was sent: %#v", key, form[key])
+				}
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var form url.Values
+			executor := newClickMeetingTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+				_ = r.ParseForm()
+				form = r.PostForm
+				_, _ = io.WriteString(w, `{"conference":{"id":5}}`)
+			})
+			if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+				ActionID: tc.action, Input: tc.input, Credentials: clickMeetingTestCredentials,
+			}); err != nil {
+				t.Fatalf("%s: %v", tc.action, err)
+			}
+			tc.check(t, form)
+		})
+	}
+}
+
 func TestClickMeetingInvalidInput(t *testing.T) {
 	t.Parallel()
 

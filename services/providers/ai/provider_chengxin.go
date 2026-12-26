@@ -114,13 +114,14 @@ func chengxinBody(name string, input map[string]any) (map[string]any, error) {
 	switch name {
 	case "search_flights":
 		lowPrice := false
-		_, lowPriceProvided := input["lowPrice"]
-		if raw, present := input["lowPrice"]; present && raw != nil {
+		lowPriceProvided := false
+		if raw, present := input["lowPrice"]; present {
 			value, ok := raw.(bool)
 			if !ok {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "lowPrice must be a boolean.")
 			}
 			lowPrice = value
+			lowPriceProvided = true
 		}
 		body["lowPrice"] = lowPrice
 		if _, ok := body["flightNumber"]; !ok {
@@ -559,7 +560,7 @@ func chengxinTrain(record map[string]any) map[string]any {
 		"arrivalDate":      chengxinText(chengxinPick(record, "arrDate", "arrivalDate")),
 		"arrivalTime":      chengxinText(chengxinPick(record, "arrTime", "arrivalTime")),
 		"duration":         chengxinText(chengxinPick(record, "runTime", "duration")),
-		"price":            chengxinText(chengxinPickWith(record, chengxinFirstTicketPrice(tickets), "price")),
+		"price":            chengxinText(chengxinPickWith(record, chengxinLowestTicketPrice(tickets), "price")),
 		"tickets":          tickets,
 		"tripType":         chengxinText(record["tripType"]),
 		"segments":         chengxinTransferSegments(record["segmentList"]),
@@ -588,7 +589,7 @@ func chengxinSupplementalTransportRecord(record map[string]any, direction string
 		"arrivalDate":      chengxinText(chengxinPick(record, "arrDate", "arrivalDate")),
 		"arrivalTime":      chengxinText(chengxinPick(record, "arrTime", "arrivalTime")),
 		"duration":         chengxinText(chengxinPick(record, "runTime", "duration")),
-		"price":            chengxinText(chengxinPickWith(record, chengxinFirstTicketPrice(tickets), "price")),
+		"price":            chengxinText(chengxinPickWith(record, chengxinLowestTicketPrice(tickets), "price")),
 		"tickets":          tickets,
 		"bookingUrl":       chengxinBookingURL(record),
 	}
@@ -611,13 +612,32 @@ func chengxinTickets(value any) []any {
 	return tickets
 }
 
-func chengxinFirstTicketPrice(tickets []any) any {
-	if len(tickets) == 0 {
-		return nil
+func chengxinLowestTicketPrice(tickets []any) any {
+	var lowest float64
+	var lowestPrice any
+	for _, item := range tickets {
+		ticket, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		price := ticket["price"]
+		value, ok := chengxinNumeric(price)
+		if !ok {
+			continue
+		}
+		if lowestPrice == nil || value < lowest {
+			lowest, lowestPrice = value, price
+		}
 	}
-	ticket, _ := tickets[0].(map[string]any)
+	if lowestPrice != nil {
+		return lowestPrice
+	}
+	if len(tickets) > 0 {
+		ticket, _ := tickets[0].(map[string]any)
+		return ticket["price"]
+	}
 
-	return ticket["price"]
+	return nil
 }
 
 func chengxinTransferSegments(value any) []any {
