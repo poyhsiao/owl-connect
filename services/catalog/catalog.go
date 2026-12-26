@@ -1140,6 +1140,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("route4me", productivity.NewRoute4meExecutor()),
 		mustImportedProviderWithProxy("sage_sales_management", marketing.NewSageSalesManagementExecutor(), marketing.NewSageSalesManagementProxy()),
 		mustImportedProvider("sanity", devtools.NewSanityExecutor()),
+		mustImportedProvider("sansan", productivity.NewSansanExecutor(uploadTransit)),
 		mustImportedProvider("satismeter", marketing.NewSatismeterExecutor()),
 		mustImportedProvider("saucelabs", devtools.NewSaucelabsExecutor()),
 		mustImportedProvider("scanmalware", security.NewScanMalwareExecutor()),
