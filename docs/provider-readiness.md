@@ -888,6 +888,11 @@ anything else is absent — indistinguishable from nonexistent.
 | PDF.co | `pdf_co` | api_key | ready | `pdf_co.compress_pdf`, `pdf_co.get_account_balance`, `pdf_co.get_pdf_info`, `pdf_co.html_to_pdf`, `pdf_co.merge_pdfs`, `pdf_co.pdf_to_text`, `pdf_co.split_pdf`, `pdf_co.url_to_pdf` |
 | PDF Vector | `pdf_vector` | api_key | ready | `pdf_vector.ask_document`, `pdf_vector.extract_document`, `pdf_vector.parse_document` |
 | Pdfless | `pdfless` | api_key | ready | `pdfless.get_workspace`, `pdfless.list_document_templates` |
+| PDFMonkey | `pdfmonkey` | api_key | ready | `pdfmonkey.create_document`, `pdfmonkey.get_current_user`, `pdfmonkey.get_document`, `pdfmonkey.get_document_card`, `pdfmonkey.get_document_template`, `pdfmonkey.list_document_cards`, `pdfmonkey.list_document_template_cards` |
+| Peec AI | `peec` | api_key | ready | `peec.get_brands_report`, `peec.get_domains_report`, `peec.get_urls_report`, `peec.list_projects` |
+| Pendo | `pendo` | api_key | ready | `pendo.get_features`, `pendo.get_pages`, `pendo.identify`, `pendo.list_features`, `pendo.list_pages` |
+| People Data Labs | `peopledatalabs` | api_key | ready | `peopledatalabs.enrich_company`, `peopledatalabs.enrich_person`, `peopledatalabs.search_companies`, `peopledatalabs.search_people` |
+| Perdoo | `perdoo` | api_key | ready | `perdoo.execute_graphql`, `perdoo.get_goal`, `perdoo.list_goals`, `perdoo.upsert_commit` |
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Plate Recognizer | `platerecognizer` | api_key | ready | `platerecognizer.get_statistics`, `platerecognizer.read_number_plates` |
 | Plausible Analytics | `plausible_analytics` | api_key | ready | `plausible_analytics.get_breakdown_stats`, `plausible_analytics.get_timeseries_stats`, `plausible_analytics.query_stats`, `plausible_analytics.record_event` |
