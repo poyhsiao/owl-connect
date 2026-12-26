@@ -102,6 +102,23 @@ func TestCheckoutComActions(t *testing.T) {
 	}
 }
 
+func TestCheckoutComGetCustomerByEmail(t *testing.T) {
+	t.Parallel()
+	var requestedPath string
+	executor := checkoutComTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		requestedPath = r.URL.EscapedPath()
+		_, _ = io.WriteString(w, `{"id":"cus_1","email":"a@example.com"}`)
+	})
+
+	out, err := checkoutComExecute(executor, "checkout_com.get_customer", map[string]any{"identifier": "a@example.com"}, checkoutComTestCredentials)
+	if err != nil {
+		t.Fatalf("get_customer by email: %v", err)
+	}
+	if requestedPath != "/customers/a@example.com" || out.(map[string]any)["customer"].(map[string]any)["id"] != "cus_1" {
+		t.Fatalf("path=%s out=%#v", requestedPath, out)
+	}
+}
+
 func TestCheckoutComInputErrors(t *testing.T) {
 	t.Parallel()
 	executor := checkoutComTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {

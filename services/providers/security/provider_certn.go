@@ -22,6 +22,16 @@ var certnRegionBaseURLs = map[string]string{
 
 const certnValidationPath = "/api/public/cases/"
 
+var certnProxyReadPrefixes = []string{
+	"/api/public/cases/",
+	"/api/public/users/",
+	"/api/public/groups/",
+	"/api/public/packages/",
+	"/api/public/events/",
+	"/api/public/tags/",
+	"/api/public/questionnaires/",
+}
+
 type certnCredential struct {
 	APIKey string `json:"apiKey"`
 	Region string `json:"region"`
@@ -352,6 +362,20 @@ func NewCertnProxy() *certnProxy {
 }
 
 func (p *certnProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
+	method := req.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	if !strings.EqualFold(method, http.MethodGet) {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Certn proxy only supports GET requests.")
+	}
+	endpoint, err := contract.NormalizeProxyEndpoint(req.Path)
+	if err != nil {
+		return nil, err
+	}
+	if !certnProxyEndpointAllowed(endpoint) {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "The Certn proxy only supports curated read endpoints under /api/public/.")
+	}
 	credential, err := readCertnCredential(req.Credentials)
 	if err != nil {
 		return nil, err
@@ -371,7 +395,27 @@ func (p *certnProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*con
 		},
 	}
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, credential.APIKey)
+	}
+
+	return response, nil
+}
+
+func certnProxyEndpointAllowed(endpoint string) bool {
+	lower := strings.ToLower(endpoint)
+	if strings.ContainsAny(endpoint, "?#") ||
+		strings.Contains(lower, "%2f") || strings.Contains(lower, "%2e") || strings.Contains(lower, "%5c") {
+		return false
+	}
+	for _, prefix := range certnProxyReadPrefixes {
+		if strings.HasPrefix(endpoint, prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func certnObjectOrNil(value any) map[string]any {

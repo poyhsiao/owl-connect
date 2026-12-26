@@ -133,13 +133,15 @@ func TestChargeblastActions(t *testing.T) {
 	}
 
 	if _, err := chargeblastExecute(executor, "chargeblast.list_deflection_logs", map[string]any{
-		"filter": map[string]any{"status": "matched", "gateway": ""},
+		"filter": map[string]any{"status": "matched", "gateway": "", "startDate": "2026-01-01T00:00:00Z"},
 	}, chargeblastTestCredentials); err != nil {
 		t.Fatalf("list_deflection_logs: %v", err)
 	}
-	filter := lastBody["filter"].(map[string]any)
-	if filter["status"] != "matched" || filter["gateway"] != nil {
-		t.Fatalf("body = %v", lastBody)
+	if lastMethod != http.MethodGet || lastBody != nil {
+		t.Fatalf("method=%s body=%v", lastMethod, lastBody)
+	}
+	if lastQuery.Get("filter[status]") != "matched" || lastQuery.Get("filter[startDate]") != "2026-01-01T00:00:00Z" || lastQuery.Has("filter[gateway]") {
+		t.Fatalf("query = %v", lastQuery)
 	}
 }
 

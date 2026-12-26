@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -183,6 +184,31 @@ func TestChargebeeUpstreamErrors(t *testing.T) {
 
 		_, err := chargebeeExecute(executor, "chargebee.list_customers", map[string]any{}, chargebeeTestCredentials)
 		providertest.AssertRuntimeCode(t, err, test.code)
+	}
+}
+
+func TestChargebeeExecutorRedactsAPIKeyInUpstreamError(t *testing.T) {
+	t.Parallel()
+	executor := chargebeeTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"invalid api key: test-key"}`)
+	})
+
+	_, err := chargebeeExecute(executor, "chargebee.list_customers", map[string]any{}, chargebeeTestCredentials)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if strings.Contains(err.Error(), "test-key") {
+		t.Fatalf("apiKey leaked in error: %v", err)
+	}
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
+func TestChargebeeProxyAuthorizesRawAPIKey(t *testing.T) {
+	t.Parallel()
+	name, value := NewChargebeeProxy().forward.Authorize("test-key")
+	if name != "Authorization" || value != "Basic dGVzdC1rZXk6" {
+		t.Fatalf("authorize = %s %q", name, value)
 	}
 }
 

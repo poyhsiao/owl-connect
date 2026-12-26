@@ -71,7 +71,7 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 }
 
 // objectSchema reports whether a schema describes an object, either
-// directly or as a union whose branches are all objects.
+// directly or as a oneOf/anyOf union whose branches are all objects.
 func objectSchema(schema map[string]any) bool {
 	if schema["type"] == "object" {
 		return true

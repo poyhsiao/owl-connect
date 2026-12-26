@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"math"
 	"net/http"
 	"net/url"
@@ -84,7 +85,7 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 		return nil, err
 	}
 
-	source, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	source, status, err := providers.DoProviderCall(ctx, e.sourceClient(), providers.ProviderCall{
 		Method:           http.MethodGet,
 		URL:              imageURL,
 		Headers:          map[string]string{"accept": "image/jpeg, image/png, image/webp"},
@@ -169,13 +170,11 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an invalid PNG data URL.")
 	}
-	if len(translated) == 0 || len(translated) > contract.MaxFileBytes {
-		return nil, contract.Errorf(contract.ErrFileTooLarge, "ImageTranslate.AI translated image exceeds the local transit limit.")
+	if len(translated) == 0 {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an empty PNG.")
 	}
-
-	record, err := e.upload(ctx, req.Token, "imagetranslate-result.png", translated, "image/png")
-	if err != nil {
-		return nil, err
+	if len(translated) > contract.MaxFileBytes {
+		return nil, contract.Errorf(contract.ErrFileTooLarge, "ImageTranslate.AI translated image exceeds the local transit limit.")
 	}
 
 	recordID, ok := response["recordId"].(string)
@@ -185,6 +184,11 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 	remainingCredit, ok := response["remainingCredit"].(float64)
 	if !ok || remainingCredit < 0 || remainingCredit != math.Trunc(remainingCredit) {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI response is missing remainingCredit.")
+	}
+
+	record, err := e.upload(ctx, req.Token, "imagetranslate-result.png", translated, "image/png")
+	if err != nil {
+		return nil, err
 	}
 
 	return map[string]any{
@@ -198,6 +202,31 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 			"mimeType":    "image/png",
 		},
 	}, nil
+}
+
+// sourceClient clones the HTTP client with a redirect policy that re-checks
+// every redirect target, so a public image URL cannot bounce into a private
+// address.
+func (e *imageTranslateAIExecutor) sourceClient() *http.Client {
+	client := *e.client
+	previousRedirect := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previousRedirect != nil {
+			if err := previousRedirect(request, via); err != nil {
+				return err
+			}
+		}
+		if e.AllowPrivateNetwork {
+			return nil
+		}
+
+		return providers.CheckPublicProviderTarget(request.URL.Hostname())
+	}
+
+	return &client
 }
 
 // imageSourceURL accepts an absolute http(s) image URL and, unless private

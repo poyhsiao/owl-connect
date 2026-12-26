@@ -344,20 +344,28 @@ func circleRequiredInteger(value any, field string) (int, error) {
 
 func circlePagination(payload map[string]any) map[string]any {
 	records := circleRecords(payload)
-	page, ok := circleOptionalInteger(payload["page"])
+	// Circle Admin API v2 returns pagination fields alongside records; accept a
+	// metadata wrapper as well so metadata-shaped responses still paginate.
+	pagination := payload
+	if _, ok := payload["page"]; !ok {
+		if metadata, ok := payload["metadata"].(map[string]any); ok {
+			pagination = metadata
+		}
+	}
+	page, ok := circleOptionalInteger(pagination["page"])
 	if !ok {
 		page = 1
 	}
-	perPage, ok := circleOptionalInteger(payload["per_page"])
+	perPage, ok := circleOptionalInteger(pagination["per_page"])
 	if !ok {
 		perPage = len(records)
 	}
-	hasNext, _ := payload["has_next_page"].(bool)
-	count, ok := circleOptionalInteger(payload["count"])
+	hasNext, _ := pagination["has_next_page"].(bool)
+	count, ok := circleOptionalInteger(pagination["count"])
 	if !ok {
 		count = len(records)
 	}
-	pageCount, ok := circleOptionalInteger(payload["page_count"])
+	pageCount, ok := circleOptionalInteger(pagination["page_count"])
 	if !ok {
 		pageCount = 1
 	}

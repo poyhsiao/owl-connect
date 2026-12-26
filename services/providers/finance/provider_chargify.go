@@ -83,6 +83,8 @@ func (e *chargifyExecutor) list(ctx context.Context, baseURL string, auth provid
 	if err != nil {
 		return nil, err
 	}
+	// A 200 response that is not an array is treated as an empty page, matching
+	// the upstream connector contract.
 	items, ok := payload.([]any)
 	normalized := make([]any, 0)
 	if ok {

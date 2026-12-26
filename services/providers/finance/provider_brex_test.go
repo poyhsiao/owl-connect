@@ -42,7 +42,7 @@ func TestBrexActions(t *testing.T) {
 		case "/v2/users/me":
 			_, _ = io.WriteString(w, `{"id":"u1","first_name":"Ada","last_name":"Lovelace","email":"ada@example.com","status":"ACTIVE","manager_id":null,"remote_display_id":"rd1"}`)
 		case "/v2/company":
-			_, _ = io.WriteString(w, `{"id":"c1","legal_name":"Acme Inc","accountType":"COMPANY"}`)
+			_, _ = io.WriteString(w, `{"id":"c1","legal_name":"Acme Inc","account_type":"COMPANY"}`)
 		case "/v2/users":
 			_, _ = io.WriteString(w, `{"items":[{"id":"u1","first_name":"Ada","last_name":"Lovelace","email":"ada@example.com"}],"next_cursor":"next-1"}`)
 		case "/v2/accounts/card":
@@ -186,6 +186,9 @@ func TestBrexInputErrors(t *testing.T) {
 	}{
 		{"brex.get_expense", map[string]any{}},
 		{"brex.get_budget", map[string]any{"id": "  "}},
+		{"brex.list_users", map[string]any{"limit": "ten"}},
+		{"brex.list_expenses", map[string]any{"limit": float64(1.5)}},
+		{"brex.list_budgets", map[string]any{"limit": "ten"}},
 	} {
 		_, err := brexExecute(executor, test.action, test.input, brexTestCredentials)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
@@ -193,6 +196,25 @@ func TestBrexInputErrors(t *testing.T) {
 
 	_, err := brexExecute(executor, "brex.unknown", map[string]any{}, brexTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
+}
+
+func TestBrexInvalidItems(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		action string
+		body   string
+	}{
+		{"brex.list_users", `{"items":[null]}`},
+		{"brex.list_users", `{"items":[{"first_name":"Ada"}]}`},
+		{"brex.list_card_accounts", `["not-an-object"]`},
+	} {
+		executor := brexTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, test.body)
+		})
+		_, err := brexExecute(executor, test.action, nil, brexTestCredentials)
+		providertest.AssertRuntimeCode(t, err, "provider_error")
+	}
 }
 
 func TestBrexUpstreamErrors(t *testing.T) {

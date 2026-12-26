@@ -17,6 +17,7 @@ func castingwordsTestExecutor(t *testing.T, handler http.HandlerFunc) *castingwo
 	executor := NewCastingWordsExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
+	executor.AllowPrivateNetwork = true
 
 	return executor
 }
@@ -111,6 +112,52 @@ func TestCastingWordsExecutorInvalidInput(t *testing.T) {
 
 	_, err := castingwordsExecute(executor, "castingwords.unknown", nil, `{"apiKey":"secret"}`)
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
+}
+
+func TestCastingWordsRejectsPrivateMediaURL(t *testing.T) {
+	t.Parallel()
+
+	var reachedUpstream bool
+	executor := castingwordsTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		reachedUpstream = true
+		_, _ = io.WriteString(w, `{"order":"o1","audiofiles":[123],"message":"ok"}`)
+	})
+	executor.AllowPrivateNetwork = false
+
+	for _, mediaURL := range []string{
+		"http://127.0.0.1/internal",
+		"http://169.254.169.254/latest/meta-data",
+		"http://[::1]/internal",
+		"https://user:pass@example.com/a.mp3",
+		"file:///etc/passwd",
+		"/relative/a.mp3",
+	} {
+		_, err := castingwordsExecute(executor, "castingwords.submit_transcription", map[string]any{
+			"mediaUrl": mediaURL, "serviceTier": "TRANS2",
+		}, `{"apiKey":"secret"}`)
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
+	}
+	if reachedUpstream {
+		t.Fatal("invalid mediaUrl reached CastingWords")
+	}
+}
+
+func TestCastingWordsRejectsUnsupportedSKUs(t *testing.T) {
+	t.Parallel()
+
+	executor := castingwordsTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		t.Errorf("unexpected upstream call")
+	})
+
+	for _, input := range []map[string]any{
+		{"mediaUrl": "https://example.com/a.mp3", "serviceTier": "TRANS99"},
+		{"mediaUrl": "https://example.com/a.mp3", "serviceTier": "TRANS2", "addons": []any{"BOGUS"}},
+		{"mediaUrl": "https://example.com/a.mp3", "serviceTier": "TRANS2", "addons": []any{123}},
+		{"mediaUrl": "https://example.com/a.mp3", "serviceTier": "TRANS2", "addons": []any{}},
+	} {
+		_, err := castingwordsExecute(executor, "castingwords.submit_transcription", input, `{"apiKey":"secret"}`)
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
+	}
 }
 
 func TestCastingWordsExecutorUpstreamError(t *testing.T) {

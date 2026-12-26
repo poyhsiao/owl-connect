@@ -3,6 +3,7 @@ package productivity
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,11 +128,25 @@ func TestClassmarkerUpstreamErrors(t *testing.T) {
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 
 	limited := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"error","error":{"code":"rateLimitExceeded","message":"slow down"}}`))
+		_, _ = w.Write([]byte(`{"status":"error","request_path":"v1","server_timestamp":1339857211,"error":{"error_code":"rateLimitExceeded","error_message":"slow down","next_request_after":1339859100}}`))
 	})
 	executor = &classmarkerExecutor{client: limited.Client(), baseURL: limited.URL, now: time.Now}
-	_, err = classmarkerExecute(executor, "classmarker.list_recent_group_results", map[string]any{"finishedAfterTimestamp": 1, "limit": 1}, classmarkerTestCredentials)
-	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)
+	for range 20 {
+		_, err = classmarkerExecute(executor, "classmarker.list_recent_group_results", map[string]any{"finishedAfterTimestamp": 1, "limit": 1}, classmarkerTestCredentials)
+		providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)
+		if !strings.Contains(err.Error(), "slow down") {
+			t.Fatalf("error = %v, want documented error_message", err)
+		}
+	}
+
+	flat := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"error","apiKeyAuthFail":"Access denied"}`))
+	})
+	executor = &classmarkerExecutor{client: flat.Client(), baseURL: flat.URL, now: time.Now}
+	for range 20 {
+		_, err = classmarkerExecute(executor, "classmarker.list_recent_group_results", map[string]any{"finishedAfterTimestamp": 1, "limit": 1}, classmarkerTestCredentials)
+		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
 }
 
 func TestClassmarkerCredentialErrors(t *testing.T) {

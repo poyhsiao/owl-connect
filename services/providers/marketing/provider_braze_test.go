@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -174,6 +176,41 @@ func TestBrazeUpstreamErrors(t *testing.T) {
 			})
 			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 		})
+	}
+}
+
+func TestBrazeRedirectClientRechecksTargets(t *testing.T) {
+	t.Parallel()
+
+	executor := NewBrazeExecutor()
+	client := executor.redirectClient()
+	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
+	if err := client.CheckRedirect(private, nil); err == nil {
+		t.Fatal("redirect to private address was allowed")
+	}
+	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/campaigns/list", nil)
+	if err := client.CheckRedirect(public, nil); err != nil {
+		t.Fatalf("redirect to public address failed: %v", err)
+	}
+	executor.AllowPrivateNetwork = true
+	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+		t.Fatalf("private network redirect should be allowed: %v", err)
+	}
+}
+
+func TestBrazeUpstreamErrorsRedactSecret(t *testing.T) {
+	t.Parallel()
+
+	executor, credentials := newBrazeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"invalid test-key"}`)
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "braze.list_campaigns", Input: map[string]any{}, Credentials: credentials,
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "test-key") {
+		t.Fatalf("upstream error leaked credential: %v", err)
 	}
 }
 

@@ -15,6 +15,19 @@ import (
 
 const castingwordsAPIBaseURL = "https://castingwords.com/store/API4"
 
+var castingwordsServiceTiers = map[string]bool{
+	"TRANS14": true,
+	"TRANS2":  true,
+	"TRANS6":  true,
+	"TRANS7":  true,
+}
+
+var castingwordsAddons = map[string]bool{
+	"DIFFQ2":    true,
+	"TSTMP1":    true,
+	"VERBATIM1": true,
+}
+
 var castingwordsRunningStatuses = map[string]struct{}{
 	"Audio Processing":        {},
 	"Awaiting Edit":           {},
@@ -35,12 +48,17 @@ var castingwordsRunningStatuses = map[string]struct{}{
 // castingwordsExecutor implements the CastingWords transcription order, status,
 // transcript and balance actions.
 type castingwordsExecutor struct {
-	client  *http.Client
-	baseURL string
+	client              *http.Client
+	baseURL             string
+	AllowPrivateNetwork bool
 }
 
 func NewCastingWordsExecutor() *castingwordsExecutor {
-	return &castingwordsExecutor{client: http.DefaultClient, baseURL: castingwordsAPIBaseURL}
+	return &castingwordsExecutor{
+		client:              http.DefaultClient,
+		baseURL:             castingwordsAPIBaseURL,
+		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+	}
 }
 
 func (e *castingwordsExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -70,7 +88,7 @@ func (e *castingwordsExecutor) run(ctx context.Context, req contract.ExecuteRequ
 
 	switch req.ActionID {
 	case "castingwords.submit_transcription":
-		mediaURL, err := providers.ProviderInputString(input, "mediaUrl")
+		mediaURL, err := e.validateMediaURL(input["mediaUrl"])
 		if err != nil {
 			return nil, err
 		}
@@ -78,7 +96,13 @@ func (e *castingwordsExecutor) run(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		addons := castingwordsStringList(input["addons"])
+		if !castingwordsServiceTiers[serviceTier] {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "serviceTier must be a supported transcription SKU.")
+		}
+		addons, err := castingwordsAddonSKUs(input["addons"])
+		if err != nil {
+			return nil, err
+		}
 		speakerNames := castingwordsStringList(input["speakerNames"])
 		body := map[string]any{"url": mediaURL}
 		if len(addons) > 0 {
@@ -362,6 +386,46 @@ func castingwordsPositiveInt(value any) (int, error) {
 	}
 
 	return 0, fmt.Errorf("not a positive integer")
+}
+
+// validateMediaURL ensures CastingWords only fetches public http(s) media on
+// behalf of callers, never caller-controlled internal or non-HTTP targets.
+func (e *castingwordsExecutor) validateMediaURL(value any) (string, error) {
+	text, ok := value.(string)
+	if !ok {
+		return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be a non-empty string.")
+	}
+	parsed, err := url.Parse(text)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
+		return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be an absolute http(s) URL without credentials.")
+	}
+	if !e.AllowPrivateNetwork {
+		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must not target a private address.")
+		}
+	}
+
+	return parsed.String(), nil
+}
+
+func castingwordsAddonSKUs(value any) ([]string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	items, ok := value.([]any)
+	if !ok || len(items) == 0 {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "addons must be a non-empty array of supported SKUs.")
+	}
+	addons := make([]string, 0, len(items))
+	for _, item := range items {
+		sku, ok := item.(string)
+		if !ok || !castingwordsAddons[sku] {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "addons contains an unsupported SKU.")
+		}
+		addons = append(addons, sku)
+	}
+
+	return addons, nil
 }
 
 func castingwordsInputPositiveInt(input map[string]any, name string) (int, error) {

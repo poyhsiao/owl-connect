@@ -232,6 +232,33 @@ func TestAmaraInvalidInput(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
+func TestAmaraRejectsPathSegments(t *testing.T) {
+	t.Parallel()
+	executor := amaraTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("invalid input must not reach the upstream: %s", r.URL.String())
+	})
+
+	for _, test := range []struct {
+		action string
+		input  map[string]any
+	}{
+		{"amara.get_video", map[string]any{"videoId": "../teams/t1"}},
+		{"amara.update_video", map[string]any{"videoId": "v1?foo=bar", "title": "T"}},
+		{"amara.get_video_url", map[string]any{"videoId": "..", "urlId": 5}},
+		{"amara.create_subtitle_language", map[string]any{"videoId": "v1/languages", "language": "en"}},
+		{"amara.get_subtitle_language_details", map[string]any{"videoId": "v1", "languageCode": "../users/u1"}},
+		{"amara.fetch_subtitles_data", map[string]any{"videoId": "v1", "languageCode": "en%2f.."}},
+		{"amara.get_user", map[string]any{"userIdentifier": "../teams/t1"}},
+		{"amara.get_user_data", map[string]any{"identifier": "u1?foo=bar"}},
+		{"amara.get_team_details", map[string]any{"slug": ".."}},
+		{"amara.get_team_languages", map[string]any{"slug": "t1#frag"}},
+		{"amara.get_user_activity", map[string]any{"identifier": "u1\\.."}},
+	} {
+		_, err := amaraExecute(executor, test.action, test.input, amaraTestCredentials)
+		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	}
+}
+
 func TestAmaraUpstreamErrors(t *testing.T) {
 	t.Parallel()
 	status := http.StatusOK

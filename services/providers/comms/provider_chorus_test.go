@@ -186,6 +186,20 @@ func TestChorusErrors(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 }
 
+func TestChorusEmptyErrorsArray(t *testing.T) {
+	t.Parallel()
+
+	executor := newChorusTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"errors":[]}`)
+	})
+
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "chorus.get_current_user", Credentials: `{"apiKey":"secret"}`,
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
 func TestChorusIdentityRejectsCredential(t *testing.T) {
 	t.Parallel()
 

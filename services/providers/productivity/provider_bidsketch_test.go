@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -144,6 +145,27 @@ func TestBidsketchUpstreamErrors(t *testing.T) {
 	response = `not json`
 	_, err = bidsketchExecute(executor, "bidsketch.list_clients", map[string]any{}, bidsketchTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
+func TestBidsketchRedactsSecret(t *testing.T) {
+	t.Parallel()
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"Unauthorized Token token=\"bs-token\""}`)
+	})
+	executor := bidsketchTestExecutor(server)
+
+	_, err := bidsketchExecute(executor, "bidsketch.list_clients", map[string]any{}, bidsketchTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "bs-token") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("execute error leaked secret: %v", err)
+	}
+
+	_, err = executor.QueryIdentity(context.Background(), bidsketchTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	if strings.Contains(err.Error(), "bs-token") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("identity error leaked secret: %v", err)
+	}
 }
 
 func TestBidsketchCredentialErrors(t *testing.T) {

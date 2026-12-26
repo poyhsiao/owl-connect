@@ -559,5 +559,10 @@ func (p *centralStationCRMProxy) Proxy(ctx context.Context, req contract.ProxyRe
 	}
 	req.Credentials = string(forwarded)
 
-	return p.forward.Proxy(ctx, req)
+	response, err := p.forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, auth.HeaderValue)
+	}
+
+	return response, nil
 }

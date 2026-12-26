@@ -118,6 +118,8 @@ func (e *checklyExecutor) QueryIdentity(ctx context.Context, credentials string)
 	if err != nil {
 		return "", err
 	}
+	// /v1/accounts/me resolves the account from the x-checkly-account header,
+	// so the returned id identifies the connected account, not a separate user.
 	payload, status, err := e.call(ctx, credential, "/v1/accounts/me", nil)
 	if err != nil {
 		return "", err
@@ -257,10 +259,21 @@ func checklyQueryValue(value any) string {
 
 // checklyProxy forwards caller requests to the Checkly API with the
 // connection's API key and account header, reusing the bounded generic proxy.
-type checklyProxy struct{}
+type checklyProxy struct {
+	forward *providers.HTTPProxyExecutor
+	baseURL string
+}
 
 func NewChecklyProxy() *checklyProxy {
-	return &checklyProxy{}
+	return &checklyProxy{
+		baseURL: checklyBaseURL,
+		forward: &providers.HTTPProxyExecutor{
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+			Authorize: func(apiKey string) (string, string) {
+				return "authorization", "Bearer " + apiKey
+			},
+		},
+	}
 }
 
 func (p *checklyProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
@@ -268,19 +281,19 @@ func (p *checklyProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*c
 	if err != nil {
 		return nil, err
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": checklyBaseURL, "apiKey": credential.APIKey})
+	for name := range req.Headers {
+		if strings.EqualFold(strings.TrimSpace(name), "x-checkly-account") {
+			delete(req.Headers, name)
+		}
+	}
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Checkly Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
-	forward := &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Authorize: func(apiKey string) (string, string) {
-			return "authorization", "Bearer " + apiKey
-		},
-		Headers: func(string) map[string]string {
-			return map[string]string{"x-checkly-account": credential.AccountID, "accept": "application/json"}
-		},
+	forward := *p.forward
+	forward.Headers = func(string) map[string]string {
+		return map[string]string{"x-checkly-account": credential.AccountID, "accept": "application/json"}
 	}
 
 	return forward.Proxy(ctx, req)
