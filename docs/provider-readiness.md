@@ -1267,6 +1267,11 @@ anything else is absent — indistinguishable from nonexistent.
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
 | Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
+| Yelp | `yelp` | api_key | ready | `yelp.get_business_details`, `yelp.search_businesses`, `yelp.search_businesses_by_phone` |
+| Yingmi MCP | `yingmi_mcp` | api_key | ready | `yingmi_mcp.call_tool`, `yingmi_mcp.list_tools` |
+| YNAB | `ynab` | api_key | ready | `ynab.get_account`, `ynab.get_category`, `ynab.get_month`, `ynab.get_month_category`, `ynab.get_payee`, `ynab.get_plan`, `ynab.get_plan_settings`, `ynab.get_transaction`, `ynab.get_user`, `ynab.list_accounts`, `ynab.list_categories`, `ynab.list_months`, `ynab.list_payees`, `ynab.list_plans`, `ynab.list_transactions` |
+| YoPlanning | `yoplanning` | api_key | ready | `yoplanning.get_availability_details`, `yoplanning.get_online_product`, `yoplanning.get_team`, `yoplanning.list_online_products`, `yoplanning.list_product_availabilities`, `yoplanning.list_teams` |
+| You.com | `you` | api_key | ready | `you.fetch_contents`, `you.finance_research`, `you.get_account_balance`, `you.research`, `you.search` |
 | Youzan | `youzan` | custom_credential | ready | `youzan.get_item`, `youzan.get_order`, `youzan.get_order_logistics`, `youzan.get_refund`, `youzan.get_shop`, `youzan.list_inventory_items`, `youzan.list_onsale_items`, `youzan.list_orders`, `youzan.list_refunds` |
 | Zenscrape | `zenscrape` | api_key | ready | `zenscrape.fetch_url` |
 | Zyte API | `zyte_api` | api_key | ready | `zyte_api.fetch_browser_html`, `zyte_api.extract_product`, `zyte_api.extract_article`, `zyte_api.extract_page_content` |
