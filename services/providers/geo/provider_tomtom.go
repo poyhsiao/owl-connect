@@ -100,25 +100,25 @@ func (e *tomtomExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 				}
 				return fmt.Sprintf("/search/2/reverseGeocode/%s,%s.json", fmt.Sprint(lat), fmt.Sprint(lon)), nil
 			}
-			if strings.Contains(path, "{query}") {
-				query, err := providers.ProviderInputString(input, "query")
-				if err != nil {
-					return "", err
-				}
-				return strings.ReplaceAll(path, "{query}", providers.JSEncode(query)), nil
+			if !strings.Contains(path, "__QUERY__") {
+				return path, nil
 			}
-			return path, nil
+			query, err := providers.ProviderInputString(input, "query")
+			if err != nil {
+				return "", err
+			}
+			return strings.ReplaceAll(path, "__QUERY__", providers.JSEncode(query)), nil
 		},
 		Routes: map[string]providers.RESTRoute{
 			"tomtom.fuzzy_search": {
-				Path: "/search/2/search/{query}.json",
+				Path: "/search/2/search/__QUERY__.json",
 				Query: []string{
 					"limit", "ofs", "countrySet", "lat", "lon", "radius", "language",
 					"categorySet", "brandSet", "entityTypeSet", "view",
 				},
 			},
 			"tomtom.autocomplete": {
-				Path: "/search/2/autocomplete/{query}.json",
+				Path: "/search/2/autocomplete/__QUERY__.json",
 				Query: []string{
 					"language", "limit", "lat", "lon", "radius", "countrySet", "resultSet",
 				},
@@ -131,14 +131,14 @@ func (e *tomtomExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 				},
 			},
 			"tomtom.geocode": {
-				Path: "/search/2/geocode/{query}.json",
+				Path: "/search/2/geocode/__QUERY__.json",
 				Query: []string{
 					"limit", "ofs", "lat", "lon", "radius", "countrySet", "language",
 					"view", "entityTypeSet",
 				},
 			},
 			"tomtom.reverse_geocode": {
-				Path:  "/search/2/reverseGeocode/{position}.json",
+				Path:  "/search/2/reverseGeocode/__POSITION__.json",
 				Query: []string{"radius", "entityType", "language", "returnMatchType", "view"},
 			},
 		},

@@ -40,8 +40,8 @@ func TestTomtomActions(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			t.Parallel()
 			executor := newTomtomTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet || r.URL.Path != tc.wantPath {
-					t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.Path, tc.wantPath)
+				if r.Method != http.MethodGet || r.URL.EscapedPath() != tc.wantPath {
+					t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.EscapedPath(), tc.wantPath)
 				}
 				if got := r.URL.Query().Get("key"); got != "tomtom-secret" {
 					t.Errorf("key = %q", got)
