@@ -1707,6 +1707,7 @@
   ],
   "triggers": [
     {
+      "id": "stripe.on_event",
       "configInputs": [
         {
           "handle": "apiVersion",
