@@ -1149,6 +1149,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("scrape_graph_ai", devtools.NewScrapeGraphAIExecutor()),
 		mustImportedProvider("scraperapi", devtools.NewScraperapiExecutor()),
 		mustImportedProvider("scrapfly", devtools.NewScrapflyExecutor()),
+		mustImportedProvider("scrapingant", devtools.NewScrapingantExecutor()),
 		mustImportedProvider("scrapingbee", devtools.NewScrapingbeeExecutor()),
 		mustImportedProvider("scrapingdog", devtools.NewScrapingdogExecutor()),
 		mustImportedProvider("screendesk", devtools.NewScreendeskExecutor()),

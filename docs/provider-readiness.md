@@ -1023,6 +1023,7 @@ anything else is absent — indistinguishable from nonexistent.
 | ScrapeGraphAI | `scrape_graph_ai` | api_key | ready | `scrape_graph_ai.extract`, `scrape_graph_ai.get_credits`, `scrape_graph_ai.get_history`, `scrape_graph_ai.list_history`, `scrape_graph_ai.scrape`, `scrape_graph_ai.search` |
 | ScraperAPI | `scraperapi` | api_key | ready | `scraperapi.get_account_usage`, `scraperapi.scrape_url`, `scraperapi.submit_url` |
 | Scrapfly | `scrapfly` | api_key | ready | `scrapfly.get_monitoring_metrics`, `scrapfly.scrape` |
+| ScrapingAnt | `scrapingant` | api_key | ready | `scrapingant.extract_content_as_markdown`, `scrapingant.extract_data_with_ai`, `scrapingant.get_api_credits_usage`, `scrapingant.scrape_with_extended_json_output` |
 | ScrapingBee | `scrapingbee` | api_key | ready | `scrapingbee.extract_data`, `scrapingbee.fetch_html`, `scrapingbee.get_usage_stats` |
 | Scrapingdog | `scrapingdog` | api_key | ready | `scrapingdog.fetch_html`, `scrapingdog.get_account_usage`, `scrapingdog.google_maps_place`, `scrapingdog.google_maps_search`, `scrapingdog.google_scholar_search`, `scrapingdog.google_search` |
 | Screendesk | `screendesk` | api_key | ready | `screendesk.get_recording`, `screendesk.get_recording_transcript`, `screendesk.list_recordings`, `screendesk.list_users`, `screendesk.search_user`, `screendesk.update_recording` |
