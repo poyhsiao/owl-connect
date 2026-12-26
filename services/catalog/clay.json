@@ -1,0 +1,1204 @@
+{
+  "service": "clay",
+  "displayName": "Clay",
+  "homepageUrl": "https://www.clay.com/",
+  "categories": [
+    "Marketing",
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "Clay API key",
+      "description": "Create a Clay API key in Settings → Account → API keys (beta): https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta. Requests send it in the clay-api-key header."
+    }
+  ],
+  "actions": [
+    {
+      "id": "clay.create_search",
+      "service": "clay",
+      "name": "create_search",
+      "description": "Create a stateful company or people search from a Clay query. Count-mode and jobs queries are unsupported.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clay advanced search query; obtain grammar with get_search_query_reference."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Search creation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "search_id": {
+            "type": "string",
+            "description": "Search ID to pass to get_search_results."
+          },
+          "source_type": {
+            "type": "string",
+            "description": "Detected source type, people or companies."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "search_id",
+          "source_type"
+        ],
+        "description": "Created search iterator."
+      }
+    },
+    {
+      "id": "clay.get_credit_balance",
+      "service": "clay",
+      "name": "get_credit_balance",
+      "description": "Get workspace credit balances without consuming credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Remaining spendable data credits, including rollover."
+          },
+          "action_execution_balance": {
+            "type": "number",
+            "description": "Remaining actions; absent on some billing plans."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "balance"
+        ],
+        "description": "Workspace credit balances."
+      }
+    },
+    {
+      "id": "clay.get_me",
+      "service": "clay",
+      "name": "get_me",
+      "description": "Get the Clay user and workspace associated with the API key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "User ID."
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "User name."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "User name."
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "User email."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "User email."
+              },
+              "cli_onboarded": {
+                "type": "boolean",
+                "description": "Whether CLI onboarding is complete."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "Clay user."
+          },
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Workspace ID."
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Workspace name."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Workspace name."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "id"
+            ],
+            "description": "Clay workspace."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "user",
+          "workspace"
+        ],
+        "description": "Authenticated identity."
+      }
+    },
+    {
+      "id": "clay.get_routine_batch_results",
+      "service": "clay",
+      "name": "get_routine_batch_results",
+      "description": "Get batch progress, a result download URL, or validation/processing failure details. Download result_url separately after completion and inspect individual item outcomes; results are not loaded into the action response.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Batch routine run ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "routine_run_id"
+        ],
+        "description": "Batch result parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Batch routine run ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Batch status: in_progress, complete, validation_failed, or processing_failed; unknown statuses are preserved."
+          },
+          "total": {
+            "type": "number",
+            "description": "Total input items, when available."
+          },
+          "finished": {
+            "type": "number",
+            "description": "Finished items, including failures, when available."
+          },
+          "result_url": {
+            "type": "string",
+            "description": "Result file download URL returned on completion; may contain a signed access token.",
+            "format": "uri"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string",
+                "description": "Failure message."
+              },
+              "total_invalid_rows": {
+                "type": "number",
+                "description": "Total invalid JSONL rows for validation failures."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "description": "Invalid field."
+                    },
+                    "line_number": {
+                      "type": "number",
+                      "description": "JSONL line number."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Validation error message."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "required": [
+                    "field",
+                    "line_number",
+                    "message"
+                  ],
+                  "description": "One JSONL validation error."
+                },
+                "description": "Validation errors reported by Clay, up to 100 entries."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "message"
+            ],
+            "description": "Batch validation or processing error."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "routine_run_id",
+          "status"
+        ],
+        "description": "Batch progress or terminal outcome."
+      },
+      "asyncLifecycle": {
+        "startActionId": "clay.run_routine_batch",
+        "statusActionId": "clay.get_routine_batch_results"
+      }
+    },
+    {
+      "id": "clay.get_routine_results",
+      "service": "clay",
+      "name": "get_routine_results",
+      "description": "Get routine progress or one page of completed results. Follow cursor until absent and check each item's status.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Routine run ID."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned by the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results per page, from 1 to 100."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "routine_run_id"
+        ],
+        "description": "Routine result parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Routine run ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Run status; in_progress or complete. Preserve unknown terminal statuses."
+          },
+          "total": {
+            "type": "number",
+            "description": "Total input items in the run."
+          },
+          "finished": {
+            "type": "number",
+            "description": "Finished items, including failures."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Caller-supplied item ID."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Item status, complete or failed."
+                },
+                "result": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Function-defined output fields."
+                },
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Failure message."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Item failure details."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "status"
+              ],
+              "description": "One item result."
+            },
+            "description": "Results on this page; absent while running."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned by the previous page."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "routine_run_id",
+          "status"
+        ],
+        "description": "Routine run progress and results. A complete run may contain failed items."
+      },
+      "asyncLifecycle": {
+        "startActionId": "clay.run_routine",
+        "statusActionId": "clay.get_routine_results"
+      }
+    },
+    {
+      "id": "clay.get_search_query_reference",
+      "service": "clay",
+      "name": "get_search_query_reference",
+      "description": "Get the current Clay search query grammar and fields before creating a search.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "Query grammar and field catalog in Markdown."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "reference"
+        ],
+        "description": "Query reference."
+      }
+    },
+    {
+      "id": "clay.get_search_results",
+      "service": "clay",
+      "name": "get_search_results",
+      "description": "Fetch the next page and advance a Clay search iterator. Do not retry blindly: each call advances the iterator.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search ID returned by create_search."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Page size, 1–500; default 20. Free and trial plans allow at most 50."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "search_id"
+        ],
+        "description": "Search page parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Search record with upstream fields."
+            },
+            "description": "Company or people records."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more results can be fetched."
+          },
+          "source_type": {
+            "type": "string",
+            "description": "Source type, people or companies."
+          },
+          "exhaustion_reason": {
+            "type": "string",
+            "description": "Why results ended: query_limit or no_more_results."
+          },
+          "period_quota": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "number",
+                "description": "Period quota limit."
+              },
+              "used": {
+                "type": "number",
+                "description": "Results used in this period."
+              },
+              "remaining": {
+                "type": "number",
+                "description": "Remaining results in this period."
+              },
+              "resets_at": {
+                "type": "string",
+                "description": "Quota reset time."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Search quota for the current period."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "data",
+          "has_more",
+          "source_type"
+        ],
+        "description": "Search page."
+      }
+    },
+    {
+      "id": "clay.get_workflow_run_query_reference",
+      "service": "clay",
+      "name": "get_workflow_run_query_reference",
+      "description": "Get the workflow-run query grammar and supported fields (beta).",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "Query grammar and field catalog in Markdown."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "reference"
+        ],
+        "description": "Query reference."
+      }
+    },
+    {
+      "id": "clay.query_tables",
+      "service": "clay",
+      "name": "query_tables",
+      "description": "Query known Clay tables on Enterprise plans. Concurrent updates can repeat rows; deduplicate by ID. Custom ordering and aggregation do not support cursor pagination.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "object",
+            "properties": {
+              "tables": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Table ID from the Clay table URL after /tables/."
+                    },
+                    "alias": {
+                      "type": "string",
+                      "description": "Optional table alias."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "description": "Table reference."
+                },
+                "description": "Tables to query, up to 5.",
+                "minItems": 1,
+                "maxItems": 5
+              },
+              "field_mode": {
+                "type": "string",
+                "enum": [
+                  "names",
+                  "ids"
+                ],
+                "description": "Whether fields use names or IDs."
+              },
+              "select": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "fn": {
+                          "type": "string",
+                          "enum": [
+                            "count",
+                            "sum",
+                            "avg",
+                            "max",
+                            "min"
+                          ],
+                          "description": "Aggregate function."
+                        },
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Field name or ID according to field_mode."
+                        },
+                        "as": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Output alias for the aggregate."
+                        },
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Path segment."
+                          },
+                          "description": "Nested property path, up to 5 segments.",
+                          "minItems": 1,
+                          "maxItems": 5
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "fn",
+                        "field",
+                        "as"
+                      ],
+                      "description": "Aggregate selection."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Field name or ID according to field_mode."
+                        },
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Path segment."
+                          },
+                          "description": "Nested property path, up to 5 segments.",
+                          "minItems": 1,
+                          "maxItems": 5
+                        },
+                        "as": {
+                          "type": "string",
+                          "description": "Output column alias."
+                        },
+                        "table": {
+                          "type": "string",
+                          "description": "Table reference for the field."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "field"
+                      ],
+                      "description": "Field selection."
+                    }
+                  ],
+                  "description": "Field selection or aggregate."
+                },
+                "description": "Selected fields or aggregates, up to 20.",
+                "maxItems": 20
+              },
+              "filter": {
+                "$ref": "#/$defs/filter",
+                "description": "Recursive filter expression."
+              },
+              "group_by": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Field name or ID according to field_mode."
+                },
+                "description": "Grouping fields, up to 5.",
+                "maxItems": 5
+              },
+              "join": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "table": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Table reference to join."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "inner",
+                        "left"
+                      ],
+                      "description": "Join type; defaults to inner."
+                    },
+                    "on": {
+                      "type": "object",
+                      "properties": {
+                        "left": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Left join field."
+                        },
+                        "right": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Right join field."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "left",
+                        "right"
+                      ],
+                      "description": "Join condition."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "table",
+                    "on"
+                  ],
+                  "description": "Table join."
+                },
+                "description": "Table joins, up to 4.",
+                "maxItems": 4
+              },
+              "order_by": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Field name or ID according to field_mode."
+                    },
+                    "direction": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ],
+                      "description": "Sort direction; defaults to asc."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "field"
+                  ],
+                  "description": "Sort term."
+                },
+                "description": "Custom ordering disables cursor pagination; up to 3 fields.",
+                "maxItems": 3
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "tables"
+            ],
+            "description": "Structured query over known tables."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor; concurrent updates can repeat rows, so deduplicate by ID."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1–100; defaults to 50."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Structured table query parameters.",
+        "$defs": {
+          "filter": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Field name or ID according to field_mode."
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "=",
+                      "!=",
+                      ">",
+                      ">=",
+                      "<",
+                      "<=",
+                      "contains",
+                      "not_contains",
+                      "starts_with",
+                      "ends_with",
+                      "in",
+                      "not_in",
+                      "is_empty",
+                      "is_not_empty"
+                    ],
+                    "description": "Comparison operator."
+                  },
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Path segment."
+                    },
+                    "description": "Nested property path, up to 5 segments.",
+                    "minItems": 1,
+                    "maxItems": 5
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Text value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "Numeric value."
+                      },
+                      {
+                        "type": "boolean",
+                        "description": "Boolean value."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "number",
+                              "description": "Numeric value."
+                            }
+                          ],
+                          "description": "Text or number."
+                        },
+                        "description": "Values for membership tests."
+                      }
+                    ],
+                    "description": "Comparison value; omit for empty checks."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "op"
+                ],
+                "description": "Field predicate."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "and": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/filter",
+                      "description": "Recursive filter expression."
+                    },
+                    "description": "Conjoined conditions.",
+                    "minItems": 1,
+                    "maxItems": 10
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "and"
+                ],
+                "description": "All child conditions must match."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "or": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/filter",
+                      "description": "Recursive filter expression."
+                    },
+                    "description": "Alternative conditions.",
+                    "minItems": 1,
+                    "maxItems": 10
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "or"
+                ],
+                "description": "Any child condition may match."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "not": {
+                    "$ref": "#/$defs/filter",
+                    "description": "Recursive filter expression."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "not"
+                ],
+                "description": "Negated condition."
+              }
+            ],
+            "description": "Predicate or Boolean filter expression."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Row of cell results."
+            },
+            "description": "Rows keyed by selected field; cells include status and value."
+          },
+          "fields": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Field metadata keyed by output column."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned by the previous page."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More rows matched but this query cannot issue a cursor; narrow the query or increase the limit."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "data"
+        ],
+        "description": "Table query results."
+      }
+    },
+    {
+      "id": "clay.query_workflow_runs",
+      "service": "clay",
+      "name": "query_workflow_runs",
+      "description": "Search or count workflow runs (beta). Results are eventually consistent; recently changed runs may be stale or absent.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Clay workflow-run select or count query."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned by the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results per page, from 1 to 100."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Workflow-run query parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "Query mode, select or count."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching runs for count mode."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Workflow run metadata."
+            },
+            "description": "Matching runs in newest-first order for select mode."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned by the previous page."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "mode"
+        ],
+        "description": "Workflow-run query result."
+      }
+    },
+    {
+      "id": "clay.run_routine",
+      "service": "clay",
+      "name": "run_routine",
+      "description": "Run a configured Clay routine on 1–100 items asynchronously. The routine may perform arbitrary downstream mutations; inspect its definition before running.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Routine ID, such as function:t_abc123."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Caller-supplied item ID for matching results."
+                },
+                "inputs": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Function-defined input fields."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "inputs"
+              ],
+              "description": "One input item."
+            },
+            "description": "Items to process.",
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "webhook_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "ID of an existing Clay webhook to notify on completion."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "routine_id",
+          "items"
+        ],
+        "description": "Routine execution parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Routine run ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Initial run status, in_progress."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "routine_run_id",
+          "status"
+        ],
+        "description": "Submitted routine run."
+      },
+      "asyncLifecycle": {
+        "startActionId": "clay.run_routine",
+        "statusActionId": "clay.get_routine_results"
+      }
+    },
+    {
+      "id": "clay.run_routine_batch",
+      "service": "clay",
+      "name": "run_routine_batch",
+      "description": "Download a JSONL file, upload it to Clay, and start an asynchronous batch routine. Each line must contain id and inputs. The routine may perform arbitrary downstream mutations. Requires streaming transit storage. Transfer limit: the lower of 2 GiB and the configured transit storage limit, five minutes each for download and upload; JSONL validation is performed by Clay.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Routine ID, such as function:t_abc123."
+          },
+          "fileUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public HTTP(S) URL of a UTF-8 JSONL file; signed URLs are supported. The connector downloads it without Clay credentials.",
+            "format": "uri"
+          },
+          "webhook_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "ID of an existing Clay webhook to notify on completion."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "routine_id",
+          "fileUrl"
+        ],
+        "description": "Batch routine submission parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "routine_run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Batch routine run ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Initial run status, in_progress."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "routine_run_id",
+          "status"
+        ],
+        "description": "Submitted batch routine run."
+      },
+      "asyncLifecycle": {
+        "startActionId": "clay.run_routine_batch",
+        "statusActionId": "clay.get_routine_batch_results"
+      }
+    }
+  ]
+}

@@ -1,25 +1,30 @@
 package geo
 
 import (
-	"app/services/contract"
-	"app/services/providers"
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"app/services/contract"
+	"app/services/providers"
 )
 
-const addresszenBaseURL = "https://api.addresszen.com/v1"
+const addresszenAPIBaseURL = "https://api.addresszen.com"
 
-// addresszenExecutor implements the AddressZen address actions.
+const addresszenAPIVersion = "v1"
+
+// addresszenExecutor implements the AddressZen key availability,
+// autocomplete and USA address retrieval actions.
 type addresszenExecutor struct {
 	client  *http.Client
 	baseURL string
 }
 
 func NewAddresszenExecutor() *addresszenExecutor {
-	return &addresszenExecutor{client: http.DefaultClient, baseURL: addresszenBaseURL}
+	return &addresszenExecutor{client: http.DefaultClient, baseURL: addresszenAPIBaseURL}
 }
 
 func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -28,13 +33,11 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		return nil, err
 	}
 
-	var path string
-	params := url.Values{}
 	switch req.ActionID {
 	case "addresszen.get_key_availability":
-		path = "/keys/" + url.PathEscape(auth.QueryValue)
+		return e.request(ctx, addresszenKeysURL(e.baseURL, auth.QueryValue), auth.QueryValue)
 	case "addresszen.find_address":
-		query, err := providers.ProviderInputString(req.Input, "query")
+		queryText, err := providers.ProviderInputString(req.Input, "query")
 		if err != nil {
 			return nil, err
 		}
@@ -45,61 +48,92 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		if hasLimit && (limit < 1 || limit > 100) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 100.")
 		}
-		path = "/autocomplete/addresses"
-		params.Set("query", query)
-		if value := providers.ProviderOptionalString(req.Input, "context"); value != "" {
-			params.Set("context", value)
+		query := url.Values{}
+		query.Set("query", strings.TrimSpace(queryText))
+		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "context")); value != "" {
+			query.Set("context", value)
 		}
-		if value := providers.ProviderOptionalString(req.Input, "country"); value != "" {
-			params.Set("country", value)
+		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "country")); value != "" {
+			query.Set("country", value)
 		}
 		if hasLimit {
-			params.Set("limit", strconv.Itoa(limit))
+			query.Set("limit", strconv.Itoa(limit))
 		}
+		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses", auth.QueryValue, query), auth.QueryValue)
 	case "addresszen.retrieve_address_usa":
 		address, err := providers.ProviderInputString(req.Input, "address")
 		if err != nil {
 			return nil, err
 		}
-		path = "/autocomplete/addresses/" + url.PathEscape(address) + "/usa"
+		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses/"+providers.JSEncode(address)+"/usa", auth.QueryValue, nil), auth.QueryValue)
 	default:
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-
-	if req.ActionID != "addresszen.get_key_availability" {
-		params.Set(auth.QueryName, auth.QueryValue)
-	}
-	requestURL := e.baseURL + path
-	if encoded := params.Encode(); encoded != "" {
-		requestURL += "?" + encoded
-	}
-
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{Method: http.MethodGet, URL: requestURL})
-	if err != nil {
-		return nil, providers.ProviderRedactError(err, auth.QueryValue)
-	}
-	payload, decodeErr := providers.ProviderJSONValue(raw)
-	if status < 200 || status >= 300 {
-		return nil, addresszenResponseError(payload, decodeErr, raw, status)
-	}
-	if decodeErr != nil {
-		return nil, decodeErr
-	}
-	if _, ok := payload.(map[string]any); !ok {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "AddressZen returned an invalid response.")
-	}
-
-	return payload, nil
 }
 
-func addresszenResponseError(payload any, decodeErr error, raw []byte, status int) error {
-	message := ""
-	if object, ok := payload.(map[string]any); ok {
-		message, _ = object["message"].(string)
+func addresszenKeysURL(baseURL, apiKey string) string {
+	return strings.TrimRight(baseURL, "/") + "/" + addresszenAPIVersion + "/keys/" + providers.JSEncode(apiKey)
+}
+
+func addresszenURL(baseURL, path, apiKey string, query url.Values) string {
+	values := url.Values{}
+	for name, items := range query {
+		for _, item := range items {
+			values.Add(name, item)
+		}
 	}
-	if strings.TrimSpace(message) == "" && decodeErr != nil {
-		message = strings.TrimSpace(string(raw))
+	values.Set("api_key", apiKey)
+
+	return strings.TrimRight(baseURL, "/") + "/" + addresszenAPIVersion + path + "?" + values.Encode()
+}
+
+func (e *addresszenExecutor) request(ctx context.Context, target, apiKey string) (any, error) {
+	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+		Method: http.MethodGet,
+		URL:    target,
+	})
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, apiKey)
 	}
 
-	return providers.ProviderStatusError(status, message)
+	payload, err := providers.ProviderJSONValue(raw)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		message := providers.ProviderRedactKey(addresszenErrorMessage(payload, status), apiKey)
+		return nil, providers.ProviderStatusError(addresszenStatus(status), message)
+	}
+	record, ok := payload.(map[string]any)
+	if !ok {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "AddressZen returned a non-object JSON response.")
+	}
+
+	return record, nil
+}
+
+func addresszenStatus(status int) int {
+	switch {
+	case status == http.StatusPaymentRequired || status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable:
+		return http.StatusTooManyRequests
+	case status == http.StatusUnauthorized:
+		return status
+	case status == http.StatusBadRequest || status == http.StatusNotFound:
+		return http.StatusBadRequest
+	default:
+		return status
+	}
+}
+
+func addresszenErrorMessage(payload any, status int) string {
+	if record, ok := payload.(map[string]any); ok {
+		if text, ok := record["message"].(string); ok && strings.TrimSpace(text) != "" {
+			return text
+		}
+	}
+	if text := strings.TrimSpace(http.StatusText(status)); text != "" {
+		return text
+	}
+
+	return fmt.Sprintf("AddressZen request failed with %d", status)
 }
