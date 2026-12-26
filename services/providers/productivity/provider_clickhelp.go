@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,6 +26,30 @@ type clickhelpExecutor struct {
 
 func NewClickhelpExecutor() *clickhelpExecutor {
 	return &clickhelpExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+}
+
+// redirectClient re-checks every redirect target unless private networks are
+// explicitly allowed, so a public ClickHelp portal cannot bounce into a private host.
+func (e *clickhelpExecutor) redirectClient() *http.Client {
+	client := *e.client
+	previous := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previous != nil {
+			if err := previous(request, via); err != nil {
+				return err
+			}
+		}
+		if e.AllowPrivateNetwork {
+			return nil
+		}
+
+		return providers.CheckPublicProviderTarget(request.URL.Hostname())
+	}
+
+	return &client
 }
 
 func (e *clickhelpExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -190,7 +215,7 @@ func (e *clickhelpExecutor) request(ctx context.Context, baseURL, authorization,
 	if body != nil {
 		requestBody = body
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
 		Method:  method,
 		URL:     target,
 		Body:    requestBody,
