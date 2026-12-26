@@ -116,6 +116,8 @@ func mailtrapAccountID(input map[string]any, credential mailtrapCredential) (int
 
 var mailtrapPathLiterals = map[string]bool{
 	"clean": true, "all_read": true, "reset_credentials": true, "body.htmlsource": true, "messages": true,
+	"projects": true, "inboxes": true, "contacts": true, "lists": true, "fields": true,
+	"imports": true, "exports": true, "email_templates": true, "sending_domains": true,
 }
 
 func mailtrapPositiveSegments(fields ...string) func(map[string]any, mailtrapCredential) (string, error) {
@@ -167,10 +169,10 @@ var mailtrapSpecs = map[string]mailtrapAction{
 		pathFor: mailtrapActionPath("projects"),
 	},
 	"mailtrap.get_project": {
-		method: http.MethodGet, outputKey: "project", pathFor: mailtrapPositiveSegments("projectId"), notFoundInput: true,
+		method: http.MethodGet, outputKey: "project", pathFor: mailtrapPositiveSegments("projects", "projectId"), notFoundInput: true,
 	},
 	"mailtrap.update_project": {
-		method: http.MethodPatch, outputKey: "project", pathFor: mailtrapPositiveSegments("projectId"), notFoundInput: true,
+		method: http.MethodPatch, outputKey: "project", pathFor: mailtrapPositiveSegments("projects", "projectId"), notFoundInput: true,
 		body: func(input map[string]any) (any, error) {
 			project, ok := input["project"].(map[string]any)
 			if !ok {
@@ -184,16 +186,16 @@ var mailtrapSpecs = map[string]mailtrapAction{
 		},
 	},
 	"mailtrap.delete_project": {
-		method: http.MethodDelete, pathFor: mailtrapPositiveSegments("projectId"), deleteKey: "projectId", notFoundInput: true,
+		method: http.MethodDelete, pathFor: mailtrapPositiveSegments("projects", "projectId"), deleteKey: "projectId", notFoundInput: true,
 	},
 	"mailtrap.list_inboxes": {
 		method: http.MethodGet, outputKey: "inboxes", outputArray: true, pathFor: mailtrapActionPath("inboxes"),
 	},
 	"mailtrap.get_inbox": {
-		method: http.MethodGet, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxId"), notFoundInput: true,
+		method: http.MethodGet, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxes", "inboxId"), notFoundInput: true,
 	},
 	"mailtrap.update_inbox": {
-		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxId"), notFoundInput: true,
+		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxes", "inboxId"), notFoundInput: true,
 		body: func(input map[string]any) (any, error) {
 			inbox, ok := input["inbox"].(map[string]any)
 			if !ok {
@@ -205,27 +207,27 @@ var mailtrapSpecs = map[string]mailtrapAction{
 		},
 	},
 	"mailtrap.clean_inbox": {
-		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxId", "clean"), notFoundInput: true,
+		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxes", "inboxId", "clean"), notFoundInput: true,
 	},
 	"mailtrap.mark_inbox_as_read": {
-		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxId", "all_read"), notFoundInput: true,
+		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxes", "inboxId", "all_read"), notFoundInput: true,
 	},
 	"mailtrap.reset_inbox_credentials": {
-		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxId", "reset_credentials"), notFoundInput: true,
+		method: http.MethodPatch, outputKey: "inbox", pathFor: mailtrapPositiveSegments("inboxes", "inboxId", "reset_credentials"), notFoundInput: true,
 	},
 	"mailtrap.list_messages": {
 		method: http.MethodGet, outputKey: "messages", outputArray: true, extraKeys: []string{"inboxId"},
-		pathFor: mailtrapPositiveSegments("inboxId", "messages"),
+		pathFor: mailtrapPositiveSegments("inboxes", "inboxId", "messages"),
 		query:   mailtrapMessageQuery,
 	},
 	"mailtrap.get_message": {
 		method: http.MethodGet, outputKey: "message", extraKeys: []string{"inboxId"},
-		pathFor: mailtrapPositiveSegments("inboxId", "messages", "messageId"), notFoundInput: true,
+		pathFor: mailtrapPositiveSegments("inboxes", "inboxId", "messages", "messageId"), notFoundInput: true,
 	},
 	"mailtrap.get_message_html_source": {
 		method: http.MethodGet, outputKey: "htmlSource", accept: "text/html",
 		extraKeys: []string{"inboxId", "messageId"},
-		pathFor:   mailtrapPositiveSegments("inboxId", "messages", "messageId", "body.htmlsource"), notFoundInput: true,
+		pathFor:   mailtrapPositiveSegments("inboxes", "inboxId", "messages", "messageId", "body.htmlsource"), notFoundInput: true,
 	},
 	"mailtrap.create_contact": {
 		method: http.MethodPost, outputKey: "contact", extractData: "data",
@@ -249,7 +251,7 @@ var mailtrapSpecs = map[string]mailtrapAction{
 		pathFor: mailtrapStringSegment([]string{"contacts"}, "contactIdentifier"),
 	},
 	"mailtrap.update_contact": {
-		method: http.MethodPatch, extractData: "data", notFoundInput: true,
+		method: http.MethodPatch, notFoundInput: true,
 		pathFor: mailtrapStringSegment([]string{"contacts"}, "contactIdentifier"),
 		body: func(input map[string]any) (any, error) {
 			contact, ok := input["contact"].(map[string]any)

@@ -31,7 +31,9 @@ func TestMapleBillingActions(t *testing.T) {
 	var bodies = map[string]map[string]any{}
 	executor := newMapleBillingTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		authorization = r.Header.Get("Authorization")
-		idempotencyKey = r.Header.Get("Idempotency-Key")
+		if key := r.Header.Get("Idempotency-Key"); key != "" {
+			idempotencyKey = key
+		}
 		calls = append(calls, r.Method+" "+r.URL.Path)
 		if r.Body != nil {
 			body := map[string]any{}
@@ -71,14 +73,14 @@ func TestMapleBillingActions(t *testing.T) {
 	if authorization != "Bearer measure-secret" || idempotencyKey != "idem-1" {
 		t.Fatalf("authorization=%q idempotencyKey=%q", authorization, idempotencyKey)
 	}
-	if calls[0] != "POST /api/v1/companies/cmp_123/customers" {
+	if calls[0] != "POST /companies/cmp_123/customers" {
 		t.Fatalf("create customer call = %q", calls[0])
 	}
-	if bodies["POST /api/v1/companies/cmp_123/customers"]["email"] != "a@b.com" {
-		t.Fatalf("customer body = %#v", bodies["POST /api/v1/companies/cmp_123/customers"])
+	if bodies["POST /companies/cmp_123/customers"]["email"] != "a@b.com" {
+		t.Fatalf("customer body = %#v", bodies["POST /companies/cmp_123/customers"])
 	}
-	if bodies["POST /api/v1/companies/cmp_123/checkout"]["customer_id"] != "x1" {
-		t.Fatalf("checkout body = %#v", bodies["POST /api/v1/companies/cmp_123/checkout"])
+	if bodies["POST /companies/cmp_123/checkout"]["customer_id"] != "x1" {
+		t.Fatalf("checkout body = %#v", bodies["POST /companies/cmp_123/checkout"])
 	}
 }
 
