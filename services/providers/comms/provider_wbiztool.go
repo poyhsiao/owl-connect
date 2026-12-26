@@ -56,13 +56,13 @@ var wbiztoolRoutes = map[string]WbiztoolRoute{
 		Method:    "POST",
 		Path:      "/schedule_msg/",
 		Body:      []string{"whatsapp_client", "phone", "group_name", "country_code", "msg_type", "msg", "img_url", "file_url", "file_name", "webhook", "date", "time", "timezone"},
-		FixedBody: {"msg_type": 0},
+		FixedBody: map[string]any{"msg_type": 0},
 	},
 	"wbiztool.send_message": {
 		Method:    "POST",
 		Path:      "/send_msg/",
 		Body:      []string{"whatsapp_client", "phone", "group_name", "country_code", "msg_type", "msg", "img_url", "file_url", "file_name", "webhook", "expire_after_seconds"},
-		FixedBody: {"msg_type": 0},
+		FixedBody: map[string]any{"msg_type": 0},
 	},
 }
 
