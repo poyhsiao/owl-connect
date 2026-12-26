@@ -89,6 +89,12 @@
           },
           "nullable": false
         }
+      ],
+      "service": "resend",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
       ]
     }
   ],

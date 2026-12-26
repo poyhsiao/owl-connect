@@ -3787,7 +3787,14 @@
         }
       ],
       "provider": "gitlab",
-      "type": "integration"
+      "type": "integration",
+      "id": "gitlab.on_project_event",
+      "service": "gitlab",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
+      ]
     }
   ],
   "triggerPermissions": [

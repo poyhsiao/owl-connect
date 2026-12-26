@@ -13705,7 +13705,14 @@
         }
       ],
       "provider": "github",
-      "type": "integration"
+      "type": "integration",
+      "id": "github.on_repo_event",
+      "service": "github",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
+      ]
     },
     {
       "configInputs": [
@@ -13819,6 +13826,13 @@
           },
           "nullable": false
         }
+      ],
+      "id": "github.watch_pull_request",
+      "service": "github",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
       ]
     }
   ],
