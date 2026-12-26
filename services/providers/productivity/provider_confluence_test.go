@@ -10,7 +10,7 @@ import (
 	"app/services/providers/providertest"
 )
 
-const confluenceTestCredentials = `{"accessToken":"test-secret","tokenType":"Bearer"}`
+const confluenceTestCredentials = `{"accessToken":"test-secret","tokenType":"Bearer","values":{"cloudId":"sample-cloud"}}`
 
 func newConfluenceTestExecutor(t *testing.T, handler http.HandlerFunc) *ConfluenceExecutor {
 	t.Helper()
