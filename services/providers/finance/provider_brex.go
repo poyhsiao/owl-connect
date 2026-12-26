@@ -39,17 +39,27 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"user": brexUser(payload), "raw": payload}, nil
+		user, err := brexNormalizeRecord(payload, brexUser, "user")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"user": user, "raw": payload}, nil
 	case "brex.get_company":
 		payload, err := e.get(ctx, auth, secret, "/v2/company", nil)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"company": brexCompany(payload), "raw": payload}, nil
+		company, err := brexNormalizeRecord(payload, brexCompany, "company")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"company": company, "raw": payload}, nil
 	case "brex.list_users":
 		query := url.Values{}
 		brexSetString(query, "cursor", req.Input, "cursor")
-		brexSetInt(query, "limit", req.Input, "limit")
+		if err := brexSetInt(query, "limit", req.Input, "limit"); err != nil {
+			return nil, err
+		}
 		brexSetString(query, "email", req.Input, "email")
 		brexSetString(query, "remote_display_id", req.Input, "remoteDisplayId")
 		brexAppendArray(query, "expand[]", req.Input, "expand")
@@ -64,13 +74,19 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 			return nil, err
 		}
 		if items, ok := payload.([]any); ok {
-			return map[string]any{"items": brexMapItems(items, brexCardAccount), "nextCursor": nil, "raw": payload}, nil
+			normalized, err := brexMapItems(items, brexCardAccount, "card accounts")
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"items": normalized, "nextCursor": nil, "raw": payload}, nil
 		}
 		return brexPage(payload, "card accounts", brexCardAccount)
 	case "brex.list_primary_card_transactions":
 		query := url.Values{}
 		brexSetString(query, "cursor", req.Input, "cursor")
-		brexSetInt(query, "limit", req.Input, "limit")
+		if err := brexSetInt(query, "limit", req.Input, "limit"); err != nil {
+			return nil, err
+		}
 		brexAppendArray(query, "user_ids", req.Input, "userIds")
 		brexSetString(query, "posted_at_start", req.Input, "postedAtStart")
 		brexAppendArray(query, "expand[]", req.Input, "expand")
@@ -82,7 +98,9 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 	case "brex.list_expenses":
 		query := url.Values{}
 		brexSetString(query, "cursor", req.Input, "cursor")
-		brexSetInt(query, "limit", req.Input, "limit")
+		if err := brexSetInt(query, "limit", req.Input, "limit"); err != nil {
+			return nil, err
+		}
 		brexAppendArray(query, "expand[]", req.Input, "expand")
 		brexAppendArray(query, "user_id[]", req.Input, "userIds")
 		brexAppendArray(query, "parent_expense_id[]", req.Input, "parentExpenseIds")
@@ -115,11 +133,17 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"expense": brexExpense(payload), "raw": payload}, nil
+		expense, err := brexNormalizeRecord(payload, brexExpense, "expense")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"expense": expense, "raw": payload}, nil
 	case "brex.list_budgets":
 		query := url.Values{}
 		brexSetString(query, "cursor", req.Input, "cursor")
-		brexSetInt(query, "limit", req.Input, "limit")
+		if err := brexSetInt(query, "limit", req.Input, "limit"); err != nil {
+			return nil, err
+		}
 		payload, err := e.get(ctx, auth, secret, "/v2/budgets", query)
 		if err != nil {
 			return nil, err
@@ -134,7 +158,11 @@ func (e *brexExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"budget": brexBudget(payload), "raw": payload}, nil
+		budget, err := brexNormalizeRecord(payload, brexBudget, "budget")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"budget": budget, "raw": payload}, nil
 	default:
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
@@ -199,10 +227,16 @@ func brexSetString(query url.Values, name string, input map[string]any, field st
 	}
 }
 
-func brexSetInt(query url.Values, name string, input map[string]any, field string) {
-	if value, ok, err := providers.ProviderOptionalInt(input, field); err == nil && ok {
+func brexSetInt(query url.Values, name string, input map[string]any, field string) error {
+	value, ok, err := providers.ProviderOptionalInt(input, field)
+	if err != nil {
+		return err
+	}
+	if ok {
 		query.Set(name, strconv.Itoa(value))
 	}
+
+	return nil
 }
 
 func brexSetBool(query url.Values, name string, input map[string]any, field string) {
@@ -235,21 +269,42 @@ func brexPage(payload any, name string, normalize func(any) map[string]any) (any
 	if !ok {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid Brex %s response", name)
 	}
+	normalized, err := brexMapItems(items, normalize, name)
+	if err != nil {
+		return nil, err
+	}
 
 	return map[string]any{
-		"items":      brexMapItems(items, normalize),
+		"items":      normalized,
 		"nextCursor": brexNullableString(record, "next_cursor"),
 		"raw":        payload,
 	}, nil
 }
 
-func brexMapItems(items []any, normalize func(any) map[string]any) []any {
+func brexMapItems(items []any, normalize func(any) map[string]any, name string) ([]any, error) {
 	out := make([]any, 0, len(items))
 	for _, item := range items {
-		out = append(out, normalize(item))
+		normalized, err := brexNormalizeRecord(item, normalize, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, normalized)
 	}
 
-	return out
+	return out, nil
+}
+
+func brexNormalizeRecord(value any, normalize func(any) map[string]any, name string) (map[string]any, error) {
+	record := brexRecord(value)
+	if record == nil {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid Brex %s response", name)
+	}
+	normalized := normalize(record)
+	if id, ok := normalized["id"].(string); !ok || id == "" {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "invalid Brex %s response", name)
+	}
+
+	return normalized, nil
 }
 
 func brexRecord(value any) map[string]any {
@@ -334,7 +389,7 @@ func brexCompany(value any) map[string]any {
 	return brexCompact(map[string]any{
 		"id":          brexString(record, "id"),
 		"legalName":   brexString(record, "legal_name"),
-		"accountType": brexString(record, "accountType"),
+		"accountType": brexString(record, "account_type"),
 		"raw":         brexRecordOrEmpty(record),
 	})
 }

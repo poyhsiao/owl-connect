@@ -213,7 +213,7 @@ func (e *breezyHRExecutor) request(
 	}
 	payload := breezyHRPayload(raw)
 	if status < 200 || status >= 300 {
-		return nil, breezyHRStatusError(status, payload, validate)
+		return nil, breezyHRStatusError(status, payload, secret, validate)
 	}
 
 	return payload, nil
@@ -231,8 +231,8 @@ func breezyHRPayload(raw []byte) any {
 	return payload
 }
 
-func breezyHRStatusError(status int, payload any, validate bool) error {
-	message := breezyHRErrorMessage(payload)
+func breezyHRStatusError(status int, payload any, secret string, validate bool) error {
+	message := providers.ProviderRedactKey(breezyHRErrorMessage(payload), secret)
 	if message == "" {
 		message = http.StatusText(status)
 	}

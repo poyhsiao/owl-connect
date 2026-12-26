@@ -120,19 +120,26 @@ func (e *apiframeExecutor) request(
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, secret)
 	}
+	if status < 200 || status >= 300 {
+		var payload any
+		if err := json.Unmarshal(raw, &payload); err != nil {
+			payload = strings.TrimSpace(string(raw))
+		}
+		message := providers.ProviderRedactKey(apiframeErrorMessage(payload, status), secret)
+		return nil, apiframeStatusError(status, message)
+	}
 	payload, jsonErr := providers.ProviderJSONValue(raw)
 	if jsonErr != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Apiframe returned invalid JSON.")
-	}
-	if status < 200 || status >= 300 {
-		message := providers.ProviderRedactKey(apiframeErrorMessage(payload, status), secret)
-		return nil, apiframeStatusError(status, message)
 	}
 
 	return payload, nil
 }
 
 func apiframeErrorMessage(payload any, status int) string {
+	if text, ok := payload.(string); ok && strings.TrimSpace(text) != "" {
+		return strings.TrimSpace(text)
+	}
 	if record, ok := payload.(map[string]any); ok {
 		if text, ok := record["error"].(string); ok && text != "" {
 			return text

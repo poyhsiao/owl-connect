@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -172,5 +173,23 @@ func TestChaportIdentityRejectsCredential(t *testing.T) {
 	})
 
 	_, err := executor.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
+	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+}
+
+func TestChaportIdentityRedactsAPIKeyInUpstreamError(t *testing.T) {
+	t.Parallel()
+
+	executor := newChaportTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"Invalid Bearer token: secret"}`)
+	})
+
+	_, err := executor.QueryIdentity(context.Background(), `{"apiKey":"secret"}`)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if strings.Contains(err.Error(), "secret") {
+		t.Fatalf("apiKey leaked in error: %v", err)
+	}
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

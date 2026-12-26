@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -194,6 +195,42 @@ func TestBaiduMapsExecutorInvalidResponses(t *testing.T) {
 
 		_, err := baiduMapsExecute(executor, "baidu_maps.geocode", map[string]any{"address": "x"}, `{"apiKey":"secret"}`)
 		providertest.AssertRuntimeCode(t, err, "provider_error")
+	}
+}
+
+func TestBaiduMapsProxySignsNormalizedPathAndRedactsSK(t *testing.T) {
+	t.Parallel()
+
+	var gotPath, gotRawQuery string
+	var gotQuery url.Values
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotRawQuery, gotQuery = r.URL.Path, r.URL.RawQuery, r.URL.Query()
+		_, _ = io.WriteString(w, `{"sk":"sk-secret","ak":"ak-1"}`)
+	})
+	proxy := NewBaiduMapsProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method:      http.MethodGet,
+		Path:        "/geocoding/v3/?foo=bar",
+		Query:       url.Values{"address": {"Taipei"}},
+		Credentials: `{"apiKey":"ak-1","sk":"sk-secret"}`,
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if gotPath != "/geocoding/v3/" || gotQuery.Get("foo") != "bar" || gotQuery.Get("address") != "Taipei" || gotQuery.Get("ak") != "ak-1" {
+		t.Fatalf("upstream request = %s?%s", gotPath, gotRawQuery)
+	}
+	signed := baiduMapsCloneQuery(gotQuery)
+	sn := signed.Get("sn")
+	signed.Del("sn")
+	if want := baiduMapsSN(gotPath, signed.Encode(), "sk-secret"); sn != want {
+		t.Fatalf("sn = %q, want %q", sn, want)
+	}
+	if strings.Contains(string(response.Body), "sk-secret") {
+		t.Fatalf("SK leaked in proxy body: %s", response.Body)
 	}
 }
 

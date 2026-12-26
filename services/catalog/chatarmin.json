@@ -255,7 +255,7 @@
                   "description": "An email address to notify.",
                   "format": "email"
                 },
-                "description": "Email addresses to notify when the reminder threshold is reached.",
+                "description": "Email addresses to notify when the reminder threshold is reached. The field name 'reminderEmailAdresses' matches Chatarmin's literal upstream API spelling.",
                 "minItems": 1
               }
             },
@@ -1684,7 +1684,7 @@
                   "description": "An email address to notify.",
                   "format": "email"
                 },
-                "description": "Email addresses to notify when the reminder threshold is reached.",
+                "description": "Email addresses to notify when the reminder threshold is reached. The field name 'reminderEmailAdresses' matches Chatarmin's literal upstream API spelling.",
                 "minItems": 1
               }
             },

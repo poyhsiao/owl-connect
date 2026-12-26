@@ -289,7 +289,7 @@ func balldontlieHTTPError(status int, payload any, secret string) error {
 	message = providers.ProviderRedactKey(message, secret)
 
 	switch {
-	case status == http.StatusTooManyRequests:
+	case status == http.StatusTooManyRequests || status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return providers.ProviderStatusError(status, message)
 	case status >= 400 && status < 500:
 		return contract.Errorf(contract.ErrInvalidInput, "%s", message)

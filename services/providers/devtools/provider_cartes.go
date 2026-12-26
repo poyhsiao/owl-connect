@@ -147,16 +147,15 @@ func (e *cartesExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		}
 		return e.getObject(ctx, "marker", path, query, auth, secret)
 	case "cartes.update_marker":
-		path, _, err := cartesMarkerPath(input)
+		path, query, err := cartesMarkerPath(input)
 		if err != nil {
 			return nil, err
 		}
 		body := map[string]any{
-			"map_token":   cartesTrimmed(input, "mapToken"),
 			"description": input["description"],
 			"is_spam":     input["isSpam"],
 		}
-		return e.writeObject(ctx, http.MethodPatch, "marker", path, nil, body, auth, secret)
+		return e.writeObject(ctx, http.MethodPatch, "marker", path, query, body, auth, secret)
 	case "cartes.delete_marker":
 		path, query, err := cartesMarkerPath(input)
 		if err != nil {
@@ -164,7 +163,7 @@ func (e *cartesExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		}
 		return e.delete(ctx, path, query, auth, secret)
 	case "cartes.create_marker_location":
-		path, _, err := cartesMarkerPath(input)
+		path, query, err := cartesMarkerPath(input)
 		if err != nil {
 			return nil, err
 		}
@@ -174,7 +173,6 @@ func (e *cartesExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 			}
 		}
 		body := map[string]any{
-			"map_token": cartesTrimmed(input, "mapToken"),
 			"lat":       input["lat"],
 			"lng":       input["lng"],
 			"zoom":      input["zoom"],
@@ -184,7 +182,7 @@ func (e *cartesExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 			"roll":      input["roll"],
 			"speed":     input["speed"],
 		}
-		return e.writeObject(ctx, http.MethodPost, "marker", path+"/locations", nil, body, auth, secret)
+		return e.writeObject(ctx, http.MethodPost, "marker", path+"/locations", query, body, auth, secret)
 	case "cartes.list_categories":
 		return e.listObjects(ctx, "categories", "categories", nil, auth, secret)
 	case "cartes.list_related_maps":

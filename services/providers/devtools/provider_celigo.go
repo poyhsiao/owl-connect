@@ -181,12 +181,12 @@ func celigoResolveBaseURL(value string) (string, error) {
 }
 
 func celigoMapError(status int, message string, notFoundAsInvalidInput bool) error {
-	if status == http.StatusTooManyRequests {
+	if status == http.StatusBadRequest {
 		if message == "" {
-			message = "Celigo rate limit exceeded"
+			message = "Celigo request was rejected"
 		}
 
-		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
+		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
 	if status == http.StatusNotFound && notFoundAsInvalidInput {
 		if message == "" {
@@ -195,22 +195,11 @@ func celigoMapError(status int, message string, notFoundAsInvalidInput bool) err
 
 		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
-	if status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden {
-		if message == "" {
-			message = "Celigo request was rejected"
-		}
-
-		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
-	}
 	if message == "" {
 		message = fmt.Sprintf("Celigo request failed with status %d", status)
 	}
-	mapped := status
-	if status >= 500 {
-		mapped = http.StatusBadGateway
-	}
 
-	return &contract.RuntimeError{Code: "provider_error", Status: mapped, Message: message}
+	return providers.ProviderStatusError(status, message)
 }
 
 func celigoErrorMessage(payload any) string {

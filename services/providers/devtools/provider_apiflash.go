@@ -3,6 +3,7 @@ package devtools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -164,7 +165,7 @@ func (e *apiflashExecutor) metadata(ctx context.Context, input map[string]any) (
 	}
 
 	header := http.Header{}
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.metadataClient(), providers.ProviderCall{
 		Method:         http.MethodHead,
 		URL:            publicURL,
 		ResponseHeader: &header,
@@ -191,6 +192,30 @@ func (e *apiflashExecutor) metadata(ctx context.Context, input map[string]any) (
 	}
 
 	return out, nil
+}
+
+// metadataClient clones the HTTP client with a redirect policy that re-checks
+// every redirect target, so a public URL cannot bounce into a private address.
+func (e *apiflashExecutor) metadataClient() *http.Client {
+	client := *e.client
+	previousRedirect := client.CheckRedirect
+	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previousRedirect != nil {
+			if err := previousRedirect(request, via); err != nil {
+				return err
+			}
+		}
+		if e.AllowPrivateNetwork {
+			return nil
+		}
+
+		return providers.CheckPublicProviderTarget(request.URL.Hostname())
+	}
+
+	return &client
 }
 
 func (e *apiflashExecutor) publicURL(value string) (string, error) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"testing"
 
 	"app/services/contract"
@@ -35,15 +36,16 @@ func TestAmplemarketActions(t *testing.T) {
 		{
 			name:    "account details",
 			action:  "amplemarket.get_account_details",
-			payload: `{"id":"a1","name":"Acme"}`,
+			payload: `{"id":"a1","name":"Acme","email":"leak@example.com"}`,
 			check: func(t *testing.T, r *http.Request, _ map[string]any) {
 				if r.Method != http.MethodGet || r.URL.Path != "/account-info" {
 					t.Fatalf("request = %s %s", r.Method, r.URL.Path)
 				}
 			},
 			verify: func(t *testing.T, out any) {
-				if out.(map[string]any)["account"].(map[string]any)["id"] != "a1" {
-					t.Fatalf("output = %#v", out)
+				want := map[string]any{"id": "a1", "name": "Acme"}
+				if got := out.(map[string]any)["account"]; !reflect.DeepEqual(got, want) {
+					t.Fatalf("account = %#v, want %#v", got, want)
 				}
 			},
 		},

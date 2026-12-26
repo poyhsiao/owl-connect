@@ -80,7 +80,7 @@ func (e *chaportExecutor) request(ctx context.Context, auth providers.APIKeyAuth
 	if status < 200 || status >= 300 {
 		message := chaportErrorMessage(payload, status)
 		if validate && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
-			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", providers.ProviderRedactKey(message, secret))
 		}
 
 		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))

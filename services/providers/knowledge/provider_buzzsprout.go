@@ -12,6 +12,7 @@ import (
 	"app/services/providers"
 )
 
+// Official Buzzsprout API base URL; paths are /podcasts, /:podcast_id/... (no version segment).
 const buzzsproutBaseURL = "https://www.buzzsprout.com/api"
 
 // buzzsproutExecutor implements the Buzzsprout podcast and episode API.
@@ -211,10 +212,12 @@ func (e *buzzsproutExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		if err != nil {
 			return nil, err
 		}
-		query := url.Values{}
-		if date := providers.ProviderOptionalString(req.Input, "date"); date != "" {
-			query.Set("date", date)
+		date, err := providers.ProviderInputString(req.Input, "date")
+		if err != nil {
+			return nil, err
 		}
+		query := url.Values{}
+		query.Set("date", date)
 		if page, ok, err := providers.ProviderOptionalInt(req.Input, "page"); err != nil {
 			return nil, err
 		} else if ok {
@@ -691,8 +694,11 @@ func (p *buzzsproutProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 	req.Credentials = string(forwarded)
 	forward := &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Headers: func(apiKey string) map[string]string {
-			return map[string]string{"Authorization": "Token token=" + apiKey, "accept": "application/json"}
+		Authorize: func(apiKey string) (string, string) {
+			return "Authorization", "Token token=" + apiKey
+		},
+		Headers: func(string) map[string]string {
+			return map[string]string{"accept": "application/json"}
 		},
 	}
 

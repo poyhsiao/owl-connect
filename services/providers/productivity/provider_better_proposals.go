@@ -176,14 +176,14 @@ func (e *betterProposalsExecutor) request(ctx context.Context, token, secret, pa
 		payload = map[string]any{}
 	}
 	if status < 200 || status >= 300 {
-		return nil, betterProposalsStatusError(status, payload, validate)
+		return nil, betterProposalsStatusError(status, payload, validate, secret)
 	}
 
 	return payload, nil
 }
 
-func betterProposalsStatusError(status int, payload any, validate bool) error {
-	message := betterProposalsErrorMessage(payload)
+func betterProposalsStatusError(status int, payload any, validate bool, secret string) error {
+	message := providers.ProviderRedactKey(betterProposalsErrorMessage(payload), secret)
 	if message == "" {
 		message = "better_proposals request failed with status " + strconv.Itoa(status)
 	}

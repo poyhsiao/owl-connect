@@ -72,7 +72,7 @@ func (e *botsonicExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		return e.request(ctx, auth, secret, http.MethodGet, "/v1/business/bot-data/conversations/"+providers.JSEncode(chatID), nil, nil)
+		return e.request(ctx, auth, secret, http.MethodGet, "/v1/business/bot-data/conversations/"+url.PathEscape(chatID), nil, nil)
 	default:
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}

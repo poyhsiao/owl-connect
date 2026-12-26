@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -157,6 +158,20 @@ func TestBreezeUpstreamErrors(t *testing.T) {
 			_, err := breezeExecute(executor, "breeze.list_people", nil, breezeTestCredentials)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
+	}
+}
+
+func TestBreezeUpstreamErrorsRedactSecret(t *testing.T) {
+	t.Parallel()
+
+	executor := newBreezeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"invalid breeze-key"}`)
+	})
+	_, err := breezeExecute(executor, "breeze.list_people", nil, breezeTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "breeze-key") {
+		t.Fatalf("upstream error leaked credential: %v", err)
 	}
 }
 
