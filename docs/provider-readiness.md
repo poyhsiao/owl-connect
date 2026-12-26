@@ -312,8 +312,28 @@ anything else is absent — indistinguishable from nonexistent.
 | HelloLeads | `helloleads` | api_key | ready | `helloleads.get_web_form_definition`, `helloleads.submit_web_form` |
 | Hotjar | `hotjar` | custom_credential | ready | `hotjar.list_surveys`, `hotjar.get_survey`, `hotjar.list_survey_responses`, `hotjar.submit_user_lookup` |
 | HTML to Image | `html_to_image` | api_key | ready | `html_to_image.convert_html_to_image`, `html_to_image.capture_website_screenshot` |
+| HTML/CSS to Image | `htmlcsstoimage` | api_key | ready | `htmlcsstoimage.create_batch_images`, `htmlcsstoimage.create_image`, `htmlcsstoimage.delete_batch_images`, `htmlcsstoimage.delete_image`, `htmlcsstoimage.get_usage` |
+| httpSMS | `httpsms` | api_key | ready | `httpsms.delete_message`, `httpsms.get_billing_usage`, `httpsms.get_current_user`, `httpsms.get_message`, `httpsms.list_billing_usage_history`, `httpsms.list_message_threads`, `httpsms.list_messages`, `httpsms.list_phones`, `httpsms.send_message` |
+| Resource Flow (Hub Planner) | `hub_planner` | api_key | ready | `hub_planner.create_project`, `hub_planner.create_resource`, `hub_planner.get_project`, `hub_planner.get_resource`, `hub_planner.list_projects`, `hub_planner.list_resources` |
+| Humaans | `humaans` | api_key | ready | `humaans.get_current_person`, `humaans.get_person`, `humaans.get_token_info`, `humaans.list_people` |
+| Humanitix | `humanitix` | api_key | ready | `humanitix.get_event`, `humanitix.list_events`, `humanitix.list_tags` |
+| Humor API | `humor_api` | api_key | ready | `humor_api.random_joke`, `humor_api.random_meme`, `humor_api.search_gifs`, `humor_api.search_jokes`, `humor_api.search_memes` |
+| Hunter | `hunter` | api_key | ready | `hunter.account_information`, `hunter.combined_enrichment`, `hunter.company_enrichment`, `hunter.create_lead`, `hunter.create_leads_list`, `hunter.delete_lead`, `hunter.discover_companies`, `hunter.domain_search`, `hunter.email_count`, `hunter.email_finder`, `hunter.email_verifier`, `hunter.get_lead`, `hunter.list_custom_attributes`, `hunter.list_leads`, `hunter.list_leads_lists`, `hunter.people_enrichment`, `hunter.update_lead`, `hunter.upsert_lead` |
+| Huodingdong ERP MCP | `huodingdong_mcp` | api_key | ready | `huodingdong_mcp.call_tool`, `huodingdong_mcp.list_tools` |
+| Hybrid Analysis | `hybrid_analysis` | api_key | ready | `hybrid_analysis.get_current_key`, `hybrid_analysis.get_overview`, `hybrid_analysis.get_report_state`, `hybrid_analysis.get_report_summary`, `hybrid_analysis.search_hash` |
+| Hyperbrowser | `hyperbrowser` | api_key | ready | `hyperbrowser.fetch_page`, `hyperbrowser.get_web_crawl_results`, `hyperbrowser.get_web_crawl_status`, `hyperbrowser.search_web`, `hyperbrowser.start_web_crawl` |
+| Icypeas | `icypeas` | api_key | ready | `icypeas.get_search_item`, `icypeas.get_subscription_information`, `icypeas.reverse_email_lookup`, `icypeas.submit_domain_scan`, `icypeas.submit_email_search`, `icypeas.submit_email_verification` |
+| ImageKit | `imagekit` | api_key | ready | `imagekit.delete_file`, `imagekit.get_file_details`, `imagekit.get_purge_status`, `imagekit.get_remote_file_metadata`, `imagekit.get_uploaded_file_metadata`, `imagekit.list_assets`, `imagekit.purge_cache` |
 | ImageTranslate.AI | `imagetranslate_ai` | api_key | ready | `imagetranslate_ai.translate_image` |
+| ImgBB | `imgbb` | api_key | ready | `imgbb.upload_image` |
+| Imgix | `imgix` | api_key | ready | `imgix.get_source`, `imgix.list_sources`, `imgix.purge_asset`, `imgix.update_source` |
+| incident.io | `incident_io` | api_key | ready | `incident_io.get_action`, `incident_io.get_incident`, `incident_io.list_actions`, `incident_io.list_incident_statuses`, `incident_io.list_incidents`, `incident_io.list_severities` |
+| Indexed | `indexed` | api_key | ready | `indexed.get_company`, `indexed.lookup_companies_by_domains`, `indexed.lookup_company_by_domain`, `indexed.search_companies` |
 | Indiegogo | `indiegogo` | no_auth | ready | `indiegogo.get_creator`, `indiegogo.get_crowdfunding_project`, `indiegogo.list_active_crowdfunding_projects` |
+| InfluxDB Cloud | `influxdb_cloud` | api_key | ready | `influxdb_cloud.get_bucket`, `influxdb_cloud.list_buckets`, `influxdb_cloud.query_influxql`, `influxdb_cloud.write_line_protocol` |
+| InfoLobby | `infolobby` | api_key | ready | `infolobby.count_records`, `infolobby.create_record`, `infolobby.delete_record`, `infolobby.get_record`, `infolobby.get_space`, `infolobby.get_table`, `infolobby.list_spaces`, `infolobby.list_tables`, `infolobby.query_records`, `infolobby.update_record` |
+| Insites | `insites` | api_key | ready | `insites.get_audit`, `insites.get_llm_audit`, `insites.list_audits`, `insites.start_audit` |
+| Instabot | `instabot` | api_key | ready | `instabot.create_user`, `instabot.delete_user`, `instabot.get_user`, `instabot.list_updated_users`, `instabot.list_users`, `instabot.restore_user`, `instabot.update_user` |
 | IP2Location.io | `ip2location` | api_key | ready | `ip2location.get_domain_whois`, `ip2location.get_ip_geolocation`, `ip2location.list_hosted_domains` |
 | IP2Proxy | `ip2proxy` | api_key | ready | `ip2proxy.lookup_ip` |
 | IP2WHOIS | `ip2whois` | api_key | ready | `ip2whois.lookup_domain`, `ip2whois.lookup_hosted_domains` |
