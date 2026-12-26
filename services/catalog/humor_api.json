@@ -1,0 +1,351 @@
+{
+  "service": "humor_api",
+  "displayName": "Humor API",
+  "homepageUrl": "https://humorapi.com",
+  "categories": [
+    "Design & Media"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Get your Humor API key from https://humorapi.com/console. The key is sent in the x-api-key header. Connecting checks only that the key is non-empty; API calls verify access and use your quota."
+    }
+  ],
+  "actions": [
+    {
+      "id": "humor_api.random_joke",
+      "service": "humor_api",
+      "name": "random_joke",
+      "description": "Get a random joke filtered by tags, minimum rating, and maximum length.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "include-tags": {
+            "type": "string",
+            "description": "Comma-separated tags that jokes should have."
+          },
+          "exclude-tags": {
+            "type": "string",
+            "description": "Comma-separated tags that jokes must not have."
+          },
+          "min-rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Minimum content rating from 0 to 10."
+          },
+          "max-length": {
+            "type": "integer",
+            "description": "Maximum joke length in letters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Random joke filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Joke identifier."
+          },
+          "joke": {
+            "type": "string",
+            "description": "Joke text."
+          }
+        },
+        "additionalProperties": true,
+        "description": "A joke returned by Humor API."
+      }
+    },
+    {
+      "id": "humor_api.random_meme",
+      "service": "humor_api",
+      "name": "random_meme",
+      "description": "Get a random meme filtered by keywords, media type, rating, and age.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "string",
+            "description": "Comma-separated words that must occur in the meme."
+          },
+          "keywords-in-image": {
+            "type": "boolean",
+            "description": "Whether keywords must occur in the image."
+          },
+          "media-type": {
+            "type": "string",
+            "description": "Media type such as image, video, jpg, png, or gif."
+          },
+          "min-rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Minimum content rating from 0 to 10."
+          },
+          "max-age-days": {
+            "type": "integer",
+            "description": "Maximum meme age in days."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Random meme filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Meme identifier."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL of the meme media."
+          },
+          "type": {
+            "type": "string",
+            "description": "Media MIME type."
+          }
+        },
+        "additionalProperties": true,
+        "description": "A meme returned by Humor API."
+      }
+    },
+    {
+      "id": "humor_api.search_gifs",
+      "service": "humor_api",
+      "name": "search_gifs",
+      "description": "Search reaction GIFs and return their URLs and dimensions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query."
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Number of results to return, from 0 to 10."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "GIF search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "GIF image URL."
+                },
+                "width": {
+                  "type": "integer",
+                  "description": "Image width in pixels."
+                },
+                "height": {
+                  "type": "integer",
+                  "description": "Image height in pixels."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A GIF search result."
+            },
+            "description": "Matching GIF images."
+          }
+        },
+        "additionalProperties": true,
+        "description": "GIF search results."
+      }
+    },
+    {
+      "id": "humor_api.search_jokes",
+      "service": "humor_api",
+      "name": "search_jokes",
+      "description": "Search jokes by keywords, tags, rating, and length with offset pagination.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "string",
+            "description": "Comma-separated words that must occur in the joke."
+          },
+          "include-tags": {
+            "type": "string",
+            "description": "Comma-separated tags that jokes should have."
+          },
+          "exclude-tags": {
+            "type": "string",
+            "description": "Comma-separated tags that jokes must not have."
+          },
+          "min-rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Minimum content rating from 0 to 10."
+          },
+          "max-length": {
+            "type": "integer",
+            "description": "Maximum joke length in letters."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Number of results to skip, from 0 to 1000."
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Number of results to return, from 0 to 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Joke search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "jokes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Joke identifier."
+                },
+                "joke": {
+                  "type": "string",
+                  "description": "Joke text."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A joke returned by Humor API."
+            },
+            "description": "Matching jokes."
+          },
+          "available": {
+            "type": "integer",
+            "description": "Total matching jokes available."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Joke search results."
+      }
+    },
+    {
+      "id": "humor_api.search_memes",
+      "service": "humor_api",
+      "name": "search_memes",
+      "description": "Search memes by keywords, media type, rating, and age with offset pagination.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "string",
+            "description": "Comma-separated words that must occur in the meme."
+          },
+          "keywords-in-image": {
+            "type": "boolean",
+            "description": "Whether keywords must occur in the image."
+          },
+          "media-type": {
+            "type": "string",
+            "description": "Media type such as image, video, jpg, png, or gif."
+          },
+          "min-rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Minimum content rating from 0 to 10."
+          },
+          "max-age-days": {
+            "type": "integer",
+            "description": "Maximum meme age in days."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Number of results to skip, from 0 to 1000."
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Number of results to return, from 0 to 10."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Meme search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "memes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Meme identifier."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "URL of the meme media."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Media MIME type."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A meme returned by Humor API."
+            },
+            "description": "Matching memes."
+          },
+          "available": {
+            "type": "integer",
+            "description": "Total matching memes available."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Meme search results."
+      }
+    }
+  ]
+}
