@@ -94,7 +94,7 @@ func (e *docsend2PdfExecutor) convert(ctx context.Context, req contract.ExecuteR
 	}
 
 	name := docsend2PdfFilename(header.Get("content-disposition"))
-	if value, ok := req.Input["outputName"].(string); ok {
+	if value, ok := req.Input["outputName"].(string); ok && strings.TrimSpace(value) != "" {
 		name = value
 	}
 	name = docsend2PdfName(name)
@@ -107,6 +107,7 @@ func (e *docsend2PdfExecutor) convert(ctx context.Context, req contract.ExecuteR
 		if err != nil {
 			return nil, err
 		}
+		pdf["name"] = record.Filename
 		pdf["downloadUrl"] = "/v1/files/" + strconv.FormatInt(record.ID, 10)
 	}
 
@@ -224,6 +225,9 @@ func docsend2PdfErrorMessage(raw []byte, status int) string {
 		}
 	}
 	if text := strings.TrimSpace(string(raw)); text != "" {
+		if len(text) > 500 {
+			text = text[:500]
+		}
 		return text
 	}
 	if text := http.StatusText(status); text != "" {

@@ -152,6 +152,8 @@ func ciscoMerakiSearch(input map[string]any, omitted []string) url.Values {
 			continue
 		}
 		if items, ok := value.([]any); ok {
+			// Meraki Dashboard API v1 array query parameters use repeated keys
+			// (e.g. tags=a&tags=b), per its query-parameter documentation.
 			for _, item := range items {
 				if text := providers.ProviderStringValue(item); text != "" {
 					search.Add(key, text)

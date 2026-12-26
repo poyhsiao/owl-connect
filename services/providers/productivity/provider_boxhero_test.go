@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -145,6 +146,20 @@ func TestBoxheroUpstreamErrors(t *testing.T) {
 			_, err := boxheroExecute(executor, "boxhero.list_items", nil, boxheroTestCredentials)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
+	}
+}
+
+func TestBoxheroUpstreamErrorsRedactSecret(t *testing.T) {
+	t.Parallel()
+
+	executor := newBoxheroTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"type":"/errors/tokens/invalid","title":"invalid boxhero-token"}`)
+	})
+	_, err := boxheroExecute(executor, "boxhero.list_items", nil, boxheroTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "boxhero-token") {
+		t.Fatalf("upstream error leaked credential: %v", err)
 	}
 }
 

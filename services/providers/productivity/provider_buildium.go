@@ -164,7 +164,7 @@ func (e *buildiumExecutor) request(
 	auth providers.APIKeyAuth,
 	path string,
 	query url.Values,
-	validate bool,
+	credentialInvalid bool,
 ) (any, error) {
 	target := strings.TrimRight(e.baseURL, "/") + path
 	if len(query) > 0 {
@@ -190,13 +190,13 @@ func (e *buildiumExecutor) request(
 		}
 	}
 	if status < 200 || status >= 300 {
-		return nil, buildiumStatusError(status, payload, validate)
+		return nil, providers.ProviderRedactError(buildiumStatusError(status, payload, credentialInvalid), secret)
 	}
 
 	return payload, nil
 }
 
-func buildiumStatusError(status int, payload any, validate bool) error {
+func buildiumStatusError(status int, payload any, credentialInvalid bool) error {
 	message := buildiumErrorMessage(payload)
 	if message == "" {
 		message = "Buildium request failed."
@@ -205,7 +205,9 @@ func buildiumStatusError(status int, payload any, validate bool) error {
 	case status == http.StatusTooManyRequests:
 		return providers.ProviderStatusError(status, message)
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		if validate {
+		// Only QueryIdentity treats 401/403 as an invalid stored credential;
+		// action calls report provider rejection as provider_error (issue #45).
+		if credentialInvalid {
 			return contract.Errorf(contract.ErrCredentialInvalid, "%s", message)
 		}
 		return providers.ProviderStatusError(status, message)
@@ -363,15 +365,19 @@ func buildiumReadCredential(credentials string) (buildiumCredential, error) {
 
 type buildiumProxy struct {
 	forward *providers.HTTPProxyExecutor
+	baseURL string
 }
 
 func NewBuildiumProxy() *buildiumProxy {
-	return &buildiumProxy{forward: &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Authorize: func(apiKey string) (string, string) {
-			return "x-buildium-client-secret", apiKey
+	return &buildiumProxy{
+		baseURL: buildiumBaseURL,
+		forward: &providers.HTTPProxyExecutor{
+			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
+			Authorize: func(apiKey string) (string, string) {
+				return "x-buildium-client-secret", apiKey
+			},
 		},
-	}}
+	}
 }
 
 func (p *buildiumProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
@@ -382,8 +388,13 @@ func (p *buildiumProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*
 	if req.Headers == nil {
 		req.Headers = map[string][]string{}
 	}
+	for name := range req.Headers {
+		if strings.EqualFold(strings.TrimSpace(name), "x-buildium-client-id") {
+			delete(req.Headers, name)
+		}
+	}
 	req.Headers["x-buildium-client-id"] = []string{credential.ClientID}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": buildiumBaseURL, "apiKey": credential.APIKey})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Buildium Connection credential is invalid.")
 	}

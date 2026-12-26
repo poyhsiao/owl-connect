@@ -122,19 +122,25 @@ func TestBuiltwithLookupDomainSummary(t *testing.T) {
 	}
 }
 
-func TestBuiltwithInvalidInput(t *testing.T) {
+func TestBuiltwithPartialErrors(t *testing.T) {
 	t.Parallel()
 
 	executor := newBuiltwithTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"Errors":[{"Message":"bad lookup","Code":7}]}`))
+		_, _ = w.Write([]byte(`{"Results":[],"Errors":[{"Message":"bad lookup","Code":7}]}`))
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "builtwith.lookup_domain_profile",
 		Input:       map[string]any{"lookup": "example.com"},
 		Credentials: builtwithTestCredentials,
 	})
-	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
+	if err != nil {
+		t.Fatalf("lookup_domain_profile: %v", err)
+	}
+	errors := out.(map[string]any)["errors"].([]any)
+	if len(errors) != 1 || errors[0].(map[string]any)["message"] != "bad lookup" || errors[0].(map[string]any)["code"] != float64(7) {
+		t.Fatalf("errors = %#v", errors)
+	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "builtwith.lookup_domain_profile",
@@ -146,17 +152,30 @@ func TestBuiltwithInvalidInput(t *testing.T) {
 func TestBuiltwithUpstreamError(t *testing.T) {
 	t.Parallel()
 
-	executor := newBuiltwithTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte(`{"Message":"boom"}`))
-	})
+	for _, test := range []struct {
+		status int
+		code   string
+		http   int
+	}{
+		{http.StatusBadRequest, "invalid_input", http.StatusUnprocessableEntity},
+		{http.StatusNotFound, "invalid_input", http.StatusUnprocessableEntity},
+		{http.StatusUnauthorized, "provider_error", http.StatusBadGateway},
+		{http.StatusForbidden, "provider_error", http.StatusBadGateway},
+		{http.StatusTooManyRequests, "rate_limited", http.StatusTooManyRequests},
+		{http.StatusInternalServerError, "provider_error", http.StatusBadGateway},
+	} {
+		executor := newBuiltwithTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(test.status)
+			_, _ = w.Write([]byte(`{"Message":"boom"}`))
+		})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID:    "builtwith.lookup_domain_profile",
-		Input:       map[string]any{"lookup": "example.com"},
-		Credentials: builtwithTestCredentials,
-	})
-	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID:    "builtwith.lookup_domain_profile",
+			Input:       map[string]any{"lookup": "example.com"},
+			Credentials: builtwithTestCredentials,
+		})
+		providertest.RequireRuntimeStatus(t, err, test.code, test.http)
+	}
 }
 
 func TestBuiltwithCredentialError(t *testing.T) {

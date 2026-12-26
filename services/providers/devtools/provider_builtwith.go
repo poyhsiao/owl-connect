@@ -102,9 +102,6 @@ func (e *builtwithExecutor) request(ctx context.Context, path string, query url.
 	if status < 200 || status >= 300 {
 		return nil, providers.ProviderRedactError(builtwithMapError(status, builtwithErrorMessage(payload)), secret)
 	}
-	if errors := builtwithNormalizeErrors(payload); len(errors) > 0 {
-		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrInvalidInput, "%s", errors[0].(map[string]any)["message"]), secret)
-	}
 
 	return payload, nil
 }
@@ -123,17 +120,11 @@ func builtwithPayload(raw []byte) any {
 }
 
 func builtwithMapError(status int, message string) error {
-	if status == http.StatusTooManyRequests {
-		return &contract.RuntimeError{Code: "rate_limited", Status: http.StatusTooManyRequests, Message: message}
-	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusBadRequest || status == http.StatusNotFound {
+	if status == http.StatusBadRequest || status == http.StatusNotFound {
 		return contract.Errorf(contract.ErrInvalidInput, "%s", message)
 	}
-	if status >= 500 {
-		return providers.ProviderStatusError(status, message)
-	}
 
-	return &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: message}
+	return providers.ProviderStatusError(status, message)
 }
 
 func builtwithErrorMessage(payload any) string {

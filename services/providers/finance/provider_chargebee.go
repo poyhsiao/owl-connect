@@ -44,7 +44,7 @@ func (e *chargebeeExecutor) apiBaseURL(site string) string {
 }
 
 func (e *chargebeeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	auth, _, err := providers.ResolveAPIKeySecret(req.Credentials, "Chargebee", providers.APIKeyBasic(":"))
+	auth, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "Chargebee", providers.APIKeyBasic(":"))
 	if err != nil {
 		return nil, err
 	}
@@ -60,19 +60,19 @@ func (e *chargebeeExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 
 	switch req.ActionID {
 	case "chargebee.list_customers":
-		return e.list(ctx, baseURL, auth, "/customers", "customer", "customers", req.Input)
+		return e.list(ctx, baseURL, auth, secret, "/customers", "customer", "customers", req.Input)
 	case "chargebee.get_customer":
 		id, err := providers.ProviderInputString(req.Input, "customerId")
 		if err != nil {
 			return nil, err
 		}
-		return e.get(ctx, baseURL, auth, "/customers/"+url.PathEscape(id), "customer", "customer")
+		return e.get(ctx, baseURL, auth, secret, "/customers/"+url.PathEscape(id), "customer", "customer")
 	case "chargebee.create_customer":
 		form, err := chargebeeCustomerForm(req.Input)
 		if err != nil {
 			return nil, err
 		}
-		payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, "/customers", http.MethodPost, nil, form)
+		payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, secret, "/customers", http.MethodPost, nil, form)
 		if err != nil {
 			return nil, err
 		}
@@ -83,40 +83,40 @@ func (e *chargebeeExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 
 		return map[string]any{"customer": customer}, nil
 	case "chargebee.list_subscriptions":
-		return e.list(ctx, baseURL, auth, "/subscriptions", "subscription", "subscriptions", req.Input)
+		return e.list(ctx, baseURL, auth, secret, "/subscriptions", "subscription", "subscriptions", req.Input)
 	case "chargebee.get_subscription":
 		id, err := providers.ProviderInputString(req.Input, "subscriptionId")
 		if err != nil {
 			return nil, err
 		}
-		return e.get(ctx, baseURL, auth, "/subscriptions/"+url.PathEscape(id), "subscription", "subscription")
+		return e.get(ctx, baseURL, auth, secret, "/subscriptions/"+url.PathEscape(id), "subscription", "subscription")
 	case "chargebee.list_invoices":
-		return e.list(ctx, baseURL, auth, "/invoices", "invoice", "invoices", req.Input)
+		return e.list(ctx, baseURL, auth, secret, "/invoices", "invoice", "invoices", req.Input)
 	case "chargebee.get_invoice":
 		id, err := providers.ProviderInputString(req.Input, "invoiceId")
 		if err != nil {
 			return nil, err
 		}
-		return e.get(ctx, baseURL, auth, "/invoices/"+url.PathEscape(id), "invoice", "invoice")
+		return e.get(ctx, baseURL, auth, secret, "/invoices/"+url.PathEscape(id), "invoice", "invoice")
 	case "chargebee.list_item_prices":
-		return e.list(ctx, baseURL, auth, "/item_prices", "item_price", "itemPrices", req.Input)
+		return e.list(ctx, baseURL, auth, secret, "/item_prices", "item_price", "itemPrices", req.Input)
 	case "chargebee.get_item_price":
 		id, err := providers.ProviderInputString(req.Input, "itemPriceId")
 		if err != nil {
 			return nil, err
 		}
-		return e.get(ctx, baseURL, auth, "/item_prices/"+url.PathEscape(id), "item_price", "itemPrice")
+		return e.get(ctx, baseURL, auth, secret, "/item_prices/"+url.PathEscape(id), "item_price", "itemPrice")
 	default:
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 }
 
-func (e *chargebeeExecutor) list(ctx context.Context, baseURL string, auth providers.APIKeyAuth, path, wrapper, outputKey string, input map[string]any) (any, error) {
+func (e *chargebeeExecutor) list(ctx context.Context, baseURL string, auth providers.APIKeyAuth, secret, path, wrapper, outputKey string, input map[string]any) (any, error) {
 	query, err := chargebeeListQuery(input)
 	if err != nil {
 		return nil, err
 	}
-	payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, path, http.MethodGet, query, nil)
+	payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, secret, path, http.MethodGet, query, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +141,8 @@ func (e *chargebeeExecutor) list(ctx context.Context, baseURL string, auth provi
 	return map[string]any{outputKey: items, "nextOffset": nextOffset}, nil
 }
 
-func (e *chargebeeExecutor) get(ctx context.Context, baseURL string, auth providers.APIKeyAuth, path, wrapper, outputKey string) (any, error) {
-	payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, path, http.MethodGet, nil, nil)
+func (e *chargebeeExecutor) get(ctx context.Context, baseURL string, auth providers.APIKeyAuth, secret, path, wrapper, outputKey string) (any, error) {
+	payload, err := chargebeeRequest(ctx, e.client, baseURL, auth, secret, path, http.MethodGet, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (e *chargebeeExecutor) get(ctx context.Context, baseURL string, auth provid
 	return map[string]any{outputKey: value}, nil
 }
 
-func chargebeeRequest(ctx context.Context, client *http.Client, baseURL string, auth providers.APIKeyAuth, path, method string, query, form url.Values) (any, error) {
+func chargebeeRequest(ctx context.Context, client *http.Client, baseURL string, auth providers.APIKeyAuth, secret, path, method string, query, form url.Values) (any, error) {
 	target := baseURL + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
@@ -166,14 +166,14 @@ func chargebeeRequest(ctx context.Context, client *http.Client, baseURL string, 
 		Headers: map[string]string{"authorization": auth.HeaderValue},
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, auth.HeaderValue)
+		return nil, providers.ProviderRedactError(err, secret)
 	}
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
 		return nil, err
 	}
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(chargebeeErrorMessage(payload, status), auth.HeaderValue))
+		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(chargebeeErrorMessage(payload, status), secret))
 	}
 
 	return payload, nil
@@ -310,8 +310,8 @@ func NewChargebeeProxy() *chargebeeProxy {
 	return &chargebeeProxy{
 		forward: &providers.HTTPProxyExecutor{
 			MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-			Authorize: func(encoded string) (string, string) {
-				return "Authorization", "Basic " + encoded
+			Authorize: func(apiKey string) (string, string) {
+				return "Authorization", "Basic " + base64.StdEncoding.EncodeToString([]byte(apiKey+":"))
 			},
 			Headers: func(string) map[string]string {
 				return map[string]string{"accept": "application/json"}
@@ -335,12 +335,17 @@ func (p *chargebeeProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (
 	}
 	forwarded, err := json.Marshal(map[string]string{
 		"baseUrl": "https://" + site + chargebeeSiteSuffix + "/api/v2",
-		"apiKey":  base64.StdEncoding.EncodeToString([]byte(apiKey + ":")),
+		"apiKey":  apiKey,
 	})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Chargebee Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 
-	return p.forward.Proxy(ctx, req)
+	response, err := p.forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, apiKey)
+	}
+
+	return response, nil
 }

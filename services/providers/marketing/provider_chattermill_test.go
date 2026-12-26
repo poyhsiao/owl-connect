@@ -103,6 +103,25 @@ func TestChattermillGetTheme(t *testing.T) {
 	}
 }
 
+func TestChattermillGetProject(t *testing.T) {
+	t.Parallel()
+	executor := chattermillTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/projects/p1" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"project":{"key":"p1","name":"Project"}}`)
+	})
+
+	out, err := chattermillExecute(executor, "chattermill.get_project", map[string]any{"id": "p1"}, chattermillTestCredentials)
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	project := out.(map[string]any)["project"].(map[string]any)
+	if project["key"] != "p1" {
+		t.Fatalf("project = %#v", project)
+	}
+}
+
 func TestChattermillGetMetric(t *testing.T) {
 	t.Parallel()
 	executor := chattermillTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +200,6 @@ func TestChattermillInvalidInput(t *testing.T) {
 	}{
 		{"chattermill.list_responses", map[string]any{}},
 		{"chattermill.get_project", map[string]any{}},
-		{"chattermill.get_project", map[string]any{"id": "p1"}},
 		{"chattermill.get_tag", map[string]any{"project": "p1"}},
 		{"chattermill.get_metric", map[string]any{"project": "p1"}},
 		{"chattermill.update_response", map[string]any{"project": "p1", "response": map[string]any{}}},

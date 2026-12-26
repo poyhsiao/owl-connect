@@ -109,6 +109,30 @@ func TestBettercontactSubmitEnrichment(t *testing.T) {
 	}
 }
 
+func TestBettercontactInvalidWebhookURL(t *testing.T) {
+	t.Parallel()
+
+	for _, webhook := range []string{"http://example.com/hook", "https://127.0.0.1/hook", "https://10.0.0.1/hook"} {
+		t.Run(webhook, func(t *testing.T) {
+			t.Parallel()
+
+			executor := newBettercontactTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+				t.Errorf("unexpected request %s", r.URL.Path)
+			})
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+				ActionID: "bettercontact.submit_enrichment", Credentials: bettercontactTestCredentials,
+				Input: map[string]any{
+					"leads":              []any{map[string]any{"lastName": "Hopper"}},
+					"enrichEmailAddress": true,
+					"enrichPhoneNumber":  false,
+					"webhookUrl":         webhook,
+				},
+			})
+			providertest.AssertRuntimeCode(t, err, "invalid_input")
+		})
+	}
+}
+
 func TestBettercontactGetEnrichmentResult(t *testing.T) {
 	t.Parallel()
 

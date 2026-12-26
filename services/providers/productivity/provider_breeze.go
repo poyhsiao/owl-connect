@@ -43,7 +43,7 @@ func (e *breezeExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	if err != nil {
 		return nil, err
 	}
-	baseURL, _, err := breezeResolveBaseURL(credential, req.Input["subdomain"])
+	baseURL, _, err := breezeResolveBaseURL(credential)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (e *breezeExecutor) QueryIdentity(ctx context.Context, credentialValue stri
 	if err != nil {
 		return "", err
 	}
-	baseURL, subdomain, err := breezeResolveBaseURL(credential, nil)
+	baseURL, subdomain, err := breezeResolveBaseURL(credential)
 	if err != nil {
 		return "", err
 	}
@@ -216,14 +216,14 @@ func (e *breezeExecutor) request(
 		}
 	}
 	if status < 200 || status >= 300 {
-		return nil, breezeStatusError(status, payload, validate)
+		return nil, breezeStatusError(status, payload, secret, validate)
 	}
 
 	return payload, nil
 }
 
-func breezeStatusError(status int, payload any, validate bool) error {
-	message := breezeErrorMessage(payload)
+func breezeStatusError(status int, payload any, secret string, validate bool) error {
+	message := providers.ProviderRedactKey(breezeErrorMessage(payload), secret)
 	if message == "" {
 		message = fmt.Sprintf("Breeze request failed with %d", status)
 	}
@@ -266,14 +266,7 @@ func breezeReadCredential(credentials string) (breezeCredential, error) {
 	return credential, nil
 }
 
-func breezeResolveBaseURL(credential breezeCredential, override any) (string, string, error) {
-	if inputSubdomain, ok := override.(string); ok && strings.TrimSpace(inputSubdomain) != "" {
-		subdomain, err := breezeNormalizeSubdomain(inputSubdomain)
-		if err != nil {
-			return "", "", contract.Errorf(contract.ErrInvalidInput, "%s", err.Error())
-		}
-		return breezeBuildBaseURL(subdomain), subdomain, nil
-	}
+func breezeResolveBaseURL(credential breezeCredential) (string, string, error) {
 	subdomain, err := breezeNormalizeSubdomain(credential.Subdomain)
 	if err != nil {
 		return "", "", err
@@ -366,7 +359,7 @@ func (p *breezeProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*co
 	if err != nil {
 		return nil, err
 	}
-	baseURL, _, err := breezeResolveBaseURL(credential, nil)
+	baseURL, _, err := breezeResolveBaseURL(credential)
 	if err != nil {
 		return nil, err
 	}

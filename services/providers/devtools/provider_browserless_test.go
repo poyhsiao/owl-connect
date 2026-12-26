@@ -26,7 +26,7 @@ func newBrowserlessTestExecutor(t *testing.T, handler http.HandlerFunc, upload *
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBrowserlessExecutor(nil)
-	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
 	if upload != nil {
 		executor.upload = func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.filename, upload.body, upload.mimeType = filename, body, mimeType
@@ -116,6 +116,36 @@ func TestBrowserlessBinaryActions(t *testing.T) {
 				t.Fatalf("file = %#v", file)
 			}
 		})
+	}
+}
+
+func TestBrowserlessRejectsPrivateURL(t *testing.T) {
+	t.Parallel()
+
+	var reachedUpstream bool
+	executor := newBrowserlessTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		reachedUpstream = true
+		_, _ = io.WriteString(w, "<html>ok</html>")
+	}, nil)
+	executor.AllowPrivateNetwork = false
+
+	for _, target := range []string{
+		"http://127.0.0.1/internal",
+		"http://169.254.169.254/latest/meta-data",
+		"http://[::1]/internal",
+		"https://user:pass@example.com",
+		"ftp://example.com/file",
+		"/relative/path",
+	} {
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID:    "browserless.fetch_content",
+			Input:       map[string]any{"url": target},
+			Credentials: browserlessTestCredentials,
+		})
+		providertest.AssertRuntimeCode(t, err, "invalid_input")
+	}
+	if reachedUpstream {
+		t.Fatal("invalid target URL reached Browserless")
 	}
 }
 

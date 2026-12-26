@@ -56,6 +56,8 @@ func (e *boloformsExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		if err != nil {
 			return nil, err
 		}
+		// This endpoint handles both PDF_TEMPLATE and FORM_TEMPLATE;
+		// body.signingType selects the template type.
 		payload, err := e.request(ctx, auth, secret, http.MethodPost, "/signature/pdf-template-lambda", nil, body, nil, false)
 		if err != nil {
 			return nil, err

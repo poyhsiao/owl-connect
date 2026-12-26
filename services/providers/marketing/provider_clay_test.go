@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"app/models"
@@ -216,6 +217,24 @@ func TestClayExecutorRunRoutineBatch(t *testing.T) {
 	}
 	if out.(map[string]any)["routine_run_id"] != "b1" {
 		t.Fatalf("output = %#v", out)
+	}
+}
+
+func TestClayRedirectClientRechecksTargets(t *testing.T) {
+	t.Parallel()
+
+	executor := NewClayExecutor(nil)
+	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
+	if err := executor.redirectClient().CheckRedirect(private, nil); err == nil {
+		t.Fatal("redirect to private address was allowed")
+	}
+	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/file", nil)
+	if err := executor.redirectClient().CheckRedirect(public, nil); err != nil {
+		t.Fatalf("redirect to public address failed: %v", err)
+	}
+	executor.AllowPrivateNetwork = true
+	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
 

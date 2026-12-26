@@ -129,6 +129,25 @@ func TestCircleReadActions(t *testing.T) {
 	}
 }
 
+func TestCircleMetadataPagination(t *testing.T) {
+	t.Parallel()
+
+	executor := newCircleTestExecutor(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"records":[{"id":10}],"metadata":{"page":2,"per_page":20,"has_next_page":true,"count":40,"page_count":2}}`)
+	})
+
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "circle.list_community_members", Credentials: circleTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("list_community_members: %v", err)
+	}
+	pagination := out.(map[string]any)["pagination"].(map[string]any)
+	if pagination["page"] != 2 || pagination["per_page"] != 20 || pagination["has_next_page"] != true || pagination["count"] != 40 || pagination["page_count"] != 2 {
+		t.Fatalf("pagination = %#v", pagination)
+	}
+}
+
 func TestCircleInvalidInput(t *testing.T) {
 	t.Parallel()
 

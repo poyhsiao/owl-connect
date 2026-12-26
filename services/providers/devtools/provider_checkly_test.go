@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -161,6 +162,34 @@ func TestChecklyProxyCredentialValidation(t *testing.T) {
 	for _, credentials := range []string{"", "not-json", `{"apiKey":"key"}`, `{}`} {
 		_, err := NewChecklyProxy().Proxy(context.Background(), contract.ProxyRequest{Path: "/v1/checks", Credentials: credentials})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
+	}
+}
+
+func TestChecklyProxyOverridesAccountHeader(t *testing.T) {
+	t.Parallel()
+
+	var accounts []string
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		accounts = r.Header.Values("x-checkly-account")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	proxy := NewChecklyProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Path:        "/v1/checks",
+		Credentials: checklyTestCredentials,
+		Headers: map[string][]string{
+			"X-Checkly-Account":   {"attacker-account"},
+			" x-checkly-account ": {"attacker-account-2"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("proxy: %v", err)
+	}
+	if len(accounts) != 1 || accounts[0] != "acc_1" {
+		t.Fatalf("account headers = %v", accounts)
 	}
 }
 

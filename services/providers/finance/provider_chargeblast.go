@@ -242,17 +242,14 @@ func (e *chargeblastExecutor) listDeflectionLogs(ctx context.Context, auth provi
 	if err != nil {
 		return nil, err
 	}
-	body := map[string]any{}
 	if filter, ok := input["filter"].(map[string]any); ok {
-		compacted := map[string]any{}
 		for _, name := range []string{"startDate", "endDate", "gateway", "status"} {
 			if value, ok := filter[name].(string); ok && value != "" {
-				compacted[name] = value
+				query.Set("filter["+name+"]", value)
 			}
 		}
-		body["filter"] = compacted
 	}
-	payload, err := e.request(ctx, auth, secret, "/api/v3/deflections/logs", http.MethodGet, query, body)
+	payload, err := e.request(ctx, auth, secret, "/api/v3/deflections/logs", http.MethodGet, query, nil)
 	if err != nil {
 		return nil, err
 	}

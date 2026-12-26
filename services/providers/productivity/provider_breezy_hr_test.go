@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"app/services/contract"
@@ -170,6 +171,20 @@ func TestBreezyHRUpstreamErrors(t *testing.T) {
 			_, err := breezyHRExecute(executor, "breezy_hr.list_companies", nil, breezyHRTestCredentials)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
+	}
+}
+
+func TestBreezyHRUpstreamErrorsRedactSecret(t *testing.T) {
+	t.Parallel()
+
+	executor := newBreezyHRTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"error":{"message":"invalid breezy-token"}}`)
+	})
+	_, err := breezyHRExecute(executor, "breezy_hr.list_companies", nil, breezyHRTestCredentials)
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if strings.Contains(err.Error(), "breezy-token") {
+		t.Fatalf("upstream error leaked credential: %v", err)
 	}
 }
 
