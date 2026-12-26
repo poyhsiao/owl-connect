@@ -170,6 +170,36 @@ func TestCin7CoreShortNumericAccountIDKeepsProxyJSONValid(t *testing.T) {
 	}
 }
 
+func TestCin7CoreLongNumericAccountIDKeepsProxyJSONValid(t *testing.T) {
+	t.Parallel()
+
+	const accountID = "123456789012345678901234567890"
+	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"quantity":`+accountID+`,"account":"`+accountID+`","url":"https://inventory.dearsystems.com/me?api-auth-accountid=`+accountID+`"}`)
+	})
+	proxy := NewCin7CoreProxy()
+	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	proxy.forward.Resolve = providertest.PublicResolve
+
+	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+		Method: http.MethodGet, Path: "/me", Credentials: `{"apiKey":"test-key","accountId":"` + accountID + `"}`,
+	})
+	if err != nil {
+		t.Fatalf("Proxy() error = %v", err)
+	}
+	body := string(response.Body)
+	if strings.Contains(body, "api-auth-accountid="+accountID) || strings.Contains(body, `"`+accountID+`"`) || !strings.Contains(body, "api-auth-accountid=[REDACTED]") || !strings.Contains(body, `"account":"[REDACTED]"`) {
+		t.Fatalf("account ID was not redacted: %s", body)
+	}
+	if !strings.Contains(body, `"quantity":`+accountID) {
+		t.Fatalf("numeric value was altered: %s", body)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(response.Body, &payload); err != nil {
+		t.Fatalf("body is not valid JSON: %v (%s)", err, body)
+	}
+}
+
 type cin7CoreErrorTransport struct{ err error }
 
 func (t cin7CoreErrorTransport) RoundTrip(*http.Request) (*http.Response, error) {

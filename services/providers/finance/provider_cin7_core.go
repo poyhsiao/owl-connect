@@ -167,7 +167,7 @@ func (e *cin7CoreExecutor) request(ctx context.Context, auth providers.APIKeyAut
 	return payload, nil
 }
 
-// cin7CoreRedactAccountID scrubs echoed account IDs without corrupting short numeric values in JSON bodies.
+// cin7CoreRedactAccountID scrubs echoed account IDs without corrupting numeric values in JSON bodies.
 func cin7CoreRedactAccountID(message, accountID string) string {
 	if accountID == "" {
 		return message
@@ -176,11 +176,23 @@ func cin7CoreRedactAccountID(message, accountID string) string {
 		message = strings.ReplaceAll(message, prefix+accountID, prefix+"[REDACTED]")
 	}
 	message = strings.ReplaceAll(message, `"`+accountID+`"`, `"[REDACTED]"`)
-	if _, numericErr := strconv.Atoi(accountID); len(accountID) >= 6 && numericErr != nil {
+	if len(accountID) >= 6 && !cin7CoreDigitsOnly(accountID) {
 		message = providers.ProviderRedactKey(message, accountID)
 	}
 
 	return message
+}
+
+func cin7CoreDigitsOnly(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, character := range value {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func cin7CoreRedactAccountIDError(err error, accountID string) error {

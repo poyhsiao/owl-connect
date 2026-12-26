@@ -57,8 +57,15 @@ func TestClerkListUsers(t *testing.T) {
 	if gotQuery.Get("limit") != "2" {
 		t.Errorf("query = %v", gotQuery)
 	}
-	payload := out.(map[string]any)
-	if payload["total_count"] != 9 || len(payload["users"].([]any)) != 1 {
+	payload, ok := out.(map[string]any)
+	if !ok {
+		t.Fatalf("unexpected payload type %T: %#v", out, out)
+	}
+	users, ok := payload["users"].([]any)
+	if !ok {
+		t.Fatalf("unexpected users type %T: %#v", payload["users"], payload)
+	}
+	if payload["total_count"] != 9 || len(users) != 1 {
 		t.Fatalf("payload = %#v", payload)
 	}
 }
@@ -86,7 +93,10 @@ func TestClerkCreateUserCompactsBody(t *testing.T) {
 	if _, present := gotBody["last_name"]; present {
 		t.Errorf("last_name should be dropped: %#v", gotBody)
 	}
-	metadata := gotBody["public_metadata"].(map[string]any)
+	metadata, ok := gotBody["public_metadata"].(map[string]any)
+	if !ok {
+		t.Fatalf("public_metadata = %#v", gotBody["public_metadata"])
+	}
 	if metadata["role"] != "admin" {
 		t.Fatalf("body = %#v", gotBody)
 	}
@@ -122,10 +132,18 @@ func TestClerkUpdateUserMetadataPreservesNestedNulls(t *testing.T) {
 	if _, present := gotBody["user_id"]; present {
 		t.Errorf("user_id should be dropped: %#v", gotBody)
 	}
-	if value, present := gotBody["public_metadata"].(map[string]any)["legacy"]; !present || value != nil {
+	publicMetadata, ok := gotBody["public_metadata"].(map[string]any)
+	if !ok {
+		t.Fatalf("public_metadata = %#v", gotBody["public_metadata"])
+	}
+	if value, present := publicMetadata["legacy"]; !present || value != nil {
 		t.Fatalf("public_metadata nested null missing: %#v", gotBody)
 	}
-	if value, present := gotBody["private_metadata"].(map[string]any)["obsolete"]; !present || value != nil {
+	privateMetadata, ok := gotBody["private_metadata"].(map[string]any)
+	if !ok {
+		t.Fatalf("private_metadata = %#v", gotBody["private_metadata"])
+	}
+	if value, present := privateMetadata["obsolete"]; !present || value != nil {
 		t.Fatalf("private_metadata nested null missing: %#v", gotBody)
 	}
 }
@@ -181,8 +199,15 @@ func TestClerkListUsersFetchesCountWhenMissing(t *testing.T) {
 			if _, present := countQuery["limit"]; present {
 				t.Fatalf("count query should only include filters: %v", countQuery)
 			}
-			payload := out.(map[string]any)
-			if payload["total_count"] != 9 || len(payload["users"].([]any)) != 1 {
+			payload, ok := out.(map[string]any)
+			if !ok {
+				t.Fatalf("unexpected payload type %T: %#v", out, out)
+			}
+			users, ok := payload["users"].([]any)
+			if !ok {
+				t.Fatalf("unexpected users type %T: %#v", payload["users"], payload)
+			}
+			if payload["total_count"] != 9 || len(users) != 1 {
 				t.Fatalf("payload = %#v", payload)
 			}
 		})
@@ -207,7 +232,15 @@ func TestClerkBanUser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ban_user: %v", err)
 	}
-	if out.(map[string]any)["user"].(map[string]any)["banned"] != true {
+	payload, ok := out.(map[string]any)
+	if !ok {
+		t.Fatalf("unexpected payload type %T: %#v", out, out)
+	}
+	user, ok := payload["user"].(map[string]any)
+	if !ok {
+		t.Fatalf("user = %#v", payload)
+	}
+	if user["banned"] != true {
 		t.Fatalf("payload = %#v", out)
 	}
 }
