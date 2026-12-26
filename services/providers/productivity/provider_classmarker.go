@@ -174,11 +174,17 @@ func classmarkerError(status int, payload map[string]any) error {
 
 func classmarkerErrorCode(payload map[string]any) string {
 	if errorRecord, ok := payload["error"].(map[string]any); ok {
-		if code, ok := errorRecord["code"].(string); ok && strings.TrimSpace(code) != "" {
-			return strings.TrimSpace(code)
+		for _, field := range []string{"error_code", "code"} {
+			if code, ok := errorRecord[field].(string); ok && strings.TrimSpace(code) != "" {
+				return strings.TrimSpace(code)
+			}
 		}
 	}
 	for key, value := range payload {
+		switch key {
+		case "status", "message", "request_path", "server_timestamp", "finished_after_timestamp_used", "next_request_after":
+			continue
+		}
 		if text, ok := value.(string); ok && strings.TrimSpace(text) != "" {
 			return key
 		}
@@ -189,8 +195,10 @@ func classmarkerErrorCode(payload map[string]any) string {
 
 func classmarkerErrorMessage(payload map[string]any, code string) string {
 	if errorRecord, ok := payload["error"].(map[string]any); ok {
-		if message, ok := errorRecord["message"].(string); ok && strings.TrimSpace(message) != "" {
-			return strings.TrimSpace(message)
+		for _, field := range []string{"error_message", "message"} {
+			if message, ok := errorRecord[field].(string); ok && strings.TrimSpace(message) != "" {
+				return strings.TrimSpace(message)
+			}
 		}
 	}
 	if message, ok := payload["message"].(string); ok && strings.TrimSpace(message) != "" {
