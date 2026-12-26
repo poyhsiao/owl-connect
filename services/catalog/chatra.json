@@ -1,0 +1,957 @@
+{
+  "service": "chatra",
+  "displayName": "Chatra",
+  "description": "Customer live chat, agent replies, and visitor management",
+  "homepageUrl": "https://chatra.com/",
+  "categories": [
+    "Communication"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "Private API Key",
+      "description": "Copy your private API key from https://app.chatra.io/settings/preferences#apiKeys. Connecting checks only that both keys are present; Chatra verifies them when you run an action.",
+      "extraFields": [
+        {
+          "key": "publicKey",
+          "inputType": "text",
+          "label": "Public API Key",
+          "required": true,
+          "secret": false,
+          "description": "Copy the public API key paired with your private key from https://app.chatra.io/settings/preferences#apiKeys."
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "chatra.delete_message",
+      "service": "chatra",
+      "name": "delete_message",
+      "description": "Delete an agent message and return the deleted message.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Message deletion parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.delete_pushed_message",
+      "service": "chatra",
+      "name": "delete_pushed_message",
+      "description": "Delete an automated pushed message and return the deleted message.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Message deletion parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.get_client",
+      "service": "chatra",
+      "name": "get_client",
+      "description": "Get visitor information by the secret visitor ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Secret visitor ID from a webhook or your bound user account.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "clientId"
+        ],
+        "description": "Visitor lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "chatId": {
+            "type": "string",
+            "description": "Chat ID."
+          },
+          "chatLink": {
+            "type": "string",
+            "description": "Chat URL in the Chatra dashboard."
+          },
+          "displayedName": {
+            "type": "string",
+            "description": "Visitor display name."
+          },
+          "basicInfo": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Visitor information supplied by visitors or agents."
+          },
+          "customFormData": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Custom form field values."
+          },
+          "integrationData": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Information supplied through the widget integration."
+          },
+          "info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Combined visitor information, with visitor and agent edits taking precedence."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra visitor information, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.get_message",
+      "service": "chatra",
+      "name": "get_message",
+      "description": "Get an existing message by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Message lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.get_pushed_message",
+      "service": "chatra",
+      "name": "get_pushed_message",
+      "description": "Get an existing automated pushed message by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Message lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.send_message",
+      "service": "chatra",
+      "name": "send_message",
+      "description": "Send a message as an agent using an agent ID or an email identity. An unknown agent email creates a dummy agent.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Secret visitor ID from a webhook or your bound user account.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing agent ID."
+          },
+          "agentEmail": {
+            "type": "string",
+            "description": "Agent email; an unknown email creates a dummy agent.",
+            "format": "email"
+          },
+          "agentName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Agent name required when using agentEmail."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Integration marker; required when using agentEmail."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "clientId",
+          "text"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "agentId"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "agentEmail"
+                  ]
+                },
+                {
+                  "required": [
+                    "agentName"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "agentEmail",
+              "agentName",
+              "receivedFrom"
+            ],
+            "not": {
+              "required": [
+                "agentId"
+              ]
+            }
+          }
+        ],
+        "description": "Agent message parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.send_pushed_message",
+      "service": "chatra",
+      "name": "send_pushed_message",
+      "description": "Send an automated message to a visitor as a random agent, a specific agent, or a random agent from a group.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Secret visitor ID from a webhook or your bound user account.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          },
+          "agentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Agent ID; omit to select a random agent."
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Group from which to select a random agent."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "clientId",
+          "text"
+        ],
+        "description": "Automated message parameters.",
+        "not": {
+          "required": [
+            "agentId",
+            "groupId"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.update_client",
+      "service": "chatra",
+      "name": "update_client",
+      "description": "Update basic visitor information. Omitted fields stay unchanged; null removes a field.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Secret visitor ID from a webhook or your bound user account.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Visitor name; null removes it."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visitor name; null removes it."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Visitor email; null removes it."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visitor email; null removes it."
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Visitor phone; null removes it."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visitor phone; null removes it."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Visitor notes; null removes them."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Visitor notes; null removes them."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "clientId"
+        ],
+        "minProperties": 2,
+        "description": "Visitor update parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "chatId": {
+            "type": "string",
+            "description": "Chat ID."
+          },
+          "chatLink": {
+            "type": "string",
+            "description": "Chat URL in the Chatra dashboard."
+          },
+          "displayedName": {
+            "type": "string",
+            "description": "Visitor display name."
+          },
+          "basicInfo": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Visitor information supplied by visitors or agents."
+          },
+          "customFormData": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Custom form field values."
+          },
+          "integrationData": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Information supplied through the widget integration."
+          },
+          "info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Combined visitor information, with visitor and agent edits taking precedence."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra visitor information, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.update_message",
+      "service": "chatra",
+      "name": "update_message",
+      "description": "Edit the text of an agent message.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "description": "Message edit parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    },
+    {
+      "id": "chatra.update_pushed_message",
+      "service": "chatra",
+      "name": "update_pushed_message",
+      "description": "Edit the text of an automated pushed message.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resource ID.",
+            "not": {
+              "enum": [
+                ".",
+                ".."
+              ]
+            }
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "description": "Message edit parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message ID."
+          },
+          "type": {
+            "type": "string",
+            "description": "Message author type: agent or client."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text or attachment filename."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Secret visitor ID."
+          },
+          "agentId": {
+            "type": "string",
+            "description": "Agent ID."
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "Creation timestamp in milliseconds."
+          },
+          "receivedFrom": {
+            "type": "string",
+            "description": "Integration marker used to avoid webhook loops."
+          },
+          "isPushed": {
+            "type": "boolean",
+            "description": "Whether this is an automated pushed message."
+          },
+          "file": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Attachment metadata returned by Chatra."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Chatra message, including additional upstream fields."
+      }
+    }
+  ]
+}
