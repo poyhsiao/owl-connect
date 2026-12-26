@@ -39,7 +39,7 @@ func TestSplunkHECActions(t *testing.T) {
 			_, _ = w.Write([]byte(`{"text":"Success","code":0}`))
 		})
 		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "splunk_http_event_collector.send_event",
+			ActionID:    "splunk_http_event_collector.send_event",
 			Credentials: splunkHECTestCredentials,
 			Input:       map[string]any{"event": "hello", "index": "main", "channel": "ch1"},
 		})
@@ -66,14 +66,14 @@ func TestSplunkHECActions(t *testing.T) {
 			_, _ = w.Write([]byte(`{"text":"Success","code":0,"ackID":3}`))
 		})
 		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "splunk_http_event_collector.send_raw_event",
+			ActionID:    "splunk_http_event_collector.send_raw_event",
 			Credentials: splunkHECTestCredentials,
 			Input:       map[string]any{"event": "raw line", "index": "main"},
 		})
 		if err != nil {
 			t.Fatalf("Execute: %v", err)
 		}
-		if out.(map[string]any)["ackID"].(float64) != 3 {
+		if out.(map[string]any)["ackID"] != 3 {
 			t.Fatalf("output = %v", out)
 		}
 	})

@@ -125,7 +125,7 @@ func splunkHECNormalizeBaseURL(raw string) (string, error) {
 }
 
 func splunkHECStatusError(raw []byte, status, code int) error {
-	message := providers.ProviderExtractErrorMessage(raw)
+	message := providers.ProviderJSONErrorMessage(raw, "text", "message", "error")
 	if message == "" {
 		message = "Splunk HEC request failed"
 	}
