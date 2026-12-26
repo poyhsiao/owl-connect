@@ -1,0 +1,441 @@
+{
+  "service": "agentearth",
+  "displayName": "AgentEarth",
+  "homepageUrl": "https://agentearth.ai/",
+  "categories": [
+    "AI",
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "sk-...",
+      "description": "Register at https://agentearth.ai/ and create an API key in Keys. Setup instructions: https://agentearth.ai/docs/access#registration . Tool executions consume account credits."
+    }
+  ],
+  "actions": [
+    {
+      "id": "agentearth.execute_tool",
+      "service": "agentearth",
+      "name": "execute_tool",
+      "description": "Execute a discovered AgentEarth tool using its complete tool_url and input_schema. Tools may modify or delete external resources and consume credits. Execution waits up to five minutes; after a timeout, verify the outcome before retrying.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The complete HTTPS execution URL returned by recommend_tools or get_tool_detail, including all query parameters.",
+            "pattern": "\\S"
+          },
+          "params": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Tool arguments matching the discovered input_schema; use URLs for remote files when supported by the tool."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tool_url"
+        ],
+        "description": "Discovered execution URL and tool arguments."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error_no": {
+            "const": 0,
+            "type": "number",
+            "description": "Zero indicates a successful request."
+          },
+          "error_msg": {
+            "type": "string",
+            "description": "The upstream status message."
+          },
+          "result": {
+            "description": "The complete tool result, including any text, image, audio, or resource links."
+          },
+          "platform_annotations": {
+            "type": "string",
+            "description": "Optional provider annotations about the result."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "error_no",
+          "error_msg",
+          "result"
+        ],
+        "description": "The upstream tool execution response."
+      }
+    },
+    {
+      "id": "agentearth.get_account",
+      "service": "agentearth",
+      "name": "get_account",
+      "description": "Read the connected AgentEarth account, API key name, and credit balance without discovering tools.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error_no": {
+            "const": 0,
+            "type": "number",
+            "description": "Zero indicates a successful request."
+          },
+          "error_msg": {
+            "type": "string",
+            "description": "The upstream status message."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The authenticated user ID."
+          },
+          "user_name": {
+            "type": "string",
+            "description": "The authenticated user name."
+          },
+          "key_name": {
+            "type": "string",
+            "description": "The API key name, not its secret value."
+          },
+          "credit": {
+            "type": "string",
+            "description": "The account balance as a decimal string, preserving eight decimal places."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "error_no",
+          "error_msg",
+          "user_id",
+          "user_name",
+          "key_name",
+          "credit"
+        ],
+        "description": "The authenticated account overview."
+      }
+    },
+    {
+      "id": "agentearth.get_tool_detail",
+      "service": "agentearth",
+      "name": "get_tool_detail",
+      "description": "Get the complete input schema and execution URL for an exact AgentEarth tool name returned by discovery.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The exact tool name returned by discovery.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tool_name"
+        ],
+        "description": "Tool identification."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error_no": {
+            "const": 0,
+            "type": "number",
+            "description": "Zero indicates a successful request."
+          },
+          "error_msg": {
+            "type": "string",
+            "description": "The upstream status message."
+          },
+          "total": {
+            "type": "integer",
+            "description": "The total number of matching tools."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool_name": {
+                  "type": "string",
+                  "description": "The exact tool name."
+                },
+                "tool_url": {
+                  "type": "string",
+                  "description": "The complete execution URL; pass it unchanged to execute_tool."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The tool capability description."
+                },
+                "when_to_use": {
+                  "type": "string",
+                  "description": "When this tool should be used."
+                },
+                "input_schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "The tool's JSON input schema; usually omitted from list results."
+                },
+                "credit": {
+                  "type": "number",
+                  "description": "Credits charged per tool call."
+                },
+                "associated_tools": {
+                  "type": "string",
+                  "description": "Related tools suggested by the provider."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A discovered tool, preserving provider-specific fields."
+            },
+            "description": "Discovered tools."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "error_no",
+          "error_msg",
+          "total",
+          "tools"
+        ],
+        "description": "The upstream tool discovery response."
+      }
+    },
+    {
+      "id": "agentearth.list_tools",
+      "service": "agentearth",
+      "name": "list_tools",
+      "description": "Browse one page of AgentEarth tools. Increase page to continue; read tool details for the complete input schema before execution.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number; defaults to 1.",
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Tools per page; defaults to 20, maximum 100.",
+            "default": 20
+          },
+          "keyword": {
+            "type": "string",
+            "description": "A keyword used to filter tools."
+          },
+          "sort": {
+            "type": "string",
+            "description": "The provider's sorting mode; omit for its default ordering."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Tool browsing parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error_no": {
+            "const": 0,
+            "type": "number",
+            "description": "Zero indicates a successful request."
+          },
+          "error_msg": {
+            "type": "string",
+            "description": "The upstream status message."
+          },
+          "total": {
+            "type": "integer",
+            "description": "The total number of matching tools."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool_name": {
+                  "type": "string",
+                  "description": "The exact tool name."
+                },
+                "tool_url": {
+                  "type": "string",
+                  "description": "The complete execution URL; pass it unchanged to execute_tool."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The tool capability description."
+                },
+                "when_to_use": {
+                  "type": "string",
+                  "description": "When this tool should be used."
+                },
+                "input_schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "The tool's JSON input schema; usually omitted from list results."
+                },
+                "credit": {
+                  "type": "number",
+                  "description": "Credits charged per tool call."
+                },
+                "associated_tools": {
+                  "type": "string",
+                  "description": "Related tools suggested by the provider."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A discovered tool, preserving provider-specific fields."
+            },
+            "description": "Discovered tools."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The returned page number."
+          },
+          "page_size": {
+            "type": "integer",
+            "description": "The requested number of tools per page."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "error_no",
+          "error_msg",
+          "total",
+          "tools",
+          "page",
+          "page_size"
+        ],
+        "description": "A page of matching tools."
+      }
+    },
+    {
+      "id": "agentearth.recommend_tools",
+      "service": "agentearth",
+      "name": "recommend_tools",
+      "description": "Recommend AgentEarth tools for a natural-language task, including input schemas and complete execution URLs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The task or question to find tools for.",
+            "pattern": "\\S"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum recommendations; defaults to 5.",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Tool recommendation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error_no": {
+            "const": 0,
+            "type": "number",
+            "description": "Zero indicates a successful request."
+          },
+          "error_msg": {
+            "type": "string",
+            "description": "The upstream status message."
+          },
+          "total": {
+            "type": "integer",
+            "description": "The total number of matching tools."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool_name": {
+                  "type": "string",
+                  "description": "The exact tool name."
+                },
+                "tool_url": {
+                  "type": "string",
+                  "description": "The complete execution URL; pass it unchanged to execute_tool."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The tool capability description."
+                },
+                "when_to_use": {
+                  "type": "string",
+                  "description": "When this tool should be used."
+                },
+                "input_schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "The tool's JSON input schema; usually omitted from list results."
+                },
+                "credit": {
+                  "type": "number",
+                  "description": "Credits charged per tool call."
+                },
+                "associated_tools": {
+                  "type": "string",
+                  "description": "Related tools suggested by the provider."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A discovered tool, preserving provider-specific fields."
+            },
+            "description": "Discovered tools."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "error_no",
+          "error_msg",
+          "total",
+          "tools"
+        ],
+        "description": "The upstream tool discovery response."
+      }
+    }
+  ]
+}

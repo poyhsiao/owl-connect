@@ -1,66 +1,75 @@
 package ai
 
 import (
-	"app/services/contract"
-	"app/services/providers"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
-	"app/models"
+	"app/services/contract"
+	"app/services/providers"
 )
 
 const (
-	imagetranslateBaseURL        = "https://api.imagetranslate.ai"
-	imagetranslatePath           = "/translate/image"
-	imagetranslateMimeType       = "image/png"
-	imagetranslateMaxSourceBytes = 20 << 20
-	// The shared provider response cap and transit storage both stop at 10 MiB,
-	// so the provider's larger rendered-PNG ceiling is unreachable.
-	imagetranslateMaxResultBytes = 10 << 20
-	imagetranslateRequestTimeout = 60 * time.Second
+	imagetranslateAIBaseURL        = "https://api.imagetranslate.ai"
+	imagetranslateAITranslatePath  = "/translate/image"
+	imagetranslateAIMaxSourceBytes = 20 << 20
+	// The API returns the translated PNG as a base64 data URL, so the
+	// response can be a third larger than the largest file transit accepts.
+	imagetranslateAIMaxResponseBytes = (contract.MaxFileBytes*4)/3 + (2 << 20)
+	imagetranslateAIPNGPrefix        = "data:image/png;base64,"
+	imagetranslateAIKeyPrefix        = "sk_imagetranslate_"
 )
 
-// imagetranslateExecutor translates text in a public image and delivers the
-// rendered PNG through transit storage.
-type imagetranslateExecutor struct {
-	client              *http.Client
-	baseURL             string
-	allowPrivateNetwork bool
-	// maxBytes bounds the translated PNG to the reachable response/transit
-	// limit; the provider's own ceiling is larger.
-	maxBytes int
+// imageTranslateAIExecutor translates text in a public image and stores the
+// rendered PNG in transit storage.
+type imageTranslateAIExecutor struct {
+	client  *http.Client
+	baseURL string
 	// upload stores the translated PNG in transit storage; tests replace it.
-	upload func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
+	upload providers.TransitUploader
+	// AllowPrivateNetwork disables the public-target check for imageUrl.
+	AllowPrivateNetwork bool
 }
 
-func NewImageTranslateExecutor(upload providers.TransitUploader) *imagetranslateExecutor {
-	return &imagetranslateExecutor{
+func NewImageTranslateAIExecutor(upload providers.TransitUploader) *imageTranslateAIExecutor {
+	return &imageTranslateAIExecutor{
 		client:              http.DefaultClient,
-		baseURL:             imagetranslateBaseURL,
-		allowPrivateNetwork: providers.AllowPrivateNetwork(),
-		maxBytes:            imagetranslateMaxResultBytes,
+		baseURL:             imagetranslateAIBaseURL,
+		upload:              upload,
+		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
 	}
 }
 
-func (e *imagetranslateExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
+func (e *imageTranslateAIExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	if req.ActionID != "imagetranslate_ai.translate_image" {
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 
-	auth, err := providers.ResolveAPIKey(req.Credentials, "ImageTranslate.AI", providers.APIKeyHeader("Authorization", "Bearer "))
+	auth, secret, err := providers.ResolveAPIKeySecret(req.Credentials, "ImageTranslate.AI", providers.APIKeyHeader("Authorization", "Bearer "))
 	if err != nil {
 		return nil, err
 	}
-	imageURL, err := imagetranslateSourceURL(req.Input["imageUrl"])
+	if !strings.HasPrefix(secret, imagetranslateAIKeyPrefix) || len(secret) == len(imagetranslateAIKeyPrefix) {
+		return nil, contract.Errorf(contract.ErrCredentialInvalid, "ImageTranslate.AI API keys must start with %s.", imagetranslateAIKeyPrefix)
+	}
+
+	return e.translateImage(ctx, req, auth, secret)
+}
+
+func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contract.ExecuteRequest, auth providers.APIKeyAuth, secret string) (any, error) {
+	if e.upload == nil {
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
+	}
+	imageURL, err := providers.ProviderInputString(req.Input, "imageUrl")
+	if err != nil {
+		return nil, err
+	}
+	imageURL, err = e.imageSourceURL(imageURL)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +77,7 @@ func (e *imagetranslateExecutor) Execute(ctx context.Context, req contract.Execu
 	if err != nil {
 		return nil, err
 	}
-	if strings.EqualFold(strings.TrimSpace(targetLanguage), "auto") {
+	if strings.EqualFold(targetLanguage, "auto") {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "targetLanguage must be an explicit language code and cannot be auto.")
 	}
 	idempotencyKey, err := providers.ProviderInputString(req.Input, "idempotencyKey")
@@ -76,24 +85,30 @@ func (e *imagetranslateExecutor) Execute(ctx context.Context, req contract.Execu
 		return nil, err
 	}
 
-	upload := e.upload
-	if upload == nil {
-		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled.")
-	}
-
-	source, sourceMimeType, err := e.downloadSource(ctx, imageURL)
+	source, status, err := providers.DoProviderCall(ctx, e.sourceClient(), providers.ProviderCall{
+		Method:           http.MethodGet,
+		URL:              imageURL,
+		Headers:          map[string]string{"accept": "image/jpeg, image/png, image/webp"},
+		MaxResponseBytes: imagetranslateAIMaxSourceBytes,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	sourceLanguage := providers.ProviderOptionalString(req.Input, "sourceLanguage")
-	if strings.TrimSpace(sourceLanguage) == "" {
-		sourceLanguage = "auto"
+	if status < 200 || status >= 300 {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "imageUrl returned %d.", status)
 	}
+	mimeType := imagetranslateAIImageMimeType(source)
+	if mimeType == "" {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "imageUrl must return a JPG, PNG, or WebP image.")
+	}
+
 	body := map[string]any{
-		"imageBase64":    "data:" + sourceMimeType + ";base64," + base64.StdEncoding.EncodeToString(source),
-		"sourceLanguage": sourceLanguage,
+		"imageBase64":    "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(source),
+		"sourceLanguage": "auto",
 		"targetLanguage": targetLanguage,
+	}
+	if value := providers.ProviderOptionalString(req.Input, "sourceLanguage"); value != "" {
+		body["sourceLanguage"] = value
 	}
 	for _, name := range []string{"mode", "translator", "customPrompt"} {
 		if value := providers.ProviderOptionalString(req.Input, name); value != "" {
@@ -103,65 +118,96 @@ func (e *imagetranslateExecutor) Execute(ctx context.Context, req contract.Execu
 
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method: http.MethodPost,
-		URL:    e.baseURL + imagetranslatePath,
+		URL:    e.baseURL + imagetranslateAITranslatePath,
 		Body:   body,
 		Headers: map[string]string{
 			auth.HeaderName:   auth.HeaderValue,
 			"accept":          "application/json",
 			"idempotency-key": idempotencyKey,
 		},
+		MaxResponseBytes: imagetranslateAIMaxResponseBytes,
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, auth.HeaderValue)
+		return nil, providers.ProviderRedactError(err, secret)
 	}
 
-	payload := map[string]any{}
-	if len(strings.TrimSpace(string(raw))) > 0 {
-		if err := json.Unmarshal(raw, &payload); err != nil {
+	response := map[string]any{}
+	if len(raw) > 0 {
+		value, err := providers.ProviderJSONValue(raw)
+		if err != nil {
 			if status < 200 || status >= 300 {
-				payload = map[string]any{}
-			} else {
-				return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned malformed JSON.")
+				return nil, providers.ProviderStatusError(status, "ImageTranslate.AI request failed.")
+			}
+			return nil, err
+		}
+		record, ok := value.(map[string]any)
+		if !ok && value != nil {
+			if status >= 200 && status < 300 {
+				return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned a non-object JSON response.")
 			}
 		}
+		response = record
 	}
 	if status < 200 || status >= 300 {
-		message := providers.ProviderRedactKey(imagetranslateErrorMessage(payload), auth.HeaderValue)
-		return nil, providers.ProviderStatusError(status, message)
-	}
-
-	return e.translateResult(ctx, payload, req.Token, upload)
-}
-
-// imagetranslateSourceURL validates the public image URL downloaded before
-// translation.
-func imagetranslateSourceURL(value any) (string, error) {
-	text, ok := value.(string)
-	if !ok || strings.TrimSpace(text) == "" {
-		return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be a non-empty string.")
-	}
-	text = strings.TrimSpace(text)
-	parsed, err := url.Parse(text)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute HTTP or HTTPS URL.")
-	}
-
-	return parsed.String(), nil
-}
-
-// downloadSource fetches the source image, detects its type from the bytes and
-// bounds it to the provider's 20 MB input limit.
-func (e *imagetranslateExecutor) downloadSource(ctx context.Context, imageURL string) ([]byte, string, error) {
-	parsed, err := url.Parse(imageURL)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return nil, "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute HTTP or HTTPS URL.")
-	}
-	if !e.allowPrivateNetwork {
-		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
-			return nil, "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must not target a private address.")
+		message := ""
+		for _, name := range []string{"message", "error"} {
+			if text, ok := response[name].(string); ok && strings.TrimSpace(text) != "" {
+				message = strings.TrimSpace(text)
+				break
+			}
 		}
+		if message == "" {
+			message = http.StatusText(status)
+		}
+		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))
 	}
 
+	resultImage, ok := response["resultImage"].(string)
+	if !ok || !strings.HasPrefix(resultImage, imagetranslateAIPNGPrefix) {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an invalid PNG data URL.")
+	}
+	translated, err := base64.StdEncoding.DecodeString(resultImage[len(imagetranslateAIPNGPrefix):])
+	if err != nil {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an invalid PNG data URL.")
+	}
+	if len(translated) == 0 {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an empty PNG.")
+	}
+	if len(translated) > contract.MaxFileBytes {
+		return nil, contract.Errorf(contract.ErrFileTooLarge, "ImageTranslate.AI translated image exceeds the local transit limit.")
+	}
+
+	recordID, ok := response["recordId"].(string)
+	if !ok || strings.TrimSpace(recordID) == "" {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI response is missing recordId.")
+	}
+	remainingCredit, ok := response["remainingCredit"].(float64)
+	if !ok || remainingCredit < 0 || remainingCredit != math.Trunc(remainingCredit) {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI response is missing remainingCredit.")
+	}
+
+	record, err := e.upload(ctx, req.Token, "imagetranslate-result.png", translated, "image/png")
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"recordId":        recordID,
+		"remainingCredit": int64(remainingCredit),
+		"file": map[string]any{
+			"fileId":      strconv.FormatInt(record.ID, 10),
+			"downloadUrl": "/v1/files/" + strconv.FormatInt(record.ID, 10),
+			"sizeBytes":   record.Size,
+			"name":        record.Filename,
+			"mimeType":    "image/png",
+		},
+	}, nil
+}
+
+// sourceClient clones the HTTP client with a redirect policy that re-checks
+// every redirect target, so a public image URL cannot bounce into a private
+// address.
+func (e *imageTranslateAIExecutor) sourceClient() *http.Client {
 	client := *e.client
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -173,47 +219,33 @@ func (e *imagetranslateExecutor) downloadSource(ctx context.Context, imageURL st
 				return err
 			}
 		}
-		if e.allowPrivateNetwork {
+		if e.AllowPrivateNetwork {
 			return nil
 		}
 
 		return providers.CheckPublicProviderTarget(request.URL.Hostname())
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, imagetranslateRequestTimeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
-	if err != nil {
-		return nil, "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute HTTP or HTTPS URL.")
-	}
-	request.Header.Set("accept", "image/jpeg, image/png, image/webp")
-	request.Header.Set("user-agent", providers.ProviderUserAgent)
-
-	response, err := client.Do(request)
-	if err != nil {
-		return nil, "", contract.Errorf(contract.ErrProviderRequest, "Failed to download imageUrl: %s.", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, "", contract.Errorf(contract.ErrInvalidInput, "imageUrl returned %d.", response.StatusCode)
-	}
-
-	raw, err := io.ReadAll(io.LimitReader(response.Body, imagetranslateMaxSourceBytes+1))
-	if err != nil {
-		return nil, "", contract.Errorf(contract.ErrProviderRequest, "Failed to download imageUrl: %s.", err)
-	}
-	if len(raw) > imagetranslateMaxSourceBytes {
-		return nil, "", contract.Errorf(contract.ErrFileTooLarge, "imageUrl exceeded %d bytes.", imagetranslateMaxSourceBytes)
-	}
-	mimeType := imagetranslateImageMimeType(raw)
-	if mimeType == "" {
-		return nil, "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must return a JPG, PNG, or WebP image.")
-	}
-
-	return raw, mimeType, nil
+	return &client
 }
 
-func imagetranslateImageMimeType(body []byte) string {
+// imageSourceURL accepts an absolute http(s) image URL and, unless private
+// targets are allowed, rejects hosts that resolve to private addresses.
+func (e *imageTranslateAIExecutor) imageSourceURL(value string) (string, error) {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute http(s) URL.")
+	}
+	if !e.AllowPrivateNetwork {
+		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+			return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must not target a private address.")
+		}
+	}
+
+	return parsed.String(), nil
+}
+
+func imagetranslateAIImageMimeType(body []byte) string {
 	switch {
 	case len(body) >= 2 && body[0] == 0xff && body[1] == 0xd8:
 		return "image/jpeg"
@@ -224,92 +256,4 @@ func imagetranslateImageMimeType(body []byte) string {
 	default:
 		return ""
 	}
-}
-
-func (e *imagetranslateExecutor) translateResult(
-	ctx context.Context,
-	payload map[string]any,
-	token *models.RuntimeToken,
-	upload func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error),
-) (map[string]any, error) {
-	resultImage, _ := payload["resultImage"].(string)
-	const prefix = "data:image/png;base64,"
-	if !strings.HasPrefix(resultImage, prefix) {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an invalid PNG data URL.")
-	}
-	pngBytes, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(resultImage, prefix))
-	if err != nil {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an invalid PNG data URL.")
-	}
-	if len(pngBytes) == 0 {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI returned an empty PNG.")
-	}
-	limit := e.maxBytes
-	if limit <= 0 || limit > contract.MaxFileBytes {
-		limit = contract.MaxFileBytes
-	}
-	if len(pngBytes) > limit {
-		return nil, contract.Errorf(contract.ErrFileTooLarge, "ImageTranslate.AI translated image exceeded %d bytes.", limit)
-	}
-
-	recordID, ok := payload["recordId"].(string)
-	if !ok || strings.TrimSpace(recordID) == "" {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI response is missing recordId.")
-	}
-	remainingCredit, ok := imagetranslateRemainingCredit(payload["remainingCredit"])
-	if !ok {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "ImageTranslate.AI response is missing remainingCredit.")
-	}
-
-	record, err := upload(ctx, token, "imagetranslate-result.png", pngBytes, imagetranslateMimeType)
-	if err != nil {
-		return nil, err
-	}
-
-	return map[string]any{
-		"recordId":        recordID,
-		"remainingCredit": remainingCredit,
-		"file": map[string]any{
-			"name":        record.Filename,
-			"mimeType":    imagetranslateMimeType,
-			"fileId":      strconv.FormatInt(record.ID, 10),
-			"downloadUrl": "/v1/files/" + strconv.FormatInt(record.ID, 10),
-			"sizeBytes":   record.Size,
-		},
-	}, nil
-}
-
-func imagetranslateRemainingCredit(value any) (int64, bool) {
-	switch number := value.(type) {
-	case float64:
-		if number < 0 || number != math.Trunc(number) {
-			return 0, false
-		}
-		return int64(number), true
-	case json.Number:
-		parsed, err := number.Int64()
-		if err != nil || parsed < 0 {
-			return 0, false
-		}
-		return parsed, true
-	case int64:
-		if number < 0 {
-			return 0, false
-		}
-		return number, true
-	default:
-		return 0, false
-	}
-}
-
-// imagetranslateErrorMessage prefers the provider's own message for an error
-// response.
-func imagetranslateErrorMessage(payload map[string]any) string {
-	for _, name := range []string{"message", "error"} {
-		if text, ok := payload[name].(string); ok && strings.TrimSpace(text) != "" {
-			return strings.TrimSpace(text)
-		}
-	}
-
-	return ""
 }
