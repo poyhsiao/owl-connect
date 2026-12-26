@@ -1265,6 +1265,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Jam | `wejam_ai` | api_key | ready | `wejam_ai.export_data` |
 | WhatsAble | `whatsable` | api_key | ready | `whatsable.send_message` |
 | WHO Global Health Observatory | `who_gho` | no_auth | ready | `who_gho.get_indicator_data`, `who_gho.list_dimension_values`, `who_gho.list_dimensions`, `who_gho.search_indicators` |
+| Wolfram|Alpha | `wolfram_alpha_api` | api_key | ready | `wolfram_alpha_api.get_short_answer`, `wolfram_alpha_api.get_spoken_result`, `wolfram_alpha_api.validate_query` |
+| Woodpecker.co | `woodpecker_co` | api_key | ready | `woodpecker_co.get_campaign`, `woodpecker_co.get_campaign_statistics`, `woodpecker_co.get_mailbox`, `woodpecker_co.list_campaigns`, `woodpecker_co.list_mailboxes`, `woodpecker_co.list_prospects`, `woodpecker_co.list_users` |
+| Woot | `woot` | api_key | ready | `woot.get_offer`, `woot.get_offers`, `woot.list_feed` |
+| Workable | `workable` | api_key | ready | `workable.get_candidate`, `workable.get_job`, `workable.list_candidates`, `workable.list_jobs` |
+| Workast | `workast` | api_key | ready | `workast.complete_task`, `workast.create_task`, `workast.get_my_details`, `workast.get_space_details`, `workast.get_space_tasks`, `workast.get_task_details`, `workast.search_spaces`, `workast.update_task` |
 | Writer | `writer` | api_key | ready | `writer.create_chat_completion`, `writer.list_models` |
 | wttr.in | `wttr_in` | no_auth | ready | `wttr_in.get_weather` |
 | Youzan | `youzan` | custom_credential | ready | `youzan.get_item`, `youzan.get_order`, `youzan.get_order_logistics`, `youzan.get_refund`, `youzan.get_shop`, `youzan.list_inventory_items`, `youzan.list_onsale_items`, `youzan.list_orders`, `youzan.list_refunds` |
