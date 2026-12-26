@@ -164,11 +164,7 @@ func mixpanelBuildRequest(action string, input map[string]any, defaultProjectID 
 		q.Set("workspace_id", workspace)
 	}
 	addRequiredString := func(name string) error {
-<<<<<<< HEAD
-		value := providers.ProviderQueryString(input[name])
-=======
 		value := strings.TrimSpace(providers.ProviderStringValue(input[name]))
->>>>>>> integration/implement-spec-github
 		if value == "" {
 			return contract.Errorf(contract.ErrInvalidInput, "%s is required.", name)
 		}
