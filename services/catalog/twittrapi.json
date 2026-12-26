@@ -1,0 +1,4914 @@
+{
+  "service": "twittrapi",
+  "displayName": "TwittrAPI",
+  "categories": [
+    "Social",
+    "Data"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "TWITTRAPI_API_KEY",
+      "description": "TwittrAPI key sent in the X-API-KEY header. Create or copy it in the TwittrAPI dashboard: https://app.twittrapi.com. API reference: https://twittrapi.com/docs."
+    }
+  ],
+  "homepageUrl": "https://twittrapi.com",
+  "actions": [
+    {
+      "id": "twittrapi.get_community_tweets",
+      "service": "twittrapi",
+      "name": "get_community_tweets",
+      "description": "List posts shared in an X Community.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "description": "Numeric community ID, the number in the community URL.",
+            "pattern": "^[0-9]+$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "communityId"
+        ],
+        "description": "The community and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of community posts."
+      }
+    },
+    {
+      "id": "twittrapi.get_list_tweets",
+      "service": "twittrapi",
+      "name": "get_list_tweets",
+      "description": "List recent posts from the members of an X list, newest first.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "description": "Numeric list ID, the number in an x.com/i/lists/<listId> URL.",
+            "pattern": "^[0-9]+$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listId"
+        ],
+        "description": "The list and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of list posts."
+      }
+    },
+    {
+      "id": "twittrapi.get_trends",
+      "service": "twittrapi",
+      "name": "get_trends",
+      "description": "Get the current trending topics on X for a place, identified by its Yahoo WOEID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "woeid": {
+            "type": "string",
+            "description": "Yahoo Where On Earth ID. Use 1 for worldwide or 23424977 for the United States.",
+            "pattern": "^[0-9]{1,12}$",
+            "default": "1"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The place to read trends for."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "trends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Topic as shown on X."
+                },
+                "query": {
+                  "type": "string",
+                  "description": "Search query that opens the topic, URL-decoded."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the topic's search results on X."
+                },
+                "tweetVolume": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "Approximate post volume, when X reports one."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Approximate post volume, when X reports one."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A trending topic."
+            },
+            "description": "Trending topics."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Current trends for the place."
+      }
+    },
+    {
+      "id": "twittrapi.get_tweet",
+      "service": "twittrapi",
+      "name": "get_tweet",
+      "description": "Get one X post by ID with its author, media, and engagement counts, without the reply thread.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tweetId": {
+            "type": "string",
+            "description": "Numeric ID of the post, the last segment of its x.com URL.",
+            "pattern": "^[0-9]{1,30}$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tweetId"
+        ],
+        "description": "The post to read."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweet": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Numeric ID of the post."
+                  },
+                  "unavailable": {
+                    "type": "boolean",
+                    "description": "Present and true when X did not return the post."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "The post in simple format, or an unavailable stub."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The post, an `{ id, unavailable: true }` stub when X hides it, or null when X returns nothing for the ID."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The requested post."
+      }
+    },
+    {
+      "id": "twittrapi.get_tweet_conversation",
+      "service": "twittrapi",
+      "name": "get_tweet_conversation",
+      "description": "Get the conversation around an X post: the posts it replies to, the post itself, then its replies, one page at a time.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tweetId": {
+            "type": "string",
+            "description": "Numeric ID of the post, the last segment of its x.com URL.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "rankingMode": {
+            "type": "string",
+            "enum": [
+              "Relevance",
+              "Recency",
+              "Likes"
+            ],
+            "description": "How X orders the replies.",
+            "default": "Relevance"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tweetId"
+        ],
+        "description": "The post and reply ordering."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of the conversation in display order."
+      }
+    },
+    {
+      "id": "twittrapi.get_tweet_quotes",
+      "service": "twittrapi",
+      "name": "get_tweet_quotes",
+      "description": "List posts that quote a given X post.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tweetId": {
+            "type": "string",
+            "description": "Numeric ID of the post, the last segment of its x.com URL.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tweetId"
+        ],
+        "description": "The quoted post and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of quote posts."
+      }
+    },
+    {
+      "id": "twittrapi.get_tweet_retweeters",
+      "service": "twittrapi",
+      "name": "get_tweet_retweeters",
+      "description": "List accounts that reposted a given X post.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tweetId": {
+            "type": "string",
+            "description": "Numeric ID of the post, the last segment of its x.com URL.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tweetId"
+        ],
+        "description": "The reposted post and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric X user ID."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "Handle without the @."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Profile bio with links expanded."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Self-reported location, empty when not set."
+                },
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Website from the profile, expanded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Website from the profile, expanded."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the account was created."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the account was created."
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Profile picture URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Profile picture URL."
+                },
+                "bannerUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Header image URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Header image URL."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether the account has a blue check."
+                },
+                "verifiedType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Organization verification type, such as Business or Government."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Organization verification type, such as Business or Government."
+                },
+                "protected": {
+                  "type": "boolean",
+                  "description": "Whether the account's posts are private."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "followers": {
+                      "type": "integer",
+                      "description": "Accounts following this user."
+                    },
+                    "following": {
+                      "type": "integer",
+                      "description": "Accounts this user follows."
+                    },
+                    "tweets": {
+                      "type": "integer",
+                      "description": "Posts published by this user, replies included."
+                    },
+                    "likes": {
+                      "type": "integer",
+                      "description": "Posts this user has liked."
+                    },
+                    "media": {
+                      "type": "integer",
+                      "description": "Posts with photos or videos."
+                    },
+                    "listed": {
+                      "type": "integer",
+                      "description": "Public lists that include this user."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Profile counters."
+                },
+                "pinnedTweetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "IDs of the posts pinned to the profile."
+                },
+                "isAutomated": {
+                  "type": "boolean",
+                  "description": "Whether the account is labelled as automated."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An X account in TwittrAPI's simple format."
+            },
+            "description": "Accounts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of accounts that reposted the post."
+      }
+    },
+    {
+      "id": "twittrapi.get_user",
+      "service": "twittrapi",
+      "name": "get_user",
+      "description": "Get an X profile by numeric user ID or by handle, including follower and post counts.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "username": {
+            "type": "string",
+            "description": "X handle to look up when userId is not known. Ignored when userId is set.",
+            "pattern": "^@?[A-Za-z0-9_]{2,15}$"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The account to read. Pass userId or username.",
+        "anyOf": [
+          {
+            "required": [
+              "userId"
+            ]
+          },
+          {
+            "required": [
+              "username"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Numeric X user ID."
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Handle without the @."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Profile bio with links expanded."
+                  },
+                  "location": {
+                    "type": "string",
+                    "description": "Self-reported location, empty when not set."
+                  },
+                  "url": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Website from the profile, expanded."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Website from the profile, expanded."
+                  },
+                  "createdAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "When the account was created."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When the account was created."
+                  },
+                  "avatarUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Profile picture URL."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Profile picture URL."
+                  },
+                  "bannerUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Header image URL."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Header image URL."
+                  },
+                  "verified": {
+                    "type": "boolean",
+                    "description": "Whether the account has a blue check."
+                  },
+                  "verifiedType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Organization verification type, such as Business or Government."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Organization verification type, such as Business or Government."
+                  },
+                  "protected": {
+                    "type": "boolean",
+                    "description": "Whether the account's posts are private."
+                  },
+                  "counts": {
+                    "type": "object",
+                    "properties": {
+                      "followers": {
+                        "type": "integer",
+                        "description": "Accounts following this user."
+                      },
+                      "following": {
+                        "type": "integer",
+                        "description": "Accounts this user follows."
+                      },
+                      "tweets": {
+                        "type": "integer",
+                        "description": "Posts published by this user, replies included."
+                      },
+                      "likes": {
+                        "type": "integer",
+                        "description": "Posts this user has liked."
+                      },
+                      "media": {
+                        "type": "integer",
+                        "description": "Posts with photos or videos."
+                      },
+                      "listed": {
+                        "type": "integer",
+                        "description": "Public lists that include this user."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Profile counters."
+                  },
+                  "pinnedTweetIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "IDs of the posts pinned to the profile."
+                  },
+                  "isAutomated": {
+                    "type": "boolean",
+                    "description": "Whether the account is labelled as automated."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "An X account in TwittrAPI's simple format."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile, or null when no account has this handle."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The requested profile."
+      }
+    },
+    {
+      "id": "twittrapi.get_user_followers",
+      "service": "twittrapi",
+      "name": "get_user_followers",
+      "description": "List accounts that follow an X profile.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "username": {
+            "type": "string",
+            "description": "X handle to use when userId is not known. Ignored when userId is set.",
+            "pattern": "^@?[A-Za-z0-9_]{2,15}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The profile and paging options. Pass userId or username.",
+        "anyOf": [
+          {
+            "required": [
+              "userId"
+            ]
+          },
+          {
+            "required": [
+              "username"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric X user ID."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "Handle without the @."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Profile bio with links expanded."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Self-reported location, empty when not set."
+                },
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Website from the profile, expanded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Website from the profile, expanded."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the account was created."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the account was created."
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Profile picture URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Profile picture URL."
+                },
+                "bannerUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Header image URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Header image URL."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether the account has a blue check."
+                },
+                "verifiedType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Organization verification type, such as Business or Government."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Organization verification type, such as Business or Government."
+                },
+                "protected": {
+                  "type": "boolean",
+                  "description": "Whether the account's posts are private."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "followers": {
+                      "type": "integer",
+                      "description": "Accounts following this user."
+                    },
+                    "following": {
+                      "type": "integer",
+                      "description": "Accounts this user follows."
+                    },
+                    "tweets": {
+                      "type": "integer",
+                      "description": "Posts published by this user, replies included."
+                    },
+                    "likes": {
+                      "type": "integer",
+                      "description": "Posts this user has liked."
+                    },
+                    "media": {
+                      "type": "integer",
+                      "description": "Posts with photos or videos."
+                    },
+                    "listed": {
+                      "type": "integer",
+                      "description": "Public lists that include this user."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Profile counters."
+                },
+                "pinnedTweetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "IDs of the posts pinned to the profile."
+                },
+                "isAutomated": {
+                  "type": "boolean",
+                  "description": "Whether the account is labelled as automated."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An X account in TwittrAPI's simple format."
+            },
+            "description": "Accounts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of followers."
+      }
+    },
+    {
+      "id": "twittrapi.get_user_following",
+      "service": "twittrapi",
+      "name": "get_user_following",
+      "description": "List accounts that an X profile follows.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "username": {
+            "type": "string",
+            "description": "X handle to use when userId is not known. Ignored when userId is set.",
+            "pattern": "^@?[A-Za-z0-9_]{2,15}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The profile and paging options. Pass userId or username.",
+        "anyOf": [
+          {
+            "required": [
+              "userId"
+            ]
+          },
+          {
+            "required": [
+              "username"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric X user ID."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "Handle without the @."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Profile bio with links expanded."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Self-reported location, empty when not set."
+                },
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Website from the profile, expanded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Website from the profile, expanded."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the account was created."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the account was created."
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Profile picture URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Profile picture URL."
+                },
+                "bannerUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Header image URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Header image URL."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether the account has a blue check."
+                },
+                "verifiedType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Organization verification type, such as Business or Government."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Organization verification type, such as Business or Government."
+                },
+                "protected": {
+                  "type": "boolean",
+                  "description": "Whether the account's posts are private."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "followers": {
+                      "type": "integer",
+                      "description": "Accounts following this user."
+                    },
+                    "following": {
+                      "type": "integer",
+                      "description": "Accounts this user follows."
+                    },
+                    "tweets": {
+                      "type": "integer",
+                      "description": "Posts published by this user, replies included."
+                    },
+                    "likes": {
+                      "type": "integer",
+                      "description": "Posts this user has liked."
+                    },
+                    "media": {
+                      "type": "integer",
+                      "description": "Posts with photos or videos."
+                    },
+                    "listed": {
+                      "type": "integer",
+                      "description": "Public lists that include this user."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Profile counters."
+                },
+                "pinnedTweetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "IDs of the posts pinned to the profile."
+                },
+                "isAutomated": {
+                  "type": "boolean",
+                  "description": "Whether the account is labelled as automated."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An X account in TwittrAPI's simple format."
+            },
+            "description": "Accounts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of followed accounts."
+      }
+    },
+    {
+      "id": "twittrapi.get_user_tweets",
+      "service": "twittrapi",
+      "name": "get_user_tweets",
+      "description": "List posts from an X profile timeline, newest first, without replies. A pinned post comes first.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "username": {
+            "type": "string",
+            "description": "X handle to use when userId is not known. Ignored when userId is set.",
+            "pattern": "^@?[A-Za-z0-9_]{2,15}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The profile and paging options. Pass userId or username.",
+        "anyOf": [
+          {
+            "required": [
+              "userId"
+            ]
+          },
+          {
+            "required": [
+              "username"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of the profile's posts."
+      }
+    },
+    {
+      "id": "twittrapi.get_user_tweets_and_replies",
+      "service": "twittrapi",
+      "name": "get_user_tweets_and_replies",
+      "description": "List posts and replies from an X profile, newest first.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+            "pattern": "^[0-9]{1,30}$"
+          },
+          "username": {
+            "type": "string",
+            "description": "X handle to use when userId is not known. Ignored when userId is set.",
+            "pattern": "^@?[A-Za-z0-9_]{2,15}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The profile and paging options. Pass userId or username.",
+        "anyOf": [
+          {
+            "required": [
+              "userId"
+            ]
+          },
+          {
+            "required": [
+              "username"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of the profile's posts and replies."
+      }
+    },
+    {
+      "id": "twittrapi.get_users_by_ids",
+      "service": "twittrapi",
+      "name": "get_users_by_ids",
+      "description": "Get up to 500 X profiles in one call by numeric user ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Numeric X user ID, sent as a string so large IDs keep their precision.",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "description": "Numeric X user IDs.",
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "userIds"
+        ],
+        "description": "The accounts to read."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric X user ID."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "Handle without the @."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Profile bio with links expanded."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Self-reported location, empty when not set."
+                },
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Website from the profile, expanded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Website from the profile, expanded."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the account was created."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the account was created."
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Profile picture URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Profile picture URL."
+                },
+                "bannerUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Header image URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Header image URL."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether the account has a blue check."
+                },
+                "verifiedType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Organization verification type, such as Business or Government."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Organization verification type, such as Business or Government."
+                },
+                "protected": {
+                  "type": "boolean",
+                  "description": "Whether the account's posts are private."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "followers": {
+                      "type": "integer",
+                      "description": "Accounts following this user."
+                    },
+                    "following": {
+                      "type": "integer",
+                      "description": "Accounts this user follows."
+                    },
+                    "tweets": {
+                      "type": "integer",
+                      "description": "Posts published by this user, replies included."
+                    },
+                    "likes": {
+                      "type": "integer",
+                      "description": "Posts this user has liked."
+                    },
+                    "media": {
+                      "type": "integer",
+                      "description": "Posts with photos or videos."
+                    },
+                    "listed": {
+                      "type": "integer",
+                      "description": "Public lists that include this user."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Profile counters."
+                },
+                "pinnedTweetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "IDs of the posts pinned to the profile."
+                },
+                "isAutomated": {
+                  "type": "boolean",
+                  "description": "Whether the account is labelled as automated."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An X account in TwittrAPI's simple format."
+            },
+            "description": "Profiles in simple format."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The profiles X returned. IDs that X does not return are left out."
+      }
+    },
+    {
+      "id": "twittrapi.search_tweets",
+      "service": "twittrapi",
+      "name": "search_tweets",
+      "description": "Search X posts with the same query syntax as the X search box, including operators such as from:, lang:, and since:.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Search query, for example `from:nasa lang:en` or `\"open source\" -is:retweet`."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Top",
+              "Latest",
+              "Photos",
+              "Videos"
+            ],
+            "description": "Which X search tab to read.",
+            "default": "Top"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Search query and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tweets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric ID of the post."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Link to the post on x.com."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Full text with t.co links replaced by their targets."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the post was published."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the post was published."
+                },
+                "lang": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Language code detected by X."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Language code detected by X."
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric X user ID."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle without the @."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display name."
+                        },
+                        "description": {
+                          "type": "string",
+                          "description": "Profile bio with links expanded."
+                        },
+                        "location": {
+                          "type": "string",
+                          "description": "Self-reported location, empty when not set."
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Website from the profile, expanded."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Website from the profile, expanded."
+                        },
+                        "createdAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "When the account was created."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the account was created."
+                        },
+                        "avatarUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Profile picture URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Profile picture URL."
+                        },
+                        "bannerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Header image URL."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Header image URL."
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "description": "Whether the account has a blue check."
+                        },
+                        "verifiedType": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Organization verification type, such as Business or Government."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Organization verification type, such as Business or Government."
+                        },
+                        "protected": {
+                          "type": "boolean",
+                          "description": "Whether the account's posts are private."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "followers": {
+                              "type": "integer",
+                              "description": "Accounts following this user."
+                            },
+                            "following": {
+                              "type": "integer",
+                              "description": "Accounts this user follows."
+                            },
+                            "tweets": {
+                              "type": "integer",
+                              "description": "Posts published by this user, replies included."
+                            },
+                            "likes": {
+                              "type": "integer",
+                              "description": "Posts this user has liked."
+                            },
+                            "media": {
+                              "type": "integer",
+                              "description": "Posts with photos or videos."
+                            },
+                            "listed": {
+                              "type": "integer",
+                              "description": "Public lists that include this user."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Profile counters."
+                        },
+                        "pinnedTweetIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": "IDs of the posts pinned to the profile."
+                        },
+                        "isAutomated": {
+                          "type": "boolean",
+                          "description": "Whether the account is labelled as automated."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "An X account in TwittrAPI's simple format."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An X account in TwittrAPI's simple format."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "integer",
+                      "description": "Like count."
+                    },
+                    "retweets": {
+                      "type": "integer",
+                      "description": "Repost count."
+                    },
+                    "replies": {
+                      "type": "integer",
+                      "description": "Reply count."
+                    },
+                    "quotes": {
+                      "type": "integer",
+                      "description": "Quote count."
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "description": "Bookmark count."
+                    },
+                    "views": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "description": "View count, when X reports one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "View count, when X reports one."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Engagement counters."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "Media kind, such as photo, video, or animated_gif."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Image URL for photos; the highest-bitrate MP4 for videos and GIFs."
+                      },
+                      "previewUrl": {
+                        "type": "string",
+                        "description": "Still image, the poster frame for videos."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "description": "Width in pixels."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "description": "Height in pixels."
+                      },
+                      "altText": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Alt text written by the author."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Alt text written by the author."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "description": "Video length in milliseconds."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Video length in milliseconds."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A photo, video, or GIF attached to a post."
+                  },
+                  "description": "Attached photos, videos, and GIFs."
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Expanded links found in the text."
+                },
+                "hashtags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Hashtags without the #."
+                },
+                "mentions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Numeric X user ID."
+                      },
+                      "username": {
+                        "type": "string",
+                        "description": "Handle without the @."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A mentioned account."
+                  },
+                  "description": "Accounts mentioned in the text."
+                },
+                "replyTo": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "tweetId": {
+                          "type": "string",
+                          "description": "ID of the parent post."
+                        },
+                        "userId": {
+                          "type": "string",
+                          "description": "User ID of the parent post's author."
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Handle of the parent post's author."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The post this one replies to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The post this one replies to."
+                },
+                "quoted": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "retweetOf": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Numeric ID of the post."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A related post in the same simple format, or a stub when X hides it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A related post in the same simple format, or a stub when X hides it."
+                },
+                "conversationId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ID of the first post in the conversation."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ID of the first post in the conversation."
+                },
+                "isPinned": {
+                  "type": "boolean",
+                  "description": "Whether this is the pinned post on a profile timeline."
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Client the post was published from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Client the post was published from."
+                },
+                "article": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Long-form article attached to the post."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Long-form article attached to the post."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A post in TwittrAPI's simple format."
+            },
+            "description": "Posts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of matching posts."
+      }
+    },
+    {
+      "id": "twittrapi.search_users",
+      "service": "twittrapi",
+      "name": "search_users",
+      "description": "Search X accounts by name, handle, or bio keywords, as on the People tab of X search.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Words to match against account names, handles, and bios."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many items to request per page. X treats this as a hint, so a page can hold more or fewer items."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nextCursor from the previous page. Omit it to start at the first page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Search query and paging options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Numeric X user ID."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "Handle without the @."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Profile bio with links expanded."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Self-reported location, empty when not set."
+                },
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Website from the profile, expanded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Website from the profile, expanded."
+                },
+                "createdAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "When the account was created."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the account was created."
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Profile picture URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Profile picture URL."
+                },
+                "bannerUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Header image URL."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Header image URL."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether the account has a blue check."
+                },
+                "verifiedType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Organization verification type, such as Business or Government."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Organization verification type, such as Business or Government."
+                },
+                "protected": {
+                  "type": "boolean",
+                  "description": "Whether the account's posts are private."
+                },
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "followers": {
+                      "type": "integer",
+                      "description": "Accounts following this user."
+                    },
+                    "following": {
+                      "type": "integer",
+                      "description": "Accounts this user follows."
+                    },
+                    "tweets": {
+                      "type": "integer",
+                      "description": "Posts published by this user, replies included."
+                    },
+                    "likes": {
+                      "type": "integer",
+                      "description": "Posts this user has liked."
+                    },
+                    "media": {
+                      "type": "integer",
+                      "description": "Posts with photos or videos."
+                    },
+                    "listed": {
+                      "type": "integer",
+                      "description": "Public lists that include this user."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Profile counters."
+                },
+                "pinnedTweetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "IDs of the posts pinned to the profile."
+                },
+                "isAutomated": {
+                  "type": "boolean",
+                  "description": "Whether the account is labelled as automated."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An X account in TwittrAPI's simple format."
+            },
+            "description": "Accounts on this page."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Pass as cursor to fetch the next page. Null on the last page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to fetch the next page. Null on the last page."
+          },
+          "previousCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Cursor for newer items at the top of the timeline, useful for polling."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for newer items at the top of the timeline, useful for polling."
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Whether another page is available."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of matching accounts."
+      }
+    }
+  ]
+}

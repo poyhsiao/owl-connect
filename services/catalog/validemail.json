@@ -1,0 +1,164 @@
+{
+  "service": "validemail",
+  "displayName": "ValidEmail",
+  "homepageUrl": "https://www.validemail.net/",
+  "categories": [
+    "Marketing",
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Copy your ValidEmail API key from the dashboard at https://www.validemail.net/Main after signing in. The key authenticates email verification and credit balance requests."
+    }
+  ],
+  "actions": [
+    {
+      "id": "validemail.get_balance",
+      "service": "validemail",
+      "name": "get_balance",
+      "description": "Get remaining ValidEmail verification credits without consuming a credit.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "The number of verification credits remaining."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "balance"
+        ],
+        "description": "Remaining verification credits."
+      }
+    },
+    {
+      "id": "validemail.verify_email",
+      "service": "validemail",
+      "name": "verify_email",
+      "description": "Verify one email address with ValidEmail. Each request consumes one credit. Unknown is inconclusive; when RetryAfterSeconds is present, wait that long before repeating the request.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The email address to verify, including potentially invalid addresses.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "description": "Email verification input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "IsValid": {
+            "type": "boolean",
+            "description": "Whether the address passed verification."
+          },
+          "Score": {
+            "type": "integer",
+            "description": "Deliverability confidence score from 0 to 100."
+          },
+          "Email": {
+            "type": "string",
+            "description": "The queried email address normalized to lower case."
+          },
+          "State": {
+            "type": "string",
+            "description": "Verification state: Deliverable, Not Deliverable, or Unknown."
+          },
+          "Reason": {
+            "type": "string",
+            "description": "The reason for the verification state."
+          },
+          "Domain": {
+            "type": "string",
+            "description": "The email domain."
+          },
+          "Free": {
+            "type": "boolean",
+            "description": "Whether the address uses a free email provider."
+          },
+          "Role": {
+            "type": "boolean",
+            "description": "Whether the address is a role inbox."
+          },
+          "Disposable": {
+            "type": "boolean",
+            "description": "Whether the address uses a disposable email provider."
+          },
+          "AcceptAll": {
+            "type": "boolean",
+            "description": "Whether the domain accepts any recipient; positive results require caution."
+          },
+          "Tag": {
+            "type": "boolean",
+            "description": "Whether the address contains a plus tag."
+          },
+          "MXRecord": {
+            "type": "string",
+            "description": "The mail exchange host for the domain."
+          },
+          "RetryAfterSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Seconds to wait before repeating an interim verification; null for definitive results."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds to wait before repeating an interim verification; null for definitive results."
+          },
+          "EmailAdditionalInfo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "Key": {
+                  "type": "string",
+                  "description": "The diagnostic key."
+                },
+                "Value": {
+                  "description": "The diagnostic value."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One diagnostic key and value pair."
+            },
+            "description": "Additional diagnostic details."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Email verification signals; Unknown does not mean invalid."
+      },
+      "followUpActions": [
+        "validemail.verify_email"
+      ]
+    }
+  ]
+}
