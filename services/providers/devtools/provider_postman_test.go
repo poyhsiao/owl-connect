@@ -89,7 +89,10 @@ func TestPostmanValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"postman-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"postman.get_an_api", map[string]any{}},
 		{"postman.get_a_team_user", map[string]any{}},
 		{"postman.import_openapi", map[string]any{"type": "file", "input": "x"}},

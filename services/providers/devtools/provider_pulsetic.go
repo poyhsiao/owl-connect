@@ -23,13 +23,13 @@ func NewPulseticExecutor() *pulseticExecutor {
 }
 
 var pulseticActionNames = map[string]bool{
-	"pulsetic.list_monitors":         true,
-	"pulsetic.get_monitor":           true,
-	"pulsetic.get_monitor_stats":     true,
-	"pulsetic.get_monitor_downtime":  true,
+	"pulsetic.list_monitors":          true,
+	"pulsetic.get_monitor":            true,
+	"pulsetic.get_monitor_stats":      true,
+	"pulsetic.get_monitor_downtime":   true,
 	"pulsetic.list_monitor_snapshots": true,
-	"pulsetic.list_monitor_checks":   true,
-	"pulsetic.list_monitor_events":   true,
+	"pulsetic.list_monitor_checks":    true,
+	"pulsetic.list_monitor_events":    true,
 }
 
 func (e *pulseticExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
