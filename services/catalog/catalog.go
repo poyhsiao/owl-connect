@@ -1454,6 +1454,11 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("wttr_in", geo.NewWttrInExecutor()),
 		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
 		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),
+		mustImportedProvider("zixflow", marketing.NewZixflowExecutor()),
+		mustImportedProvider("zorus", security.NewZorusExecutor()),
+		mustImportedProvider("zotero", productivity.NewZoteroExecutor()),
+		mustImportedProvider("zyhub", finance.NewZyhubExecutor()),
+		mustImportedProvider("zylvie", finance.NewZylvieExecutor()),
 		mustImportedProvider("zyte_api", devtools.NewZyteAPIExecutor()),
 	)
 }
