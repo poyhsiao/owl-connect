@@ -1,0 +1,649 @@
+{
+  "service": "mrscraper",
+  "displayName": "MrScraper",
+  "description": "Webpage HTML, Markdown, structured data extraction, and site URL discovery",
+  "homepageUrl": "https://mrscraper.com/",
+  "categories": [
+    "Data & Analytics",
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "placeholder": "MRSCRAPER_API_TOKEN",
+      "description": "Create an API token at https://app.mrscraper.com/api-tokens and copy it here. The token authenticates scraping requests and account verification."
+    }
+  ],
+  "actions": [
+    {
+      "id": "mrscraper.fetch_html",
+      "service": "mrscraper",
+      "name": "fetch_html",
+      "description": "Fetch raw webpage HTML with optional browser rendering and geo-targeting.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full URL to scrape, including the protocol.",
+            "format": "uri"
+          },
+          "super": {
+            "type": "boolean",
+            "description": "Use additional resources to bypass anti-bot protection."
+          },
+          "browserRendering": {
+            "type": "boolean",
+            "description": "Render the page using Chromium."
+          },
+          "waitUntil": {
+            "type": "string",
+            "enum": [
+              "domcontentloaded",
+              "load",
+              "networkidle0",
+              "networkidle2"
+            ],
+            "description": "When browser navigation is considered complete."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum page loading time in seconds; the upstream default is 300."
+          },
+          "geoCode": {
+            "type": "string",
+            "description": "Geographic code for the proxy location."
+          },
+          "proxyCountry": {
+            "type": "string",
+            "description": "Country code of the proxy server."
+          },
+          "blockResources": {
+            "type": "boolean",
+            "description": "Block images, fonts, and stylesheets."
+          },
+          "waitForSelector": {
+            "type": "string",
+            "description": "Wait for this CSS selector before extracting content."
+          },
+          "returnCookie": {
+            "type": "boolean",
+            "description": "Include browser session cookies in the response."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "description": "Web scraping request settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "The raw HTML returned by MrScraper."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "html"
+        ],
+        "description": "Fetched page content."
+      }
+    },
+    {
+      "id": "mrscraper.scrape_json",
+      "service": "mrscraper",
+      "name": "scrape_json",
+      "description": "Extract structured data from a single page using a natural language prompt.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full URL to scrape, including the protocol.",
+            "format": "uri"
+          },
+          "super": {
+            "type": "boolean",
+            "description": "Use additional resources to bypass anti-bot protection."
+          },
+          "browserRendering": {
+            "type": "boolean",
+            "description": "Render the page using Chromium."
+          },
+          "waitUntil": {
+            "type": "string",
+            "enum": [
+              "domcontentloaded",
+              "load",
+              "networkidle0",
+              "networkidle2"
+            ],
+            "description": "When browser navigation is considered complete."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum page loading time in seconds; the upstream default is 300."
+          },
+          "geoCode": {
+            "type": "string",
+            "description": "Geographic code for the proxy location."
+          },
+          "proxyCountry": {
+            "type": "string",
+            "description": "Country code of the proxy server."
+          },
+          "tokenCap": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Token budget for the scrape and retries; omit for no limit. An individual attempt may exceed the cap."
+          },
+          "maxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum number of retries for the request."
+          },
+          "saveResult": {
+            "type": "boolean",
+            "description": "Save the result to the Result tab; the upstream default is true."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Describe the data to extract. This only parses content; it cannot instruct browser navigation. Append a Json Schema: section to specify a JSON schema."
+          },
+          "html": {
+            "type": "boolean",
+            "description": "Include the raw HTML in the response."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "description": "Web scraping request settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Extracted data in the upstream-defined shape."
+          },
+          "html": {
+            "type": "string",
+            "description": "Scraped HTML when included by the upstream API."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Converted Markdown when included by the upstream API."
+          },
+          "runtime": {
+            "type": "number",
+            "description": "Execution runtime in seconds."
+          },
+          "token_usage": {
+            "type": "number",
+            "description": "Tokens consumed by the request."
+          },
+          "data_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream result storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream result storage path; not necessarily a public URL."
+          },
+          "html_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream HTML storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream HTML storage path; not necessarily a public URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "MrScraper result with extraction data and usage metadata; additional upstream fields are preserved."
+      }
+    },
+    {
+      "id": "mrscraper.scrape_listing",
+      "service": "mrscraper",
+      "name": "scrape_listing",
+      "description": "Extract items across paginated listings, infinite scroll, or Load More batches.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full URL to scrape, including the protocol.",
+            "format": "uri"
+          },
+          "super": {
+            "const": true,
+            "type": "boolean",
+            "description": "Additional resources are required for listing extraction."
+          },
+          "browserRendering": {
+            "type": "boolean",
+            "description": "Render the page using Chromium."
+          },
+          "waitUntil": {
+            "type": "string",
+            "enum": [
+              "domcontentloaded",
+              "load",
+              "networkidle0",
+              "networkidle2"
+            ],
+            "description": "When browser navigation is considered complete."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum page loading time in seconds; the upstream default is 300."
+          },
+          "geoCode": {
+            "type": "string",
+            "description": "Geographic code for the proxy location."
+          },
+          "proxyCountry": {
+            "type": "string",
+            "description": "Country code of the proxy server."
+          },
+          "tokenCap": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Token budget for the scrape and retries; omit for no limit. An individual attempt may exceed the cap."
+          },
+          "maxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum number of retries for the request."
+          },
+          "saveResult": {
+            "type": "boolean",
+            "description": "Save the result to the Result tab; the upstream default is true."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Describe the data to extract. This only parses content; it cannot instruct browser navigation. Append a Json Schema: section to specify a JSON schema."
+          },
+          "maxPages": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum pages to process; a batch from infinite scroll or Load More counts as one page. The upstream default is 3."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "description": "Web scraping request settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Extracted data in the upstream-defined shape."
+          },
+          "html": {
+            "type": "string",
+            "description": "Scraped HTML when included by the upstream API."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Converted Markdown when included by the upstream API."
+          },
+          "runtime": {
+            "type": "number",
+            "description": "Execution runtime in seconds."
+          },
+          "token_usage": {
+            "type": "number",
+            "description": "Tokens consumed by the request."
+          },
+          "data_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream result storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream result storage path; not necessarily a public URL."
+          },
+          "html_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream HTML storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream HTML storage path; not necessarily a public URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "MrScraper result with extraction data and usage metadata; additional upstream fields are preserved."
+      }
+    },
+    {
+      "id": "mrscraper.scrape_markdown",
+      "service": "mrscraper",
+      "name": "scrape_markdown",
+      "description": "Convert a webpage to Markdown and optionally save the result in MrScraper.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full URL to scrape, including the protocol.",
+            "format": "uri"
+          },
+          "super": {
+            "type": "boolean",
+            "description": "Use additional resources to bypass anti-bot protection."
+          },
+          "browserRendering": {
+            "type": "boolean",
+            "description": "Render the page using Chromium."
+          },
+          "waitUntil": {
+            "type": "string",
+            "enum": [
+              "domcontentloaded",
+              "load",
+              "networkidle0",
+              "networkidle2"
+            ],
+            "description": "When browser navigation is considered complete."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum page loading time in seconds; the upstream default is 300."
+          },
+          "geoCode": {
+            "type": "string",
+            "description": "Geographic code for the proxy location."
+          },
+          "proxyCountry": {
+            "type": "string",
+            "description": "Country code of the proxy server."
+          },
+          "blockResources": {
+            "type": "boolean",
+            "description": "Block images, fonts, and stylesheets."
+          },
+          "waitForSelector": {
+            "type": "string",
+            "description": "Wait for this CSS selector before extracting content."
+          },
+          "returnCookie": {
+            "type": "boolean",
+            "description": "Include browser session cookies in the response."
+          },
+          "tokenCap": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Token budget for the scrape and retries; omit for no limit. An individual attempt may exceed the cap."
+          },
+          "maxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum number of retries for the request."
+          },
+          "saveResult": {
+            "type": "boolean",
+            "description": "Save the result to the Result tab; the upstream default is true."
+          },
+          "action": {
+            "type": "string",
+            "description": "Scraper action flag used to separate analytics per domain."
+          },
+          "proxy": {
+            "type": "string",
+            "description": "Custom proxy URL, optionally including username and password."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "description": "Web scraping request settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Extracted data in the upstream-defined shape."
+          },
+          "html": {
+            "type": "string",
+            "description": "Scraped HTML when included by the upstream API."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Converted Markdown when included by the upstream API."
+          },
+          "runtime": {
+            "type": "number",
+            "description": "Execution runtime in seconds."
+          },
+          "token_usage": {
+            "type": "number",
+            "description": "Tokens consumed by the request."
+          },
+          "data_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream result storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream result storage path; not necessarily a public URL."
+          },
+          "html_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream HTML storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream HTML storage path; not necessarily a public URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "MrScraper result with extraction data and usage metadata; additional upstream fields are preserved."
+      }
+    },
+    {
+      "id": "mrscraper.scrape_sitemap",
+      "service": "mrscraper",
+      "name": "scrape_sitemap",
+      "description": "Discover website URLs with crawl depth, page limits, and URL pattern filters.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full URL to scrape, including the protocol.",
+            "format": "uri"
+          },
+          "super": {
+            "type": "boolean",
+            "description": "Use additional resources to bypass anti-bot protection."
+          },
+          "browserRendering": {
+            "type": "boolean",
+            "description": "Render the page using Chromium."
+          },
+          "waitUntil": {
+            "type": "string",
+            "enum": [
+              "domcontentloaded",
+              "load",
+              "networkidle0",
+              "networkidle2"
+            ],
+            "description": "When browser navigation is considered complete."
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum page loading time in seconds; the upstream default is 300."
+          },
+          "geoCode": {
+            "type": "string",
+            "description": "Geographic code for the proxy location."
+          },
+          "proxyCountry": {
+            "type": "string",
+            "description": "Country code of the proxy server."
+          },
+          "tokenCap": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Token budget for the scrape and retries; omit for no limit. An individual attempt may exceed the cap."
+          },
+          "maxRetries": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Maximum number of retries for the request."
+          },
+          "saveResult": {
+            "type": "boolean",
+            "description": "Save the result to the Result tab; the upstream default is true."
+          },
+          "maxPages": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum pages to process; a batch from infinite scroll or Load More counts as one page. The upstream default is 3."
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum crawl depth; the upstream default is 2."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum URLs to collect; the upstream default is 1000."
+          },
+          "includePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "One URL inclusion pattern."
+            },
+            "description": "Only crawl URLs matching these patterns."
+          },
+          "excludePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "One URL exclusion pattern."
+            },
+            "description": "Skip URLs matching these patterns."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "description": "Web scraping request settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Extracted data in the upstream-defined shape."
+          },
+          "html": {
+            "type": "string",
+            "description": "Scraped HTML when included by the upstream API."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Converted Markdown when included by the upstream API."
+          },
+          "runtime": {
+            "type": "number",
+            "description": "Execution runtime in seconds."
+          },
+          "token_usage": {
+            "type": "number",
+            "description": "Tokens consumed by the request."
+          },
+          "data_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream result storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream result storage path; not necessarily a public URL."
+          },
+          "html_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream HTML storage path; not necessarily a public URL."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream HTML storage path; not necessarily a public URL."
+          }
+        },
+        "additionalProperties": true,
+        "description": "MrScraper result with extraction data and usage metadata; additional upstream fields are preserved."
+      }
+    }
+  ]
+}
