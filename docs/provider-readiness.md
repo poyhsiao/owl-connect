@@ -883,6 +883,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Otter.ai | `otter_ai` | api_key | ready | `otter_ai.get_conversation`, `otter_ai.get_conversation_audio`, `otter_ai.get_workspace`, `otter_ai.list_channel_members`, `otter_ai.list_channels`, `otter_ai.list_conversations` |
 | ParseHub | `parsehub` | api_key | ready | `parsehub.get_project`, `parsehub.list_projects` |
 | Passcreator | `passcreator` | api_key | ready | `passcreator.list_pass_templates`, `passcreator.get_pass_template_fields`, `passcreator.create_pass`, `passcreator.list_passes` |
+| Paystack | `paystack` | api_key | ready | `paystack.create_customer`, `paystack.get_customer`, `paystack.get_transaction`, `paystack.initialize_transaction`, `paystack.list_customers`, `paystack.list_transactions`, `paystack.update_customer`, `paystack.verify_transaction` |
+| PDF-API.io | `pdf_api_io` | api_key | ready | `pdf_api_io.get_template`, `pdf_api_io.list_templates`, `pdf_api_io.render_pdf` |
+| PDF.co | `pdf_co` | api_key | ready | `pdf_co.compress_pdf`, `pdf_co.get_account_balance`, `pdf_co.get_pdf_info`, `pdf_co.html_to_pdf`, `pdf_co.merge_pdfs`, `pdf_co.pdf_to_text`, `pdf_co.split_pdf`, `pdf_co.url_to_pdf` |
+| PDF Vector | `pdf_vector` | api_key | ready | `pdf_vector.ask_document`, `pdf_vector.extract_document`, `pdf_vector.parse_document` |
+| Pdfless | `pdfless` | api_key | ready | `pdfless.get_workspace`, `pdfless.list_document_templates` |
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Plate Recognizer | `platerecognizer` | api_key | ready | `platerecognizer.get_statistics`, `platerecognizer.read_number_plates` |
 | Plausible Analytics | `plausible_analytics` | api_key | ready | `plausible_analytics.get_breakdown_stats`, `plausible_analytics.get_timeseries_stats`, `plausible_analytics.query_stats`, `plausible_analytics.record_event` |
