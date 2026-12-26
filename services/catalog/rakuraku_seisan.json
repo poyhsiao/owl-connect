@@ -1,0 +1,217 @@
+{
+  "service": "rakuraku_seisan",
+  "displayName": "Rakuraku Seisan",
+  "categories": [
+    "Finance"
+  ],
+  "homepageUrl": "https://www.rakus.co.jp/rakurakucloud/seisan/",
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "description": "Requires the paid API integration option. Generate a token under Administration > System settings > Other > API token. Credentials are verified on the first API request. Allow the connector server through IP restrictions; client certificate authentication is not supported. https://success-navi.rakurakucloud.jp/seisan/manual/detail/1236",
+      "extraFields": [
+        {
+          "key": "baseUrl",
+          "label": "Company URL",
+          "inputType": "text",
+          "required": true,
+          "secret": false,
+          "placeholder": "https://rs.example.jp/companya/",
+          "description": "Company HTTPS URL including its account path, without a login page suffix."
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "rakuraku_seisan.download_journal_file",
+      "service": "rakuraku_seisan",
+      "name": "download_journal_file",
+      "description": "Download the latest automatically generated journal file for an export configuration. Historical files are unavailable. Preserves CSV/TXT MS932 encoding or ZIP bytes in transit storage, up to 64 MiB or the configured storage limit.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileGenerateId": {
+            "type": "integer",
+            "description": "Automatic file export configuration ID shown in the administration screen."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fileGenerateId"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "object",
+            "properties": {
+              "fileId": {
+                "type": "string",
+                "description": "Transit file identifier."
+              },
+              "downloadUrl": {
+                "type": "string",
+                "description": "Temporary download URL.",
+                "format": "uri"
+              },
+              "name": {
+                "type": "string",
+                "description": "Export filename."
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "File MIME type."
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "File size in bytes."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "fileId",
+              "downloadUrl",
+              "name",
+              "mimeType",
+              "sizeBytes"
+            ],
+            "description": "Downloaded journal file in transit storage."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "description": "Action output."
+      }
+    },
+    {
+      "id": "rakuraku_seisan.get_import_status",
+      "service": "rakuraku_seisan",
+      "name": "get_import_status",
+      "description": "Get a CSV import result. A complete process may still contain failed records; inspect failureCount and obtain error reports from the Rakuraku Seisan CSV import status screen.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Process ID returned by import_master_csv."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "processStatus": {
+            "type": "string",
+            "description": "Provider process state: wait, active, complete, abort, or error."
+          },
+          "successCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Successfully imported record count, when supplied."
+          },
+          "failureCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Failed record count, when supplied."
+          },
+          "raw": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Original provider response, including additional fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processStatus",
+          "raw"
+        ],
+        "description": "CSV import status."
+      }
+    },
+    {
+      "id": "rakuraku_seisan.import_master_csv",
+      "service": "rakuraku_seisan",
+      "name": "import_master_csv",
+      "description": "Schedule a master CSV import from a public URL. Requires MS932 encoding, official column names in the first row, at most 5 MB and 50,000 rows. Creates or updates records without deleting them. Poll get_import_status for completion and failed record counts.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileUrl": {
+            "type": "string",
+            "description": "Public URL of the MS932 CSV file, including its header row.",
+            "format": "uri"
+          },
+          "masterId": {
+            "type": "integer",
+            "description": "Official master ID: 0 employees, 1 departments, 2 positions, 3 payees, 4 projects, 18 approvers, 81-85 general masters. For other supported masters such as exchange rates, use the ID supplied by Rakuraku Seisan."
+          },
+          "duplicateKey": {
+            "type": "integer",
+            "description": "Duplicate record handling: 0 skip, 1 update. Defaults to 0, or 1 for approvers (masterId 18).",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "sendPasswordEmail": {
+            "type": "boolean",
+            "description": "Send password setup emails when importing employees. Defaults to false."
+          },
+          "createCategory": {
+            "type": "boolean",
+            "description": "Create missing categories for payees, projects, or general masters. Defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fileUrl",
+          "masterId"
+        ],
+        "description": "Action input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Import process ID used to poll the result."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Action output."
+      },
+      "asyncLifecycle": {
+        "startActionId": "rakuraku_seisan.import_master_csv",
+        "statusActionId": "rakuraku_seisan.get_import_status"
+      }
+    }
+  ]
+}
