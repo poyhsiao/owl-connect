@@ -56,7 +56,7 @@ func (e *chattermillExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		}
 		return map[string]any{"projects": chattermillArray(raw, "projects"), "raw": raw}, nil
 	case "chattermill.get_project":
-		return e.getWrapped(ctx, req.Input, "/projects", "project", auth, secret)
+		return e.getWrappedPath(ctx, "/projects", "project", req.Input, auth, secret)
 	case "chattermill.list_responses":
 		return e.listResponses(ctx, req.Input, "/responses", auth, secret)
 	case "chattermill.get_response":

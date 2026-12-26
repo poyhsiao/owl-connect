@@ -248,6 +248,8 @@ func chaserhqListQuery(input map[string]any, fields map[string]string) (url.Valu
 	if fields := chaserhqJoinStrings(input["additionalFields"]); fields != "" {
 		query.Set("additional_fields", fields)
 	}
+	// fields is the documented ChaserHQ filter set; unknown filter keys are not
+	// forwarded to the upstream API.
 	filters, _ := input["filters"].(map[string]any)
 	for inputName, queryName := range fields {
 		filter, _ := filters[inputName].(map[string]any)
