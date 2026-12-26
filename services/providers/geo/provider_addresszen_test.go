@@ -101,6 +101,11 @@ func TestAddresszenInputErrors(t *testing.T) {
 		{"addresszen.retrieve_address_usa", map[string]any{}},
 		{"addresszen.retrieve_address_usa", map[string]any{"address": "  "}},
 		{"addresszen.find_address", map[string]any{"limit": "five"}},
+		{"addresszen.find_address", map[string]any{}},
+		{"addresszen.find_address", map[string]any{"query": "  "}},
+		{"addresszen.find_address", map[string]any{"query": "1 Main", "limit": 0}},
+		{"addresszen.find_address", map[string]any{"query": "1 Main", "limit": 101}},
+		{"addresszen.find_address", map[string]any{"query": "1 Main", "limit": float64(1e30)}},
 	} {
 		_, err := addresszenExecute(executor, test.action, test.input, addresszenTestCredentials)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
@@ -162,5 +167,23 @@ func TestAddresszenRedactsAPIKeyFromTransportError(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), apiKey) {
 		t.Fatalf("transport error leaked the API key: %v", err)
+	}
+}
+
+func TestAddresszenRedactsAPIKeyFromUpstreamError(t *testing.T) {
+	t.Parallel()
+
+	const apiKey = "addresszen-secret-key"
+	executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"message":"Invalid api_key: `+apiKey+`"}`)
+	})
+
+	_, err := addresszenExecute(executor, "addresszen.find_address", map[string]any{"query": "1 Main"}, `{"apiKey":"`+apiKey+`"}`)
+	if err == nil {
+		t.Fatal("expected an upstream error")
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		t.Fatalf("error leaked credential: %v", err)
 	}
 }

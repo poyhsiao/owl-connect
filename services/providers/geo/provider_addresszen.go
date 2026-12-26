@@ -37,19 +37,26 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	case "addresszen.get_key_availability":
 		return e.request(ctx, addresszenKeysURL(e.baseURL, auth.QueryValue), auth.QueryValue)
 	case "addresszen.find_address":
-		query := url.Values{}
-		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "query")); value != "" {
-			query.Set("query", value)
+		queryText, err := providers.ProviderInputString(req.Input, "query")
+		if err != nil {
+			return nil, err
 		}
+		limit, hasLimit, err := providers.ProviderOptionalInt(req.Input, "limit")
+		if err != nil {
+			return nil, err
+		}
+		if hasLimit && (limit < 1 || limit > 100) {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "limit must be between 1 and 100.")
+		}
+		query := url.Values{}
+		query.Set("query", strings.TrimSpace(queryText))
 		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "context")); value != "" {
 			query.Set("context", value)
 		}
 		if value := strings.TrimSpace(providers.ProviderOptionalString(req.Input, "country")); value != "" {
 			query.Set("country", value)
 		}
-		if limit, ok, err := providers.ProviderOptionalInt(req.Input, "limit"); err != nil {
-			return nil, err
-		} else if ok {
+		if hasLimit {
 			query.Set("limit", strconv.Itoa(limit))
 		}
 		return e.request(ctx, addresszenURL(e.baseURL, "/autocomplete/addresses", auth.QueryValue, query), auth.QueryValue)
@@ -94,7 +101,8 @@ func (e *addresszenExecutor) request(ctx context.Context, target, apiKey string)
 		return nil, err
 	}
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderStatusError(addresszenStatus(status), addresszenErrorMessage(payload, status))
+		message := providers.ProviderRedactKey(addresszenErrorMessage(payload, status), apiKey)
+		return nil, providers.ProviderStatusError(addresszenStatus(status), message)
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {
