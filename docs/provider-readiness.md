@@ -1257,6 +1257,11 @@ anything else is absent — indistinguishable from nonexistent.
 | URLhaus | `urlhaus` | api_key | ready | `urlhaus.lookup_url` |
 | Valyu | `valyu` | api_key | ready | `valyu.search` |
 | Veriphone | `veriphone` | api_key | ready | `veriphone.get_credits`, `veriphone.verify_phone_number` |
+| Vida | `vida` | api_key | ready | `vida.get_account`, `vida.get_daily_counts`, `vida.get_task`, `vida.get_task_statistics`, `vida.list_tasks` |
+| Viggle | `viggle` | api_key | ready | `viggle.create_character`, `viggle.create_render_job`, `viggle.delete_character`, `viggle.delete_scene`, `viggle.get_character`, `viggle.get_credit_balance`, `viggle.get_render_job_status`, `viggle.get_scene`, `viggle.import_template`, `viggle.list_characters`, `viggle.list_scenes` |
+| Viral Loops | `viral_loops` | api_key | ready | `viral_loops.get_campaign`, `viral_loops.get_campaign_stats`, `viral_loops.get_participant`, `viral_loops.get_participant_order`, `viral_loops.get_participant_rank`, `viral_loops.get_referrer`, `viral_loops.list_referrals`, `viral_loops.query_participants` |
+| VirusTotal | `virustotal` | api_key | ready | `virustotal.add_comment`, `virustotal.add_vote`, `virustotal.get_analysis`, `virustotal.get_comments`, `virustotal.get_domain_relationships`, `virustotal.get_domain_report`, `virustotal.get_file_report`, `virustotal.get_ip_address_relationships`, `virustotal.get_ip_address_report`, `virustotal.get_metadata`, `virustotal.get_url_report`, `virustotal.get_votes`, `virustotal.rescan_file`, `virustotal.scan_url`, `virustotal.search`, `virustotal.upload_file` |
+| Vitally | `vitally` | api_key | ready | `vitally.create_account`, `vitally.delete_account`, `vitally.get_account`, `vitally.list_accounts`, `vitally.update_account` |
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
 | Vonage | `vonage` | custom_credential | ready | `vonage.get_balance`, `vonage.get_sms_record`, `vonage.list_sms_records`, `vonage.send_sms` |
 | Walmart Marketplace | `walmart_marketplace` | custom_credential | ready | `walmart_marketplace.get_inventory`, `walmart_marketplace.get_item`, `walmart_marketplace.get_order`, `walmart_marketplace.list_items`, `walmart_marketplace.list_orders`, `walmart_marketplace.update_inventory` |
