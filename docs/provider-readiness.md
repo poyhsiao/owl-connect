@@ -893,6 +893,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Pendo | `pendo` | api_key | ready | `pendo.get_features`, `pendo.get_pages`, `pendo.identify`, `pendo.list_features`, `pendo.list_pages` |
 | People Data Labs | `peopledatalabs` | api_key | ready | `peopledatalabs.enrich_company`, `peopledatalabs.enrich_person`, `peopledatalabs.search_companies`, `peopledatalabs.search_people` |
 | Perdoo | `perdoo` | api_key | ready | `perdoo.execute_graphql`, `perdoo.get_goal`, `perdoo.list_goals`, `perdoo.upsert_commit` |
+| Perigon | `perigon` | api_key | ready | `perigon.get_journalist`, `perigon.search_articles`, `perigon.search_companies`, `perigon.search_journalists`, `perigon.search_people`, `perigon.search_sources`, `perigon.search_stories`, `perigon.search_topics`, `perigon.search_wikipedia`, `perigon.summarize_news`, `perigon.vector_search_news`, `perigon.vector_search_wikipedia` |
+| Permit.io | `permit_io` | api_key | ready | `permit_io.assign_role`, `permit_io.create_tenant`, `permit_io.create_user`, `permit_io.delete_tenant`, `permit_io.delete_user`, `permit_io.get_tenant`, `permit_io.get_user`, `permit_io.list_role_assignments`, `permit_io.list_tenants`, `permit_io.list_users`, `permit_io.unassign_role`, `permit_io.update_tenant`, `permit_io.update_user` |
+| Perplexity | `perplexity` | api_key | ready | `perplexity.create_chat_completion`, `perplexity.create_embeddings`, `perplexity.list_models`, `perplexity.search` |
+| Persona | `persona` | api_key | ready | `persona.create_inquiry`, `persona.get_inquiry`, `persona.list_inquiries`, `persona.update_inquiry` |
+| Personal AI | `personal_ai` | api_key | ready | `personal_ai.send_instruction`, `personal_ai.send_message`, `personal_ai.upload_memory`, `personal_ai.upload_text_document`, `personal_ai.upload_url` |
 | Photoroom | `photoroom` | api_key | ready | `photoroom.edit_product_image` |
 | Plate Recognizer | `platerecognizer` | api_key | ready | `platerecognizer.get_statistics`, `platerecognizer.read_number_plates` |
 | Plausible Analytics | `plausible_analytics` | api_key | ready | `plausible_analytics.get_breakdown_stats`, `plausible_analytics.get_timeseries_stats`, `plausible_analytics.query_stats`, `plausible_analytics.record_event` |
