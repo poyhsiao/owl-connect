@@ -151,6 +151,20 @@ func providerRESTMessageValue(value any, depth int) string {
 	return ""
 }
 
+// ProviderRESTPayloadMessage extracts an error message from an already decoded
+// JSON payload, for specs whose transport hook receives any rather than bytes.
+func ProviderRESTPayloadMessage(payload any) string {
+	if payload == nil {
+		return ""
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return ""
+	}
+
+	return ProviderRESTMessage(raw)
+}
+
 // ProviderRESTCall performs one request and maps non-2xx responses through
 // ProviderRESTError, redacting a credential secret from both transport errors
 // and provider error payloads.
