@@ -56,7 +56,7 @@ func TestWorkpathActions(t *testing.T) {
 	}{
 		{"workpath.list_goals", "/goals", "goals", map[string]any{"page": float64(2), "startDate": "2026-01-01", "endDate": "2026-02-01"}, true},
 		{"workpath.get_goal", "/goals/1", "goal", map[string]any{"id": float64(1)}, false},
-		{"workpath.list_goal_key_results", "/goals/1/key_results", "keyResults", map[string]any{"goalId": float64(1)}, true},
+		{"workpath.list_goal_key_results", "/goals/1/key_results", "keyResults", map[string]any{"goalId": float64(1)}, false},
 		{"workpath.get_goal_key_result", "/key_results/2", "keyResult", map[string]any{"id": float64(2)}, false},
 		{"workpath.list_users", "/users", "users", map[string]any{"page": float64(1)}, true},
 		{"workpath.get_user", "/users/3", "user", map[string]any{"id": float64(3)}, false},

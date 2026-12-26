@@ -37,15 +37,15 @@ var worldNewsAPIRoutes = map[string]providers.RESTRoute{
 	"world_news_api.search_news": {
 		Method: http.MethodGet, Path: "/search-news",
 		Query: []string{
-			"text", "language", "sourceCountries", "categories", "earliestPublishDate",
-			"latestPublishDate", "newsSources", "authors", "locationFilter", "entities",
-			"sort", "sortDirection", "minSentiment", "maxSentiment", "offset", "number",
+			"text", "language", "source-countries", "categories", "earliest-publish-date",
+			"latest-publish-date", "news-sources", "authors", "location-filter", "entities",
+			"sort", "sort-direction", "min-sentiment", "max-sentiment", "offset", "number",
 		},
 	},
 	"world_news_api.get_top_news": {
 		Method: http.MethodGet, Path: "/top-news",
 		Required: []string{"sourceCountry"},
-		Query:    []string{"sourceCountry", "language", "date"},
+		Query:    []string{"source-country", "language", "date"},
 	},
 	"world_news_api.retrieve_news": {
 		Method: http.MethodGet, Path: "/retrieve-news",
@@ -53,7 +53,7 @@ var worldNewsAPIRoutes = map[string]providers.RESTRoute{
 	},
 	"world_news_api.search_news_sources": {
 		Method: http.MethodGet, Path: "/search-news-sources",
-		Query: []string{"name", "language", "sourceCountry"},
+		Query: []string{"name", "language", "source-country"},
 	},
 	"world_news_api.get_geo_coordinates": {
 		Method: http.MethodGet, Path: "/geo-coordinates",
