@@ -116,8 +116,13 @@ func mailtrapAccountID(input map[string]any, credential mailtrapCredential) (int
 
 var mailtrapPathLiterals = map[string]bool{
 	"clean": true, "all_read": true, "reset_credentials": true, "body.htmlsource": true, "messages": true,
+<<<<<<< HEAD
 	"projects": true, "inboxes": true, "contacts": true, "lists": true, "fields": true,
 	"imports": true, "exports": true, "email_templates": true, "sending_domains": true,
+=======
+	"contacts": true, "lists": true, "fields": true, "imports": true, "exports": true,
+	"email_templates": true, "sending_domains": true, "projects": true, "inboxes": true,
+>>>>>>> ticket/202
 }
 
 func mailtrapPositiveSegments(fields ...string) func(map[string]any, mailtrapCredential) (string, error) {

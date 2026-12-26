@@ -18,7 +18,7 @@ func newMapleBillingTestExecutor(t *testing.T, handler http.HandlerFunc) *mapleB
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMapleBillingExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v1"
 
 	return executor
 }
