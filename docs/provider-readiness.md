@@ -1110,6 +1110,11 @@ anything else is absent — indistinguishable from nonexistent.
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
 | Similarweb | `similarweb_digitalrank_api` | api_key | ready | `similarweb_digitalrank_api.get_rank_tracker_describe`, `similarweb_digitalrank_api.get_similar_rank_top_sites`, `similarweb_digitalrank_api.get_subscription_status` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
+| Speak AI | `speak_ai` | api_key | ready | `speak_ai.get_media_insights`, `speak_ai.get_media_status`, `speak_ai.get_transcript`, `speak_ai.list_folders`, `speak_ai.list_media`, `speak_ai.upload_media` |
+| Speechmatics | `speechmatics` | api_key | ready | `speechmatics.get_service_capabilities`, `speechmatics.get_transcript`, `speechmatics.get_transcription_job`, `speechmatics.list_deployments`, `speechmatics.submit_transcription` |
+| Speedtest Tracker | `speedtest_tracker` | api_key | ready | `speedtest_tracker.check_health`, `speedtest_tracker.get_latest_result`, `speedtest_tracker.get_result`, `speedtest_tracker.get_stats`, `speedtest_tracker.list_results`, `speedtest_tracker.list_servers`, `speedtest_tracker.run_speedtest` |
+| Spider Cloud | `spider` | api_key | ready | `spider.get_credits`, `spider.get_links`, `spider.scrape`, `spider.search` |
+| Splunk HTTP Event Collector | `splunk_http_event_collector` | api_key | ready | `splunk_http_event_collector.send_event`, `splunk_http_event_collector.send_raw_event` |
 | StackAI | `stack_ai` | custom_credential | ready | `stack_ai.run_flow`, `stack_ai.get_run_metadata` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
 | Streak | `streak` | api_key | ready | `streak.get_current_user`, `streak.list_pipelines`, `streak.get_pipeline`, `streak.get_box` |
