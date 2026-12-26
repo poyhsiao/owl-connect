@@ -24,7 +24,6 @@ type moneyforwardTool struct {
 }
 
 var moneyforwardTools = []moneyforwardTool{
-	{"current_office", "mfc_ca_currentOffice", false, true},
 	{"en_ja_dictionary", "mfc_ca_en_ja_dictionary", false, false},
 	{"get_accessible_offices", "mfc_ca_getAccessibleOffices", false, false},
 	{"get_accounts", "mfc_ca_getAccounts", false, true},
@@ -86,6 +85,16 @@ func (e *moneyforwardMcpExecutor) Execute(ctx context.Context, req contract.Exec
 				tools = append(tools, summary)
 			}
 			return map[string]any{"tools": tools}, nil
+		})
+	}
+
+	if req.ActionID == "moneyforward_mcp.current_office" {
+		officeCode := providers.ProviderOptionalString(req.Input, "office_code")
+		if !moneyforwardOfficeCodePattern.MatchString(officeCode) {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "office_code is required in the form XXXX-XXXX.")
+		}
+		return e.withSession(ctx, auth.HeaderValue, func(session *mcp.ClientSession) (any, error) {
+			return moneyforwardCallTool(ctx, session, "mfc_ca_currentOffice", map[string]any{"office_code": officeCode})
 		})
 	}
 

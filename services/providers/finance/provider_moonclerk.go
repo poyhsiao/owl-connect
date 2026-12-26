@@ -139,7 +139,17 @@ func moonclerkBuildRequest(action string, input map[string]any) (string, url.Val
 }
 
 func moonclerkID(input map[string]any, field string) (string, error) {
-	text := providers.ProviderStringValue(input[field])
+	var text string
+	switch typed := input[field].(type) {
+	case string:
+		text = typed
+	case int:
+		text = strconv.Itoa(typed)
+	case float64:
+		text = strconv.FormatFloat(typed, 'f', -1, 64)
+	default:
+		text = providers.ProviderStringValue(typed)
+	}
 	n, err := strconv.Atoi(text)
 	if err != nil || n <= 0 {
 		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", field)

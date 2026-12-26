@@ -50,11 +50,9 @@ func TestMixpanelActions(t *testing.T) {
 	wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("svc:mixpanel-secret"))
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
-			var gotMethod, gotPath, gotQuery, gotAuth, gotBody string
+			var gotMethod, gotPath, gotQuery, gotAuth string
 			executor := newMixpanelTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				gotMethod, gotPath, gotQuery, gotAuth = r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization")
-				raw, _ := io.ReadAll(r.Body)
-				gotBody = string(raw)
 				if tc.action == "mixpanel.export_events" {
 					_, _ = io.WriteString(w, tc.body+"\n")
 					return
