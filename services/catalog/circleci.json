@@ -875,7 +875,7 @@
           "projectSlug": {
             "type": "string",
             "minLength": 1,
-            "description": "Project slug in the form `vcs-slug/org-name/repo-name`. GitHub App and GitLab projects may use an opaque CircleCI slug such as `circleci/<org-id>/<project-id>`."
+            "description": "Project slug in the form `vcs-slug/org-name/repo-name`. This action's `/project/{project-slug}/pipeline` endpoint does not support GitHub App or GitLab projects that require an opaque CircleCI slug such as `circleci/<org-id>/<project-id>`."
           },
           "branch": {
             "type": "string",
@@ -896,7 +896,7 @@
                   "description": "A string parameter value."
                 },
                 {
-                  "type": "number",
+                  "type": "integer",
                   "description": "A numeric parameter value."
                 },
                 {

@@ -383,6 +383,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId"
+        ],
         "description": "The input payload for deleting a ClickMeeting room."
       },
       "outputSchema": {
@@ -421,6 +424,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId",
+          "howMany"
+        ],
         "description": "The input payload for generating ClickMeeting access tokens."
       },
       "outputSchema": {
@@ -505,6 +512,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId"
+        ],
         "description": "The input payload for getting a ClickMeeting room."
       },
       "outputSchema": {
@@ -722,6 +732,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId",
+          "sessionId"
+        ],
         "description": "The input payload for getting a ClickMeeting room session."
       },
       "outputSchema": {
@@ -918,6 +932,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId"
+        ],
         "description": "The input payload for listing ClickMeeting access tokens."
       },
       "outputSchema": {
@@ -1254,6 +1271,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId"
+        ],
         "description": "The input payload for listing ClickMeeting room recordings."
       },
       "outputSchema": {
@@ -1717,6 +1737,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId",
+          "status"
+        ],
         "description": "The input payload for listing ClickMeeting room registrations."
       },
       "outputSchema": {
@@ -1848,6 +1872,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId",
+          "sessionId"
+        ],
         "description": "The input payload for listing ClickMeeting session attendees."
       },
       "outputSchema": {
@@ -1973,6 +2001,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId",
+          "sessionId"
+        ],
         "description": "The input payload for listing ClickMeeting session registrations."
       },
       "outputSchema": {
@@ -2099,6 +2131,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "roomId"
+        ],
         "description": "The input payload for listing ClickMeeting room sessions."
       },
       "outputSchema": {

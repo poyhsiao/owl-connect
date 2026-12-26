@@ -185,6 +185,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "id"
+        ],
         "description": "Input for getting a Chorus team."
       },
       "outputSchema": {

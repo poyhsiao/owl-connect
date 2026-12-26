@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"app/services/contract"
+	"app/services/providers"
 	"app/services/providers/providertest"
 )
 
@@ -157,16 +158,47 @@ func TestAddresszenCredentialErrors(t *testing.T) {
 func TestAddresszenRedactsAPIKeyFromTransportError(t *testing.T) {
 	t.Parallel()
 
-	const apiKey = "addresszen-test-key"
-	executor := NewAddresszenExecutor()
-	executor.baseURL = "http://127.0.0.1:1"
+	for _, test := range []struct{ name, apiKey string }{
+		{"simple", "addresszen-test-key"},
+		{"mixed characters", "az !'()*+/%:key"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			executor := NewAddresszenExecutor()
+			executor.baseURL = "http://127.0.0.1:1"
 
-	_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, `{"apiKey":"`+apiKey+`"}`)
-	if err == nil {
-		t.Fatal("expected a transport error")
+			_, err := addresszenExecute(executor, "addresszen.get_key_availability", map[string]any{}, `{"apiKey":"`+test.apiKey+`"}`)
+			if err == nil {
+				t.Fatal("expected a transport error")
+			}
+			for _, candidate := range []string{test.apiKey, url.PathEscape(test.apiKey), url.QueryEscape(test.apiKey), providers.JSEncode(test.apiKey)} {
+				if strings.Contains(err.Error(), candidate) {
+					t.Fatalf("transport error leaked the API key %q: %v", candidate, err)
+				}
+			}
+		})
 	}
-	if strings.Contains(err.Error(), apiKey) {
-		t.Fatalf("transport error leaked the API key: %v", err)
+}
+
+func TestAddresszenNonJSONUpstreamErrorStatus(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		status int
+		code   string
+		want   int
+	}{
+		{http.StatusTooManyRequests, "rate_limited", http.StatusTooManyRequests},
+		{http.StatusBadRequest, "provider_error", http.StatusBadRequest},
+		{http.StatusInternalServerError, "provider_error", http.StatusBadGateway},
+	} {
+		executor := addresszenTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(test.status)
+			_, _ = io.WriteString(w, "plain text error body")
+		})
+
+		_, err := addresszenExecute(executor, "addresszen.find_address", map[string]any{"query": "1 Main"}, addresszenTestCredentials)
+		providertest.RequireRuntimeStatus(t, err, test.code, test.want)
 	}
 }
 

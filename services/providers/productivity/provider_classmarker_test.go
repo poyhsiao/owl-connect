@@ -2,6 +2,7 @@ package productivity
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -39,7 +40,8 @@ func TestClassmarkerRequests(t *testing.T) {
 		if values.Get("api_key") != "key" || values.Get("timestamp") != "1700000000" {
 			t.Errorf("query = %s", query)
 		}
-		if values.Get("signature") != classmarkerSignature("key", "secret", 1700000000) {
+		// SHA-256("key" + "secret" + "1700000000").
+		if values.Get("signature") != "278d74471a3b5267e27221967122169ad26fac349e0fb6a94779cdf050a0d038" {
 			t.Errorf("signature = %s", values.Get("signature"))
 		}
 		switch r.URL.Path {
@@ -156,6 +158,33 @@ func TestClassmarkerCredentialErrors(t *testing.T) {
 	for _, credentials := range []string{"", `{"apiSecret":"secret"}`, `{"apiKey":"key"}`, `not-json`} {
 		_, err := classmarkerExecute(executor, "classmarker.list_groups_links_and_tests", nil, credentials)
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
+	}
+}
+
+type classmarkerRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f classmarkerRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func TestClassmarkerRedactsSignatureFromTransportErrors(t *testing.T) {
+	t.Parallel()
+
+	const signature = "278d74471a3b5267e27221967122169ad26fac349e0fb6a94779cdf050a0d038"
+	executor := &classmarkerExecutor{
+		client: &http.Client{Transport: classmarkerRoundTripFunc(func(request *http.Request) (*http.Response, error) {
+			return nil, errors.New("transport failed for " + request.URL.String())
+		})},
+		baseURL: "https://api.classmarker.com",
+		now:     func() time.Time { return classmarkerTestNow },
+	}
+
+	for _, action := range []string{"classmarker.list_groups_links_and_tests", "classmarker.list_recent_group_results"} {
+		_, err := classmarkerExecute(executor, action, map[string]any{"finishedAfterTimestamp": 1, "limit": 1}, classmarkerTestCredentials)
+		providertest.AssertRuntimeCode(t, err, "provider_error")
+		if err == nil || strings.Contains(err.Error(), signature) || strings.Contains(err.Error(), "api_key=key") || strings.Count(err.Error(), "[REDACTED]") < 2 {
+			t.Fatalf("%s error = %v", action, err)
+		}
 	}
 }
 

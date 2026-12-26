@@ -20,7 +20,7 @@ func cloudconvertTestExecutor(t *testing.T, handler http.HandlerFunc) *cloudconv
 	return &cloudconvertExecutor{
 		client:              server.Client(),
 		baseURL:             server.URL + "/v2",
-		syncBaseURL:         server.URL + "/v2",
+		syncBaseURL:         server.URL + "/sync/v2",
 		AllowPrivateNetwork: true,
 	}
 }
@@ -55,11 +55,15 @@ func TestCloudconvertRequests(t *testing.T) {
 		case method == http.MethodPost && path == "/v2/jobs":
 			_, _ = w.Write([]byte(`{"data":{"id":"j1","tasks":[{"operation":"export/url","result":{"files":[{"filename":"out.pdf","url":"https://files.example.com/out.pdf"}]}}]}}`))
 		case method == http.MethodGet && path == "/v2/jobs/j1":
-			_, _ = w.Write([]byte(`{"data":{"id":"j1","tasks":[{"operation":"export/url","result":{"files":[{"url":"https://files.example.com/raw"}]}}]}}`))
+			_, _ = w.Write([]byte(`{"data":{"id":"j1","status":"running","tasks":[{"operation":"export/url","result":{"files":[{"url":"https://files.example.com/raw"}]}}]}}`))
+		case method == http.MethodGet && path == "/sync/v2/jobs/j1":
+			_, _ = w.Write([]byte(`{"data":{"id":"j1","status":"finished","tasks":[{"operation":"export/url","result":{"files":[{"filename":"sync.pdf","url":"https://files.example.com/sync"}]}}]}}`))
 		case method == http.MethodGet && path == "/v2/jobs":
 			_, _ = w.Write([]byte(`{"data":[{"id":"j1"}],"links":{"next":"x"},"meta":{"total":1}}`))
 		case method == http.MethodGet && path == "/v2/tasks/t1":
-			_, _ = w.Write([]byte(`{"data":{"id":"t1"}}`))
+			_, _ = w.Write([]byte(`{"data":{"id":"t1","status":"running"}}`))
+		case method == http.MethodGet && path == "/sync/v2/tasks/t1":
+			_, _ = w.Write([]byte(`{"data":{"id":"t1","status":"finished"}}`))
 		case method == http.MethodGet && path == "/v2/tasks":
 			_, _ = w.Write([]byte(`{"data":[{"id":"t1"}]}`))
 		case method == http.MethodPost && path == "/v2/tasks/t1/cancel":
@@ -70,7 +74,7 @@ func TestCloudconvertRequests(t *testing.T) {
 			t.Errorf("request = %s %s", method, path)
 		}
 	})
-	executor := &cloudconvertExecutor{client: server.Client(), baseURL: server.URL + "/v2", syncBaseURL: server.URL + "/v2", AllowPrivateNetwork: true}
+	executor := &cloudconvertExecutor{client: server.Client(), baseURL: server.URL + "/v2", syncBaseURL: server.URL + "/sync/v2", AllowPrivateNetwork: true}
 
 	out, err := cloudconvertExecute(executor, "cloudconvert.get_current_user", nil, cloudconvertTestCredentials)
 	if err != nil || out.(map[string]any)["user"].(map[string]any)["id"] != "u1" {
@@ -100,20 +104,25 @@ func TestCloudconvertRequests(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err = cloudconvertExecute(executor, "cloudconvert.create_url_conversion_job_and_wait", map[string]any{"sourceUrl": "http://127.0.0.1/a", "outputFormat": "pdf"}, cloudconvertTestCredentials); err != nil {
-		t.Fatalf("create and wait: %v", err)
+	out, err = cloudconvertExecute(executor, "cloudconvert.create_url_conversion_job_and_wait", map[string]any{"sourceUrl": "http://127.0.0.1/a", "outputFormat": "pdf"}, cloudconvertTestCredentials)
+	if err != nil || path != "/sync/v2/jobs/j1" || query != "include=tasks" {
+		t.Fatalf("create and wait: %v %s %s", err, path, query)
 	}
-
-	out, err = cloudconvertExecute(executor, "cloudconvert.get_job", map[string]any{"jobId": "j1"}, cloudconvertTestCredentials)
-	if err != nil || query != "include=tasks" {
-		t.Fatalf("get job: %v %s", err, query)
-	}
-	if out.(map[string]any)["files"].([]any)[0].(map[string]any)["filename"] != "raw" {
+	if out.(map[string]any)["job"].(map[string]any)["status"] != "finished" || out.(map[string]any)["files"].([]any)[0].(map[string]any)["filename"] != "sync.pdf" {
 		t.Fatalf("out = %#v", out)
 	}
 
-	if _, err = cloudconvertExecute(executor, "cloudconvert.wait_for_job", map[string]any{"jobId": "j1"}, cloudconvertTestCredentials); err != nil {
-		t.Fatalf("wait job: %v", err)
+	out, err = cloudconvertExecute(executor, "cloudconvert.get_job", map[string]any{"jobId": "j1"}, cloudconvertTestCredentials)
+	if err != nil || path != "/v2/jobs/j1" || query != "include=tasks" {
+		t.Fatalf("get job: %v %s %s", err, path, query)
+	}
+	if out.(map[string]any)["job"].(map[string]any)["status"] != "running" || out.(map[string]any)["files"].([]any)[0].(map[string]any)["filename"] != "raw" {
+		t.Fatalf("out = %#v", out)
+	}
+
+	out, err = cloudconvertExecute(executor, "cloudconvert.wait_for_job", map[string]any{"jobId": "j1"}, cloudconvertTestCredentials)
+	if err != nil || path != "/sync/v2/jobs/j1" || out.(map[string]any)["job"].(map[string]any)["status"] != "finished" {
+		t.Fatalf("wait job: %v %s %#v", err, path, out)
 	}
 
 	out, err = cloudconvertExecute(executor, "cloudconvert.list_jobs", map[string]any{"status": "finished", "page": 2}, cloudconvertTestCredentials)
@@ -128,11 +137,13 @@ func TestCloudconvertRequests(t *testing.T) {
 		t.Fatalf("delete job: %v %#v", err, out)
 	}
 
-	if _, err = cloudconvertExecute(executor, "cloudconvert.get_task", map[string]any{"taskId": "t1"}, cloudconvertTestCredentials); err != nil {
-		t.Fatalf("get task: %v", err)
+	out, err = cloudconvertExecute(executor, "cloudconvert.get_task", map[string]any{"taskId": "t1"}, cloudconvertTestCredentials)
+	if err != nil || path != "/v2/tasks/t1" || out.(map[string]any)["task"].(map[string]any)["status"] != "running" {
+		t.Fatalf("get task: %v %s %#v", err, path, out)
 	}
-	if _, err = cloudconvertExecute(executor, "cloudconvert.wait_for_task", map[string]any{"taskId": "t1"}, cloudconvertTestCredentials); err != nil {
-		t.Fatalf("wait task: %v", err)
+	out, err = cloudconvertExecute(executor, "cloudconvert.wait_for_task", map[string]any{"taskId": "t1"}, cloudconvertTestCredentials)
+	if err != nil || path != "/sync/v2/tasks/t1" || out.(map[string]any)["task"].(map[string]any)["status"] != "finished" {
+		t.Fatalf("wait task: %v %s %#v", err, path, out)
 	}
 	if _, err = cloudconvertExecute(executor, "cloudconvert.list_tasks", map[string]any{"jobId": "j1"}, cloudconvertTestCredentials); err != nil || query != "filter%5Bjob_id%5D=j1" {
 		t.Fatalf("list tasks: %v %s", err, query)

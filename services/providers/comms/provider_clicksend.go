@@ -48,6 +48,35 @@ func clickSendResolveCredential(credentials string) (clickSendCredential, error)
 	return clickSendCredential{APIKey: apiKey, Username: username}, nil
 }
 
+func (c clickSendCredential) authorization() string {
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte(c.Username+":"+c.APIKey))
+}
+
+// redactionSecrets lists the credential forms that may appear in upstream
+// errors or echoed responses, longest form first so nested replacements do not
+// hide the complete header value.
+func (c clickSendCredential) redactionSecrets() []string {
+	authorization := c.authorization()
+
+	return []string{authorization, strings.TrimPrefix(authorization, "Basic "), c.APIKey}
+}
+
+func (c clickSendCredential) redactError(err error) error {
+	for _, secret := range c.redactionSecrets() {
+		err = providers.ProviderRedactError(err, secret)
+	}
+
+	return err
+}
+
+func (c clickSendCredential) redact(message string) string {
+	for _, secret := range c.redactionSecrets() {
+		message = providers.ProviderRedactKey(message, secret)
+	}
+
+	return message
+}
+
 func (e *clickSendExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
 	switch req.ActionID {
 	case "clicksend.get_account", "clicksend.send_sms", "clicksend.calculate_sms_price",
@@ -155,7 +184,7 @@ func (e *clickSendExecutor) request(ctx context.Context, credential clickSendCre
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
-	authorization := "Basic " + base64.StdEncoding.EncodeToString([]byte(credential.Username+":"+credential.APIKey))
+	authorization := credential.authorization()
 	call := providers.ProviderCall{
 		Method:  method,
 		URL:     target,
@@ -167,7 +196,7 @@ func (e *clickSendExecutor) request(ctx context.Context, credential clickSendCre
 
 	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, providers.ProviderRedactError(err, credential.APIKey)
+		return nil, credential.redactError(err)
 	}
 	payload := clickSendPayload(raw)
 	if status < 200 || status >= 300 {
@@ -178,7 +207,7 @@ func (e *clickSendExecutor) request(ctx context.Context, credential clickSendCre
 		if message == "" {
 			message = "ClickSend request failed"
 		}
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(message, credential.APIKey))
+		return nil, providers.ProviderStatusError(status, credential.redact(message))
 	}
 
 	return clickSendEnvelope(payload), nil
@@ -303,12 +332,14 @@ func clickSendContactBody(input map[string]any) (map[string]any, error) {
 
 type clickSendProxy struct {
 	forward *providers.HTTPProxyExecutor
+	baseURL string
 }
 
 func NewClickSendProxy() *clickSendProxy {
-	return &clickSendProxy{forward: &providers.HTTPProxyExecutor{
-		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-	}}
+	return &clickSendProxy{
+		forward: &providers.HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
+		baseURL: clickSendAPIBaseURL,
+	}
 }
 
 // Proxy forwards caller requests to the ClickSend API with Basic auth built
@@ -318,16 +349,24 @@ func (p *clickSendProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (
 	if err != nil {
 		return nil, err
 	}
-	authorization := "Basic " + base64.StdEncoding.EncodeToString([]byte(credential.Username+":"+credential.APIKey))
+	authorization := credential.authorization()
 	forward := *p.forward
 	forward.Headers = func(string) map[string]string {
 		return map[string]string{"authorization": authorization}
 	}
-	forwarded, err := json.Marshal(map[string]string{"baseUrl": clickSendAPIBaseURL, "apiKey": credential.APIKey})
+	forwarded, err := json.Marshal(map[string]string{"baseUrl": p.baseURL, "apiKey": credential.APIKey})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The ClickSend Connection credential is invalid.")
 	}
 	req.Credentials = string(forwarded)
 
-	return forward.Proxy(ctx, req)
+	response, err := forward.Proxy(ctx, req)
+	if err != nil {
+		return nil, credential.redactError(err)
+	}
+	if response != nil {
+		response.Body = []byte(credential.redact(string(response.Body)))
+	}
+
+	return response, nil
 }

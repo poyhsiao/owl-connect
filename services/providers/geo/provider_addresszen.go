@@ -72,7 +72,7 @@ func (e *addresszenExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 }
 
 func addresszenKeysURL(baseURL, apiKey string) string {
-	return strings.TrimRight(baseURL, "/") + "/" + addresszenAPIVersion + "/keys/" + providers.JSEncode(apiKey)
+	return strings.TrimRight(baseURL, "/") + "/" + addresszenAPIVersion + "/keys/" + url.PathEscape(apiKey)
 }
 
 func addresszenURL(baseURL, path, apiKey string, query url.Values) string {
@@ -96,13 +96,14 @@ func (e *addresszenExecutor) request(ctx context.Context, target, apiKey string)
 		return nil, providers.ProviderRedactError(err, apiKey)
 	}
 
+	if status < 200 || status >= 300 {
+		payload, _ := providers.ProviderJSONValue(raw)
+		message := providers.ProviderRedactKey(addresszenErrorMessage(payload, status), apiKey)
+		return nil, providers.ProviderStatusError(addresszenStatus(status), message)
+	}
 	payload, err := providers.ProviderJSONValue(raw)
 	if err != nil {
 		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		message := providers.ProviderRedactKey(addresszenErrorMessage(payload, status), apiKey)
-		return nil, providers.ProviderStatusError(addresszenStatus(status), message)
 	}
 	record, ok := payload.(map[string]any)
 	if !ok {

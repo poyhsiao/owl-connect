@@ -54,7 +54,7 @@ func (e *clerkExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if err != nil {
 			return nil, err
 		}
-		return clerkListUsers(payload)
+		return e.clerkListUsers(ctx, auth, secret, req.Input, payload)
 	case "clerk.count_users":
 		return e.request(ctx, auth, secret, http.MethodGet, "/users/count", clerkUserFilterQuery(req.Input), nil)
 	case "clerk.get_user":
@@ -156,15 +156,42 @@ func (e *clerkExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 	return parsed, nil
 }
 
-func clerkListUsers(payload any) (any, error) {
+// clerkListUsers converts Clerk's array or paginated object list responses.
+// When the response omits total_count, the full matching-user count is fetched
+// from /users/count with the same filters instead of using the page length.
+func (e *clerkExecutor) clerkListUsers(ctx context.Context, auth providers.APIKeyAuth, secret string, input map[string]any, payload any) (any, error) {
+	count := func() (int, error) {
+		countPayload, err := e.request(ctx, auth, secret, http.MethodGet, "/users/count", clerkUserFilterQuery(input), nil)
+		if err != nil {
+			return 0, err
+		}
+		record, ok := countPayload.(map[string]any)
+		if !ok {
+			return 0, contract.Errorf(contract.ErrProviderRequest, "Clerk returned an invalid users/count response.")
+		}
+		total, ok := record["total_count"].(float64)
+		if !ok {
+			return 0, contract.Errorf(contract.ErrProviderRequest, "Clerk returned an invalid users/count total_count.")
+		}
+
+		return int(total), nil
+	}
+
 	if users, ok := payload.([]any); ok {
-		return map[string]any{"users": users, "total_count": len(users)}, nil
+		total, err := count()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"users": users, "total_count": total}, nil
 	}
 	if record, ok := payload.(map[string]any); ok {
 		if data, ok := record["data"].([]any); ok {
-			total := len(data)
-			if count, ok := record["total_count"].(float64); ok {
-				total = int(count)
+			if supplied, ok := record["total_count"].(float64); ok {
+				return map[string]any{"users": data, "total_count": int(supplied)}, nil
+			}
+			total, err := count()
+			if err != nil {
+				return nil, err
 			}
 			return map[string]any{"users": data, "total_count": total}, nil
 		}
@@ -207,28 +234,18 @@ func clerkWithout(input map[string]any, name string) map[string]any {
 	return out
 }
 
-// clerkCompact drops nil entries recursively, matching the reference's
-// compactJson.
-func clerkCompact(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(typed))
-		for key, child := range typed {
-			if child == nil {
-				continue
-			}
-			out[key] = clerkCompact(child)
+// clerkCompact drops top-level nil entries for optional fields while preserving
+// nested nulls, which Clerk uses to delete metadata keys.
+func clerkCompact(body map[string]any) map[string]any {
+	out := make(map[string]any, len(body))
+	for key, value := range body {
+		if value == nil {
+			continue
 		}
-		return out
-	case []any:
-		out := make([]any, len(typed))
-		for i, child := range typed {
-			out[i] = clerkCompact(child)
-		}
-		return out
-	default:
-		return value
+		out[key] = value
 	}
+
+	return out
 }
 
 func clerkErrorMessage(payload any, status int) string {

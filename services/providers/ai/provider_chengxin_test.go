@@ -180,6 +180,45 @@ func TestChengxinFlightNormalization(t *testing.T) {
 	}
 }
 
+func TestChengxinLowestTicketPrice(t *testing.T) {
+	t.Parallel()
+
+	executor := newChengxinTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		chengxinSuccess(w, `{
+			"answer": "ok",
+			"flightDataList": [{"desc": "Cheapest", "supplementDepartTrafficList": [
+				{"segmentType": "TRAIN", "trafficNo": "D1", "ticketList": [{"ticketPrice": "200"}, {"ticketPrice": "35"}]}
+			]}],
+			"trainDataList": [{"desc": "Fast", "trainList": [
+				{"trainNo": "G1", "price": null, "ticketList": [{"ticketPrice": "100"}, {"ticketPrice": "55"}, {"ticketPrice": "80"}]},
+				{"trainNo": "G2", "price": "999", "ticketList": [{"ticketPrice": "100"}]}
+			]}]
+		}`)
+	})
+
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "chengxin.search_travel", Input: map[string]any{"destination": "苏州"}, Credentials: chengxinTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("search_travel: %v", err)
+	}
+	payload := out.(map[string]any)
+	trains := payload["trains"].([]any)
+	if len(trains) != 2 {
+		t.Fatalf("trains = %#v", trains)
+	}
+	if price := trains[0].(map[string]any)["price"]; price != "55" {
+		t.Errorf("train price = %#v, want 55", price)
+	}
+	if price := trains[1].(map[string]any)["price"]; price != "999" {
+		t.Errorf("explicit train price = %#v, want 999", price)
+	}
+	supplemental := payload["supplementalTransport"].([]any)
+	if len(supplemental) != 1 || supplemental[0].(map[string]any)["price"] != "35" {
+		t.Errorf("supplementalTransport = %#v", supplemental)
+	}
+}
+
 func TestChengxinTravelNormalization(t *testing.T) {
 	t.Parallel()
 
@@ -342,6 +381,7 @@ func TestChengxinInputErrors(t *testing.T) {
 		{"transport without departure", "chengxin.search_transport", map[string]any{"destination": "苏州"}},
 		{"non-string departure", "chengxin.search_flights", map[string]any{"departure": float64(1), "destination": "上海"}},
 		{"non-boolean lowPrice", "chengxin.search_flights", map[string]any{"departure": "北京", "lowPrice": "yes"}},
+		{"null lowPrice", "chengxin.search_flights", map[string]any{"departure": "北京", "lowPrice": nil}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
