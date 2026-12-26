@@ -1,0 +1,498 @@
+{
+  "service": "explorium",
+  "displayName": "Explorium",
+  "homepageUrl": "https://www.explorium.ai/",
+  "categories": [
+    "Marketing",
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Copy your company API key from https://admin.explorium.ai/ under Access & Authentication > Getting Your API Key. The key authenticates Explorium AgentSource requests, which may consume credits."
+    }
+  ],
+  "actions": [
+    {
+      "id": "explorium.autocomplete_businesses",
+      "service": "explorium",
+      "name": "autocomplete_businesses",
+      "description": "Find Explorium business filter values by field and optional partial query, including countries, industries, company names, and technologies.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "country",
+              "country_code",
+              "region_country_code",
+              "google_category",
+              "naics_category",
+              "linkedin_category",
+              "company_tech_stack_tech",
+              "company_tech_stack_categories",
+              "job_title",
+              "company_size",
+              "company_revenue",
+              "number_of_locations",
+              "company_age",
+              "job_department",
+              "job_level",
+              "city_region_country",
+              "company_name"
+            ],
+            "description": "The field to autocomplete."
+          },
+          "query": {
+            "type": "string",
+            "description": "Partial search text; omitted means an empty query."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field"
+        ],
+        "description": "Business filter autocomplete input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "The original search query."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The suggestion display label."
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The filter value to use in API requests."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One autocomplete suggestion."
+            },
+            "description": "Suggested filter values."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Autocomplete suggestions."
+      }
+    },
+    {
+      "id": "explorium.enrich_firmographics",
+      "service": "explorium",
+      "name": "enrich_firmographics",
+      "description": "Retrieve company profiles for one to fifty Explorium business IDs, including industry, location, employee count, and revenue. Obtain IDs with match_businesses first. Requests may consume credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "business_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The business ID returned by matching.",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Business IDs to enrich.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "request_context": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional request context forwarded to Explorium."
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional enrichment parameters forwarded to Explorium."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "business_ids"
+        ],
+        "description": "Enrich one to fifty matched businesses."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "response_context": {
+            "type": "object",
+            "properties": {
+              "correlation_id": {
+                "type": "string",
+                "description": "The upstream correlation ID."
+              },
+              "request_status": {
+                "type": "string",
+                "description": "The upstream status: success, miss, or failure."
+              },
+              "time_took_in_seconds": {
+                "type": "number",
+                "description": "Upstream processing time in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request status and diagnostic context."
+          },
+          "total_results": {
+            "type": "integer",
+            "description": "The total number of results."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "business_id": {
+                  "type": "string",
+                  "description": "The requested business ID."
+                },
+                "data": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "business_id": {
+                          "type": "string",
+                          "description": "The matched business ID."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The business name."
+                        },
+                        "website": {
+                          "type": "string",
+                          "description": "The business website URL."
+                        },
+                        "country_name": {
+                          "type": "string",
+                          "description": "The business country name."
+                        },
+                        "number_of_employees_range": {
+                          "type": "string",
+                          "description": "The employee count range."
+                        },
+                        "yearly_revenue_range": {
+                          "type": "string",
+                          "description": "The yearly revenue range."
+                        },
+                        "linkedin_profile": {
+                          "type": "string",
+                          "description": "The LinkedIn company profile URL."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Company attributes; additional upstream fields are preserved."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Company attributes; additional upstream fields are preserved."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One business enrichment result."
+            },
+            "description": "Enrichment results for the supplied business IDs."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "response_context",
+          "total_results"
+        ],
+        "description": "Batch enrichment results, including unmatched rows without data."
+      }
+    },
+    {
+      "id": "explorium.enrich_technographics",
+      "service": "explorium",
+      "name": "enrich_technographics",
+      "description": "Retrieve technology stacks for one to fifty Explorium business IDs. Obtain IDs with match_businesses first. Requests may consume credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "business_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "The business ID returned by matching.",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Business IDs to enrich.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "request_context": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional request context forwarded to Explorium."
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional enrichment parameters forwarded to Explorium."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "business_ids"
+        ],
+        "description": "Enrich one to fifty matched businesses."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "response_context": {
+            "type": "object",
+            "properties": {
+              "correlation_id": {
+                "type": "string",
+                "description": "The upstream correlation ID."
+              },
+              "request_status": {
+                "type": "string",
+                "description": "The upstream status: success, miss, or failure."
+              },
+              "time_took_in_seconds": {
+                "type": "number",
+                "description": "Upstream processing time in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request status and diagnostic context."
+          },
+          "total_results": {
+            "type": "integer",
+            "description": "The total number of results."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "business_id": {
+                  "type": "string",
+                  "description": "The requested business ID."
+                },
+                "data": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "full_tech_stack": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A technology name."
+                          },
+                          "description": "All detected technologies."
+                        },
+                        "full_nested_tech_stack": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": true,
+                            "description": "An upstream technology record."
+                          },
+                          "description": "Technology details grouped by category."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Technology attributes; additional upstream fields are preserved."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Technology attributes; additional upstream fields are preserved."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One business enrichment result."
+            },
+            "description": "Enrichment results for the supplied business IDs."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "response_context",
+          "total_results"
+        ],
+        "description": "Batch enrichment results, including unmatched rows without data."
+      }
+    },
+    {
+      "id": "explorium.match_businesses",
+      "service": "explorium",
+      "name": "match_businesses",
+      "description": "Match one to fifty businesses by name, domain, or URL to Explorium business IDs. Results preserve input order; unmatched rows have no business ID. Requests may consume credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "businesses_to_match": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "description": "The business name.",
+                  "pattern": "\\S"
+                },
+                "domain": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The business website domain.",
+                  "pattern": "\\S"
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The business URL, such as its LinkedIn company URL.",
+                  "pattern": "\\S"
+                }
+              },
+              "additionalProperties": false,
+              "description": "Business identifiers; provide at least one.",
+              "minProperties": 1
+            },
+            "description": "Businesses to match in input order.",
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "request_context": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional request context forwarded to Explorium."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "businesses_to_match"
+        ],
+        "description": "Business matching input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "response_context": {
+            "type": "object",
+            "properties": {
+              "correlation_id": {
+                "type": "string",
+                "description": "The upstream correlation ID."
+              },
+              "request_status": {
+                "type": "string",
+                "description": "The upstream status: success, miss, or failure."
+              },
+              "time_took_in_seconds": {
+                "type": "number",
+                "description": "Upstream processing time in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request status and diagnostic context."
+          },
+          "total_results": {
+            "type": "integer",
+            "description": "The number of submitted business results."
+          },
+          "total_matches": {
+            "type": "integer",
+            "description": "The number of matched businesses."
+          },
+          "matched_businesses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The submitted business name."
+                    },
+                    "domain": {
+                      "type": "string",
+                      "description": "The submitted business domain."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The submitted business URL."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "The original business identifiers."
+                },
+                "business_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "The matched ID; null or absent when unmatched."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The matched ID; null or absent when unmatched."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One business match."
+            },
+            "description": "Matched and unmatched business results."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "response_context",
+          "total_results",
+          "total_matches"
+        ],
+        "description": "Business matches in input order."
+      }
+    }
+  ]
+}

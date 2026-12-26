@@ -93,6 +93,15 @@ func ProviderNullableObject(value any) any {
 	return nil
 }
 
+// ProviderNullableArray keeps an array value and maps everything else to nil.
+func ProviderNullableArray(value any) any {
+	if items, ok := value.([]any); ok {
+		return items
+	}
+
+	return nil
+}
+
 // ProviderNullableBool keeps a boolean value and maps everything else to nil.
 func ProviderNullableBool(value any) any {
 	if boolean, ok := value.(bool); ok {

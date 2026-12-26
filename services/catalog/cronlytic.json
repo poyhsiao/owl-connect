@@ -1,0 +1,804 @@
+{
+  "service": "cronlytic",
+  "displayName": "Cronlytic",
+  "homepageUrl": "https://www.cronlytic.com",
+  "categories": [
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "CRONLYTIC_API_KEY",
+      "description": "Generate an API key in the API Keys section of https://www.cronlytic.com/dashboard to manage scheduled HTTP jobs.",
+      "extraFields": [
+        {
+          "key": "userId",
+          "secret": false,
+          "inputType": "text",
+          "label": "User ID",
+          "required": true,
+          "description": "Copy the User ID alongside your API key in the API Keys section of https://www.cronlytic.com/dashboard."
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "cronlytic.create_job",
+      "service": "cronlytic",
+      "name": "create_job",
+      "description": "Create a recurring HTTP job in Cronlytic.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "Job name containing only letters, digits, hyphens, and underscores.",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTP or HTTPS URL called by Cronlytic.",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "HEAD",
+              "OPTIONS"
+            ],
+            "description": "HTTP method used by the scheduled request."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Headers sent to the scheduled destination."
+          },
+          "body": {
+            "type": "string",
+            "description": "Request body sent verbatim to the destination; may be empty."
+          },
+          "cron_expression": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Standard five-field cron expression: minute hour day month weekday."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "url",
+          "cron_expression"
+        ],
+        "description": "Create a recurring HTTP job; omitted method, headers, and body default to GET, {}, and an empty string."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Owner user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Job name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Scheduled destination URL."
+          },
+          "method": {
+            "type": "string",
+            "description": "Scheduled HTTP method."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Scheduled request headers."
+          },
+          "body": {
+            "type": "string",
+            "description": "Scheduled request body."
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "Five-field cron expression."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Last execution timestamp, or null if never executed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last execution timestamp, or null if never executed."
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next scheduled execution timestamp, or null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next scheduled execution timestamp, or null."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Cronlytic job, including any additional upstream fields."
+      }
+    },
+    {
+      "id": "cronlytic.delete_job",
+      "service": "cronlytic",
+      "name": "delete_job",
+      "description": "Permanently delete a Cronlytic job and all its execution logs.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id"
+        ],
+        "description": "Identify a Cronlytic job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "Whether the job was deleted."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Job deletion result."
+      }
+    },
+    {
+      "id": "cronlytic.get_job",
+      "service": "cronlytic",
+      "name": "get_job",
+      "description": "Get a Cronlytic job and its current schedule.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id"
+        ],
+        "description": "Identify a Cronlytic job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Owner user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Job name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Scheduled destination URL."
+          },
+          "method": {
+            "type": "string",
+            "description": "Scheduled HTTP method."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Scheduled request headers."
+          },
+          "body": {
+            "type": "string",
+            "description": "Scheduled request body."
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "Five-field cron expression."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Last execution timestamp, or null if never executed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last execution timestamp, or null if never executed."
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next scheduled execution timestamp, or null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next scheduled execution timestamp, or null."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Cronlytic job, including any additional upstream fields."
+      }
+    },
+    {
+      "id": "cronlytic.get_job_logs",
+      "service": "cronlytic",
+      "name": "get_job_logs",
+      "description": "Get the latest 50 execution logs for a Cronlytic job, newest first.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id"
+        ],
+        "description": "Identify a Cronlytic job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "timestamp": {
+                  "type": "string",
+                  "description": "Execution timestamp."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Execution status."
+                },
+                "response_code": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "Destination HTTP response status, or null when unavailable."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Destination HTTP response status, or null when unavailable."
+                },
+                "response_time": {
+                  "type": "number",
+                  "description": "Request duration in seconds."
+                },
+                "error_message": {
+                  "type": "string",
+                  "description": "Execution error message, or an empty string."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One job execution."
+            },
+            "description": "Up to 50 execution logs, newest first."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Recent job execution logs."
+      }
+    },
+    {
+      "id": "cronlytic.list_jobs",
+      "service": "cronlytic",
+      "name": "list_jobs",
+      "description": "List all Cronlytic jobs for the connected user.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "List jobs without pagination parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "job_id": {
+                  "type": "string",
+                  "description": "Cronlytic job ID."
+                },
+                "user_id": {
+                  "type": "string",
+                  "description": "Owner user ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Job name."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Scheduled destination URL."
+                },
+                "method": {
+                  "type": "string",
+                  "description": "Scheduled HTTP method."
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "Header value."
+                  },
+                  "description": "Scheduled request headers."
+                },
+                "body": {
+                  "type": "string",
+                  "description": "Scheduled request body."
+                },
+                "cron_expression": {
+                  "type": "string",
+                  "description": "Five-field cron expression."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+                },
+                "last_run_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Last execution timestamp, or null if never executed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Last execution timestamp, or null if never executed."
+                },
+                "next_run_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Next scheduled execution timestamp, or null."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Next scheduled execution timestamp, or null."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Cronlytic job, including any additional upstream fields."
+            },
+            "description": "Cronlytic jobs."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "jobs"
+        ],
+        "description": "All jobs belonging to the connected user."
+      }
+    },
+    {
+      "id": "cronlytic.pause_job",
+      "service": "cronlytic",
+      "name": "pause_job",
+      "description": "Pause a Cronlytic job to stop scheduled executions while retaining its configuration.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id"
+        ],
+        "description": "Identify a Cronlytic job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Owner user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Job name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Scheduled destination URL."
+          },
+          "method": {
+            "type": "string",
+            "description": "Scheduled HTTP method."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Scheduled request headers."
+          },
+          "body": {
+            "type": "string",
+            "description": "Scheduled request body."
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "Five-field cron expression."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Last execution timestamp, or null if never executed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last execution timestamp, or null if never executed."
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next scheduled execution timestamp, or null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next scheduled execution timestamp, or null."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Cronlytic job, including any additional upstream fields."
+      }
+    },
+    {
+      "id": "cronlytic.resume_job",
+      "service": "cronlytic",
+      "name": "resume_job",
+      "description": "Resume a paused Cronlytic job according to its cron expression.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id"
+        ],
+        "description": "Identify a Cronlytic job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Owner user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Job name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Scheduled destination URL."
+          },
+          "method": {
+            "type": "string",
+            "description": "Scheduled HTTP method."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Scheduled request headers."
+          },
+          "body": {
+            "type": "string",
+            "description": "Scheduled request body."
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "Five-field cron expression."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Last execution timestamp, or null if never executed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last execution timestamp, or null if never executed."
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next scheduled execution timestamp, or null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next scheduled execution timestamp, or null."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Cronlytic job, including any additional upstream fields."
+      }
+    },
+    {
+      "id": "cronlytic.update_job",
+      "service": "cronlytic",
+      "name": "update_job",
+      "description": "Update a Cronlytic job using its complete configuration; provide all six job fields.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cronlytic job ID."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "Job name containing only letters, digits, hyphens, and underscores.",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTP or HTTPS URL called by Cronlytic.",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "HEAD",
+              "OPTIONS"
+            ],
+            "description": "HTTP method used by the scheduled request."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Headers sent to the scheduled destination."
+          },
+          "body": {
+            "type": "string",
+            "description": "Request body sent verbatim to the destination; may be empty."
+          },
+          "cron_expression": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Standard five-field cron expression: minute hour day month weekday."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "job_id",
+          "name",
+          "url",
+          "method",
+          "headers",
+          "body",
+          "cron_expression"
+        ],
+        "description": "Complete replacement job configuration."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Cronlytic job ID."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Owner user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Job name."
+          },
+          "url": {
+            "type": "string",
+            "description": "Scheduled destination URL."
+          },
+          "method": {
+            "type": "string",
+            "description": "Scheduled HTTP method."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Header value."
+            },
+            "description": "Scheduled request headers."
+          },
+          "body": {
+            "type": "string",
+            "description": "Scheduled request body."
+          },
+          "cron_expression": {
+            "type": "string",
+            "description": "Five-field cron expression."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current job status, including pending, paused, success, failed, or quota_reached."
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Last execution timestamp, or null if never executed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last execution timestamp, or null if never executed."
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next scheduled execution timestamp, or null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next scheduled execution timestamp, or null."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Cronlytic job, including any additional upstream fields."
+      }
+    }
+  ]
+}
