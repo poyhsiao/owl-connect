@@ -1149,6 +1149,11 @@ anything else is absent — indistinguishable from nonexistent.
 | The Companies API | `the_companies_api` | api_key | ready | `the_companies_api.get_company`, `the_companies_api.get_company_by_email`, `the_companies_api.get_company_by_social`, `the_companies_api.search_companies`, `the_companies_api.count_companies` |
 | ThreatFox | `threatfox` | api_key | ready | `threatfox.lookup_ioc` |
 | TinyURL | `tinyurl` | api_key | ready | `tinyurl.create_short_url`, `tinyurl.list_urls` |
+| TMDB | `tmdb` | api_key | ready | `tmdb.get_configuration`, `tmdb.get_movie`, `tmdb.get_person`, `tmdb.get_tv`, `tmdb.list_trending`, `tmdb.search_movie`, `tmdb.search_tv` |
+| Together AI | `together_ai` | api_key | ready | `together_ai.create_chat_completion`, `together_ai.create_embedding`, `together_ai.list_models` |
+| Toggl Track | `toggl` | api_key | ready | `toggl.create_project`, `toggl.create_tag`, `toggl.create_task`, `toggl.create_time_entry`, `toggl.delete_project`, `toggl.delete_tag`, `toggl.delete_task`, `toggl.delete_time_entry`, `toggl.get_current_time_entry`, `toggl.get_current_user`, `toggl.get_project`, `toggl.get_task`, `toggl.get_time_entry`, `toggl.get_workspace`, `toggl.list_projects`, `toggl.list_tags`, `toggl.list_tasks`, `toggl.list_time_entries`, `toggl.list_workspaces`, `toggl.stop_time_entry`, `toggl.update_project`, `toggl.update_tag`, `toggl.update_task`, `toggl.update_time_entry` |
+| Token Metrics | `token_metrics` | api_key | ready | `token_metrics.get_prices`, `token_metrics.list_daily_ohlcv`, `token_metrics.list_hourly_ohlcv`, `token_metrics.list_tokens`, `token_metrics.list_top_market_cap_tokens`, `token_metrics.list_trading_signals` |
+| Tomba | `tomba` | api_key | ready | `tomba.domain_search`, `tomba.email_count`, `tomba.email_finder`, `tomba.email_sources`, `tomba.email_verifier`, `tomba.enrich`, `tomba.get_account`, `tomba.linkedin`, `tomba.search_companies`, `tomba.technology` |
 | TPSCheck | `tpscheck` | api_key | ready | `tpscheck.get_credits`, `tpscheck.check_phone`, `tpscheck.batch_check_phones` |
 | TrawlingWeb | `trawlingweb` | api_key | ready | `trawlingweb.search_news` |
 | Trent | `trent` | api_key | ready | `trent.send_chat` |
