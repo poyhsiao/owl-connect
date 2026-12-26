@@ -1399,7 +1399,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("weread", productivity.NewWereadExecutor()),
 		mustImportedProvider("what3words", geo.NewWhat3wordsExecutor()),
 		mustImportedProvider("whatsable", comms.NewWhatsableExecutor()),
-		mustImportedProvider("whatsapp", comms.NewWhatsappExecutor(readTransit)),
+		mustImportedProvider("whatsapp", comms.NewWhatsappExecutor(reader)),
 		mustImportedProvider("who_gho", knowledge.NewWhoGhoExecutor()),
 		mustImportedProvider("whoisfreaks", security.NewWhoisfreaksExecutor()),
 		mustImportedProvider("whop", finance.NewWhopExecutor()),
