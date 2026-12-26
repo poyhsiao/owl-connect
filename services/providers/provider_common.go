@@ -90,7 +90,7 @@ func ProviderErrorMessage(payload any) string {
 	case string:
 		return strings.TrimSpace(value)
 	case map[string]any:
-		for _, key := range []string{"message", "error", "detail", "description", "error_description", "errmsg"} {
+		for _, key := range []string{"message", "error", "detail", "description", "error_description", "errorDescription", "errmsg"} {
 			switch field := value[key].(type) {
 			case string:
 				if text := strings.TrimSpace(field); text != "" {

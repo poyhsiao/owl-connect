@@ -129,6 +129,7 @@ func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall)
 	switch {
 	case call.RawBody != "":
 		body = strings.NewReader(call.RawBody)
+		contentType = "application/json"
 	case call.Multipart != nil:
 		encoded, boundaryContentType, err := call.Multipart.encode()
 		if err != nil {
