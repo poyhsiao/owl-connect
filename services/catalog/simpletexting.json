@@ -1,0 +1,1015 @@
+{
+  "service": "simpletexting",
+  "displayName": "SimpleTexting",
+  "homepageUrl": "https://simpletexting.com/",
+  "categories": [
+    "Marketing"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "placeholder": "YOUR_API_TOKEN",
+      "description": "Copy your SimpleTexting API token from Integrations > API & Webhooks at https://app2.simpletexting.com/integrations/webhooks. It authenticates requests to your SimpleTexting account. API access requires approval from SimpleTexting."
+    }
+  ],
+  "actions": [
+    {
+      "id": "simpletexting.add_contact_to_list",
+      "service": "simpletexting",
+      "name": "add_contact_to_list",
+      "description": "Add an existing SimpleTexting contact to a contact list.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact list ID or exact list name.",
+            "pattern": "\\S"
+          },
+          "contactPhoneOrId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact phone number (preferred) or hexadecimal contact ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listIdOrName",
+          "contactPhoneOrId"
+        ],
+        "description": "Contact list membership parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the empty-response operation succeeded."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Operation result. Empty successful responses become success: true."
+      }
+    },
+    {
+      "id": "simpletexting.create_contact",
+      "service": "simpletexting",
+      "name": "create_contact",
+      "description": "Create a SimpleTexting contact, or update an existing contact when upsert is enabled.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactPhone": {
+            "type": "string",
+            "description": "Contact phone number."
+          },
+          "firstName": {
+            "type": "string",
+            "description": "Contact first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Contact last name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Contact email address."
+          },
+          "birthday": {
+            "type": "string",
+            "description": "Contact birthday in YYYY-MM-DD format."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Custom field value."
+            },
+            "description": "Custom field values keyed by field name or merge tag without percent signs."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Notes about the contact."
+          },
+          "listIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "List ID or name."
+            },
+            "description": "List IDs or names to add or replace, controlled by listsReplacement."
+          },
+          "upsert": {
+            "type": "boolean",
+            "description": "Update an existing contact with the body phone number. Upstream defaults to true."
+          },
+          "listsReplacement": {
+            "type": "boolean",
+            "description": "Replace existing list memberships when true; add memberships when false. Upstream defaults to true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contactPhone"
+        ],
+        "description": "Contact creation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Created or updated resource identifier."
+      }
+    },
+    {
+      "id": "simpletexting.create_contact_list",
+      "service": "simpletexting",
+      "name": "create_contact_list",
+      "description": "Create a SimpleTexting contact list.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 41,
+            "description": "List name containing fewer than 42 characters.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "Contact list creation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Created or updated resource identifier."
+      }
+    },
+    {
+      "id": "simpletexting.delete_contact",
+      "service": "simpletexting",
+      "name": "delete_contact",
+      "description": "Delete a SimpleTexting contact by phone number or ID.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactIdOrNumber": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact phone number (preferred) or hexadecimal contact ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contactIdOrNumber"
+        ],
+        "description": "Contact deletion parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the empty-response operation succeeded."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Operation result. Empty successful responses become success: true."
+      }
+    },
+    {
+      "id": "simpletexting.delete_contact_list",
+      "service": "simpletexting",
+      "name": "delete_contact_list",
+      "description": "Delete a SimpleTexting contact list by ID or name.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact list ID or exact list name.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listIdOrName"
+        ],
+        "description": "Contact list deletion parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the empty-response operation succeeded."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Operation result. Empty successful responses become success: true."
+      }
+    },
+    {
+      "id": "simpletexting.get_account",
+      "service": "simpletexting",
+      "name": "get_account",
+      "description": "Get the SimpleTexting account email associated with the connected API token.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Account email address."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Account identity."
+      }
+    },
+    {
+      "id": "simpletexting.get_contact",
+      "service": "simpletexting",
+      "name": "get_contact",
+      "description": "Get a SimpleTexting contact by phone number or ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactIdOrNumber": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact phone number (preferred) or hexadecimal contact ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contactIdOrNumber"
+        ],
+        "description": "Contact lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "contactPhone": {
+            "type": "string",
+            "description": "Contact phone number."
+          },
+          "firstName": {
+            "type": "string",
+            "description": "Contact first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Contact last name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Contact email address."
+          },
+          "birthday": {
+            "type": "string",
+            "description": "Contact birthday in YYYY-MM-DD format."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Custom field value."
+            },
+            "description": "Custom field values keyed by field name or merge tag without percent signs."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Notes about the contact."
+          },
+          "contactId": {
+            "type": "string",
+            "description": "Contact ID."
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "List ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "List name."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact list membership."
+            },
+            "description": "Lists containing the contact."
+          },
+          "subscriptionStatus": {
+            "type": "string",
+            "description": "Contact subscription status."
+          },
+          "created": {
+            "type": "string",
+            "description": "Creation timestamp in ISO 8601 format."
+          },
+          "updated": {
+            "type": "string",
+            "description": "Last update timestamp in ISO 8601 format."
+          },
+          "updateSource": {
+            "type": "string",
+            "description": "Source of the most recent update."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact details, including upstream extension fields."
+      }
+    },
+    {
+      "id": "simpletexting.get_contact_list",
+      "service": "simpletexting",
+      "name": "get_contact_list",
+      "description": "Get a SimpleTexting contact list by ID or name.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact list ID or exact list name.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listIdOrName"
+        ],
+        "description": "Contact list lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "description": "Contact list ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Contact list name."
+          },
+          "created": {
+            "type": "string",
+            "description": "Creation timestamp."
+          },
+          "updated": {
+            "type": "string",
+            "description": "Last update timestamp."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Description assigned to automatically created lists."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Description assigned to automatically created lists."
+          },
+          "totalContactsCount": {
+            "type": "integer",
+            "description": "Total number of contacts."
+          },
+          "activeContactsCount": {
+            "type": "integer",
+            "description": "Number of active contacts."
+          },
+          "invalidContactsCount": {
+            "type": "integer",
+            "description": "Number of invalid contacts."
+          },
+          "unsubscribedContactsCount": {
+            "type": "integer",
+            "description": "Number of unsubscribed contacts."
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Keyword."
+            },
+            "description": "Associated keywords."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact list details."
+      }
+    },
+    {
+      "id": "simpletexting.list_contact_lists",
+      "service": "simpletexting",
+      "name": "list_contact_lists",
+      "description": "List one page of SimpleTexting contact lists.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number. Defaults to 0."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Results per page. Defaults to 50; maximum 500."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contact list pagination."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "listId": {
+                  "type": "string",
+                  "description": "Contact list ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Contact list name."
+                },
+                "created": {
+                  "type": "string",
+                  "description": "Creation timestamp."
+                },
+                "updated": {
+                  "type": "string",
+                  "description": "Last update timestamp."
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Description assigned to automatically created lists."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Description assigned to automatically created lists."
+                },
+                "totalContactsCount": {
+                  "type": "integer",
+                  "description": "Total number of contacts."
+                },
+                "activeContactsCount": {
+                  "type": "integer",
+                  "description": "Number of active contacts."
+                },
+                "invalidContactsCount": {
+                  "type": "integer",
+                  "description": "Number of invalid contacts."
+                },
+                "unsubscribedContactsCount": {
+                  "type": "integer",
+                  "description": "Number of unsubscribed contacts."
+                },
+                "keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Keyword."
+                  },
+                  "description": "Associated keywords."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact list details."
+            },
+            "description": "Items on this page."
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Total number of pages."
+          },
+          "totalElements": {
+            "type": "integer",
+            "description": "Total number of matching items."
+          }
+        },
+        "additionalProperties": true,
+        "description": "One page of results and pagination totals."
+      }
+    },
+    {
+      "id": "simpletexting.list_contacts",
+      "service": "simpletexting",
+      "name": "list_contacts",
+      "description": "List one page of SimpleTexting contacts, optionally updated since a timestamp.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number. Defaults to 0."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Results per page. Defaults to 50; maximum 500."
+          },
+          "since": {
+            "type": "string",
+            "description": "Only contacts updated since this ISO 8601 timestamp.",
+            "format": "date-time"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort direction for the updated field. Defaults to desc."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contact search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contactPhone": {
+                  "type": "string",
+                  "description": "Contact phone number."
+                },
+                "firstName": {
+                  "type": "string",
+                  "description": "Contact first name."
+                },
+                "lastName": {
+                  "type": "string",
+                  "description": "Contact last name."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "Contact email address."
+                },
+                "birthday": {
+                  "type": "string",
+                  "description": "Contact birthday in YYYY-MM-DD format."
+                },
+                "customFields": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "Custom field value."
+                  },
+                  "description": "Custom field values keyed by field name or merge tag without percent signs."
+                },
+                "comment": {
+                  "type": "string",
+                  "description": "Notes about the contact."
+                },
+                "contactId": {
+                  "type": "string",
+                  "description": "Contact ID."
+                },
+                "lists": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "List ID."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "List name."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Contact list membership."
+                  },
+                  "description": "Lists containing the contact."
+                },
+                "subscriptionStatus": {
+                  "type": "string",
+                  "description": "Contact subscription status."
+                },
+                "created": {
+                  "type": "string",
+                  "description": "Creation timestamp in ISO 8601 format."
+                },
+                "updated": {
+                  "type": "string",
+                  "description": "Last update timestamp in ISO 8601 format."
+                },
+                "updateSource": {
+                  "type": "string",
+                  "description": "Source of the most recent update."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact details, including upstream extension fields."
+            },
+            "description": "Items on this page."
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Total number of pages."
+          },
+          "totalElements": {
+            "type": "integer",
+            "description": "Total number of matching items."
+          }
+        },
+        "additionalProperties": true,
+        "description": "One page of results and pagination totals."
+      }
+    },
+    {
+      "id": "simpletexting.list_custom_fields",
+      "service": "simpletexting",
+      "name": "list_custom_fields",
+      "description": "List one page of SimpleTexting custom fields and their merge tags.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number. Defaults to 0."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Results per page. Defaults to 50; maximum 500."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Custom field pagination."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Custom field name."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Custom field type."
+                },
+                "mergeTag": {
+                  "type": "string",
+                  "description": "Merge tag used to supply custom field values."
+                },
+                "defaultMaxLength": {
+                  "type": "integer",
+                  "description": "Default maximum field length."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Custom field definition."
+            },
+            "description": "Items on this page."
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Total number of pages."
+          },
+          "totalElements": {
+            "type": "integer",
+            "description": "Total number of matching items."
+          }
+        },
+        "additionalProperties": true,
+        "description": "One page of results and pagination totals."
+      }
+    },
+    {
+      "id": "simpletexting.list_segments",
+      "service": "simpletexting",
+      "name": "list_segments",
+      "description": "List one page of SimpleTexting contact segments.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number. Defaults to 0."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Results per page. Defaults to 50; maximum 500."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Segment pagination."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "segmentId": {
+                  "type": "string",
+                  "description": "Segment ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Segment name."
+                },
+                "created": {
+                  "type": "string",
+                  "description": "Creation timestamp."
+                },
+                "updated": {
+                  "type": "string",
+                  "description": "Last update timestamp."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact segment."
+            },
+            "description": "Items on this page."
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Total number of pages."
+          },
+          "totalElements": {
+            "type": "integer",
+            "description": "Total number of matching items."
+          }
+        },
+        "additionalProperties": true,
+        "description": "One page of results and pagination totals."
+      }
+    },
+    {
+      "id": "simpletexting.remove_contact_from_list",
+      "service": "simpletexting",
+      "name": "remove_contact_from_list",
+      "description": "Remove a contact from a SimpleTexting list without deleting the contact.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact list ID or exact list name.",
+            "pattern": "\\S"
+          },
+          "contactPhoneOrId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact phone number (preferred) or hexadecimal contact ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listIdOrName",
+          "contactPhoneOrId"
+        ],
+        "description": "Contact list membership parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the empty-response operation succeeded."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Operation result. Empty successful responses become success: true."
+      }
+    },
+    {
+      "id": "simpletexting.update_contact",
+      "service": "simpletexting",
+      "name": "update_contact",
+      "description": "Update a SimpleTexting contact and optionally replace or add list memberships.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactIdOrNumber": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact phone number (preferred) or hexadecimal contact ID.",
+            "pattern": "\\S"
+          },
+          "contactPhone": {
+            "type": "string",
+            "description": "Contact phone number."
+          },
+          "firstName": {
+            "type": "string",
+            "description": "Contact first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Contact last name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Contact email address."
+          },
+          "birthday": {
+            "type": "string",
+            "description": "Contact birthday in YYYY-MM-DD format."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Custom field value."
+            },
+            "description": "Custom field values keyed by field name or merge tag without percent signs."
+          },
+          "comment": {
+            "type": "string",
+            "description": "Notes about the contact."
+          },
+          "listIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "List ID or name."
+            },
+            "description": "List IDs or names to add or replace, controlled by listsReplacement."
+          },
+          "upsert": {
+            "type": "boolean",
+            "description": "Update an existing contact with the body phone number. Upstream defaults to true."
+          },
+          "listsReplacement": {
+            "type": "boolean",
+            "description": "Replace existing list memberships when true; add memberships when false. Upstream defaults to true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contactIdOrNumber"
+        ],
+        "description": "Contact update parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Created or updated resource identifier."
+      }
+    },
+    {
+      "id": "simpletexting.update_contact_list",
+      "service": "simpletexting",
+      "name": "update_contact_list",
+      "description": "Rename a SimpleTexting contact list by ID or existing name.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "listIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Contact list ID or exact list name.",
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 41,
+            "description": "List name containing fewer than 42 characters.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listIdOrName",
+          "name"
+        ],
+        "description": "Contact list update parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Created or updated resource identifier."
+      }
+    }
+  ]
+}
