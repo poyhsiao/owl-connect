@@ -1,0 +1,352 @@
+{
+  "service": "keyzy",
+  "displayName": "KEYZY",
+  "homepageUrl": "https://www.keyzy.io/",
+  "categories": [
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "KEYZY_API_KEY",
+      "description": "Create a key on the KEYZY App Keys page. Connection checks fields locally; the first API operation verifies permissions. Setup: https://www.keyzy.io/docs/getting-started/setting-up-for-sale/",
+      "extraFields": [
+        {
+          "key": "appId",
+          "inputType": "text",
+          "label": "App ID",
+          "placeholder": "KEYZY_APP_ID",
+          "required": true,
+          "secret": false,
+          "description": "The App ID paired with your API key, available on the KEYZY App Keys page: https://www.keyzy.io/docs/dashboard/app-keys/"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "keyzy.delete_license",
+      "service": "keyzy",
+      "name": "delete_license",
+      "description": "Delete a license and all its activations. The supplied type must match the license type.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The license serial number."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "perpetual",
+              "subscription",
+              "trial"
+            ],
+            "description": "The actual license type, required to confirm deletion."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "serial",
+          "type"
+        ],
+        "description": "License operation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The operation result message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "License operation response."
+      }
+    },
+    {
+      "id": "keyzy.get_license",
+      "service": "keyzy",
+      "name": "get_license",
+      "description": "Get license details by serial number.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The license serial number."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "serial"
+        ],
+        "description": "License operation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "serial": {
+                "type": "string",
+                "description": "The license serial number."
+              },
+              "name": {
+                "type": "string",
+                "description": "The licensee name."
+              },
+              "email": {
+                "type": "string",
+                "description": "The licensee email address."
+              },
+              "type": {
+                "type": "string",
+                "description": "The license type."
+              },
+              "sku_number": {
+                "type": "string",
+                "description": "The associated SKU number."
+              },
+              "sku_name": {
+                "type": "string",
+                "description": "The associated SKU name."
+              },
+              "start_at": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "The license start time as a Unix timestamp."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The license start time as a Unix timestamp."
+              },
+              "end_at": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "The license end time as a Unix timestamp."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The license end time as a Unix timestamp."
+              },
+              "registered": {
+                "type": "boolean",
+                "description": "Whether the license has been registered."
+              }
+            },
+            "additionalProperties": true,
+            "description": "License details returned by KEYZY."
+          }
+        },
+        "additionalProperties": true,
+        "description": "License details response."
+      }
+    },
+    {
+      "id": "keyzy.register_license",
+      "service": "keyzy",
+      "name": "register_license",
+      "description": "Register a customer to a license. SKU settings control whether KEYZY emails the license.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sku_number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The SKU number to register."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The licensee name."
+          },
+          "email": {
+            "type": "string",
+            "description": "The licensee email address.",
+            "format": "email"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "perpetual",
+              "subscription",
+              "trial"
+            ],
+            "description": "The license type; omit on registration to inherit the SKU type."
+          },
+          "start_at": {
+            "type": "integer",
+            "description": "The license start time as a Unix timestamp."
+          },
+          "end_at": {
+            "type": "integer",
+            "description": "The license end time as a Unix timestamp."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sku_number",
+          "name",
+          "email"
+        ],
+        "description": "License operation input.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "subscription",
+                    "trial"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "start_at",
+                "end_at"
+              ]
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "object",
+            "properties": {
+              "serial": {
+                "type": "string",
+                "description": "The registered license serial number."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Registration result."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Registration response."
+      }
+    },
+    {
+      "id": "keyzy.update_license_sku",
+      "service": "keyzy",
+      "name": "update_license_sku",
+      "description": "Change the SKU associated with a license.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The license serial number."
+          },
+          "current_sku_number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The current SKU number."
+          },
+          "new_sku_number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The new SKU number. Its type replaces the license type; trial or subscription may also need update_license_time."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "serial",
+          "current_sku_number",
+          "new_sku_number"
+        ],
+        "description": "License operation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The operation result message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "License operation response."
+      }
+    },
+    {
+      "id": "keyzy.update_license_time",
+      "service": "keyzy",
+      "name": "update_license_time",
+      "description": "Update the end time and optional start time of a subscription or trial license.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The license serial number."
+          },
+          "start_at": {
+            "type": "integer",
+            "description": "The license start time as a Unix timestamp."
+          },
+          "end_at": {
+            "type": "integer",
+            "description": "The license end time as a Unix timestamp."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "serial",
+          "end_at"
+        ],
+        "description": "License operation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The operation result message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "License operation response."
+      }
+    }
+  ]
+}
