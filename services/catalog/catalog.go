@@ -1066,6 +1066,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("pagerduty", devtools.NewPagerdutyExecutor()),
 		mustImportedProvider("pandadoc", productivity.NewPandadocExecutor(reader)),
 		mustImportedProvider("paperform", productivity.NewPaperformExecutor()),
+		mustImportedProvider("paperless_ngx", productivity.NewPaperlessExecutor(uploadTransit, reader)),
 		mustImportedProvider("papertrail", devtools.NewPapertrailExecutor()),
 		mustImportedProvider("paradym", security.NewParadymExecutor()),
 		mustImportedProvider("parallel", ai.NewParallelExecutor()),
