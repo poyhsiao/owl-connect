@@ -1144,6 +1144,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("reply_io", marketing.NewReplyIOExecutor()),
 		mustImportedProvider("resend", comms.NewResendExecutor()),
 		mustImportedProvider("respond_io", comms.NewRespondIOExecutor()),
+		mustImportedProvider("retable", productivity.NewRetableExecutor()),
 		mustImportedProvider("reversecontact", marketing.NewReversecontactExecutor()),
 		mustImportedProvider("riveter", ai.NewRiveterExecutor()),
 		mustImportedProviderWithProxy("rocket_chat", comms.NewRocketChatExecutor(), comms.NewRocketChatProxy()),
