@@ -158,7 +158,11 @@ func ExecuteActionSpecDetailed(
 	}
 	decoded, decodeErr := ProviderJSONValue(raw)
 	if status < 200 || status >= 300 {
-		message := ProviderRedactKey(ProviderErrorMessage(decoded, fmt.Sprintf("Provider request failed with HTTP %d.", status)), secret)
+		errorMessage := ProviderErrorMessage(decoded)
+		if errorMessage == "" {
+			errorMessage = fmt.Sprintf("Provider request failed with HTTP %d.", status)
+		}
+		message := ProviderRedactKey(errorMessage, secret)
 		if spec.NotFoundAsInvalidInput && status == http.StatusNotFound {
 			return nil, responseHeader, contract.Errorf(contract.ErrInvalidInput, "%s", message)
 		}
@@ -207,8 +211,8 @@ func renderActionPath(template string, input map[string]any) (string, []string, 
 		}
 		switch modifier {
 		case "int":
-			n, ok := ProviderPositiveInt(value)
-			if !ok {
+			n, ok := ProviderInteger(value)
+			if !ok || n <= 0 {
 				return "", nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", name)
 			}
 			out.WriteString(strconv.Itoa(n))
@@ -367,12 +371,6 @@ func addActionQuery(query url.Values, field ActionField, value any) {
 	}
 }
 
-// ProviderPositiveInt converts a JSON number into a positive integer.
-func ProviderPositiveInt(value any) (int, bool) {
-	n, ok := ProviderInteger(value)
-	return n, ok && n > 0
-}
-
 // ResolveProviderBaseURL validates a self-hosted provider baseUrl from a
 // Connection credential. Private networks require the deployment opt-in.
 func ResolveProviderBaseURL(value, label string, allowPrivate bool) (string, error) {
@@ -392,35 +390,4 @@ func ResolveProviderBaseURL(value, label string, allowPrivate bool) (string, err
 	parsed.Fragment = ""
 
 	return strings.TrimRight(parsed.String(), "/"), nil
-}
-
-// ProviderErrorMessage extracts a provider's error message from a decoded
-// upstream JSON body, falling back to fallback when none is present.
-func ProviderErrorMessage(payload any, fallback string) string {
-	switch typed := payload.(type) {
-	case string:
-		if strings.TrimSpace(typed) != "" {
-			return strings.TrimSpace(typed)
-		}
-	case map[string]any:
-		for _, key := range []string{"error_description", "errorDescription", "message", "error", "detail", "title", "description", "statusText", "err"} {
-			if text, ok := typed[key].(string); ok && strings.TrimSpace(text) != "" {
-				return strings.TrimSpace(text)
-			}
-		}
-		if nested, ok := typed["error"].(map[string]any); ok {
-			if text, ok := nested["message"].(string); ok && strings.TrimSpace(text) != "" {
-				return strings.TrimSpace(text)
-			}
-		}
-		if errors, ok := typed["errors"].([]any); ok && len(errors) > 0 {
-			if first, ok := errors[0].(map[string]any); ok {
-				if text, ok := first["message"].(string); ok && strings.TrimSpace(text) != "" {
-					return strings.TrimSpace(text)
-				}
-			}
-		}
-	}
-
-	return fallback
 }

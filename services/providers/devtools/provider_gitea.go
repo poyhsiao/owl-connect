@@ -179,8 +179,8 @@ func (e *giteaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if _, err := providers.ProviderInputString(input, "repo"); err != nil {
 			return nil, err
 		}
-		if _, ok := providers.ProviderPositiveInt(input["pullRequestNumber"]); !ok {
-			return nil, contract.Errorf(contract.ErrInvalidInput, "pullRequestNumber must be a positive integer.")
+		if _, err := providers.ProviderPositiveInt(input, "pullRequestNumber"); err != nil {
+			return nil, err
 		}
 		path, _, err := renderGiteaPath("/repos/{owner}/{repo}/pulls/{pullRequestNumber:int}/merge", input)
 		if err != nil {
@@ -278,8 +278,8 @@ func renderGiteaPath(template string, input map[string]any) (string, []string, e
 		}
 		switch modifier {
 		case "int":
-			n, ok := providers.ProviderPositiveInt(value)
-			if !ok {
+			n, ok := providers.ProviderInteger(value)
+			if !ok || n <= 0 {
 				return "", nil, contract.Errorf(contract.ErrInvalidInput, "%s must be a positive integer.", name)
 			}
 			out.WriteString(strconv.Itoa(n))

@@ -356,8 +356,11 @@ func (e *grafanaExecutor) call(
 	}
 	decoded, decodeErr := providers.ProviderJSONValue(raw)
 	if status < 200 || status >= 300 {
-		message := providers.ProviderRedactKey(
-			providers.ProviderErrorMessage(decoded, "Grafana request failed with HTTP "+strconv.Itoa(status)), secret)
+		errorMessage := providers.ProviderErrorMessage(decoded)
+		if errorMessage == "" {
+			errorMessage = "Grafana request failed with HTTP " + strconv.Itoa(status)
+		}
+		message := providers.ProviderRedactKey(errorMessage, secret)
 		if status == http.StatusBadRequest || status == http.StatusNotFound ||
 			status == http.StatusConflict || status == http.StatusPreconditionFailed ||
 			status == http.StatusUnprocessableEntity {

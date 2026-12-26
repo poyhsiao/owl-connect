@@ -111,8 +111,8 @@ func gristRecords(value any, requireID bool) ([]any, error) {
 		}
 		entry := map[string]any{"fields": fields}
 		if requireID {
-			id, ok := providers.ProviderPositiveInt(record["id"])
-			if !ok {
+			id, ok := providers.ProviderInteger(record["id"])
+			if !ok || id <= 0 {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "record id must be a positive integer.")
 			}
 			entry["id"] = id
@@ -129,8 +129,8 @@ func gristRowIDs(value any) ([]int, error) {
 	}
 	out := make([]int, 0, len(items))
 	for _, item := range items {
-		id, ok := providers.ProviderPositiveInt(item)
-		if !ok {
+		id, ok := providers.ProviderInteger(item)
+		if !ok || id <= 0 {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "rowIds must contain positive integers.")
 		}
 		out = append(out, id)

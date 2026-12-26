@@ -138,7 +138,7 @@ func (e *gladiaExecutor) uploadFile(ctx context.Context, input map[string]any, h
 		}
 		if status < 200 || status >= 300 {
 			decoded, _ := providers.ProviderJSONValue(raw)
-			return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(providers.ProviderErrorMessage(decoded, fmt.Sprintf("Gladia sourceUrl failed with HTTP %d.", status)), secret))
+			return nil, providers.ProviderStatusError(status, gladiaErrorMessage(decoded, fmt.Sprintf("Gladia sourceUrl failed with HTTP %d.", status), secret))
 		}
 		content = raw
 		if fileName == "" {
@@ -169,7 +169,7 @@ func (e *gladiaExecutor) uploadFile(ctx context.Context, input map[string]any, h
 	}
 	decoded, decodeErr := providers.ProviderJSONValue(raw)
 	if status < 200 || status >= 300 {
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(providers.ProviderErrorMessage(decoded, fmt.Sprintf("Gladia request failed with HTTP %d.", status)), secret))
+		return nil, providers.ProviderStatusError(status, gladiaErrorMessage(decoded, fmt.Sprintf("Gladia request failed with HTTP %d.", status), secret))
 	}
 	if decodeErr != nil {
 		return nil, decodeErr
@@ -212,7 +212,7 @@ func (e *gladiaExecutor) downloadAudio(ctx context.Context, req contract.Execute
 	}
 	if status < 200 || status >= 300 {
 		decoded, _ := providers.ProviderJSONValue(raw)
-		return nil, providers.ProviderStatusError(status, providers.ProviderRedactKey(providers.ProviderErrorMessage(decoded, fmt.Sprintf("Gladia request failed with HTTP %d.", status)), secret))
+		return nil, providers.ProviderStatusError(status, gladiaErrorMessage(decoded, fmt.Sprintf("Gladia request failed with HTTP %d.", status), secret))
 	}
 	if e.upload == nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Transit file storage is not enabled.")
@@ -247,4 +247,12 @@ func (e *gladiaExecutor) downloadAudio(ctx context.Context, req contract.Execute
 		"sizeBytes": len(raw), "fileId": strconv.FormatInt(record.ID, 10),
 		"downloadUrl": "/v1/files/" + strconv.FormatInt(record.ID, 10),
 	}, nil
+}
+
+func gladiaErrorMessage(decoded any, fallback, secret string) string {
+	message := providers.ProviderErrorMessage(decoded)
+	if message == "" {
+		message = fallback
+	}
+	return providers.ProviderRedactKey(message, secret)
 }
