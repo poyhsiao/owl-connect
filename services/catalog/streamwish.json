@@ -1,0 +1,833 @@
+{
+  "service": "streamwish",
+  "displayName": "StreamWish",
+  "description": "Video hosting, streaming, and media library management",
+  "homepageUrl": "https://streamwish.com",
+  "categories": [
+    "Storage",
+    "Design & Media"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "description": "Sign in at https://streamwish.com/login.html to obtain your account API key. It is sent as the key query parameter; see https://streamwish.com/api.html."
+    }
+  ],
+  "actions": [
+    {
+      "id": "streamwish.clone_file",
+      "service": "streamwish",
+      "name": "clone_file",
+      "description": "Clone a file into the account.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File code."
+          },
+          "file_title": {
+            "type": "string",
+            "description": "Optional title for the new file."
+          },
+          "fld_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_code"
+        ],
+        "description": "Clone a file into the account. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Public URL of the cloned file."
+              },
+              "filecode": {
+                "type": "string",
+                "description": "Code of the cloned file."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Cloned file details."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.create_folder",
+      "service": "streamwish",
+      "name": "create_folder",
+      "description": "Create a folder.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New folder name."
+          },
+          "parent_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          },
+          "descr": {
+            "type": "string",
+            "description": "Folder description."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "Create a folder. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "fld_id": {
+                "type": "string",
+                "description": "Created folder ID."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "fld_id"
+            ],
+            "description": "Created folder."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.delete_file",
+      "service": "streamwish",
+      "name": "delete_file",
+      "description": "Delete a file from the account.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File code."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_code"
+        ],
+        "description": "Delete a file from the account. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.edit_file",
+      "service": "streamwish",
+      "name": "edit_file",
+      "description": "Update file metadata; omitted fields are not changed.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File code or comma-separated file codes."
+          },
+          "file_title": {
+            "type": "string",
+            "description": "New file title."
+          },
+          "file_descr": {
+            "type": "string",
+            "description": "New file description."
+          },
+          "cat_id": {
+            "type": "integer",
+            "description": "Category ID."
+          },
+          "file_fld_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          },
+          "file_public": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Public flag: 1 for public, 0 for private."
+          },
+          "file_adult": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Adult flag: 1 for adult, 0 for safe."
+          },
+          "tags": {
+            "type": "string",
+            "description": "Comma-separated file tags."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_code"
+        ],
+        "description": "Update file metadata; omitted fields are not changed. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "string",
+            "description": "Upstream confirmation string, normally \"true\"."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.edit_folder",
+      "service": "streamwish",
+      "name": "edit_folder",
+      "description": "Update a folder; omitted fields are not changed.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fld_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          },
+          "name": {
+            "type": "string",
+            "description": "New folder name."
+          },
+          "parent_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          },
+          "descr": {
+            "type": "string",
+            "description": "Folder description."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "fld_id"
+        ],
+        "description": "Update a folder; omitted fields are not changed. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "string",
+            "description": "Upstream confirmation string, normally \"true\"."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.get_account",
+      "service": "streamwish",
+      "name": "get_account",
+      "description": "Get account details and storage usage.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Get account details and storage usage. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "login": {
+                "type": "string",
+                "description": "Account login name."
+              },
+              "email": {
+                "type": "string",
+                "description": "Account email address."
+              },
+              "files_total": {
+                "type": "string",
+                "description": "Total number of files."
+              },
+              "storage_used": {
+                "type": "string",
+                "description": "Used storage in bytes."
+              },
+              "balance": {
+                "type": "string",
+                "description": "Account balance."
+              },
+              "storage_left": {
+                "type": "integer",
+                "description": "Remaining storage in bytes."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Account details."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.get_account_stats",
+      "service": "streamwish",
+      "name": "get_account_stats",
+      "description": "Get daily account statistics.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "last": {
+            "type": "integer",
+            "description": "Number of days to return; upstream defaults to 7."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Get daily account statistics. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Daily views, earnings and referral statistics."
+            },
+            "description": "Daily statistics."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.get_direct_link",
+      "service": "streamwish",
+      "name": "get_direct_link",
+      "description": "Get direct video URLs and optional HLS manifest URL.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File code."
+          },
+          "q": {
+            "type": "string",
+            "enum": [
+              "n",
+              "h",
+              "l",
+              "o"
+            ],
+            "description": "Video quality: n, h, l or o."
+          },
+          "hls": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Request HLS manifest URL; requires the HLS module."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_code"
+        ],
+        "description": "Get direct video URLs and optional HLS manifest URL. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "Direct video URL."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Video quality name."
+                    },
+                    "size": {
+                      "type": "string",
+                      "description": "Video size in bytes."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Video version."
+                },
+                "description": "Available video versions."
+              },
+              "file_length": {
+                "type": "string",
+                "description": "Video duration in seconds."
+              },
+              "player_img": {
+                "type": "string",
+                "description": "Player image URL."
+              },
+              "hls_direct": {
+                "type": "string",
+                "description": "HLS manifest URL when requested and available."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Video playback links."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.get_file_info",
+      "service": "streamwish",
+      "name": "get_file_info",
+      "description": "Get metadata for one or more files, including per-file status.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File code or comma-separated file codes."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_code"
+        ],
+        "description": "Get metadata for one or more files, including per-file status. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "File metadata returned by StreamWish."
+            },
+            "description": "Files in this result."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.list_files",
+      "service": "streamwish",
+      "name": "list_files",
+      "description": "List files with filters and page-based pagination.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fld_id": {
+            "type": "integer",
+            "description": "Folder ID; 0 is the root folder."
+          },
+          "title": {
+            "type": "string",
+            "description": "Filter by video title."
+          },
+          "created": {
+            "type": "string",
+            "description": "Return videos uploaded after this timestamp, or a number of minutes ago."
+          },
+          "public": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Filter by public (1) or private (0) videos; omit for all."
+          },
+          "adult": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Filter by adult (1) or safe (0) videos; omit for all."
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Results per page."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "List files with filters and page-based pagination. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "File metadata returned by StreamWish."
+                },
+                "description": "Files in this result."
+              },
+              "results_total": {
+                "type": "integer",
+                "description": "Total matching files."
+              },
+              "pages": {
+                "type": "integer",
+                "description": "Total pages."
+              },
+              "results": {
+                "type": "integer",
+                "description": "Files returned on this page."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "files"
+            ],
+            "description": "File list and pagination metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    },
+    {
+      "id": "streamwish.list_folders",
+      "service": "streamwish",
+      "name": "list_folders",
+      "description": "List child folders and optionally their files.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fld_id": {
+            "type": "integer",
+            "description": "Parent folder ID; defaults to 0 (root)."
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Include files in the folder when set to 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "List child folders and optionally their files. Input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "msg": {
+            "type": "string",
+            "description": "Response message."
+          },
+          "status": {
+            "type": "integer",
+            "description": "Upstream status code; 200 indicates success."
+          },
+          "server_time": {
+            "type": "string",
+            "description": "Server timestamp."
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "folders": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fld_id": {
+                      "type": "string",
+                      "description": "Folder ID."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Folder name."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Folder public code."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Folder metadata."
+                },
+                "description": "Child folders."
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "File metadata returned by StreamWish."
+                },
+                "description": "Files in this result."
+              }
+            },
+            "additionalProperties": true,
+            "required": [
+              "folders"
+            ],
+            "description": "Child folders and optional files."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status",
+          "result"
+        ],
+        "description": "StreamWish response envelope."
+      }
+    }
+  ]
+}
