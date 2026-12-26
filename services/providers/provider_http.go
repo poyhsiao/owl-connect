@@ -289,6 +289,17 @@ func ProviderOptionalString(input map[string]any, name string) string {
 	return value
 }
 
+func ProviderOptionalBool(input map[string]any, name string) (bool, bool, error) {
+	switch value := input[name].(type) {
+	case nil:
+		return false, false, nil
+	case bool:
+		return value, true, nil
+	default:
+		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
+	}
+}
+
 func ProviderOptionalNumber(input map[string]any, name string) (float64, bool, error) {
 	switch value := input[name].(type) {
 	case nil:
