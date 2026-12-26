@@ -1,0 +1,914 @@
+{
+  "service": "smooth",
+  "displayName": "Smooth",
+  "homepageUrl": "https://smooth.sh",
+  "categories": [
+    "AI",
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "description": "Get your Smooth API key at https://app.smooth.sh. Connecting checks only that the key is nonempty; Smooth validates it when actions run. Browser tasks use account credits."
+    }
+  ],
+  "actions": [
+    {
+      "id": "smooth.cancel_task",
+      "service": "smooth",
+      "name": "cancel_task",
+      "description": "Cancel a running Smooth task.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID returned by submit_task."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "description": "Task to cancel."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "Operation result."
+      }
+    },
+    {
+      "id": "smooth.create_profile",
+      "service": "smooth",
+      "name": "create_profile",
+      "description": "Create a browser profile to persist cookies and authentication across tasks.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Browser profile ID."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Browser profile ID."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Profile creation parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Browser profile ID."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id"
+        ],
+        "description": "Browser profile."
+      }
+    },
+    {
+      "id": "smooth.delete_profile",
+      "service": "smooth",
+      "name": "delete_profile",
+      "description": "Delete a browser profile and its persisted browser state.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Browser profile ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "profile_id"
+        ],
+        "description": "Profile to delete."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "Operation result."
+      }
+    },
+    {
+      "id": "smooth.get_task",
+      "service": "smooth",
+      "name": "get_task",
+      "description": "Get task status and results, including optional download URLs and events after a timestamp.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID returned by submit_task."
+          },
+          "event_t": {
+            "type": "integer",
+            "description": "Return events after this timestamp; defaults to zero."
+          },
+          "downloads": {
+            "type": "boolean",
+            "description": "Include the download URL; defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "description": "Task lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID returned by submit_task."
+          },
+          "status": {
+            "type": "string",
+            "description": "Task state: waiting, running, done, failed or cancelled."
+          },
+          "output": {
+            "description": "Task output, optionally matching response_model."
+          },
+          "credits_used": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Credits used by the task."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credits used by the task."
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Browser device type."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Browser device type."
+          },
+          "live_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for live browser access."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for live browser access."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for the task recording."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for the task recording."
+          },
+          "downloads_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for downloaded files."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for downloaded files."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Task creation Unix timestamp."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Task creation Unix timestamp."
+          },
+          "events": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Upstream event payload."
+                },
+                "description": "New task events."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New task events."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Task status, result and upstream metadata.",
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "asyncLifecycle": {
+        "startActionId": "smooth.submit_task",
+        "statusActionId": "smooth.get_task",
+        "cancelActionId": "smooth.cancel_task"
+      }
+    },
+    {
+      "id": "smooth.list_profiles",
+      "service": "smooth",
+      "name": "list_profiles",
+      "description": "List reusable browser profiles.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Profile list parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Browser profile ID."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id"
+              ],
+              "description": "Browser profile."
+            },
+            "description": "Browser profiles."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "profiles"
+        ],
+        "description": "Profile list."
+      }
+    },
+    {
+      "id": "smooth.list_tasks",
+      "service": "smooth",
+      "name": "list_tasks",
+      "description": "List tasks, optionally paging to tasks created before a timestamp.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "integer",
+            "description": "Return tasks created before this timestamp."
+          },
+          "l": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128,
+            "description": "Result limit; defaults to 32."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Task list parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Task ID returned by submit_task."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Task state: waiting, running, done, failed or cancelled."
+                },
+                "output": {
+                  "description": "Task output, optionally matching response_model."
+                },
+                "credits_used": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "Credits used by the task."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Credits used by the task."
+                },
+                "device": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Browser device type."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Browser device type."
+                },
+                "live_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "URL for live browser access."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "URL for live browser access."
+                },
+                "recording_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "URL for the task recording."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "URL for the task recording."
+                },
+                "downloads_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "URL for downloaded files."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "URL for downloaded files."
+                },
+                "created_at": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "description": "Task creation Unix timestamp."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Task creation Unix timestamp."
+                },
+                "events": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Upstream event payload."
+                      },
+                      "description": "New task events."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "New task events."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Task status, result and upstream metadata.",
+              "required": [
+                "id",
+                "status"
+              ]
+            },
+            "description": "Tasks in upstream order."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tasks"
+        ],
+        "description": "Task list."
+      }
+    },
+    {
+      "id": "smooth.submit_task",
+      "service": "smooth",
+      "name": "submit_task",
+      "description": "Submit a natural-language browser task to Smooth. The task may modify or delete data on visited sites. Uses account credits; returns immediately for result polling.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Natural-language task to execute. Interactive sessions and custom tool callbacks are not supported by this action."
+          },
+          "response_model": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "JSON Schema for the desired task output."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON Schema for the desired task output."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Starting URL visited by Smooth.",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Starting URL visited by Smooth."
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "description": "Text value."
+                    },
+                    {
+                      "type": "number",
+                      "description": "Numeric value."
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "Boolean value."
+                    }
+                  ],
+                  "description": "Variable value."
+                },
+                "description": "Agent variables; at most 16 keys and 2048 characters per string value.",
+                "maxProperties": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agent variables; at most 16 keys and 2048 characters per string value."
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "File ID."
+                },
+                "description": "Previously uploaded file IDs."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Previously uploaded file IDs."
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "smooth",
+              "smooth-lite"
+            ],
+            "description": "Agent model; defaults to smooth."
+          },
+          "max_steps": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 128,
+            "description": "Maximum agent steps; defaults to 32."
+          },
+          "device": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "mobile",
+              "desktop-lg"
+            ],
+            "description": "Browser device; defaults to desktop."
+          },
+          "allowed_urls": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "URL glob pattern, such as https://**.example.com/**."
+                },
+                "description": "Allowed URL glob patterns; omitted means unrestricted."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Allowed URL glob patterns; omitted means unrestricted."
+          },
+          "enable_recording": {
+            "type": "boolean",
+            "description": "Record the task; defaults to true."
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "Browser profile ID."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Browser profile ID."
+          },
+          "profile_read_only": {
+            "type": "boolean",
+            "description": "Do not save browser changes to the profile; defaults to false."
+          },
+          "stealth_mode": {
+            "type": "boolean",
+            "description": "Enable stealth mode; defaults to false."
+          },
+          "proxy_server": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Remote proxy URL. Local self tunnels require a separate Smooth client."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remote proxy URL. Local self tunnels require a separate Smooth client."
+          },
+          "proxy_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Proxy authentication username."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Proxy authentication username."
+          },
+          "proxy_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Proxy authentication password."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Proxy authentication password."
+          },
+          "certificates": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "description": "Base64-encoded p12 certificate."
+                    },
+                    "password": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "Certificate password."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Certificate password."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "file"
+                  ],
+                  "description": "Client certificate."
+                },
+                "description": "Client certificates for secure websites."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client certificates for secure websites."
+          },
+          "use_adblock": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "description": "Enable ad blocking; defaults to true."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Enable ad blocking; defaults to true."
+          },
+          "additional_tools": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Tool configuration, or null for defaults."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Tool configuration, or null for defaults."
+                },
+                "description": "Built-in tool configurations, such as screenshot, hover or print_page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Built-in tool configurations, such as screenshot, hover or print_page."
+          },
+          "experimental_features": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Upstream experimental feature configuration."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream experimental feature configuration."
+          },
+          "extensions": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "Extension ID."
+                },
+                "description": "Previously uploaded browser extension IDs."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Previously uploaded browser extension IDs."
+          },
+          "show_cursor": {
+            "type": "boolean",
+            "description": "Show the mouse cursor; defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task"
+        ],
+        "description": "One-shot browser task parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID returned by submit_task."
+          },
+          "status": {
+            "type": "string",
+            "description": "Task state: waiting, running, done, failed or cancelled."
+          },
+          "output": {
+            "description": "Task output, optionally matching response_model."
+          },
+          "credits_used": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Credits used by the task."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Credits used by the task."
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Browser device type."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Browser device type."
+          },
+          "live_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for live browser access."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for live browser access."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for the task recording."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for the task recording."
+          },
+          "downloads_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "URL for downloaded files."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL for downloaded files."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Task creation Unix timestamp."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Task creation Unix timestamp."
+          },
+          "events": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Upstream event payload."
+                },
+                "description": "New task events."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New task events."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Task status, result and upstream metadata.",
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "asyncLifecycle": {
+        "startActionId": "smooth.submit_task",
+        "statusActionId": "smooth.get_task",
+        "cancelActionId": "smooth.cancel_task"
+      }
+    }
+  ]
+}

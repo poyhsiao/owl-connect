@@ -35,9 +35,9 @@ var prtgClassicDeviceColumns = []string{
 }
 
 type prtgClassicCredential struct {
-	APIKey       string `json:"apiKey"`
-	InstanceURL  string `json:"instanceUrl"`
-	APIBaseURL   string `json:"apiBaseUrl"`
+	APIKey      string `json:"apiKey"`
+	InstanceURL string `json:"instanceUrl"`
+	APIBaseURL  string `json:"apiBaseUrl"`
 }
 
 func (e *prtgClassicExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

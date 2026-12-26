@@ -1,0 +1,649 @@
+{
+  "service": "sendblue",
+  "displayName": "Sendblue",
+  "homepageUrl": "https://www.sendblue.com/",
+  "categories": [
+    "Communication",
+    "Marketing"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key ID",
+      "description": "Get your Sendblue API Key ID under Settings > API Settings in your dashboard: https://support.sendblue.com/articles/5028862923-how-to-access-sendblue-s-api-settings",
+      "extraFields": [
+        {
+          "key": "apiSecret",
+          "inputType": "password",
+          "label": "API Secret",
+          "required": true,
+          "secret": true,
+          "description": "Copy the API Secret paired with your API Key ID from Sendblue Settings > API Settings: https://support.sendblue.com/articles/5028862923-how-to-access-sendblue-s-api-settings"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "sendblue.bulk_create_contacts",
+      "service": "sendblue",
+      "name": "bulk_create_contacts",
+      "description": "Create multiple Sendblue contacts and return successful contacts and any per-contact failures.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phone": {
+                  "type": "string",
+                  "description": "Contact phone number in E.164 format.",
+                  "pattern": "^\\+[1-9][0-9]{1,14}$"
+                },
+                "firstName": {
+                  "type": "string",
+                  "description": "Contact first name."
+                },
+                "lastName": {
+                  "type": "string",
+                  "description": "Contact last name."
+                },
+                "company": {
+                  "type": "string",
+                  "description": "Contact company name."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A tag label."
+                  },
+                  "description": "Complete set of contact tags; replaces existing tags on update."
+                },
+                "customVariables": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "A custom variable value."
+                  },
+                  "description": "Custom variables keyed by human-readable label; new labels are created and updates merge existing values."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "phone"
+              ],
+              "description": "One contact to create."
+            },
+            "description": "Contacts to create.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contacts"
+        ],
+        "description": "Bulk contact creation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phone": {
+                  "type": "string",
+                  "description": "Contact phone number."
+                },
+                "contact_id": {
+                  "type": "string",
+                  "description": "Immutable contact identifier when returned."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact returned by Sendblue; upstream snake_case or camelCase fields are preserved."
+            },
+            "description": "Successfully created contacts."
+          },
+          "numberOfContactsCreated": {
+            "type": "integer",
+            "description": "Number of contacts created."
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contact": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Submitted contact that failed."
+                },
+                "error": {
+                  "type": "string",
+                  "description": "Reason the contact failed."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One contact creation failure."
+            },
+            "description": "Per-contact creation failures when present."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Bulk contact creation response; inspect failures even when the request succeeds."
+      }
+    },
+    {
+      "id": "sendblue.bulk_delete_contacts",
+      "service": "sendblue",
+      "name": "bulk_delete_contacts",
+      "description": "Delete multiple Sendblue contacts by phone number and return deletion counts.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Contact phone number in E.164 format.",
+              "pattern": "^\\+[1-9][0-9]{1,14}$"
+            },
+            "description": "Phone numbers of contacts to delete, not internal IDs.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contact_ids"
+        ],
+        "description": "Bulk contact deletion input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Upstream amount count."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total contacts processed."
+          },
+          "successes": {
+            "type": "integer",
+            "description": "Successful deletions."
+          },
+          "failures": {
+            "type": "integer",
+            "description": "Failed deletions."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Bulk contact deletion response."
+      }
+    },
+    {
+      "id": "sendblue.count_contacts",
+      "service": "sendblue",
+      "name": "count_contacts",
+      "description": "Count Sendblue contacts, optionally filtered by phone number.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phone_number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contact count input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "Number of matching contacts."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact count response."
+      }
+    },
+    {
+      "id": "sendblue.create_contact",
+      "service": "sendblue",
+      "name": "create_contact",
+      "description": "Create a Sendblue contact, optionally updating an existing contact with the same number.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "first_name": {
+            "type": "string",
+            "description": "Contact first name."
+          },
+          "last_name": {
+            "type": "string",
+            "description": "Contact last name."
+          },
+          "sendblue_number": {
+            "type": "string",
+            "description": "Associated Sendblue phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "assigned_to_email": {
+            "type": "string",
+            "description": "Email of the user assigned to the contact."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A tag label."
+            },
+            "description": "Complete set of contact tags; replaces existing tags on update."
+          },
+          "custom_variables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "A custom variable value."
+            },
+            "description": "Custom variables keyed by human-readable label; new labels are created and updates merge existing values."
+          },
+          "update_if_exists": {
+            "type": "boolean",
+            "description": "Update the contact when it already exists; defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Contact creation input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "type": "string",
+                "description": "Contact phone number."
+              },
+              "contact_id": {
+                "type": "string",
+                "description": "Immutable contact identifier when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Contact returned by Sendblue; upstream snake_case or camelCase fields are preserved."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact operation response."
+      }
+    },
+    {
+      "id": "sendblue.delete_contact",
+      "service": "sendblue",
+      "name": "delete_contact",
+      "description": "Delete a Sendblue contact by phone number.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Contact deletion input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Operation response."
+      }
+    },
+    {
+      "id": "sendblue.get_contact",
+      "service": "sendblue",
+      "name": "get_contact",
+      "description": "Retrieve a Sendblue contact by phone number.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Contact lookup input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "type": "string",
+                "description": "Contact phone number."
+              },
+              "contact_id": {
+                "type": "string",
+                "description": "Immutable contact identifier when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Contact returned by Sendblue; upstream snake_case or camelCase fields are preserved."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact operation response."
+      }
+    },
+    {
+      "id": "sendblue.list_contacts",
+      "service": "sendblue",
+      "name": "list_contacts",
+      "description": "List Sendblue contacts with offset pagination, phone or identity filters, and sorting.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Maximum contacts per page; defaults to 100, capped at 1000.",
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Contacts to skip; capped at 10000.",
+            "default": 0
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "created_at",
+              "firstName",
+              "lastName",
+              "phone"
+            ],
+            "description": "Contact sort field."
+          },
+          "order_direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort direction."
+          },
+          "phone_number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "cid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Filter by contact ID."
+          },
+          "created_at_gte": {
+            "type": "string",
+            "description": "Include contacts created at or after this ISO 8601 timestamp.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Contact list input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phone": {
+                  "type": "string",
+                  "description": "Contact phone number."
+                },
+                "contact_id": {
+                  "type": "string",
+                  "description": "Immutable contact identifier when returned."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Contact returned by Sendblue; upstream snake_case or camelCase fields are preserved."
+            },
+            "description": "Contacts in this page."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "contacts"
+        ],
+        "description": "Contact list response; advance offset by the returned count to request another page."
+      }
+    },
+    {
+      "id": "sendblue.set_contact_opt_out",
+      "service": "sendblue",
+      "name": "set_contact_opt_out",
+      "description": "Set a Sendblue contact's messaging opt-out preference, or opt the contact back in.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "opted_out": {
+            "type": "boolean",
+            "description": "True blocks outbound messages; false opts back in. Defaults to true.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Contact messaging preference input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "number": {
+            "type": "string",
+            "description": "Normalized contact phone number."
+          },
+          "opted_out": {
+            "type": "boolean",
+            "description": "Current opt-out preference."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact messaging preference response."
+      }
+    },
+    {
+      "id": "sendblue.update_contact",
+      "service": "sendblue",
+      "name": "update_contact",
+      "description": "Update a Sendblue contact. Tags replace the full set; custom variables merge with existing values.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Contact phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "first_name": {
+            "type": "string",
+            "description": "Contact first name."
+          },
+          "last_name": {
+            "type": "string",
+            "description": "Contact last name."
+          },
+          "sendblue_number": {
+            "type": "string",
+            "description": "Associated Sendblue phone number in E.164 format.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "assigned_to_email": {
+            "type": "string",
+            "description": "Email of the user assigned to the contact."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A tag label."
+            },
+            "description": "Complete set of contact tags; replaces existing tags on update."
+          },
+          "custom_variables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "A custom variable value."
+            },
+            "description": "Custom variables keyed by human-readable label; new labels are created and updates merge existing values."
+          },
+          "phone_number": {
+            "type": "string",
+            "description": "New phone number in E.164 format; number selects the existing contact.",
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Contact company name."
+          },
+          "opt_out": {
+            "type": "boolean",
+            "description": "Whether the contact is opted out of SMS."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "number"
+        ],
+        "description": "Contact update input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Upstream operation status."
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "type": "string",
+                "description": "Contact phone number."
+              },
+              "contact_id": {
+                "type": "string",
+                "description": "Immutable contact identifier when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Contact returned by Sendblue; upstream snake_case or camelCase fields are preserved."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Contact operation response."
+      }
+    }
+  ]
+}
