@@ -1,0 +1,2561 @@
+{
+  "service": "solarwinds_service_desk",
+  "displayName": "SolarWinds Service Desk",
+  "homepageUrl": "https://www.solarwinds.com/service-desk",
+  "categories": [
+    "Productivity"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "description": "Ask an administrator to generate a token on your user setup page. Instructions: https://documentation.solarwinds.com/en/success_center/swsd/content/completeguidetoswsd/token-authentication-for-api-integration.htm. The token is sent in X-Samanage-Authorization.",
+      "extraFields": [
+        {
+          "key": "region",
+          "label": "Region",
+          "required": false,
+          "placeholder": "us",
+          "description": "Account region: us (default), eu, or au (Asia Pacific/Japan). Use the region where your SolarWinds Service Desk account is hosted.",
+          "inputType": "text",
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "solarwinds_service_desk.create_incident",
+      "service": "solarwinds_service_desk",
+      "name": "create_incident",
+      "description": "Create a SolarWinds Service Desk incident with assignment, tags, related resources, and JSON custom fields.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Incident name; the API truncates names longer than 255 characters."
+              },
+              "site_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Site ID."
+              },
+              "department_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Department ID."
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Incident description."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Incident description."
+              },
+              "state_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Tenant-defined incident state ID."
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "Reference email."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "email"
+                    ],
+                    "description": "User referenced by email, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "User referenced by email, or an explicit clearing value."
+              },
+              "group_assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "assignee_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Assigned user ID."
+              },
+              "group_assignee_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Assigned group ID."
+              },
+              "priority": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Incident priority as a name or numeric value."
+              },
+              "requester": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "Reference email."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "email"
+                    ],
+                    "description": "User referenced by email, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "User referenced by email, or an explicit clearing value."
+              },
+              "category": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "subcategory": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "due_at": {
+                "type": "string",
+                "description": "Due date in a SolarWinds-supported date format."
+              },
+              "add_to_tag_list": {
+                "type": "string",
+                "description": "Comma-separated tags to add."
+              },
+              "remove_from_tag_list": {
+                "type": "string",
+                "description": "Comma-separated tags to remove."
+              },
+              "tag_list": {
+                "type": "string",
+                "description": "Comma-separated complete tag list."
+              },
+              "custom_fields_values": {
+                "type": "object",
+                "properties": {
+                  "custom_fields_value": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "Custom field name."
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "description": "Text value."
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "description": "Integer value."
+                                  }
+                                ],
+                                "description": "Text or integer value."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Text or integer value."
+                          },
+                          "user_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "email": {
+                                    "type": "string",
+                                    "description": "Reference email."
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                  "email"
+                                ],
+                                "description": "User referenced by email, or an explicit clearing value."
+                              },
+                              {
+                                "type": "null",
+                                "const": null,
+                                "description": "Clear the reference."
+                              },
+                              {
+                                "const": "",
+                                "type": "string",
+                                "description": "Clear the reference with an empty string."
+                              },
+                              {
+                                "const": "nil",
+                                "type": "string",
+                                "description": "Clear the reference with nil."
+                              }
+                            ],
+                            "description": "User referenced by email, or an explicit clearing value."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "description": "A JSON custom field value; binary attachment fields are not supported."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "description": "Custom field name."
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Text value."
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "description": "Integer value."
+                                    }
+                                  ],
+                                  "description": "Text or integer value."
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Text or integer value."
+                            },
+                            "user_value": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "email": {
+                                      "type": "string",
+                                      "description": "Reference email."
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "email"
+                                  ],
+                                  "description": "User referenced by email, or an explicit clearing value."
+                                },
+                                {
+                                  "type": "null",
+                                  "const": null,
+                                  "description": "Clear the reference."
+                                },
+                                {
+                                  "const": "",
+                                  "type": "string",
+                                  "description": "Clear the reference with an empty string."
+                                },
+                                {
+                                  "const": "nil",
+                                  "type": "string",
+                                  "description": "Clear the reference with nil."
+                                }
+                              ],
+                              "description": "User referenced by email, or an explicit clearing value."
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "name"
+                          ],
+                          "description": "A JSON custom field value; binary attachment fields are not supported."
+                        },
+                        "description": "One or more custom field values."
+                      }
+                    ],
+                    "description": "One or more custom field values."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "custom_fields_value"
+                ],
+                "description": "Custom fields addressed by name."
+              },
+              "custom_fields_values_attributes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Numeric identifier."
+                          },
+                          {
+                            "type": "string",
+                            "description": "Numeric identifier.",
+                            "pattern": "^[0-9]+$"
+                          }
+                        ],
+                        "description": "Numeric resource identifier, not its display number."
+                      },
+                      "custom_field_id": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Numeric identifier."
+                          },
+                          {
+                            "type": "string",
+                            "description": "Numeric identifier.",
+                            "pattern": "^[0-9]+$"
+                          }
+                        ],
+                        "description": "Numeric resource identifier, not its display number."
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Text value."
+                              },
+                              {
+                                "type": "integer",
+                                "description": "Integer value."
+                              }
+                            ],
+                            "description": "Text or integer value."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "A custom field value addressed by ID."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Numeric identifier."
+                            },
+                            {
+                              "type": "string",
+                              "description": "Numeric identifier.",
+                              "pattern": "^[0-9]+$"
+                            }
+                          ],
+                          "description": "Numeric resource identifier, not its display number."
+                        },
+                        "custom_field_id": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Numeric identifier."
+                            },
+                            {
+                              "type": "string",
+                              "description": "Numeric identifier.",
+                              "pattern": "^[0-9]+$"
+                            }
+                          ],
+                          "description": "Numeric resource identifier, not its display number."
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "Text value."
+                                },
+                                {
+                                  "type": "integer",
+                                  "description": "Integer value."
+                                }
+                              ],
+                              "description": "Text or integer value."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "A custom field value addressed by ID."
+                    },
+                    "description": "Custom field values addressed by ID."
+                  }
+                ],
+                "description": "Custom field values addressed by ID."
+              },
+              "incidents": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related incidents."
+                  }
+                ],
+                "description": "Related incidents."
+              },
+              "solutions": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related knowledge base solutions."
+                  }
+                ],
+                "description": "Related knowledge base solutions."
+              },
+              "changes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related changes."
+                  }
+                ],
+                "description": "Related changes."
+              },
+              "problems": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related problem; at most one can be associated.",
+                    "maxItems": 1
+                  }
+                ],
+                "description": "Related problem; at most one can be associated."
+              },
+              "releases": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related releases."
+                  }
+                ],
+                "description": "Related releases."
+              },
+              "configuration_item_ids": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Numeric identifier."
+                    },
+                    {
+                      "type": "string",
+                      "description": "Numeric identifier.",
+                      "pattern": "^[0-9]+$"
+                    }
+                  ],
+                  "description": "Numeric resource identifier, not its display number."
+                },
+                "description": "Related configuration item IDs."
+              },
+              "cc": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "An email address.",
+                  "format": "email"
+                },
+                "description": "Email addresses to copy on the incident."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "description": "Incident fields to create."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incident"
+        ],
+        "description": "Incident creation request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Text or integer value."
+              },
+              "number": {
+                "type": "integer",
+                "description": "Incident display number."
+              },
+              "name": {
+                "type": "string",
+                "description": "Incident name."
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Incident description."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Incident description."
+              },
+              "state": {
+                "type": "string",
+                "description": "Current state name."
+              },
+              "priority": {
+                "type": "string",
+                "description": "Priority name."
+              },
+              "requester": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Requester details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Requester details."
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Assigned user details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Assigned user details."
+              },
+              "created_at": {
+                "type": "string",
+                "description": "Creation timestamp."
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "Last update timestamp."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Incident data, including upstream fields for the requested layout."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incident"
+        ],
+        "description": "Incident response."
+      }
+    },
+    {
+      "id": "solarwinds_service_desk.create_incident_comment",
+      "service": "solarwinds_service_desk",
+      "name": "create_incident_comment",
+      "description": "Add a public or private comment to a SolarWinds Service Desk incident, optionally triggering notifications.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Numeric identifier."
+              },
+              {
+                "type": "string",
+                "description": "Numeric identifier.",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Numeric resource identifier, not its display number."
+          },
+          "body": {
+            "type": "string",
+            "description": "Comment body."
+          },
+          "is_private": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "description": "Whether the comment is private."
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "true",
+                  "false"
+                ],
+                "description": "String form of the privacy flag."
+              }
+            ],
+            "description": "Whether the comment is private."
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Numeric identifier."
+              },
+              {
+                "type": "string",
+                "description": "Numeric identifier.",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Numeric resource identifier, not its display number."
+          },
+          "add_callbacks": {
+            "type": "boolean",
+            "description": "Enable notifications; the API does not trigger them by default."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "body"
+        ],
+        "description": "New incident comment."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Text or integer value."
+              },
+              "body": {
+                "type": "string",
+                "description": "Comment body."
+              },
+              "is_private": {
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Privacy flag."
+                  },
+                  {
+                    "type": "string",
+                    "description": "Privacy flag returned as text."
+                  }
+                ],
+                "description": "Comment privacy flag."
+              },
+              "created_at": {
+                "type": "string",
+                "description": "Creation timestamp."
+              },
+              "user": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Author details."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Created comment."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "comment"
+        ],
+        "description": "Comment creation response."
+      }
+    },
+    {
+      "id": "solarwinds_service_desk.delete_incident",
+      "service": "solarwinds_service_desk",
+      "name": "delete_incident",
+      "description": "Delete a SolarWinds Service Desk incident by its resource ID.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Numeric identifier."
+              },
+              {
+                "type": "string",
+                "description": "Numeric identifier.",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Numeric resource identifier, not its display number."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Incident deletion request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted_ids": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Text value."
+                },
+                {
+                  "type": "integer",
+                  "description": "Integer value."
+                }
+              ],
+              "description": "Text or integer value."
+            },
+            "description": "IDs returned by SolarWinds for the deleted incidents."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "deleted_ids"
+        ],
+        "description": "Deleted incident IDs."
+      }
+    },
+    {
+      "id": "solarwinds_service_desk.get_incident",
+      "service": "solarwinds_service_desk",
+      "name": "get_incident",
+      "description": "Get a SolarWinds Service Desk incident by ID, optionally including its long-layout details.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Numeric identifier."
+              },
+              {
+                "type": "string",
+                "description": "Numeric identifier.",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Numeric resource identifier, not its display number."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "short",
+              "long"
+            ],
+            "description": "Response layout; long includes comments, attachments, and service statistics."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "description": "Incident lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Text or integer value."
+              },
+              "number": {
+                "type": "integer",
+                "description": "Incident display number."
+              },
+              "name": {
+                "type": "string",
+                "description": "Incident name."
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Incident description."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Incident description."
+              },
+              "state": {
+                "type": "string",
+                "description": "Current state name."
+              },
+              "priority": {
+                "type": "string",
+                "description": "Priority name."
+              },
+              "requester": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Requester details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Requester details."
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Assigned user details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Assigned user details."
+              },
+              "created_at": {
+                "type": "string",
+                "description": "Creation timestamp."
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "Last update timestamp."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Incident data, including upstream fields for the requested layout."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incident"
+        ],
+        "description": "Incident response."
+      }
+    },
+    {
+      "id": "solarwinds_service_desk.list_incidents",
+      "service": "solarwinds_service_desk",
+      "name": "list_incidents",
+      "description": "List SolarWinds Service Desk incidents with pagination, layout, and creation or update time filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1."
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of records requested per page."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "short",
+              "long"
+            ],
+            "description": "Response layout; long includes comments, attachments, and service statistics."
+          },
+          "updated": {
+            "type": "string",
+            "description": "Relative update window: 1-90 or 365 days, or 1h-23h."
+          },
+          "updated_from": {
+            "type": "string",
+            "description": "Start of update time range in ISO 8601 UTC."
+          },
+          "updated_to": {
+            "type": "string",
+            "description": "End of update time range in ISO 8601 UTC."
+          },
+          "created_from": {
+            "type": "string",
+            "description": "Start of creation time range in ISO 8601 UTC."
+          },
+          "created_to": {
+            "type": "string",
+            "description": "End of creation time range in ISO 8601 UTC."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Incident listing options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "incidents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Text value."
+                    },
+                    {
+                      "type": "integer",
+                      "description": "Integer value."
+                    }
+                  ],
+                  "description": "Text or integer value."
+                },
+                "number": {
+                  "type": "integer",
+                  "description": "Incident display number."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Incident name."
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Incident description."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Incident description."
+                },
+                "state": {
+                  "type": "string",
+                  "description": "Current state name."
+                },
+                "priority": {
+                  "type": "string",
+                  "description": "Priority name."
+                },
+                "requester": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Requester details."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Requester details."
+                },
+                "assignee": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Assigned user details."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Assigned user details."
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "Creation timestamp."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "Last update timestamp."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Incident data, including upstream fields for the requested layout."
+            },
+            "description": "Incidents on this page."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Requested page number."
+          },
+          "per_page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Actual page size reported in X-Per-Page."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual page size reported in X-Per-Page."
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Total count reported in X-Total-Count."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total count reported in X-Total-Count."
+          },
+          "total_pages": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Total pages reported in X-Total-Pages."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total pages reported in X-Total-Pages."
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream Link header containing pagination URLs; returned without fetching them."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream Link header containing pagination URLs; returned without fetching them."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incidents",
+          "page",
+          "per_page",
+          "total_count",
+          "total_pages",
+          "link"
+        ],
+        "description": "Incident page with upstream pagination metadata."
+      }
+    },
+    {
+      "id": "solarwinds_service_desk.update_incident",
+      "service": "solarwinds_service_desk",
+      "name": "update_incident",
+      "description": "Update a SolarWinds Service Desk incident, including assignment, custom fields, or a state change that may close it.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Numeric identifier."
+              },
+              {
+                "type": "string",
+                "description": "Numeric identifier.",
+                "pattern": "^[0-9]+$"
+              }
+            ],
+            "description": "Numeric resource identifier, not its display number."
+          },
+          "incident": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Incident name; the API truncates names longer than 255 characters."
+              },
+              "site_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Site ID."
+              },
+              "department_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Department ID."
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Incident description."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Incident description."
+              },
+              "state_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Tenant-defined incident state ID."
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "Reference email."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "email"
+                    ],
+                    "description": "User referenced by email, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "User referenced by email, or an explicit clearing value."
+              },
+              "group_assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "assignee_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Assigned user ID."
+              },
+              "group_assignee_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Assigned group ID."
+              },
+              "priority": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Incident priority as a name or numeric value."
+              },
+              "requester": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "description": "Reference email."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "email"
+                    ],
+                    "description": "User referenced by email, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "User referenced by email, or an explicit clearing value."
+              },
+              "category": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "subcategory": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Reference name."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "description": "Object referenced by name, or an explicit clearing value."
+                  },
+                  {
+                    "type": "null",
+                    "const": null,
+                    "description": "Clear the reference."
+                  },
+                  {
+                    "const": "",
+                    "type": "string",
+                    "description": "Clear the reference with an empty string."
+                  },
+                  {
+                    "const": "nil",
+                    "type": "string",
+                    "description": "Clear the reference with nil."
+                  }
+                ],
+                "description": "Object referenced by name, or an explicit clearing value."
+              },
+              "due_at": {
+                "type": "string",
+                "description": "Due date in a SolarWinds-supported date format."
+              },
+              "add_to_tag_list": {
+                "type": "string",
+                "description": "Comma-separated tags to add."
+              },
+              "remove_from_tag_list": {
+                "type": "string",
+                "description": "Comma-separated tags to remove."
+              },
+              "tag_list": {
+                "type": "string",
+                "description": "Comma-separated complete tag list."
+              },
+              "custom_fields_values": {
+                "type": "object",
+                "properties": {
+                  "custom_fields_value": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "Custom field name."
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "description": "Text value."
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "description": "Integer value."
+                                  }
+                                ],
+                                "description": "Text or integer value."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Text or integer value."
+                          },
+                          "user_value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "email": {
+                                    "type": "string",
+                                    "description": "Reference email."
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                  "email"
+                                ],
+                                "description": "User referenced by email, or an explicit clearing value."
+                              },
+                              {
+                                "type": "null",
+                                "const": null,
+                                "description": "Clear the reference."
+                              },
+                              {
+                                "const": "",
+                                "type": "string",
+                                "description": "Clear the reference with an empty string."
+                              },
+                              {
+                                "const": "nil",
+                                "type": "string",
+                                "description": "Clear the reference with nil."
+                              }
+                            ],
+                            "description": "User referenced by email, or an explicit clearing value."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                          "name"
+                        ],
+                        "description": "A JSON custom field value; binary attachment fields are not supported."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "description": "Custom field name."
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "Text value."
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "description": "Integer value."
+                                    }
+                                  ],
+                                  "description": "Text or integer value."
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Text or integer value."
+                            },
+                            "user_value": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "email": {
+                                      "type": "string",
+                                      "description": "Reference email."
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "email"
+                                  ],
+                                  "description": "User referenced by email, or an explicit clearing value."
+                                },
+                                {
+                                  "type": "null",
+                                  "const": null,
+                                  "description": "Clear the reference."
+                                },
+                                {
+                                  "const": "",
+                                  "type": "string",
+                                  "description": "Clear the reference with an empty string."
+                                },
+                                {
+                                  "const": "nil",
+                                  "type": "string",
+                                  "description": "Clear the reference with nil."
+                                }
+                              ],
+                              "description": "User referenced by email, or an explicit clearing value."
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "name"
+                          ],
+                          "description": "A JSON custom field value; binary attachment fields are not supported."
+                        },
+                        "description": "One or more custom field values."
+                      }
+                    ],
+                    "description": "One or more custom field values."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "custom_fields_value"
+                ],
+                "description": "Custom fields addressed by name."
+              },
+              "custom_fields_values_attributes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Numeric identifier."
+                          },
+                          {
+                            "type": "string",
+                            "description": "Numeric identifier.",
+                            "pattern": "^[0-9]+$"
+                          }
+                        ],
+                        "description": "Numeric resource identifier, not its display number."
+                      },
+                      "custom_field_id": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Numeric identifier."
+                          },
+                          {
+                            "type": "string",
+                            "description": "Numeric identifier.",
+                            "pattern": "^[0-9]+$"
+                          }
+                        ],
+                        "description": "Numeric resource identifier, not its display number."
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "Text value."
+                              },
+                              {
+                                "type": "integer",
+                                "description": "Integer value."
+                              }
+                            ],
+                            "description": "Text or integer value."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "A custom field value addressed by ID."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Numeric identifier."
+                            },
+                            {
+                              "type": "string",
+                              "description": "Numeric identifier.",
+                              "pattern": "^[0-9]+$"
+                            }
+                          ],
+                          "description": "Numeric resource identifier, not its display number."
+                        },
+                        "custom_field_id": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Numeric identifier."
+                            },
+                            {
+                              "type": "string",
+                              "description": "Numeric identifier.",
+                              "pattern": "^[0-9]+$"
+                            }
+                          ],
+                          "description": "Numeric resource identifier, not its display number."
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "Text value."
+                                },
+                                {
+                                  "type": "integer",
+                                  "description": "Integer value."
+                                }
+                              ],
+                              "description": "Text or integer value."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "A custom field value addressed by ID."
+                    },
+                    "description": "Custom field values addressed by ID."
+                  }
+                ],
+                "description": "Custom field values addressed by ID."
+              },
+              "incidents": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related incidents."
+                  }
+                ],
+                "description": "Related incidents."
+              },
+              "solutions": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related knowledge base solutions."
+                  }
+                ],
+                "description": "Related knowledge base solutions."
+              },
+              "changes": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related changes."
+                  }
+                ],
+                "description": "Related changes."
+              },
+              "problems": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related problem; at most one can be associated.",
+                    "maxItems": 1
+                  }
+                ],
+                "description": "Related problem; at most one can be associated."
+              },
+              "releases": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "Text value."
+                          },
+                          {
+                            "type": "integer",
+                            "description": "Integer value."
+                          }
+                        ],
+                        "description": "Text or integer value."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "description": "Related resource identified by its display number."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "description": "Text value."
+                            },
+                            {
+                              "type": "integer",
+                              "description": "Integer value."
+                            }
+                          ],
+                          "description": "Text or integer value."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "number"
+                      ],
+                      "description": "Related resource identified by its display number."
+                    },
+                    "description": "Related releases."
+                  }
+                ],
+                "description": "Related releases."
+              },
+              "configuration_item_ids": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Numeric identifier."
+                    },
+                    {
+                      "type": "string",
+                      "description": "Numeric identifier.",
+                      "pattern": "^[0-9]+$"
+                    }
+                  ],
+                  "description": "Numeric resource identifier, not its display number."
+                },
+                "description": "Related configuration item IDs."
+              },
+              "cc": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "An email address.",
+                  "format": "email"
+                },
+                "description": "Email addresses to copy on the incident."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Fields to update; omitted fields are unchanged.",
+            "minProperties": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "incident"
+        ],
+        "description": "Incident update request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Text value."
+                  },
+                  {
+                    "type": "integer",
+                    "description": "Integer value."
+                  }
+                ],
+                "description": "Text or integer value."
+              },
+              "number": {
+                "type": "integer",
+                "description": "Incident display number."
+              },
+              "name": {
+                "type": "string",
+                "description": "Incident name."
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Incident description."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Incident description."
+              },
+              "state": {
+                "type": "string",
+                "description": "Current state name."
+              },
+              "priority": {
+                "type": "string",
+                "description": "Priority name."
+              },
+              "requester": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Requester details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Requester details."
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Assigned user details."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Assigned user details."
+              },
+              "created_at": {
+                "type": "string",
+                "description": "Creation timestamp."
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "Last update timestamp."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Incident data, including upstream fields for the requested layout."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "incident"
+        ],
+        "description": "Incident response."
+      }
+    }
+  ]
+}
