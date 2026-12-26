@@ -87,7 +87,10 @@ func TestPractitestValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"errors":[{"detail":"practitest-secret rejected"}]}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"practitest.get_project", map[string]any{}},
 		{"practitest.list_tests", map[string]any{}},
 		{"practitest.get_test", map[string]any{"projectId": "p1"}},
