@@ -95,6 +95,7 @@ func mixmaxBuildRequest(action string, input map[string]any) (string, string, ur
 		if offset+limit > 10000 {
 			return "", "", nil, nil, contract.Errorf(contract.ErrInvalidInput, "offset plus limit cannot exceed 10000.")
 		}
+		query.Set("limit", strconv.Itoa(limit))
 		for _, key := range mixmaxRecipientQueryKeys {
 			if value := mixmaxQueryValue(input[key]); value != "" {
 				query.Set(key, value)

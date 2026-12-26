@@ -316,7 +316,7 @@ func ProviderRedactError(err error, secret string) error {
 
 // ProviderRedactAll scrubs multiple secrets from a runtime or arbitrary error.
 func ProviderRedactAll(err error, secrets ...string) error {
-	if len(secrets) == 0 {
+	if err == nil || len(secrets) == 0 {
 		return err
 	}
 

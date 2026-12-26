@@ -36,7 +36,7 @@ func TestModjoAiActions(t *testing.T) {
 		{"modjo_ai.list_deals", "/deals", "status=open", map[string]any{"status": "open"}},
 		{"modjo_ai.get_call", "/calls/call-1", "expand=transcript", map[string]any{"id": "call-1", "expand": "transcript"}},
 		{"modjo_ai.get_call_transcript", "/calls/call-1/transcript", "", map[string]any{"id": "call-1"}},
-		{"modjo_ai.list_call_next_steps", "/calls/call-1/next-steps", "", map[string]any{"id": "call-1"}},
+		{"modjo_ai.get_call_next_steps", "/calls/call-1/next-steps", "", map[string]any{"id": "call-1"}},
 		{"modjo_ai.list_topics", "/topics", "", map[string]any{}},
 	}
 
@@ -70,12 +70,10 @@ func TestModjoAiAllActionsRouted(t *testing.T) {
 	executor := newModjoAiTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{}`)
 	})
-	for action := range modjoAiRoutes {
+	for action, route := range modjoAiRoutes {
 		input := map[string]any{}
-		if strings.Contains(action, "_get_") || action == "modjo_ai.list_team_members" ||
-			action == "modjo_ai.get_deal_summary" || strings.HasPrefix(action, "modjo_ai.get_call") ||
-			strings.HasPrefix(action, "modjo_ai.list_call_") {
-			input["id"] = 1
+		if route.pathKey != "" {
+			input[route.pathKey] = 1
 		}
 		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 			ActionID: action, Input: input, Credentials: modjoAiTestCredentials,
