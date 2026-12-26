@@ -1398,6 +1398,11 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("yoplanning", productivity.NewYoPlanningExecutor()),
 		mustImportedProvider("you", ai.NewYouExecutor()),
 		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
+		mustImportedProvider("yuandian", knowledge.NewYuandianExecutor()),
+		mustImportedProvider("yuanfenju", knowledge.NewYuanfenjuExecutor()),
+		mustImportedProvider("z_api", comms.NewZAPIExecutor()),
+		mustImportedProvider("zammad", productivity.NewZammadExecutor()),
+		mustImportedProvider("zenkit", productivity.NewZenkitExecutor()),
 		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),
 		mustImportedProvider("zyte_api", devtools.NewZyteAPIExecutor()),
 	)
