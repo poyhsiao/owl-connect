@@ -242,36 +242,43 @@ func ProviderAPIKey(credentials, label string, required bool) (string, error) {
 	return apiKey, nil
 }
 
-// providerRedactKey removes a secret, raw or URL-escaped, from a message.
-func ProviderRedactKey(message, secret string) string {
-	if secret == "" {
-		return message
-	}
-	for _, candidate := range []string{url.PathEscape(secret), url.QueryEscape(secret), secret} {
-		if candidate != "" {
-			message = strings.ReplaceAll(message, candidate, "[REDACTED]")
+// ProviderRedactKey removes secrets, raw or URL-escaped, from a message.
+func ProviderRedactKey(message string, secrets ...string) string {
+	for _, secret := range secrets {
+		if secret == "" {
+			continue
+		}
+		for _, candidate := range []string{url.PathEscape(secret), url.QueryEscape(secret), secret} {
+			if candidate != "" {
+				message = strings.ReplaceAll(message, candidate, "[REDACTED]")
+			}
 		}
 	}
 
 	return message
 }
 
-// providerRedactError scrubs a secret from a contract.RuntimeError message (copying it,
+// ProviderRedactError scrubs a secret from a contract.RuntimeError message (copying it,
 // never mutating the shared sentinel) or from an arbitrary error's text.
 func ProviderRedactError(err error, secret string) error {
-	if secret == "" {
+	return ProviderRedactAll(err, secret)
+}
+
+// ProviderRedactAll scrubs multiple secrets from a runtime or arbitrary error.
+func ProviderRedactAll(err error, secrets ...string) error {
+	if len(secrets) == 0 {
 		return err
 	}
 
 	var runtimeError *contract.RuntimeError
 	if errors.As(err, &runtimeError) && runtimeError != nil {
 		redacted := *runtimeError
-		redacted.Message = ProviderRedactKey(redacted.Message, secret)
+		redacted.Message = ProviderRedactKey(redacted.Message, secrets...)
 
 		return &redacted
 	}
 
-	return contract.Errorf(contract.ErrProviderRequest, "%s", ProviderRedactKey(err.Error(), secret))
+	return contract.Errorf(contract.ErrProviderRequest, "%s", ProviderRedactKey(err.Error(), secrets...))
 }
 
 func ProviderInputString(input map[string]any, name string) (string, error) {
