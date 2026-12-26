@@ -3,7 +3,7 @@ package comms
 import (
 	"context"
 	"encoding/json"
-	"net/mail"
+	stdmail "net/mail"
 	"strings"
 
 	"app/services/contract"
@@ -61,7 +61,7 @@ func (e *qqMailExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	if parts := strings.Split(credential.Email, "@"); len(parts) != 2 || parts[0] == "" || parts[1] == "" || strings.ContainsAny(credential.Email, " \t\r\n") {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "QQ Mail email must be a valid email address.")
 	}
-	if parsed, err := mail.ParseAddress(credential.Email); err != nil || parsed.Address != credential.Email {
+	if parsed, err := stdmail.ParseAddress(credential.Email); err != nil || parsed.Address != credential.Email {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "QQ Mail email must be a valid email address.")
 	}
 	if len(credential.AuthorizationCode) != 16 {

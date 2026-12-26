@@ -29,12 +29,13 @@ func TestVincarioActions(t *testing.T) {
 		if len(parts) < 3 || parts[0] != "vincario-key" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
+		rest := strings.Join(parts[2:], "/")
 		signed := "balance|vincario-key|vincario-secret"
 		switch {
-		case strings.HasPrefix(parts[2], "decode/info/"):
+		case strings.HasPrefix(rest, "decode/info/"):
 			signed = "VF1|info|vincario-key|vincario-secret"
 			_, _ = w.Write([]byte(`{"vin":"VF1","make":"Renault"}`))
-		case strings.HasPrefix(parts[2], "vehicle-market-value/"):
+		case strings.HasPrefix(rest, "vehicle-market-value/"):
 			signed = "VF1|vehicle-market-value|vincario-key|vincario-secret"
 			if r.URL.Query().Get("odometer") != "50000" {
 				t.Errorf("query = %v", r.URL.Query())

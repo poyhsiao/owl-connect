@@ -125,6 +125,3 @@ func decodeTotpSecret(value string) ([]byte, error) {
 
 	return key, nil
 }
-
-// keep providers imported for shared redaction helpers used by credential errors.
-var _ = providers.ProviderRedactError

@@ -97,14 +97,16 @@ func TestQQMailActions(t *testing.T) {
 		ActionID: "qq_mail.send_email", Credentials: qqMailTestCredential,
 		Input: map[string]any{"to": []any{"dest@qq.com"}, "subject": "Hi", "text": "Body"},
 	})
-	if err != nil || out.(map[string]any)["messageId"] != "<sent@qq.com>" {
+	sent, ok := out.(mail.SendResult)
+	if err != nil || !ok || sent.MessageID != "<sent@qq.com>" {
 		t.Fatalf("send_email = %#v, %v", out, err)
 	}
 	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "qq_mail.search_emails", Credentials: qqMailTestCredential,
 		Input: map[string]any{"folder": "INBOX", "subject": "hello"},
 	})
-	if err != nil || len(out.(map[string]any)["emails"].([]mail.MessageSummary)) != 1 {
+	found, ok := out.(mail.SearchResult)
+	if err != nil || !ok || len(found.Emails) != 1 {
 		t.Fatalf("search_emails = %#v, %v", out, err)
 	}
 }
