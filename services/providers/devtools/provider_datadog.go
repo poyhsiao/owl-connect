@@ -180,7 +180,11 @@ func (e *DatadogExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		}
 	}
 
-	target := strings.TrimRight("https://api."+site, "/") + path
+	apiBase := e.baseURL
+	if site != "" && site != "datadoghq.com" {
+		apiBase = "https://api." + site
+	}
+	target := strings.TrimRight(apiBase, "/") + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
