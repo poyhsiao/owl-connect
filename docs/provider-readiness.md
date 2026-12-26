@@ -1035,6 +1035,10 @@ anything else is absent — indistinguishable from nonexistent.
 | Skio | `skio` | api_key | ready | `skio.list_orders`, `skio.list_products`, `skio.list_storefront_users`, `skio.list_subscriptions` |
 | Skyfire | `skyfire` | api_key | ready | `skyfire.create_token`, `skyfire.get_all_services`, `skyfire.get_service`, `skyfire.get_services_by_agent` |
 | Skyvern | `skyvern` | api_key | ready | `skyvern.cancel_run`, `skyvern.get_run`, `skyvern.list_runs`, `skyvern.run_task` |
+| Slab | `slab` | api_key | ready | `slab.add_topic_to_post`, `slab.create_post`, `slab.create_topic`, `slab.delete_post`, `slab.delete_topic`, `slab.get_organization`, `slab.get_post`, `slab.get_posts`, `slab.get_topic`, `slab.get_topics`, `slab.get_user`, `slab.list_users`, `slab.remove_topic_from_post`, `slab.search`, `slab.sync_post`, `slab.update_post`, `slab.update_topic` |
+| Slickdeals | `slickdeals` | api_key | ready | `slickdeals.list_articles`, `slickdeals.list_brands`, `slickdeals.list_categories`, `slickdeals.list_coupons`, `slickdeals.list_deals`, `slickdeals.list_stores`, `slickdeals.list_types` |
+| SlickText | `slicktext` | api_key | ready | `slicktext.create_contact`, `slicktext.delete_contact`, `slicktext.get_brand`, `slicktext.get_contact`, `slicktext.list_contacts`, `slicktext.update_contact` |
+| Sling | `sling` | api_key | ready | `sling.get_current_session`, `sling.get_current_shift`, `sling.get_detailed_shift`, `sling.get_group`, `sling.get_next_shift`, `sling.get_shift`, `sling.get_task`, `sling.get_user`, `sling.list_calendar_events`, `sling.list_groups`, `sling.list_shift_coworkers`, `sling.list_tasks`, `sling.list_users`, `sling.list_working_users` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
 | StackAI | `stack_ai` | custom_credential | ready | `stack_ai.run_flow`, `stack_ai.get_run_metadata` |
 | Stormglass | `stormglass_io` | api_key | ready | `stormglass_io.get_weather_point`, `stormglass_io.get_tide_extremes`, `stormglass_io.get_tide_sea_level` |
