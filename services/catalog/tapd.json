@@ -1,0 +1,727 @@
+{
+  "service": "tapd",
+  "displayName": "TAPD",
+  "homepageUrl": "https://www.tapd.cn/",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Password",
+      "placeholder": "TAPD_API_PASSWORD",
+      "description": "TAPD enterprise API credentials. A company administrator can obtain them in Company management > Open integration > API account management. See https://open.tapd.cn/document/api-doc/API%E6%96%87%E6%A1%A3/API%E9%85%8D%E7%BD%AE%E6%8C%87%E5%BC%95.html",
+      "extraFields": [
+        {
+          "key": "apiUser",
+          "inputType": "text",
+          "secret": false,
+          "label": "API User",
+          "required": true,
+          "placeholder": "TAPD_API_USER",
+          "description": "TAPD enterprise API credentials. A company administrator can obtain them in Company management > Open integration > API account management. See https://open.tapd.cn/document/api-doc/API%E6%96%87%E6%A1%A3/API%E9%85%8D%E7%BD%AE%E6%8C%87%E5%BC%95.html"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "tapd.count_bugs",
+      "service": "tapd",
+      "name": "count_bugs",
+      "description": "Count TAPD bugs matching the supplied project and filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, title, status, severity, current_owner, iteration_id, module, priority_label, created, modified, custom_field_* and custom_plan_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project records count query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching records."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "description": "Matching record count."
+      }
+    },
+    {
+      "id": "tapd.count_iterations",
+      "service": "tapd",
+      "name": "count_iterations",
+      "description": "Count TAPD iterations matching the supplied project and filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, creator, startdate, enddate, workitem_type_id, plan_app_id, created, modified and custom_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project records count query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching records."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "description": "Matching record count."
+      }
+    },
+    {
+      "id": "tapd.count_stories",
+      "service": "tapd",
+      "name": "count_stories",
+      "description": "Count TAPD stories matching the supplied project and filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, owner, iteration_id, priority_label, created, modified, custom_field_* and custom_plan_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project records count query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching records."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "description": "Matching record count."
+      }
+    },
+    {
+      "id": "tapd.count_tasks",
+      "service": "tapd",
+      "name": "count_tasks",
+      "description": "Count TAPD tasks matching the supplied project and filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, owner, story_id, iteration_id, priority_label, created, modified and custom_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project records count query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching records."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "description": "Matching record count."
+      }
+    },
+    {
+      "id": "tapd.count_wikis",
+      "service": "tapd",
+      "name": "count_wikis",
+      "description": "Count TAPD wikis matching the supplied project and filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including name, modifier, creator, note, view_count, created and modified; id is supported only by list_wikis. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project records count query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of matching records."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "description": "Matching record count."
+      }
+    },
+    {
+      "id": "tapd.get_project",
+      "service": "tapd",
+      "name": "get_project",
+      "description": "Retrieve a TAPD project by its workspace ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Project lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "TAPD project, including its ID, name and provider-defined fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ],
+        "description": "Project lookup result."
+      }
+    },
+    {
+      "id": "tapd.list_bugs",
+      "service": "tapd",
+      "name": "list_bugs",
+      "description": "Query one page of TAPD bugs. Filter by id to retrieve specific records. Continue with the next page until an empty page is returned.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, title, status, severity, current_owner, iteration_id, module, priority_label, created, modified, custom_field_* and custom_plan_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Records per page. Defaults to 30; maximum 200."
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated upstream field names to return."
+          },
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Upstream sort expression, for example created desc. Do not URL-encode."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Paginated project records query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    },
+    {
+      "id": "tapd.list_iterations",
+      "service": "tapd",
+      "name": "list_iterations",
+      "description": "Query one page of TAPD iterations. Filter by id to retrieve specific records. Continue with the next page until an empty page is returned.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, creator, startdate, enddate, workitem_type_id, plan_app_id, created, modified and custom_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Records per page. Defaults to 30; maximum 200."
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated upstream field names to return."
+          },
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Upstream sort expression, for example created desc. Do not URL-encode."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Paginated project records query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    },
+    {
+      "id": "tapd.list_projects",
+      "service": "tapd",
+      "name": "list_projects",
+      "description": "List all projects in a TAPD company. This endpoint does not paginate.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD company ID."
+          },
+          "category": {
+            "type": "string",
+            "description": "Project categories, comma-separated: organization, product, project, mini_project or program."
+          },
+          "with_extends": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Set to 1 to include custom project fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "company_id"
+        ],
+        "description": "Company project query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    },
+    {
+      "id": "tapd.list_stories",
+      "service": "tapd",
+      "name": "list_stories",
+      "description": "Query one page of TAPD stories. Filter by id to retrieve specific records. Continue with the next page until an empty page is returned.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, owner, iteration_id, priority_label, created, modified, custom_field_* and custom_plan_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Records per page. Defaults to 30; maximum 200."
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated upstream field names to return."
+          },
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Upstream sort expression, for example created desc. Do not URL-encode."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Paginated project records query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    },
+    {
+      "id": "tapd.list_tasks",
+      "service": "tapd",
+      "name": "list_tasks",
+      "description": "Query one page of TAPD tasks. Filter by id to retrieve specific records. Continue with the next page until an empty page is returned.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including id, name, status, owner, story_id, iteration_id, priority_label, created, modified and custom_field_*. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Records per page. Defaults to 30; maximum 200."
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated upstream field names to return."
+          },
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Upstream sort expression, for example created desc. Do not URL-encode."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Paginated project records query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    },
+    {
+      "id": "tapd.list_wikis",
+      "service": "tapd",
+      "name": "list_wikis",
+      "description": "Query one page of TAPD wikis. Filter by id to retrieve specific records. Continue with the next page until an empty page is returned.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "TAPD project ID, supplied as a string to preserve precision."
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Upstream filter value; use strings for IDs, numbers and date expressions."
+            },
+            "description": "Official TAPD query filters, including name, modifier, creator, note, view_count, created and modified; id is supported only by list_wikis. Values use upstream query syntax, such as comma-separated IDs or >2026-01-01 timestamps. Do not pre-encode values. Pagination, fields, order, workspace_id and format cannot be set here."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1. Defaults to 1."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Records per page. Defaults to 30; maximum 200."
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Comma-separated upstream field names to return."
+          },
+          "order": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Upstream sort expression, for example created desc. Do not URL-encode."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_id"
+        ],
+        "description": "Paginated project records query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "TAPD record, including custom fields and future upstream fields."
+            },
+            "description": "Records with the TAPD entity wrapper removed."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "description": "Requested TAPD records."
+      }
+    }
+  ]
+}
