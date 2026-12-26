@@ -124,6 +124,10 @@ func JSEncode(value string) string {
 // the service locator.
 type TransitUploader func(ctx context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error)
 
+// TransitReader loads a workspace-scoped transit file by id. The root
+// assembles it from the files service for providers that upload local inputs.
+type TransitReader func(ctx context.Context, token *models.RuntimeToken, fileID int64) (*models.FileRecord, []byte, error)
+
 // ProviderStringOrEmpty returns value when it is a string and "" otherwise.
 func ProviderStringOrEmpty(value any) string {
 	text, _ := value.(string)

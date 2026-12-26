@@ -96,7 +96,7 @@ func (e *motionExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 			setOptionalQuery(query, req.Input, key)
 		}
 		if all, ok := req.Input["includeAllStatuses"].(bool); ok {
-			query.Set("includeAllStatuses", boolString(all))
+			query.Set("includeAllStatuses", motionBoolString(all))
 		}
 		if status, ok := req.Input["status"].([]any); ok {
 			parts := make([]string, 0, len(status))
@@ -257,7 +257,7 @@ func setOptionalQuery(query url.Values, input map[string]any, key string) {
 	}
 }
 
-func boolString(v bool) string {
+func motionBoolString(v bool) string {
 	if v {
 		return "true"
 	}

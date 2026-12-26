@@ -221,6 +221,55 @@ func ProviderStatusError(status int, message string) error {
 	return &contract.RuntimeError{Code: "provider_error", Status: status, Message: message}
 }
 
+// ProviderExtractErrorMessage pulls a human-readable message out of common
+// upstream JSON error envelopes, returning "" when none is present.
+func ProviderExtractErrorMessage(raw []byte) string {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return ""
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return ""
+	}
+	if text, ok := value.(string); ok && strings.TrimSpace(text) != "" {
+		return strings.TrimSpace(text)
+	}
+	object, ok := value.(map[string]any)
+	if !ok {
+		return ""
+	}
+	for _, key := range []string{"detail", "message", "error", "title", "error_description"} {
+		if text, ok := object[key].(string); ok && strings.TrimSpace(text) != "" {
+			return strings.TrimSpace(text)
+		}
+	}
+	for _, key := range []string{"errors", "error"} {
+		items, ok := object[key].([]any)
+		if !ok {
+			continue
+		}
+		for _, item := range items {
+			if entry, ok := item.(map[string]any); ok {
+				if text, ok := entry["message"].(string); ok && strings.TrimSpace(text) != "" {
+					return strings.TrimSpace(text)
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// ProviderUpstreamError maps an upstream status and JSON error body onto the
+// /v1 error contract and scrubs secret from the resulting message.
+func ProviderUpstreamError(raw []byte, status int, secret, label string) error {
+	message := ProviderExtractErrorMessage(raw)
+	if message == "" {
+		message = fmt.Sprintf("%s request failed with HTTP %d.", label, status)
+	}
+
+	return ProviderRedactError(ProviderStatusError(status, message), secret)
+}
+
 // providerAPIKey parses an optional {"apiKey":"..."} connection credential.
 // An empty credential means no key. label names the provider in error
 // messages; required rejects a present-but-blank key.
