@@ -28,11 +28,14 @@ func newWhatsappTestExecutor(t *testing.T, handler http.HandlerFunc) *whatsappEx
 
 func TestWhatsappActions(t *testing.T) {
 	t.Parallel()
-	var gotMethod, gotPath, gotQuery, gotFields, gotAuth, gotBody string
+	var gotMethod, gotPath, gotQuery, gotFields, gotAuth, gotBody, gotUploadBody string
 	executor := newWhatsappTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		gotMethod, gotPath, gotQuery, gotFields, gotAuth = r.Method, r.URL.EscapedPath(), r.URL.RawQuery, r.URL.Query().Get("fields"), r.Header.Get("Authorization")
 		raw, _ := io.ReadAll(r.Body)
 		gotBody = string(raw)
+		if gotPath == "/pn1/media" {
+			gotUploadBody = string(raw)
+		}
 		switch {
 		case gotPath == "/waba-1/phone_numbers":
 			_, _ = w.Write([]byte(`{"data":[{"id":"pn1","display_phone_number":"+15550001111"}]}`))
@@ -67,9 +70,13 @@ func TestWhatsappActions(t *testing.T) {
 
 	call := func(action string, input map[string]any) map[string]any {
 		t.Helper()
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		req := contract.ExecuteRequest{
 			ActionID: action, Input: input, Credentials: whatsappTestCredentials,
-		})
+		}
+		if action == "whatsapp.upload_media" {
+			req.Token = &models.RuntimeToken{}
+		}
+		out, err := executor.Execute(context.Background(), req)
 		if err != nil {
 			t.Fatalf("%s: %v (path=%s query=%s body=%s)", action, err, gotPath, gotQuery, gotBody)
 		}
@@ -141,8 +148,8 @@ func TestWhatsappActions(t *testing.T) {
 	if out := call("whatsapp.upload_media", map[string]any{
 		"phone_number_id": "pn1", "media_type": "image",
 		"file": map[string]any{"fileId": "1"},
-	}); out["id"] != "media-1" || !strings.Contains(gotBody, "png-bytes") {
-		t.Fatalf("upload_media: out=%#v body=%s", out, gotBody)
+	}); out["id"] != "media-1" || !strings.Contains(gotUploadBody, "png-bytes") {
+		t.Fatalf("upload_media: out=%#v body=%s", out, gotUploadBody)
 	}
 }
 
