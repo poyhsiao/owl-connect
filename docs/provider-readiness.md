@@ -1023,6 +1023,11 @@ anything else is absent — indistinguishable from nonexistent.
 | ServerAvatar | `serveravatar` | api_key | ready | `serveravatar.get_organization`, `serveravatar.list_applications`, `serveravatar.list_databases`, `serveravatar.list_organizations`, `serveravatar.list_servers` |
 | SerwerSMS.pl | `serwersms_pl` | api_key | ready | `serwersms_pl.add_sender`, `serwersms_pl.cancel_scheduled_sms`, `serwersms_pl.get_account_limits`, `serwersms_pl.get_delivery_reports`, `serwersms_pl.list_senders`, `serwersms_pl.send_sms` |
 | sevdesk | `sevdesk` | api_key | ready | `sevdesk.create_contact`, `sevdesk.delete_contact`, `sevdesk.get_contact`, `sevdesk.list_contacts`, `sevdesk.update_contact` |
+| SheetDB | `sheetdb` | api_key | ready | `sheetdb.count_rows`, `sheetdb.create_rows`, `sheetdb.delete_rows`, `sheetdb.get_document_name`, `sheetdb.get_keys`, `sheetdb.list_rows`, `sheetdb.search_rows`, `sheetdb.update_rows` |
+| Sherpa | `sherpa` | api_key | ready | `sherpa.get_trip_details`, `sherpa.get_trip_summary` |
+| ShipBob | `ship_bob` | api_key | ready | `ship_bob.get_inventory_level`, `ship_bob.list_channels`, `ship_bob.list_inventory_levels`, `ship_bob.list_locations`, `ship_bob.list_products` |
+| ShipStation | `ship_station` | api_key | ready | `ship_station.get_purchase_order`, `ship_station.list_inventory_levels`, `ship_station.list_inventory_warehouses`, `ship_station.list_purchase_orders` |
+| Shipday | `shipday` | api_key | ready | `shipday.create_order`, `shipday.delete_order`, `shipday.edit_order`, `shipday.get_order`, `shipday.get_order_progress`, `shipday.list_active_orders`, `shipday.list_carriers` |
 | Signaturely | `signaturely` | api_key | ready | `signaturely.list_folders`, `signaturely.get_folder`, `signaturely.create_folder`, `signaturely.rename_folder` |
 | Similarweb | `similarweb_digitalrank_api` | api_key | ready | `similarweb_digitalrank_api.get_rank_tracker_describe`, `similarweb_digitalrank_api.get_similar_rank_top_sites`, `similarweb_digitalrank_api.get_subscription_status` |
 | Snipcart | `snipcart` | api_key | ready | `snipcart.list_orders`, `snipcart.get_order`, `snipcart.list_customers`, `snipcart.get_customer` |
