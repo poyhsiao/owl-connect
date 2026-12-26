@@ -1400,6 +1400,8 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("workos", devtools.NewWorkosExecutor()),
 		mustImportedProvider("workpath", productivity.NewWorkpathExecutor()),
 		mustImportedProvider("worksnaps", productivity.NewWorksnapsExecutor()),
+		mustImportedProvider("world_news_api", knowledge.NewWorldNewsApiExecutor()),
+		mustImportedProvider("wp_maps", geo.NewWpMapsExecutor()),
 		mustImportedProvider("writer", ai.NewWriterExecutor()),
 		mustImportedProvider("wttr_in", geo.NewWttrInExecutor()),
 		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
