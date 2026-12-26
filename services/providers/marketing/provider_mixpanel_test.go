@@ -53,10 +53,6 @@ func TestMixpanelActions(t *testing.T) {
 			var gotMethod, gotPath, gotQuery, gotAuth string
 			executor := newMixpanelTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 				gotMethod, gotPath, gotQuery, gotAuth = r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization")
-<<<<<<< HEAD
-				_, _ = io.ReadAll(r.Body)
-=======
->>>>>>> integration/implement-spec-github
 				if tc.action == "mixpanel.export_events" {
 					_, _ = io.WriteString(w, tc.body+"\n")
 					return
