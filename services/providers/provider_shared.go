@@ -11,18 +11,6 @@ import (
 	"app/services/contract"
 )
 
-// ProviderOptionalBool reads an optional boolean input field.
-func ProviderOptionalBool(input map[string]any, name string) (bool, bool, error) {
-	switch value := input[name].(type) {
-	case nil:
-		return false, false, nil
-	case bool:
-		return value, true, nil
-	default:
-		return false, false, contract.Errorf(contract.ErrInvalidInput, "%s must be a boolean.", name)
-	}
-}
-
 // ProviderStringList reads an optional array of strings from input.
 func ProviderStringList(input map[string]any, name string) ([]string, bool, error) {
 	value, ok := input[name]
@@ -178,6 +166,15 @@ func ProviderStringListQuery(value any) string {
 func ProviderNullableObject(value any) any {
 	if object, ok := value.(map[string]any); ok {
 		return object
+	}
+
+	return nil
+}
+
+// ProviderNullableArray keeps an array value and maps everything else to nil.
+func ProviderNullableArray(value any) any {
+	if items, ok := value.([]any); ok {
+		return items
 	}
 
 	return nil
