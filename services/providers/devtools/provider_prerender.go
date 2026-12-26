@@ -22,9 +22,9 @@ func NewPrerenderExecutor() *prerenderExecutor {
 }
 
 var prerenderActionNames = map[string]bool{
-	"prerender.recache_urls":        true,
-	"prerender.add_sitemap":         true,
-	"prerender.clear_cache":         true,
+	"prerender.recache_urls":           true,
+	"prerender.add_sitemap":            true,
+	"prerender.clear_cache":            true,
 	"prerender.get_cache_clear_status": true,
 }
 
