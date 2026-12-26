@@ -1,0 +1,645 @@
+{
+  "service": "securityscorecard",
+  "displayName": "SecurityScorecard",
+  "description": "Company cybersecurity ratings and third-party risk monitoring",
+  "homepageUrl": "https://securityscorecard.com/",
+  "categories": [
+    "Security & Identity"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Token",
+      "placeholder": "SECURITYSCORECARD_API_TOKEN",
+      "description": "Generate an API token in My Settings > API: https://platform.securityscorecard.io/#/settings/api . Requires a paid plan with API access. Sent as Authorization: Token <token>."
+    }
+  ],
+  "actions": [
+    {
+      "id": "securityscorecard.add_portfolio_company",
+      "service": "securityscorecard",
+      "name": "add_portfolio_company",
+      "description": "Add a company to a SecurityScorecard portfolio and request its scorecard if needed.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "portfolio_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The portfolio ID."
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The company domain, normalized to lowercase."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "portfolio_id",
+          "domain"
+        ],
+        "description": "The company membership input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The public company name."
+          },
+          "domain": {
+            "type": "string",
+            "description": "The primary company domain."
+          },
+          "score": {
+            "type": "integer",
+            "description": "The company security score."
+          },
+          "grade": {
+            "type": "string",
+            "description": "The company security grade."
+          },
+          "industry": {
+            "type": "string",
+            "description": "The company industry."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The company scorecard summary. Scores may be absent while calculation is pending."
+      }
+    },
+    {
+      "id": "securityscorecard.create_portfolio",
+      "service": "securityscorecard",
+      "name": "create_portfolio",
+      "description": "Create a SecurityScorecard portfolio for monitoring companies.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The human-readable portfolio name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The human-readable portfolio description."
+          },
+          "privacy": {
+            "type": "string",
+            "enum": [
+              "private",
+              "shared",
+              "team"
+            ],
+            "description": "Portfolio visibility: private to its owner, shared with the organization, or restricted to a team."
+          },
+          "team_id": {
+            "type": "string",
+            "description": "The team ID for a team portfolio."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "The new portfolio settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The portfolio ID."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The human-readable portfolio name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The human-readable portfolio description."
+          },
+          "privacy": {
+            "type": "string",
+            "enum": [
+              "private",
+              "shared",
+              "team"
+            ],
+            "description": "Portfolio visibility: private to its owner, shared with the organization, or restricted to a team."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "name"
+        ],
+        "description": "The portfolio returned by SecurityScorecard."
+      }
+    },
+    {
+      "id": "securityscorecard.delete_portfolio",
+      "service": "securityscorecard",
+      "name": "delete_portfolio",
+      "description": "Delete a SecurityScorecard portfolio.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "portfolio_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The portfolio ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "portfolio_id"
+        ],
+        "description": "The portfolio deletion input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the deletion succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "The completed deletion result."
+      }
+    },
+    {
+      "id": "securityscorecard.get_company",
+      "service": "securityscorecard",
+      "name": "get_company",
+      "description": "Get company information and the current SecurityScorecard score summary.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scorecard_identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The company domain or custom scorecard identifier. Add the company to a portfolio before querying its scorecard."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scorecard_identifier"
+        ],
+        "description": "The company scorecard input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The public company name."
+          },
+          "domain": {
+            "type": "string",
+            "description": "The primary company domain."
+          },
+          "score": {
+            "type": "integer",
+            "description": "The company security score."
+          },
+          "grade": {
+            "type": "string",
+            "description": "The company security grade."
+          },
+          "industry": {
+            "type": "string",
+            "description": "The company industry."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The company scorecard summary. Scores may be absent while calculation is pending."
+      }
+    },
+    {
+      "id": "securityscorecard.get_company_factors",
+      "service": "securityscorecard",
+      "name": "get_company_factors",
+      "description": "Get a company security factor scores and issue counts from SecurityScorecard.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scorecard_identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The company domain or custom scorecard identifier. Add the company to a portfolio before querying its scorecard."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "Filter issues by one severity."
+          },
+          "severity_in": {
+            "type": "string",
+            "description": "Filter issues by a comma-separated severity list, such as high,medium."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scorecard_identifier"
+        ],
+        "description": "The company factor filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "A security factor with its score and issue counts."
+            },
+            "description": "The factor scores and issue counts."
+          },
+          "total": {
+            "type": "integer",
+            "description": "The total number of factors."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "entries"
+        ],
+        "description": "The company security factors."
+      }
+    },
+    {
+      "id": "securityscorecard.get_company_score_history",
+      "service": "securityscorecard",
+      "name": "get_company_score_history",
+      "description": "Get historical SecurityScorecard scores for a company over a date range.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scorecard_identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The company domain or custom scorecard identifier. Add the company to a portfolio before querying its scorecard."
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "description": "The history granularity; defaults to daily upstream."
+          },
+          "from": {
+            "type": "string",
+            "description": "The history start date in YYYY-MM-DD format.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The history end date in YYYY-MM-DD format.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scorecard_identifier"
+        ],
+        "description": "The historical score query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "A dated historical company score."
+            },
+            "description": "The historical score entries; empty if the company has not been scored."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The historical company scores."
+      }
+    },
+    {
+      "id": "securityscorecard.list_portfolio_companies",
+      "service": "securityscorecard",
+      "name": "list_portfolio_companies",
+      "description": "List companies in a SecurityScorecard portfolio with optional risk filters.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "portfolio_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The portfolio ID."
+          },
+          "grade": {
+            "type": "string",
+            "description": "Filter by security grade."
+          },
+          "industry": {
+            "type": "string",
+            "description": "Filter by industry."
+          },
+          "vulnerability": {
+            "type": "string",
+            "description": "Filter by CVE vulnerability."
+          },
+          "issue_type": {
+            "type": "string",
+            "description": "Filter by issue type."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "description": "Filter by company status."
+          },
+          "had_breach_within_last_days": {
+            "type": "number",
+            "description": "Filter companies with breaches within this many days."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "portfolio_id"
+        ],
+        "description": "The portfolio company filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The public company name."
+                },
+                "domain": {
+                  "type": "string",
+                  "description": "The primary company domain."
+                },
+                "score": {
+                  "type": "integer",
+                  "description": "The company security score."
+                },
+                "grade": {
+                  "type": "string",
+                  "description": "The company security grade."
+                },
+                "industry": {
+                  "type": "string",
+                  "description": "The company industry."
+                }
+              },
+              "additionalProperties": true,
+              "description": "The company scorecard summary. Scores may be absent while calculation is pending."
+            },
+            "description": "The matching companies."
+          },
+          "total": {
+            "type": "integer",
+            "description": "The total number of companies in the portfolio."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "entries"
+        ],
+        "description": "The portfolio company list."
+      }
+    },
+    {
+      "id": "securityscorecard.list_portfolios",
+      "service": "securityscorecard",
+      "name": "list_portfolios",
+      "description": "List all SecurityScorecard portfolios accessible to the connected account.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "The portfolio listing input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The portfolio ID."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The human-readable portfolio name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The human-readable portfolio description."
+                },
+                "privacy": {
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "shared",
+                    "team"
+                  ],
+                  "description": "Portfolio visibility: private to its owner, shared with the organization, or restricted to a team."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "name"
+              ],
+              "description": "The portfolio returned by SecurityScorecard."
+            },
+            "description": "The accessible portfolios."
+          },
+          "count": {
+            "type": "integer",
+            "description": "The total number of portfolios."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "entries"
+        ],
+        "description": "The portfolio list."
+      }
+    },
+    {
+      "id": "securityscorecard.remove_portfolio_company",
+      "service": "securityscorecard",
+      "name": "remove_portfolio_company",
+      "description": "Remove a company from a SecurityScorecard portfolio.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "portfolio_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The portfolio ID."
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The company domain, normalized to lowercase."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "portfolio_id",
+          "domain"
+        ],
+        "description": "The company membership removal input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the deletion succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "The completed deletion result."
+      }
+    },
+    {
+      "id": "securityscorecard.update_portfolio",
+      "service": "securityscorecard",
+      "name": "update_portfolio",
+      "description": "Update a SecurityScorecard portfolio name, description, or visibility.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "portfolio_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The portfolio ID."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The human-readable portfolio name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The human-readable portfolio description."
+          },
+          "privacy": {
+            "type": "string",
+            "enum": [
+              "private",
+              "shared",
+              "team"
+            ],
+            "description": "Portfolio visibility: private to its owner, shared with the organization, or restricted to a team."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "portfolio_id",
+          "name"
+        ],
+        "description": "The portfolio update settings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The portfolio ID."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The human-readable portfolio name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The human-readable portfolio description."
+          },
+          "privacy": {
+            "type": "string",
+            "enum": [
+              "private",
+              "shared",
+              "team"
+            ],
+            "description": "Portfolio visibility: private to its owner, shared with the organization, or restricted to a team."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "name"
+        ],
+        "description": "The portfolio returned by SecurityScorecard."
+      }
+    }
+  ]
+}
