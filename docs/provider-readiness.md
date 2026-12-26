@@ -1260,7 +1260,12 @@ anything else is absent — indistinguishable from nonexistent.
 | Voicemaker | `voicemaker` | api_key | ready | `voicemaker.generate_tts`, `voicemaker.list_voices` |
 | Vonage | `vonage` | custom_credential | ready | `vonage.get_balance`, `vonage.get_sms_record`, `vonage.list_sms_records`, `vonage.send_sms` |
 | Walmart Marketplace | `walmart_marketplace` | custom_credential | ready | `walmart_marketplace.get_inventory`, `walmart_marketplace.get_item`, `walmart_marketplace.get_order`, `walmart_marketplace.list_items`, `walmart_marketplace.list_orders`, `walmart_marketplace.update_inventory` |
+| WeatherAPI | `weatherapi` | api_key | ready | `weatherapi.get_astronomy`, `weatherapi.get_current_weather`, `weatherapi.get_forecast`, `weatherapi.get_timezone`, `weatherapi.search_locations` |
 | Weatherbit | `weatherbit` | api_key | ready | `weatherbit.get_current_weather`, `weatherbit.get_daily_forecast`, `weatherbit.get_hourly_forecast` |
+| Weaviate | `weaviate` | api_key | ready | `weaviate.get_collection`, `weaviate.get_instance_metadata`, `weaviate.get_object`, `weaviate.list_collections`, `weaviate.list_objects` |
+| Web of Science | `web_of_science` | api_key | ready | `web_of_science.get_document`, `web_of_science.get_journal`, `web_of_science.search_documents`, `web_of_science.search_journals` |
+| Web of Science Expanded | `web_of_science_expanded` | api_key | ready | `web_of_science_expanded.get_citation_report`, `web_of_science_expanded.get_documents`, `web_of_science_expanded.list_cited_references`, `web_of_science_expanded.list_citing_documents`, `web_of_science_expanded.list_related_documents`, `web_of_science_expanded.search_documents` |
+| WebinarJam | `webinarjam` | api_key | ready | `webinarjam.get_webinar`, `webinarjam.list_registrants`, `webinarjam.list_webinars`, `webinarjam.register_user` |
 | Webvizio | `webvizio` | api_key | ready | `webvizio.create_rest_hook_subscription`, `webvizio.delete_rest_hook_subscription` |
 | Jam | `wejam_ai` | api_key | ready | `wejam_ai.export_data` |
 | WhatsAble | `whatsable` | api_key | ready | `whatsable.send_message` |
