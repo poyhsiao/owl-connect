@@ -204,7 +204,7 @@ func chorusErrorMessage(payload any) string {
 	if text, ok := record["error"].(string); ok && strings.TrimSpace(text) != "" {
 		return text
 	}
-	if errors, ok := record["errors"].([]any); ok {
+	if errors, ok := record["errors"].([]any); ok && len(errors) > 0 {
 		if first, ok := errors[0].(map[string]any); ok {
 			for _, name := range []string{"detail", "title"} {
 				if text, ok := first[name].(string); ok && strings.TrimSpace(text) != "" {
