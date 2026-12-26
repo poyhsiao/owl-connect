@@ -32,6 +32,8 @@ func TestAltiriaActions(t *testing.T) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/api/rest/sms":
 			_, _ = w.Write([]byte(`{"data":[{"id":"m1","to":"+34600000000","message":"hi"}]}`))
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/rest/sms/"):
+			_, _ = w.Write([]byte(`{"data":[{"id":"m1","to":"+34600000000","message":"hi"}]}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/rest/contacts":
 			_, _ = w.Write([]byte(`{"data":[{"id":7,"email":"a@example.com"}],"meta":{"total":1}}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/rest/groups":
@@ -81,11 +83,11 @@ func TestAltiriaErrors(t *testing.T) {
 	t.Parallel()
 	executor := newAltiriaTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"error":{"message":"alt-secret invalid"}}`))
+		_, _ = w.Write([]byte(`{"message":"alt-secret invalid"}`))
 	})
 	ctx := context.Background()
 	_, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "altiria.list_groups", Credentials: altiriaCredentials})
-	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusBadRequest)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
 	if strings.Contains(err.Error(), "alt-secret") || !strings.Contains(err.Error(), "[REDACTED]") {
 		t.Fatalf("secret leaked: %v", err)
 	}

@@ -48,7 +48,7 @@ func (e *aliyunSLSExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	switch req.ActionID {
 	case "aliyun_sls.list_projects":
 		endpoint := aliyunSLSEndpoint(input, cred.values["endpoint"])
-		projects, total, err := e.fetchProjects(ctx, cred, endpoint, input)
+		projects, _, err := e.fetchProjects(ctx, cred, endpoint, input)
 		if err != nil {
 			return nil, cred.redact(err)
 		}

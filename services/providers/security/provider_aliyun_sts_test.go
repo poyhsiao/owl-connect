@@ -55,7 +55,7 @@ func TestAliyunSTSErrors(t *testing.T) {
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "aliyun_sts.assume_role", Credentials: aliyunSTSCredentials,
 	})
-	providertest.AssertRuntimeCode(t, err, "invalid_input")
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
 	if strings.Contains(err.Error(), "sts-secret-value") || !strings.Contains(err.Error(), "[REDACTED]") {
 		t.Fatalf("secret leaked: %v", err)
 	}

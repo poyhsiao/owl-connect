@@ -319,9 +319,28 @@ func aliyunRPCSignedBody(params map[string]string, accessKeySecret string) strin
 }
 
 func aliyunJSONError(raw []byte, status int, label, secret string) error {
-	message := providers.ProviderExtractErrorMessage(raw)
+	message := aliyunExtractErrorMessage(raw)
 	if message == "" {
 		message = fmt.Sprintf("%s request failed with HTTP %d.", label, status)
 	}
-	return providers.ProviderStatusError(status, providers.ProviderRedactKey(message, secret))
+	return providers.ProviderRedactError(providers.ProviderStatusError(status, message), secret)
+}
+
+func aliyunExtractErrorMessage(raw []byte) string {
+	var record map[string]any
+	if err := json.Unmarshal(raw, &record); err == nil {
+		for _, key := range []string{"Message", "message", "Code", "code", "detail"} {
+			text, _ := record[key].(string)
+			if strings.TrimSpace(text) != "" {
+				return strings.TrimSpace(text)
+			}
+		}
+	}
+	if start := strings.Index(string(raw), "<Message>"); start >= 0 {
+		rest := string(raw)[start+len("<Message>"):]
+		if end := strings.Index(rest, "</Message>"); end >= 0 {
+			return strings.TrimSpace(rest[:end])
+		}
+	}
+	return providers.ProviderExtractErrorMessage(raw)
 }

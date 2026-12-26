@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -414,7 +415,10 @@ func aliyunOSSBaseURL(endpoint, bucket string) string {
 		if err != nil {
 			return endpoint
 		}
-		parsed.Host = bucket + "." + parsed.Host
+		host := parsed.Hostname()
+		if host != "localhost" && net.ParseIP(host) == nil {
+			parsed.Host = bucket + "." + parsed.Host
+		}
 		return strings.TrimRight(parsed.String(), "/")
 	}
 	if bucket != "" {
