@@ -1,0 +1,943 @@
+{
+  "service": "growsurf",
+  "displayName": "GrowSurf",
+  "homepageUrl": "https://growsurf.com/",
+  "categories": [
+    "Marketing"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Create an API key at https://app.growsurf.com/settings#api-keys with access to your programs and the operations you need, including team read access for connection validation. REST API access requires an eligible GrowSurf plan."
+    }
+  ],
+  "actions": [
+    {
+      "id": "growsurf.cancel_delayed_referral",
+      "service": "growsurf",
+      "name": "cancel_delayed_referral",
+      "description": "Cancel a pending delayed GrowSurf referral trigger. Returns success false when there is no pending trigger.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participantIdOrEmail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Participant ID or email address; pass the original unencoded value.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participantIdOrEmail"
+        ],
+        "description": "Delayed referral cancellation."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether referral credit was awarded, scheduled, or its pending trigger cancelled."
+          },
+          "message": {
+            "type": "string",
+            "description": "Additional result details, when returned."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success"
+        ],
+        "description": "Referral trigger result."
+      }
+    },
+    {
+      "id": "growsurf.create_participant",
+      "service": "growsurf",
+      "name": "create_participant",
+      "description": "Add a GrowSurf participant; an existing email returns its participant unchanged. In affiliate programs, omitted isAffiliate enrolls an approved affiliate unless a valid referredBy is supplied. Referred signups may earn Lead rewards.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participant": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "description": "Participant email address.",
+                "format": "email"
+              },
+              "referredBy": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Referrer participant ID or email address."
+              },
+              "firstName": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Participant first name."
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Participant last name."
+              },
+              "metadata": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Shallow custom participant metadata."
+              },
+              "isAffiliate": {
+                "type": "boolean",
+                "description": "Affiliate programs only: true enrolls an approved affiliate; false creates a non-affiliate. Applies only to new participants."
+              },
+              "referralStatus": {
+                "type": "string",
+                "enum": [
+                  "CREDIT_PENDING",
+                  "CREDIT_AWARDED"
+                ],
+                "description": "Referral credit status when referredBy resolves; omit to use program rules."
+              },
+              "ipAddress": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Participant IP address, when available."
+              },
+              "fingerprint": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Browser identifier, when available."
+              },
+              "mobileInstanceId": {
+                "type": "string",
+                "description": "App-install scoped identifier supplied by a native app."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "email"
+            ],
+            "description": "New participant fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participant"
+        ],
+        "description": "Participant creation."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Participant ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "Participant email address."
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant first name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant first name."
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant last name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant last name."
+          },
+          "referralCount": {
+            "type": "integer",
+            "description": "Total referrals made by the participant."
+          },
+          "shareUrl": {
+            "type": "string",
+            "description": "Referral sharing URL; omitted for unapproved affiliates."
+          },
+          "referralStatus": {
+            "type": "string",
+            "description": "Referral credit status."
+          },
+          "affiliateStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Affiliate enrollment status."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Affiliate enrollment status."
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Shallow custom participant metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "email"
+        ],
+        "description": "Participant details, including additional GrowSurf fields."
+      }
+    },
+    {
+      "id": "growsurf.delete_participant",
+      "service": "growsurf",
+      "name": "delete_participant",
+      "description": "Delete a GrowSurf participant. Pending analytics erasure runs automatically; do not repeat deletion to complete it.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participantIdOrEmail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Participant ID or email address; pass the original unencoded value.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participantIdOrEmail"
+        ],
+        "description": "Participant deletion."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether participant cleanup completed."
+          },
+          "analyticsErasure": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Pending analytics erasure details, when returned."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success"
+        ],
+        "description": "Participant deletion result."
+      }
+    },
+    {
+      "id": "growsurf.get_campaign",
+      "service": "growsurf",
+      "name": "get_campaign",
+      "description": "Get one GrowSurf program's configuration and totals.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId"
+        ],
+        "description": "Program lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Program ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Internal program name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Program type."
+          },
+          "status": {
+            "type": "string",
+            "description": "Program status."
+          },
+          "referralCount": {
+            "type": "integer",
+            "description": "Total referral count."
+          },
+          "participantCount": {
+            "type": "integer",
+            "description": "Total participant count."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name"
+        ],
+        "description": "Program details, including additional GrowSurf fields."
+      }
+    },
+    {
+      "id": "growsurf.get_participant",
+      "service": "growsurf",
+      "name": "get_participant",
+      "description": "Get a GrowSurf participant by ID or email address.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participantIdOrEmail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Participant ID or email address; pass the original unencoded value.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participantIdOrEmail"
+        ],
+        "description": "Participant lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Participant ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "Participant email address."
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant first name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant first name."
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant last name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant last name."
+          },
+          "referralCount": {
+            "type": "integer",
+            "description": "Total referrals made by the participant."
+          },
+          "shareUrl": {
+            "type": "string",
+            "description": "Referral sharing URL; omitted for unapproved affiliates."
+          },
+          "referralStatus": {
+            "type": "string",
+            "description": "Referral credit status."
+          },
+          "affiliateStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Affiliate enrollment status."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Affiliate enrollment status."
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Shallow custom participant metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "email"
+        ],
+        "description": "Participant details, including additional GrowSurf fields."
+      }
+    },
+    {
+      "id": "growsurf.get_team",
+      "service": "growsurf",
+      "name": "get_team",
+      "description": "Get the GrowSurf team bound to your API key and its email verification state.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Team display name."
+          },
+          "verificationStatus": {
+            "type": "string",
+            "description": "Team verification state; VERIFIED is required to send participant emails."
+          },
+          "verificationRequestedAt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Last verification request time in Unix milliseconds."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last verification request time in Unix milliseconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "name"
+        ],
+        "description": "Team bound to the API key."
+      }
+    },
+    {
+      "id": "growsurf.list_campaigns",
+      "service": "growsurf",
+      "name": "list_campaigns",
+      "description": "List GrowSurf programs belonging to your API key's team. Deleted programs are excluded.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Program ID."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Internal program name."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Program type."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Program status."
+                },
+                "referralCount": {
+                  "type": "integer",
+                  "description": "Total referral count."
+                },
+                "participantCount": {
+                  "type": "integer",
+                  "description": "Total participant count."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "name"
+              ],
+              "description": "Program details, including additional GrowSurf fields."
+            },
+            "description": "Available programs."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "campaigns"
+        ],
+        "description": "Team programs."
+      }
+    },
+    {
+      "id": "growsurf.list_participants",
+      "service": "growsurf",
+      "name": "list_participants",
+      "description": "List a page of GrowSurf participants. Pass nextId into the next request until null; metadata filters match all supplied values exactly.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "nextId": {
+            "type": "string",
+            "description": "Cursor from the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size; GrowSurf defaults to 10."
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string",
+              "description": "Metadata filter value."
+            },
+            "description": "Exact metadata filters, up to three keys.",
+            "maxProperties": 3
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId"
+        ],
+        "description": "Participant listing filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Participant ID."
+                },
+                "email": {
+                  "type": "string",
+                  "description": "Participant email address."
+                },
+                "firstName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Participant first name."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Participant first name."
+                },
+                "lastName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Participant last name."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Participant last name."
+                },
+                "referralCount": {
+                  "type": "integer",
+                  "description": "Total referrals made by the participant."
+                },
+                "shareUrl": {
+                  "type": "string",
+                  "description": "Referral sharing URL; omitted for unapproved affiliates."
+                },
+                "referralStatus": {
+                  "type": "string",
+                  "description": "Referral credit status."
+                },
+                "affiliateStatus": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Affiliate enrollment status."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Affiliate enrollment status."
+                },
+                "metadata": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Shallow custom participant metadata."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "email"
+              ],
+              "description": "Participant details, including additional GrowSurf fields."
+            },
+            "description": "Participants on this page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Requested page size."
+          },
+          "nextId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next page cursor, or null when finished."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next page cursor, or null when finished."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "participants",
+          "limit",
+          "nextId"
+        ],
+        "description": "Participant page."
+      }
+    },
+    {
+      "id": "growsurf.trigger_referral",
+      "service": "growsurf",
+      "name": "trigger_referral",
+      "description": "Trigger referral credit for a GrowSurf participant immediately or after a delay managed by GrowSurf. Inspect success and message for the actual outcome.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participantIdOrEmail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Participant ID or email address; pass the original unencoded value.",
+            "pattern": "\\S"
+          },
+          "delayInDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Whole days to delay credit; omit for immediate credit."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participantIdOrEmail"
+        ],
+        "description": "Referral trigger input."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether referral credit was awarded, scheduled, or its pending trigger cancelled."
+          },
+          "message": {
+            "type": "string",
+            "description": "Additional result details, when returned."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success"
+        ],
+        "description": "Referral trigger result."
+      }
+    },
+    {
+      "id": "growsurf.update_participant",
+      "service": "growsurf",
+      "name": "update_participant",
+      "description": "Update a GrowSurf participant. Can suspend or ban affiliates and expire referral credit. Supplied vanityKeys replace existing aliases; omitted fields remain unchanged.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GrowSurf program ID.",
+            "pattern": "\\S"
+          },
+          "participantIdOrEmail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Participant ID or email address; pass the original unencoded value.",
+            "pattern": "\\S"
+          },
+          "participant": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "description": "Participant email address.",
+                "format": "email"
+              },
+              "referredBy": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Referrer participant ID or email address."
+              },
+              "firstName": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Participant first name."
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Participant last name."
+              },
+              "metadata": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Shallow custom participant metadata."
+              },
+              "referralStatus": {
+                "type": "string",
+                "enum": [
+                  "CREDIT_PENDING",
+                  "CREDIT_AWARDED",
+                  "CREDIT_EXPIRED"
+                ],
+                "description": "Referral credit status."
+              },
+              "affiliateStatus": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "SUSPENDED",
+                  "BANNED"
+                ],
+                "description": "Affiliate status; APPROVED also enrolls a non-affiliate, while SUSPENDED and BANNED require an existing affiliate."
+              },
+              "vanityKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20,
+                  "description": "Referral-code alias.",
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "description": "Replacement referral-code aliases.",
+                "maxItems": 5
+              },
+              "unsubscribed": {
+                "type": "boolean",
+                "description": "Whether the participant is unsubscribed from program emails."
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Internal participant notes, never exposed to participants."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Participant fields to update.",
+            "minProperties": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "campaignId",
+          "participantIdOrEmail",
+          "participant"
+        ],
+        "description": "Participant update."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Participant ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "Participant email address."
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant first name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant first name."
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Participant last name."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Participant last name."
+          },
+          "referralCount": {
+            "type": "integer",
+            "description": "Total referrals made by the participant."
+          },
+          "shareUrl": {
+            "type": "string",
+            "description": "Referral sharing URL; omitted for unapproved affiliates."
+          },
+          "referralStatus": {
+            "type": "string",
+            "description": "Referral credit status."
+          },
+          "affiliateStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Affiliate enrollment status."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Affiliate enrollment status."
+          },
+          "metadata": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Shallow custom participant metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "email"
+        ],
+        "description": "Participant details, including additional GrowSurf fields."
+      }
+    }
+  ]
+}
