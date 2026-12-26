@@ -1,0 +1,4152 @@
+{
+  "service": "topaz",
+  "displayName": "Topaz",
+  "description": "AI image and video upscaling, enhancement and frame interpolation",
+  "homepageUrl": "https://www.topazlabs.com",
+  "categories": [
+    "Design & Media",
+    "AI"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "description": "Create an API key at https://account.topazlabs.com/manage-api. Connecting checks your API credit balance; enhancement jobs consume API credits."
+    }
+  ],
+  "actions": [
+    {
+      "id": "topaz.accept_video_request",
+      "service": "topaz",
+      "name": "accept_video_request",
+      "description": "Accept estimated video costs and reserve credits. External sources start processing automatically. Otherwise PUT source bytes to the returned upload URLs and call complete_video_upload; repeated calls return the same URLs.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "description": "Multipart upload ID."
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Presigned upload URL.",
+              "format": "uri"
+            },
+            "description": "Presigned source upload URLs."
+          },
+          "message": {
+            "type": "string",
+            "description": "External source processing message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Accepted video request and optional upload targets."
+      },
+      "followUpActions": [
+        "topaz.get_video_job",
+        "topaz.complete_video_upload"
+      ]
+    },
+    {
+      "id": "topaz.cancel_image_job",
+      "service": "topaz",
+      "name": "cancel_image_job",
+      "description": "Cancel a pending image job. Completed or non-cancellable jobs return a conflict.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Image processing job UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Image job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether cancellation was accepted."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "accepted"
+        ],
+        "description": "Image cancellation acknowledgement."
+      }
+    },
+    {
+      "id": "topaz.cancel_video_job",
+      "service": "topaz",
+      "name": "cancel_video_job",
+      "description": "Cancel a video job. Topaz may refund credits in full before processing or partially during processing.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether cancellation was accepted."
+          },
+          "message": {
+            "type": "string",
+            "description": "Cancellation and refund message."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "accepted"
+        ],
+        "description": "Video cancellation acknowledgement."
+      }
+    },
+    {
+      "id": "topaz.complete_video_upload",
+      "service": "topaz",
+      "name": "complete_video_upload",
+      "description": "Complete an externally performed video upload and start processing. For one upload URL send [{partNum:1,eTag:unused}]; multipart uploads require the actual ordered part numbers and ETags returned by storage.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          },
+          "md5Hash": {
+            "type": "string",
+            "description": "Optional source file MD5 hash."
+          },
+          "uploadResults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partNum": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "One-based part number."
+                },
+                "eTag": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "ETag returned by the storage PUT, or unused for single-URL uploads."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "partNum",
+                "eTag"
+              ],
+              "description": "One uploaded part."
+            },
+            "description": "Uploaded parts and ETags.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "uploadResults"
+        ],
+        "description": "Upload completion request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Upload completion message."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Upload completion response."
+      },
+      "followUpActions": [
+        "topaz.get_video_job"
+      ]
+    },
+    {
+      "id": "topaz.create_video_request",
+      "service": "topaz",
+      "name": "create_video_request",
+      "description": "Create a standard video request and receive cost estimates. No credits are charged and processing does not start until accept_video_request. Prefer submit_video_enhancement for automatic external-source processing.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "container": {
+                "type": "string",
+                "description": "Source video container. Case-insensitive.",
+                "pattern": "^(?:3[gG][pP]|[aA][vV][iI]|[dD][vV]|[fF][lL][vV]|[mM]1[vV]|[mM]2[tT]|[mM]2[tT][sS]|[mM]2[vV]|[mM]4[vV]|[mM][kK][vV]|[mM][oO][vV]|[mM][pP]4|[mM][pP][eE][gG]|[mM][pP][gG]|[mM][tT][sS]|[mM][xX][fF]|[sS][eE][rR]|[tT][sS]|[vV][oO][bB]|[wW][eE][bB][mM]|[wW][mM][vV])$"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "exclusiveMaximum": 100000000000,
+                "description": "Source file size in bytes, strictly below 100 GB."
+              },
+              "duration": {
+                "type": "number",
+                "description": "Source duration in seconds."
+              },
+              "frameCount": {
+                "type": "number",
+                "description": "Source frame count."
+              },
+              "frameRate": {
+                "type": "number",
+                "description": "Source frame rate."
+              },
+              "resolution": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Width in pixels."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Height in pixels."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "width",
+                  "height"
+                ],
+                "description": "Source video resolution."
+              },
+              "external": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "s3"
+                    ],
+                    "description": "External storage provider."
+                  },
+                  "presignedUrl": {
+                    "type": "string",
+                    "description": "Presigned URL for downloading the source or uploading the output.",
+                    "format": "uri"
+                  },
+                  "awsCredentials": {
+                    "type": "object",
+                    "properties": {
+                      "roleArn": {
+                        "type": "string",
+                        "description": "AWS role ARN."
+                      },
+                      "externalId": {
+                        "type": "string",
+                        "description": "Secret external ID required when assuming the role."
+                      },
+                      "duration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Assumed role session lifetime in seconds."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "roleArn",
+                      "externalId"
+                    ],
+                    "description": "AWS STS role configuration."
+                  },
+                  "bucketName": {
+                    "type": "string",
+                    "description": "S3 bucket name."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "S3 object key."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "provider"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "presignedUrl"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "awsCredentials"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "bucketName"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "key"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "awsCredentials",
+                      "bucketName",
+                      "key"
+                    ],
+                    "not": {
+                      "required": [
+                        "presignedUrl"
+                      ]
+                    }
+                  }
+                ],
+                "description": "S3 external storage access. Use a presigned URL or an AWS role with bucket and key."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "container",
+              "size",
+              "duration",
+              "frameCount",
+              "frameRate",
+              "resolution"
+            ],
+            "description": "Source metadata for the standard video workflow."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Official video model code, for example prob-4 or apo-8."
+                },
+                "videoType": {
+                  "type": "string",
+                  "enum": [
+                    "Progressive",
+                    "Interlaced",
+                    "ProgressiveInterlaced"
+                  ],
+                  "description": "Frame/field type of the video"
+                },
+                "auto": {
+                  "type": "string",
+                  "enum": [
+                    "Auto",
+                    "Manual",
+                    "Relative"
+                  ],
+                  "description": "Parameter mode of the selected model\n- Auto - parameter estimation is used with no customization\n- Relative - uses auto parameters with optional weights added\n- Manual - all parameters are manually set"
+                },
+                "fieldOrder": {
+                  "type": "string",
+                  "enum": [
+                    "TopFirst",
+                    "BottomFirst",
+                    "Auto"
+                  ],
+                  "description": "Optional specification of field order for interlaced input videos"
+                },
+                "focusFixLevel": {
+                  "type": "string",
+                  "enum": [
+                    "None",
+                    "Normal",
+                    "Strong"
+                  ],
+                  "description": "Downscales video input for stronger correction of blurred subjects"
+                },
+                "compression": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Adjust strength of compression recovery"
+                },
+                "details": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of detail reconstruction"
+                },
+                "prenoise": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.1,
+                  "description": "Adds noise to input to reduce over-smoothing"
+                },
+                "noise": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of noise reduction"
+                },
+                "halo": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of halo reduction"
+                },
+                "preblur": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Adjust anti-aliasing and deblurring strength"
+                },
+                "blur": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of sharpness applied"
+                },
+                "grain": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.1,
+                  "description": "Adds grain after AI model processing"
+                },
+                "grainSigma": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Grain granularity"
+                },
+                "grainSize": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "Size of generated grain"
+                },
+                "grainType": {
+                  "type": "string",
+                  "enum": [
+                    "silver_rich",
+                    "gaussian",
+                    "grey"
+                  ],
+                  "description": "Type of grain"
+                },
+                "recoverOriginalDetailValue": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Reintroduce source details into the output video"
+                },
+                "transferFunction": {
+                  "type": "string",
+                  "enum": [
+                    "pq",
+                    "hlg"
+                  ],
+                  "description": "HDR transfer function. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "adjustExposure": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Exposure adjustment. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "boostSaturation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Saturation boost. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "highlightThreshold": {
+                  "type": "number",
+                  "minimum": 0.45,
+                  "maximum": 0.85,
+                  "description": "Threshold above which pixels are treated as highlights. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "rollingShutterCorrection": {
+                  "type": "boolean",
+                  "description": "Correct rolling shutter distortion.\n\n__Required when the stabilization model (`stab-1`) is used.__ Omitting it returns a 400."
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 16,
+                  "description": "Stabilization strength. Applies to the stabilization model (`stab-1`)."
+                },
+                "reduceMotionJitter": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "Amount of motion jitter reduction. Applies to the stabilization model (`stab-1`)."
+                },
+                "fullFrame": {
+                  "type": "boolean",
+                  "description": "Preserve the full frame rather than cropping to hide stabilization borders. Applies to the stabilization model (`stab-1`)."
+                },
+                "slowmo": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16,
+                  "description": "Slow motion factor applied to input video. For example, a value of 2 makes the output twice as slow and doubles the duration."
+                },
+                "fps": {
+                  "type": "number",
+                  "minimum": 15,
+                  "maximum": 240,
+                  "description": "Output frame rate, does not increase duration"
+                },
+                "duplicate": {
+                  "type": "boolean",
+                  "description": "Analyze input for duplicate frames and remove them"
+                },
+                "duplicateThreshold": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 0.1,
+                  "description": "Sensitivity of detection for duplicate frames"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "model"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "model"
+                    ],
+                    "properties": {
+                      "model": {
+                        "const": "stab-1"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "rollingShutterCorrection"
+                    ]
+                  }
+                }
+              ],
+              "description": "Model filter with official model-specific parameters such as fps, slowmo or strength."
+            },
+            "description": "Ordered enhancement and frame interpolation filters.",
+            "minItems": 1
+          },
+          "output": {
+            "type": "object",
+            "properties": {
+              "resolution": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Width in pixels."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Height in pixels."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "width",
+                  "height"
+                ],
+                "description": "Output resolution."
+              },
+              "frameRate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Output frame rate; required for interpolation filters without fps."
+              },
+              "audioBitrate": {
+                "type": "string",
+                "description": "Audio bitrate."
+              },
+              "audioCodec": {
+                "type": "string",
+                "enum": [
+                  "AAC",
+                  "AC3",
+                  "PCM"
+                ],
+                "description": "Audio codec; required when copying or converting audio."
+              },
+              "audioTransfer": {
+                "type": "string",
+                "enum": [
+                  "Copy",
+                  "Convert",
+                  "None"
+                ],
+                "description": "Audio handling. Defaults to None."
+              },
+              "videoEncoder": {
+                "type": "string",
+                "description": "Video encoder. Case-insensitive; defaults to H265.",
+                "pattern": "^(?:[aA][vV]1|[hH]264|[hH]265|[pP][rR][oO][rR][eE][sS]|[vV][pP]9)$"
+              },
+              "videoBitrate": {
+                "type": "string",
+                "description": "Constant bitrate with k or m suffix. Required for VP9."
+              },
+              "dynamicCompressionLevel": {
+                "type": "string",
+                "enum": [
+                  "Low",
+                  "Mid",
+                  "High"
+                ],
+                "description": "Automatic compression level. When also supplied, it takes precedence over videoBitrate."
+              },
+              "videoProfile": {
+                "type": "string",
+                "description": "Codec profile supported by the selected encoder."
+              },
+              "cropToFit": {
+                "type": "boolean",
+                "description": "Center crop to fit the output dimensions."
+              },
+              "container": {
+                "type": "string",
+                "enum": [
+                  "mp4",
+                  "mov",
+                  "mkv",
+                  "avi",
+                  "webm"
+                ],
+                "description": "Output video container."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "resolution",
+              "frameRate",
+              "audioTransfer"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "audioTransfer"
+                  ],
+                  "properties": {
+                    "audioTransfer": {
+                      "enum": [
+                        "Copy",
+                        "Convert"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "audioCodec"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "videoEncoder"
+                  ],
+                  "properties": {
+                    "videoEncoder": {
+                      "type": "string",
+                      "pattern": "^[vV][pP]9$"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "videoBitrate"
+                  ]
+                }
+              }
+            ],
+            "description": "Standard video output settings; resolution, frameRate and audioTransfer are required."
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "external": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "s3"
+                    ],
+                    "description": "External storage provider."
+                  },
+                  "presignedUrl": {
+                    "type": "string",
+                    "description": "Presigned URL for downloading the source or uploading the output.",
+                    "format": "uri"
+                  },
+                  "awsCredentials": {
+                    "type": "object",
+                    "properties": {
+                      "roleArn": {
+                        "type": "string",
+                        "description": "AWS role ARN."
+                      },
+                      "externalId": {
+                        "type": "string",
+                        "description": "Secret external ID required when assuming the role."
+                      },
+                      "duration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Assumed role session lifetime in seconds."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "roleArn",
+                      "externalId"
+                    ],
+                    "description": "AWS STS role configuration."
+                  },
+                  "bucketName": {
+                    "type": "string",
+                    "description": "S3 bucket name."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "S3 object key."
+                  },
+                  "multipart": {
+                    "type": "object",
+                    "properties": {
+                      "uploadId": {
+                        "type": "string",
+                        "description": "Multipart upload ID."
+                      },
+                      "urls": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "description": "Presigned upload URL.",
+                          "format": "uri"
+                        },
+                        "description": "Presigned upload part URLs.",
+                        "minItems": 1
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "uploadId",
+                      "urls"
+                    ],
+                    "description": "Presigned multipart output upload."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "provider"
+                ],
+                "oneOf": [
+                  {
+                    "allOf": [
+                      {
+                        "required": [
+                          "presignedUrl"
+                        ],
+                        "not": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "awsCredentials"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "bucketName"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "key"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "required": [
+                            "multipart"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "required": [
+                          "awsCredentials",
+                          "bucketName",
+                          "key"
+                        ],
+                        "not": {
+                          "required": [
+                            "presignedUrl"
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "required": [
+                            "multipart"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "multipart"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "presignedUrl"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "awsCredentials"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "bucketName"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "key"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "description": "Output S3 storage, also supporting caller-provided multipart upload URLs."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "external"
+            ],
+            "description": "Optional external output storage."
+          },
+          "notifications": {
+            "type": "object",
+            "properties": {
+              "webhookUrl": {
+                "type": "string",
+                "description": "URL for Topaz webhook notifications.",
+                "format": "uri"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "webhookUrl"
+            ],
+            "description": "Video completion and failure notifications."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "filters",
+          "output"
+        ],
+        "description": "Create a video request and obtain estimates without charging credits or starting processing. Accept the request after reviewing the estimate."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Created video request ID."
+          },
+          "estimates": {
+            "type": "object",
+            "properties": {
+              "cost": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Credit estimate."
+                },
+                "description": "Lower and upper credit cost estimates."
+              },
+              "time": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Duration estimate."
+                },
+                "description": "Lower and upper duration estimates in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Estimated credit cost and processing time."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "requestId"
+        ],
+        "description": "Created video request and estimates."
+      },
+      "followUpActions": [
+        "topaz.accept_video_request"
+      ]
+    },
+    {
+      "id": "topaz.delete_all_image_job_statuses",
+      "service": "topaz",
+      "name": "delete_all_image_job_statuses",
+      "description": "Delete all image processing status records, clearing the account's job history.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Delete all image statuses request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted_count": {
+            "type": "integer",
+            "description": "Number of deleted status records."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Deleted image status count."
+      }
+    },
+    {
+      "id": "topaz.delete_image_job_status",
+      "service": "topaz",
+      "name": "delete_image_job_status",
+      "description": "Delete one image job status record. This is separate from cancelling a running job.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Image processing job UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Image job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the operation was accepted."
+          },
+          "message": {
+            "type": "string",
+            "description": "Provider message."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "accepted"
+        ],
+        "description": "Operation acknowledgement."
+      }
+    },
+    {
+      "id": "topaz.delete_video_files",
+      "service": "topaz",
+      "name": "delete_video_files",
+      "description": "Permanently delete the source and enhanced video files stored by Topaz for a request.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the operation was accepted."
+          },
+          "message": {
+            "type": "string",
+            "description": "Provider message."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "accepted"
+        ],
+        "description": "Operation acknowledgement."
+      }
+    },
+    {
+      "id": "topaz.estimate_generative_image",
+      "service": "topaz",
+      "name": "estimate_generative_image",
+      "description": "Estimate generative image processing credits and duration without submitting a job.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "Enhance",
+              "Sharpen",
+              "Denoise",
+              "Restore",
+              "Lighting",
+              "Matting",
+              "Tool"
+            ],
+            "description": "Image model category."
+          },
+          "model": {
+            "type": "string",
+            "description": "Official model name for the selected category."
+          },
+          "input_height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Input height in pixels."
+          },
+          "input_width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Input width in pixels."
+          },
+          "output_height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output height in pixels; applies to Enhance and Tool."
+          },
+          "output_width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output width in pixels; applies to Enhance and Tool."
+          },
+          "crop_to_fill": {
+            "type": "boolean",
+            "description": "Crop to fill rather than letterbox."
+          },
+          "output_format": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Desired image format."
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model parameter value."
+            },
+            "description": "Official model-specific settings; cannot override common estimate fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "input_height",
+          "input_width"
+        ],
+        "description": "Image processing estimate parameters; this does not start a job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "number",
+            "description": "Estimated processing duration in seconds."
+          },
+          "credits": {
+            "type": "number",
+            "description": "Estimated credit cost."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Estimated image processing cost and duration."
+      }
+    },
+    {
+      "id": "topaz.estimate_image",
+      "service": "topaz",
+      "name": "estimate_image",
+      "description": "Estimate standard image processing credits and duration without submitting a job.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "Enhance",
+              "Sharpen",
+              "Denoise",
+              "Restore",
+              "Lighting",
+              "Matting",
+              "Tool"
+            ],
+            "description": "Image model category."
+          },
+          "model": {
+            "type": "string",
+            "description": "Official model name for the selected category."
+          },
+          "input_height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Input height in pixels."
+          },
+          "input_width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Input width in pixels."
+          },
+          "output_height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output height in pixels; applies to Enhance and Tool."
+          },
+          "output_width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output width in pixels; applies to Enhance and Tool."
+          },
+          "crop_to_fill": {
+            "type": "boolean",
+            "description": "Crop to fill rather than letterbox."
+          },
+          "output_format": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Desired image format."
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model parameter value."
+            },
+            "description": "Official model-specific settings; cannot override common estimate fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "input_height",
+          "input_width"
+        ],
+        "description": "Image processing estimate parameters; this does not start a job."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "number",
+            "description": "Estimated processing duration in seconds."
+          },
+          "credits": {
+            "type": "number",
+            "description": "Estimated credit cost."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Estimated image processing cost and duration."
+      }
+    },
+    {
+      "id": "topaz.estimate_images_bulk",
+      "service": "topaz",
+      "name": "estimate_images_bulk",
+      "description": "Estimate multiple image jobs in one request. Each result may succeed or contain its own error.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "Enhance",
+                    "Sharpen",
+                    "Denoise",
+                    "Restore",
+                    "Lighting"
+                  ],
+                  "description": "Bulk estimate model category."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "Official model name for the selected category."
+                },
+                "input_height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32000,
+                  "description": "Input height in pixels."
+                },
+                "input_width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32000,
+                  "description": "Input width in pixels."
+                },
+                "output_height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32000,
+                  "description": "Output height in pixels; applies to Enhance and Tool."
+                },
+                "output_width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32000,
+                  "description": "Output width in pixels; applies to Enhance and Tool."
+                },
+                "crop_to_fill": {
+                  "type": "boolean",
+                  "description": "Crop to fill rather than letterbox."
+                },
+                "output_format": {
+                  "type": "string",
+                  "enum": [
+                    "jpeg",
+                    "jpg",
+                    "png",
+                    "tiff",
+                    "tif"
+                  ],
+                  "description": "Desired image format."
+                },
+                "modelSettings": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "Model parameter value."
+                  },
+                  "description": "Official model-specific settings; cannot override common estimate fields."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "input_height",
+                "input_width"
+              ],
+              "description": "Image processing estimate parameters; this does not start a job."
+            },
+            "description": "Image estimate requests in order."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requests"
+        ],
+        "description": "Bulk image estimate request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "duration": {
+                  "type": "number",
+                  "description": "Estimated processing duration in seconds."
+                },
+                "credits": {
+                  "type": "number",
+                  "description": "Estimated credit cost."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Per-item success or error status."
+                },
+                "code": {
+                  "type": "integer",
+                  "description": "Per-item error code."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Per-item error message."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An estimate or per-item failure."
+            },
+            "description": "Per-request estimate results."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "results"
+        ],
+        "description": "Bulk estimates in request order."
+      }
+    },
+    {
+      "id": "topaz.estimate_video_cancellation",
+      "service": "topaz",
+      "name": "estimate_video_cancellation",
+      "description": "Preview credits committed and refunded if a video request were cancelled now, without cancelling it.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video request ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current processing state."
+          },
+          "cancelable": {
+            "type": "boolean",
+            "description": "Whether cancellation is still possible."
+          },
+          "progress": {
+            "type": "number",
+            "description": "Progress used for settlement, percent."
+          },
+          "creditsReserved": {
+            "type": "number",
+            "description": "Currently reserved credits."
+          },
+          "creditsToCommit": {
+            "type": "number",
+            "description": "Credits charged if cancelled now."
+          },
+          "creditsToRefund": {
+            "type": "number",
+            "description": "Credits refunded if cancelled now."
+          },
+          "message": {
+            "type": "string",
+            "description": "Settlement summary."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Video cancellation settlement estimate."
+      }
+    },
+    {
+      "id": "topaz.get_credit_balance",
+      "service": "topaz",
+      "name": "get_credit_balance",
+      "description": "Get available, reserved and total Topaz API credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Credit balance request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "available_credits": {
+            "type": "number",
+            "description": "Available credits."
+          },
+          "reserved_credits": {
+            "type": "number",
+            "description": "Reserved credits."
+          },
+          "total_credits": {
+            "type": "number",
+            "description": "Total credits."
+          }
+        },
+        "additionalProperties": true,
+        "description": "API credit balance."
+      }
+    },
+    {
+      "id": "topaz.get_credit_usage",
+      "service": "topaz",
+      "name": "get_credit_usage",
+      "description": "Get historical API credit consumption by time bucket. Explicit date ranges override period. period=1d covers 48 hours; sparse buckets do not imply missing requests.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "1d",
+              "7d",
+              "30d"
+            ],
+            "description": "Relative period; 1d actually covers 48 hours."
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Inclusive UTC start date.",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Inclusive UTC end date, on or after start_date.",
+            "format": "date"
+          },
+          "granularity": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "3day",
+              "week",
+              "month"
+            ],
+            "description": "Bucket size, honored only for explicit date ranges."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Model name."
+            },
+            "description": "Restrict to these models; encoded as repeated query parameters."
+          },
+          "api_key_id": {
+            "type": "string",
+            "description": "Filter by API key ID, not the secret API key."
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "models",
+              "api_key_id"
+            ],
+            "description": "Optional breakdown dimension."
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "start_date": [
+            "end_date"
+          ],
+          "end_date": [
+            "start_date"
+          ]
+        },
+        "anyOf": [
+          {
+            "required": [
+              "period"
+            ]
+          },
+          {
+            "required": [
+              "start_date",
+              "end_date"
+            ]
+          }
+        ],
+        "description": "Credit usage filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Requested relative period."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Requested relative period."
+          },
+          "granularity": {
+            "type": "string",
+            "description": "Returned bucket size."
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Resolved start date."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resolved start date."
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Resolved end date."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resolved end date."
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Requested grouping."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Requested grouping."
+          },
+          "total_credits": {
+            "type": "number",
+            "description": "Credits consumed in the window; may be fractional."
+          },
+          "total_requests": {
+            "type": "number",
+            "description": "Requests in the window."
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "period_start": {
+                  "type": "string",
+                  "description": "UTC bucket start time."
+                },
+                "credits": {
+                  "type": "number",
+                  "description": "Credits consumed in this bucket."
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "Model name or API key ID."
+                      },
+                      "credits": {
+                        "type": "number",
+                        "description": "Credits consumed by this group."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Group credit usage."
+                  },
+                  "description": "Optional per-group breakdown."
+                }
+              },
+              "additionalProperties": true,
+              "description": "One credit usage bucket."
+            },
+            "description": "Sparse time buckets in ascending order."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Historical credit usage."
+      }
+    },
+    {
+      "id": "topaz.get_image_download",
+      "service": "topaz",
+      "name": "get_image_download",
+      "description": "Get a completed image's temporary download and HEAD URLs, valid for one hour.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Image processing job UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Image job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "type": "string",
+            "description": "Presigned result download URL.",
+            "format": "uri"
+          },
+          "head_url": {
+            "type": "string",
+            "description": "Presigned URL for a HEAD request.",
+            "format": "uri"
+          },
+          "expiry": {
+            "type": "integer",
+            "description": "Link expiration time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "download_url"
+        ],
+        "description": "Temporary image download links."
+      }
+    },
+    {
+      "id": "topaz.get_image_input_download",
+      "service": "topaz",
+      "name": "get_image_input_download",
+      "description": "Get temporary download and HEAD links for the original input image.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Image processing job UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Image job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "download_url": {
+            "type": "string",
+            "description": "Presigned original image download URL.",
+            "format": "uri"
+          },
+          "head_url": {
+            "type": "string",
+            "description": "Presigned original image HEAD URL.",
+            "format": "uri"
+          },
+          "expiry": {
+            "type": "integer",
+            "description": "URL expiry in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Original image download links."
+      }
+    },
+    {
+      "id": "topaz.get_image_job",
+      "service": "topaz",
+      "name": "get_image_job",
+      "description": "Get an image job status and progress. After completion use get_image_download to retrieve the result URL.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "string",
+            "description": "Image processing job UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "processId"
+        ],
+        "description": "Image job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Job status: Pending, Processing, Completed, Cancelled or Failed."
+          },
+          "progress": {
+            "type": "number",
+            "description": "Processing progress percentage."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status"
+        ],
+        "description": "Image job status and metadata."
+      },
+      "followUpActions": [
+        "topaz.get_image_download"
+      ]
+    },
+    {
+      "id": "topaz.get_video_job",
+      "service": "topaz",
+      "name": "get_video_job",
+      "description": "Get video processing status, progress, estimates and the completed result download link. Download links are reused and expire after their original lifetime.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Video job processing status."
+          },
+          "progress": {
+            "type": "number",
+            "description": "Processing progress percentage."
+          },
+          "estimates": {
+            "type": "object",
+            "properties": {
+              "cost": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Credit estimate."
+                },
+                "description": "Lower and upper credit cost estimates."
+              },
+              "time": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Duration estimate."
+                },
+                "description": "Lower and upper duration estimates in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Estimated credit cost and processing time."
+          },
+          "message": {
+            "type": "string",
+            "description": "Processing message."
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Processing failure code."
+          },
+          "download": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Presigned video download URL.",
+                "format": "uri"
+              },
+              "expiresIn": {
+                "type": "integer",
+                "description": "Download link lifetime in milliseconds."
+              },
+              "expiresAt": {
+                "type": "integer",
+                "description": "Download expiration time in Unix milliseconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Completed video download."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "status"
+        ],
+        "description": "Video processing status and result."
+      }
+    },
+    {
+      "id": "topaz.get_video_metrics",
+      "service": "topaz",
+      "name": "get_video_metrics",
+      "description": "Get video processing metrics. Requests without chunked processing may return only a message indicating metrics are unavailable.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Reason metrics are unavailable."
+          },
+          "minutesInState": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "description": "Minutes in the state."
+            },
+            "description": "Minutes spent in each processing state."
+          },
+          "minutesToEnhance": {
+            "type": "number",
+            "description": "Minutes from source upload to completed output."
+          },
+          "inputFrames": {
+            "type": "integer",
+            "description": "Input frame count."
+          },
+          "outputFrames": {
+            "type": "integer",
+            "description": "Output frame count."
+          },
+          "inputSize": {
+            "type": "string",
+            "description": "Input file size."
+          },
+          "outputSize": {
+            "type": "string",
+            "description": "Output file size."
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "chunkIndex": {
+                  "type": "integer",
+                  "description": "Chunk index."
+                },
+                "tasks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Task processing speed, GPU utilization, frame counts and file sizes."
+                  },
+                  "description": "Per-task metrics."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Chunk processing metrics."
+            },
+            "description": "Per-chunk metrics."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Video request processing metrics."
+      }
+    },
+    {
+      "id": "topaz.get_video_request",
+      "service": "topaz",
+      "name": "get_video_request",
+      "description": "Get the full video request record, including unaccepted requests, corrected source metrics, credit transactions and signed downloads.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request UUID.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "description": "Video job request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Video request ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Video request state."
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "download": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Presigned download URL.",
+                    "format": "uri"
+                  },
+                  "expiresAt": {
+                    "type": "integer",
+                    "description": "URL expiration in Unix milliseconds."
+                  },
+                  "expiresIn": {
+                    "type": "integer",
+                    "description": "URL lifetime in milliseconds."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Temporary download information."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Source video details and download."
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "download": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Presigned download URL.",
+                    "format": "uri"
+                  },
+                  "expiresAt": {
+                    "type": "integer",
+                    "description": "URL expiration in Unix milliseconds."
+                  },
+                  "expiresIn": {
+                    "type": "integer",
+                    "description": "URL lifetime in milliseconds."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Temporary download information."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Output video details and download."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Model filter parameters."
+            },
+            "description": "Requested model filters."
+          },
+          "output": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Requested encoding settings."
+          },
+          "estimates": {
+            "type": "object",
+            "properties": {
+              "cost": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Credit estimate."
+                },
+                "description": "Lower and upper credit cost estimates."
+              },
+              "time": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Duration estimate."
+                },
+                "description": "Lower and upper duration estimates in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Estimated credit cost and processing time."
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "description": "Transaction operation."
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Transaction amount in credits."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Credit transaction."
+            },
+            "description": "Credit transactions."
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string",
+                "description": "Failure message."
+              },
+              "errorCode": {
+                "type": "string",
+                "description": "Pipeline failure code."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Processing failure details."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Full video request record, including corrected source metrics and credit transactions."
+      }
+    },
+    {
+      "id": "topaz.get_video_system_status",
+      "service": "topaz",
+      "name": "get_video_system_status",
+      "description": "Get video service availability and the authoritative list of currently supported model codes.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Video system status request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "isAvailable": {
+            "type": "boolean",
+            "description": "Whether the service is available."
+          },
+          "availabilityMessage": {
+            "type": "string",
+            "description": "Service availability message."
+          },
+          "supportedModels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Video model code."
+            },
+            "description": "Currently accepted model codes."
+          },
+          "isFrameInterpolationSupported": {
+            "type": "boolean",
+            "description": "Whether frame interpolation is supported."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Video service capabilities."
+      }
+    },
+    {
+      "id": "topaz.list_image_jobs",
+      "service": "topaz",
+      "name": "list_image_jobs",
+      "description": "List image jobs. Pagination defaults to true; non-paginated mode returns jobs up to seven days old. Follow next_cursor while has_next_page is true.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "paginated": {
+            "type": "boolean",
+            "description": "Enable pagination. Defaults to true."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size when paginated; maximum 100."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor from the previous page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Image job listing options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Image job status and metadata."
+            },
+            "description": "Image job records."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "next_cursor": {
+                "type": "string",
+                "description": "Next page cursor."
+              },
+              "has_next_page": {
+                "type": "boolean",
+                "description": "Whether more pages exist."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination details."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "data"
+        ],
+        "description": "Normalized image job list."
+      }
+    },
+    {
+      "id": "topaz.list_video_requests",
+      "service": "topaz",
+      "name": "list_video_requests",
+      "description": "List accepted video requests newest first. Follow nextCursor until null, even when a page has fewer than 50 entries. Unaccepted requests are omitted.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor from the previous page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Video history page request."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Video request ID."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Video request state."
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "download": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "Presigned download URL.",
+                          "format": "uri"
+                        },
+                        "expiresAt": {
+                          "type": "integer",
+                          "description": "URL expiration in Unix milliseconds."
+                        },
+                        "expiresIn": {
+                          "type": "integer",
+                          "description": "URL lifetime in milliseconds."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Temporary download information."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Source video details and download."
+                },
+                "destination": {
+                  "type": "object",
+                  "properties": {
+                    "download": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "Presigned download URL.",
+                          "format": "uri"
+                        },
+                        "expiresAt": {
+                          "type": "integer",
+                          "description": "URL expiration in Unix milliseconds."
+                        },
+                        "expiresIn": {
+                          "type": "integer",
+                          "description": "URL lifetime in milliseconds."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Temporary download information."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Output video details and download."
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Model filter parameters."
+                  },
+                  "description": "Requested model filters."
+                },
+                "output": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Requested encoding settings."
+                },
+                "estimates": {
+                  "type": "object",
+                  "properties": {
+                    "cost": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "description": "Credit estimate."
+                      },
+                      "description": "Lower and upper credit cost estimates."
+                    },
+                    "time": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "description": "Duration estimate."
+                      },
+                      "description": "Lower and upper duration estimates in seconds."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Estimated credit cost and processing time."
+                },
+                "transactions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "operation": {
+                        "type": "string",
+                        "description": "Transaction operation."
+                      },
+                      "amount": {
+                        "type": "number",
+                        "description": "Transaction amount in credits."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Credit transaction."
+                  },
+                  "description": "Credit transactions."
+                },
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Failure message."
+                    },
+                    "errorCode": {
+                      "type": "string",
+                      "description": "Pipeline failure code."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Processing failure details."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Full video request record, including corrected source metrics and credit transactions."
+            },
+            "description": "Video request records."
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Next page cursor, or null at the end."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next page cursor, or null at the end."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Video request history page."
+      }
+    },
+    {
+      "id": "topaz.submit_generative_image_enhancement",
+      "service": "topaz",
+      "name": "submit_generative_image_enhancement",
+      "description": "Submit a generative image enhancement job to Topaz. Returns a job ID for polling.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for enhance-gen. Defaults to Redefine."
+          },
+          "outputWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output width in pixels; height scales proportionally when omitted."
+          },
+          "outputHeight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output height in pixels; width scales proportionally when omitted."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "cropToFill": {
+            "type": "boolean",
+            "description": "Crop to fill the output dimensions instead of letterboxing."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_generative_image_enhancement",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_generative_image_sharpening",
+      "service": "topaz",
+      "name": "submit_generative_image_sharpening",
+      "description": "Submit generative image sharpening for severe blur recovery.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for sharpen-gen. Defaults to Super Focus V2."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_generative_image_sharpening",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_denoising",
+      "service": "topaz",
+      "name": "submit_image_denoising",
+      "description": "Submit image denoising to remove noise while retaining detail.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for denoise. Defaults to Normal."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_denoising",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_enhancement",
+      "service": "topaz",
+      "name": "submit_image_enhancement",
+      "description": "Submit a precision image upscale job to Topaz. Returns a job ID for polling.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for enhance. Defaults to Standard V2."
+          },
+          "outputWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output width in pixels; height scales proportionally when omitted."
+          },
+          "outputHeight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output height in pixels; width scales proportionally when omitted."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "cropToFill": {
+            "type": "boolean",
+            "description": "Crop to fill the output dimensions instead of letterboxing."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_enhancement",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_lighting",
+      "service": "topaz",
+      "name": "submit_image_lighting",
+      "description": "Submit image lighting, white balance or colorization processing.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for lighting. Defaults to Adjust."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_lighting",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_matting",
+      "service": "topaz",
+      "name": "submit_image_matting",
+      "description": "Submit image object matting and return a PNG with transparency.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for matting. Defaults to Object."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "png"
+            ],
+            "description": "Output format. This endpoint only supports PNG."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_matting",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_restoration",
+      "service": "topaz",
+      "name": "submit_image_restoration",
+      "description": "Submit generative photo restoration to remove dust and scratches.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for restore-gen. Defaults to Dust-Scratch."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_restoration",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_sharpening",
+      "service": "topaz",
+      "name": "submit_image_sharpening",
+      "description": "Submit image sharpening to restore sharpness and reduce blur.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for sharpen. Defaults to Standard."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "jpg",
+              "png",
+              "tiff",
+              "tif"
+            ],
+            "description": "Output image format. Defaults to jpeg."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_sharpening",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_image_tool",
+      "service": "topaz",
+      "name": "submit_image_tool",
+      "description": "Submit transparency-preserving image upscaling using the Tool API.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL fetched by Topaz. Supports JPEG, PNG and TIFF.",
+            "format": "uri"
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing Topaz source image ID."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Official model name for tool. Defaults to Transparency Upscale."
+          },
+          "outputWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output width in pixels; height scales proportionally when omitted."
+          },
+          "outputHeight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000,
+            "description": "Output height in pixels; width scales proportionally when omitted."
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "png"
+            ],
+            "description": "Output format. This endpoint only supports PNG."
+          },
+          "cropToFill": {
+            "type": "boolean",
+            "description": "Crop to fill the output dimensions instead of letterboxing."
+          },
+          "webhookUrl": {
+            "type": "string",
+            "description": "URL for Topaz to POST job status notifications.",
+            "format": "uri"
+          },
+          "modelSettings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Model setting value serialized as text."
+            },
+            "description": "Additional settings supported by the selected model, using official parameter names. Cannot override source or common fields."
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "imageUrl"
+            ]
+          },
+          {
+            "required": [
+              "sourceId"
+            ]
+          }
+        ],
+        "description": "Submit an image URL or reuse an existing source image."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "process_id": {
+            "type": "string",
+            "description": "Image processing job ID."
+          },
+          "source_id": {
+            "type": "string",
+            "description": "Reusable source image ID."
+          },
+          "eta": {
+            "type": "integer",
+            "description": "Estimated completion time in Unix seconds."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "process_id"
+        ],
+        "description": "Submitted image job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_image_tool",
+        "statusActionId": "topaz.get_image_job",
+        "cancelActionId": "topaz.cancel_image_job"
+      }
+    },
+    {
+      "id": "topaz.submit_video_enhancement",
+      "service": "topaz",
+      "name": "submit_video_enhancement",
+      "description": "Submit video enhancement or frame interpolation through Express using S3 external storage. Topaz fetches the source and starts processing immediately. Preserve audio explicitly with audioTransfer and audioCodec.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "container": {
+                "type": "string",
+                "description": "Source video container. Case-insensitive.",
+                "pattern": "^(?:3[gG][pP]|[aA][vV][iI]|[dD][vV]|[fF][lL][vV]|[mM]1[vV]|[mM]2[tT]|[mM]2[tT][sS]|[mM]2[vV]|[mM]4[vV]|[mM][kK][vV]|[mM][oO][vV]|[mM][pP]4|[mM][pP][eE][gG]|[mM][pP][gG]|[mM][tT][sS]|[mM][xX][fF]|[sS][eE][rR]|[tT][sS]|[vV][oO][bB]|[wW][eE][bB][mM]|[wW][mM][vV])$"
+              },
+              "md5Hash": {
+                "type": "string",
+                "description": "Optional source video MD5 hash."
+              },
+              "external": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "s3"
+                    ],
+                    "description": "External storage provider."
+                  },
+                  "presignedUrl": {
+                    "type": "string",
+                    "description": "Presigned URL for downloading the source or uploading the output.",
+                    "format": "uri"
+                  },
+                  "awsCredentials": {
+                    "type": "object",
+                    "properties": {
+                      "roleArn": {
+                        "type": "string",
+                        "description": "AWS role ARN."
+                      },
+                      "externalId": {
+                        "type": "string",
+                        "description": "Secret external ID required when assuming the role."
+                      },
+                      "duration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Assumed role session lifetime in seconds."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "roleArn",
+                      "externalId"
+                    ],
+                    "description": "AWS STS role configuration."
+                  },
+                  "bucketName": {
+                    "type": "string",
+                    "description": "S3 bucket name."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "S3 object key."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "provider"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "presignedUrl"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "awsCredentials"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "bucketName"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "key"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "awsCredentials",
+                      "bucketName",
+                      "key"
+                    ],
+                    "not": {
+                      "required": [
+                        "presignedUrl"
+                      ]
+                    }
+                  }
+                ],
+                "description": "S3 external storage access. Use a presigned URL or an AWS role with bucket and key."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "container",
+              "external"
+            ],
+            "description": "Source video and external storage."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Official video model code, for example prob-4 or apo-8."
+                },
+                "videoType": {
+                  "type": "string",
+                  "enum": [
+                    "Progressive",
+                    "Interlaced",
+                    "ProgressiveInterlaced"
+                  ],
+                  "description": "Frame/field type of the video"
+                },
+                "auto": {
+                  "type": "string",
+                  "enum": [
+                    "Auto",
+                    "Manual",
+                    "Relative"
+                  ],
+                  "description": "Parameter mode of the selected model\n- Auto - parameter estimation is used with no customization\n- Relative - uses auto parameters with optional weights added\n- Manual - all parameters are manually set"
+                },
+                "fieldOrder": {
+                  "type": "string",
+                  "enum": [
+                    "TopFirst",
+                    "BottomFirst",
+                    "Auto"
+                  ],
+                  "description": "Optional specification of field order for interlaced input videos"
+                },
+                "focusFixLevel": {
+                  "type": "string",
+                  "enum": [
+                    "None",
+                    "Normal",
+                    "Strong"
+                  ],
+                  "description": "Downscales video input for stronger correction of blurred subjects"
+                },
+                "compression": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Adjust strength of compression recovery"
+                },
+                "details": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of detail reconstruction"
+                },
+                "prenoise": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.1,
+                  "description": "Adds noise to input to reduce over-smoothing"
+                },
+                "noise": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of noise reduction"
+                },
+                "halo": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of halo reduction"
+                },
+                "preblur": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Adjust anti-aliasing and deblurring strength"
+                },
+                "blur": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Amount of sharpness applied"
+                },
+                "grain": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.1,
+                  "description": "Adds grain after AI model processing"
+                },
+                "grainSigma": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Grain granularity"
+                },
+                "grainSize": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "Size of generated grain"
+                },
+                "grainType": {
+                  "type": "string",
+                  "enum": [
+                    "silver_rich",
+                    "gaussian",
+                    "grey"
+                  ],
+                  "description": "Type of grain"
+                },
+                "recoverOriginalDetailValue": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Reintroduce source details into the output video"
+                },
+                "transferFunction": {
+                  "type": "string",
+                  "enum": [
+                    "pq",
+                    "hlg"
+                  ],
+                  "description": "HDR transfer function. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "adjustExposure": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Exposure adjustment. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "boostSaturation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Saturation boost. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "highlightThreshold": {
+                  "type": "number",
+                  "minimum": 0.45,
+                  "maximum": 0.85,
+                  "description": "Threshold above which pixels are treated as highlights. Applies to the Hyperion model (`hyp-1`)."
+                },
+                "rollingShutterCorrection": {
+                  "type": "boolean",
+                  "description": "Correct rolling shutter distortion.\n\n__Required when the stabilization model (`stab-1`) is used.__ Omitting it returns a 400."
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 16,
+                  "description": "Stabilization strength. Applies to the stabilization model (`stab-1`)."
+                },
+                "reduceMotionJitter": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "Amount of motion jitter reduction. Applies to the stabilization model (`stab-1`)."
+                },
+                "fullFrame": {
+                  "type": "boolean",
+                  "description": "Preserve the full frame rather than cropping to hide stabilization borders. Applies to the stabilization model (`stab-1`)."
+                },
+                "slowmo": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16,
+                  "description": "Slow motion factor applied to input video. For example, a value of 2 makes the output twice as slow and doubles the duration."
+                },
+                "fps": {
+                  "type": "number",
+                  "minimum": 15,
+                  "maximum": 240,
+                  "description": "Output frame rate, does not increase duration"
+                },
+                "duplicate": {
+                  "type": "boolean",
+                  "description": "Analyze input for duplicate frames and remove them"
+                },
+                "duplicateThreshold": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 0.1,
+                  "description": "Sensitivity of detection for duplicate frames"
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "model"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "model"
+                    ],
+                    "properties": {
+                      "model": {
+                        "const": "stab-1"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "rollingShutterCorrection"
+                    ]
+                  }
+                }
+              ],
+              "description": "Model filter with official model-specific parameters such as fps, slowmo or strength."
+            },
+            "description": "Ordered enhancement and frame interpolation filters.",
+            "minItems": 1
+          },
+          "output": {
+            "type": "object",
+            "properties": {
+              "resolution": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Width in pixels."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Height in pixels."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "width",
+                  "height"
+                ],
+                "description": "Output resolution."
+              },
+              "frameRate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Output frame rate; required for interpolation filters without fps."
+              },
+              "audioBitrate": {
+                "type": "string",
+                "description": "Audio bitrate."
+              },
+              "audioCodec": {
+                "type": "string",
+                "enum": [
+                  "AAC",
+                  "AC3",
+                  "PCM"
+                ],
+                "description": "Audio codec; required when copying or converting audio."
+              },
+              "audioTransfer": {
+                "type": "string",
+                "enum": [
+                  "Copy",
+                  "Convert",
+                  "None"
+                ],
+                "description": "Audio handling. Defaults to None."
+              },
+              "videoEncoder": {
+                "type": "string",
+                "description": "Video encoder. Case-insensitive; defaults to H265.",
+                "pattern": "^(?:[aA][vV]1|[hH]264|[hH]265|[pP][rR][oO][rR][eE][sS]|[vV][pP]9)$"
+              },
+              "videoBitrate": {
+                "type": "string",
+                "description": "Constant bitrate with k or m suffix. Required for VP9."
+              },
+              "dynamicCompressionLevel": {
+                "type": "string",
+                "enum": [
+                  "Low",
+                  "Mid",
+                  "High"
+                ],
+                "description": "Automatic compression level. When also supplied, it takes precedence over videoBitrate."
+              },
+              "videoProfile": {
+                "type": "string",
+                "description": "Codec profile supported by the selected encoder."
+              },
+              "cropToFit": {
+                "type": "boolean",
+                "description": "Center crop to fit the output dimensions."
+              },
+              "container": {
+                "type": "string",
+                "enum": [
+                  "mp4",
+                  "mov",
+                  "mkv",
+                  "avi",
+                  "webm"
+                ],
+                "description": "Output video container."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "resolution"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "audioTransfer"
+                  ],
+                  "properties": {
+                    "audioTransfer": {
+                      "enum": [
+                        "Copy",
+                        "Convert"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "audioCodec"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "videoEncoder"
+                  ],
+                  "properties": {
+                    "videoEncoder": {
+                      "type": "string",
+                      "pattern": "^[vV][pP]9$"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "videoBitrate"
+                  ]
+                }
+              }
+            ],
+            "description": "Output encoding settings. Express defaults to H265/Main10, mp4, no audio and High compression."
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "external": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "s3"
+                    ],
+                    "description": "External storage provider."
+                  },
+                  "presignedUrl": {
+                    "type": "string",
+                    "description": "Presigned URL for downloading the source or uploading the output.",
+                    "format": "uri"
+                  },
+                  "awsCredentials": {
+                    "type": "object",
+                    "properties": {
+                      "roleArn": {
+                        "type": "string",
+                        "description": "AWS role ARN."
+                      },
+                      "externalId": {
+                        "type": "string",
+                        "description": "Secret external ID required when assuming the role."
+                      },
+                      "duration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Assumed role session lifetime in seconds."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "roleArn",
+                      "externalId"
+                    ],
+                    "description": "AWS STS role configuration."
+                  },
+                  "bucketName": {
+                    "type": "string",
+                    "description": "S3 bucket name."
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "S3 object key."
+                  },
+                  "multipart": {
+                    "type": "object",
+                    "properties": {
+                      "uploadId": {
+                        "type": "string",
+                        "description": "Multipart upload ID."
+                      },
+                      "urls": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "description": "Presigned upload URL.",
+                          "format": "uri"
+                        },
+                        "description": "Presigned upload part URLs.",
+                        "minItems": 1
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "uploadId",
+                      "urls"
+                    ],
+                    "description": "Presigned multipart output upload."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "provider"
+                ],
+                "oneOf": [
+                  {
+                    "allOf": [
+                      {
+                        "required": [
+                          "presignedUrl"
+                        ],
+                        "not": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "awsCredentials"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "bucketName"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "key"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "required": [
+                            "multipart"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "required": [
+                          "awsCredentials",
+                          "bucketName",
+                          "key"
+                        ],
+                        "not": {
+                          "required": [
+                            "presignedUrl"
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "required": [
+                            "multipart"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "multipart"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "presignedUrl"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "awsCredentials"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "bucketName"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "key"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "description": "Output S3 storage, also supporting caller-provided multipart upload URLs."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "external"
+            ],
+            "description": "Optional external output storage."
+          },
+          "notifications": {
+            "type": "object",
+            "properties": {
+              "webhookUrl": {
+                "type": "string",
+                "description": "URL for Topaz webhook notifications.",
+                "format": "uri"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "webhookUrl"
+            ],
+            "description": "Video completion and failure notifications."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "filters",
+          "output"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "filters"
+              ],
+              "properties": {
+                "filters": {
+                  "contains": {
+                    "required": [
+                      "model"
+                    ],
+                    "properties": {
+                      "model": {
+                        "enum": [
+                          "aion-1",
+                          "apf-2",
+                          "apo-8",
+                          "chf-3",
+                          "chr-2"
+                        ]
+                      }
+                    },
+                    "not": {
+                      "required": [
+                        "fps"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "output": {
+                  "required": [
+                    "frameRate"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "description": "Submit a video using Topaz Express and external S3 storage; processing starts immediately and reserves credits."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Video enhancement request ID."
+          },
+          "estimates": {
+            "type": "object",
+            "properties": {
+              "cost": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Credit estimate."
+                },
+                "description": "Lower and upper credit cost estimates."
+              },
+              "time": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "description": "Duration estimate."
+                },
+                "description": "Lower and upper duration estimates in seconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Estimated credit cost and processing time."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "requestId"
+        ],
+        "description": "Submitted video job."
+      },
+      "asyncLifecycle": {
+        "startActionId": "topaz.submit_video_enhancement",
+        "statusActionId": "topaz.get_video_job",
+        "cancelActionId": "topaz.cancel_video_job"
+      }
+    }
+  ]
+}
