@@ -495,7 +495,7 @@ func (e *fuxinExecutor) downloadFile(ctx context.Context, credential fuxinCreden
 	}
 
 	return map[string]any{
-		"file":          map[string]any{"name": fileName, "mimetype": mimeType, "downloadUrl": file.DownloadURL},
+		"file":          map[string]any{"name": fileName, "mimetype": mimeType, "downloadUrl": "/v1/files/" + strconv.FormatInt(file.ID, 10)},
 		"contentLength": len(raw),
 	}, nil
 }
@@ -535,7 +535,7 @@ func fuxinTaskStatus(data map[string]any, runningDetail string) map[string]any {
 	}
 	detail := runningDetail
 	if detail == "" {
-		detail = providers.ProviderOptionalString(data["detail"])
+		detail = providers.ProviderOptionalString(data, "detail")
 	}
 	isRunning := runningDetail != "" || (hasPercentage && percentage < 100)
 	var scanned map[string]any

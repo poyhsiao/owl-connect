@@ -31,7 +31,7 @@ func (e *mailProviderExecutor) Execute(ctx context.Context, req contract.Execute
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The %s Connection credential is invalid.", e.service)
 	}
-	req.ActionID = strings.TrimPrefix(req.ActionID, prefix)
+	req.ActionID = "mail." + strings.TrimPrefix(req.ActionID, prefix)
 	req.Credentials = string(encoded)
 
 	return mail.NewExecutor(mail.ProviderOptions{Protocol: e.protocol, UploadTransit: e.transit}).Execute(ctx, req)
