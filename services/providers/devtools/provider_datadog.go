@@ -106,12 +106,7 @@ func (e *DatadogExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		return nil, err
 	}
 
-	baseURL := e.baseURL
-	if baseURL == datadogAPIBaseURL {
-		if site := strings.TrimSpace(oauthValues["site"]); site != "" {
-			baseURL = "https://api." + site
-		}
-	}
+	site := strings.TrimSpace(oauthValues["site"])
 
 	input := req.Input
 	if input == nil {
@@ -182,7 +177,11 @@ func (e *DatadogExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		}
 	}
 
-	target := strings.TrimRight(baseURL, "/") + path
+	apiBase := e.baseURL
+	if site != "" && site != "datadoghq.com" {
+		apiBase = "https://api." + site
+	}
+	target := strings.TrimRight(apiBase, "/") + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
