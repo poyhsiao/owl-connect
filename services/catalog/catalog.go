@@ -245,6 +245,8 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProviderWithProxy("aviationstack", geo.NewAviationstackExecutor(), geo.NewAviationstackProxy()),
 		mustImportedProviderWithProxy("avochato", comms.NewAvochatoExecutor(), comms.NewAvochatoProxy()),
 		mustImportedProviderWithProxy("avoma", comms.NewAvomaExecutor(), comms.NewAvomaProxy()),
+		mustImportedProvider("aws_s3", devtools.NewAWSS3Executor(uploadTransit)),
+		mustImportedProvider("aws_sts", security.NewAWSSTSExecutor()),
 		mustImportedProviderWithProxy("axiom", devtools.NewAxiomExecutor(), devtools.NewAxiomProxy()),
 		mustImportedProvider("ayrshare", social.NewAyrshareExecutor()),
 		mustImportedProviderWithProxy("baidu_maps", geo.NewBaiduMapsExecutor(), geo.NewBaiduMapsProxy()),
