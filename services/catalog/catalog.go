@@ -1026,6 +1026,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("moesif", devtools.NewMoesifExecutor()),
 		mustImportedProvider("mojo_helpdesk", productivity.NewMojoHelpdeskExecutor()),
 		mustImportedProvider("momentum_io", ai.NewMomentumIoExecutor()),
+		mustImportedProvider("monday", productivity.NewMondayExecutor()),
 		mustImportedProvider("moneyforward_mcp", finance.NewMoneyforwardMcpExecutor()),
 		mustImportedProvider("mongo_db_atlas_administration", devtools.NewMongoDbAtlasAdministrationExecutor()),
 		mustImportedProvider("monica_crm", productivity.NewMonicaCrmExecutor()),
