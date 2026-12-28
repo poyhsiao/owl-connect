@@ -90,8 +90,8 @@ func TestWaboxappActions(t *testing.T) {
 		input    map[string]any
 		wantPath string
 	}{
-		{"waboxapp.send_link", "/api/send/link", map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}},
-		{"waboxapp.send_media", "/api/send/media", map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}},
+		{action: "waboxapp.send_link", input: map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}, wantPath: "/api/send/link"},
+		{action: "waboxapp.send_media", input: map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}, wantPath: "/api/send/media"},
 	} {
 		if _, err := waboxappExecute(executor, tc.action, tc.input, creds); err != nil {
 			t.Fatalf("%s: %v", tc.action, err)
