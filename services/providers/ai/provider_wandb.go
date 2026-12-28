@@ -96,7 +96,7 @@ func (e *wandbExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 		}
 	}
 
-	secret := auth.HeaderValue
+	secret := strings.TrimPrefix(auth.HeaderValue, "Bearer ")
 	return providers.MCPClient{
 		Client:   e.client,
 		Endpoint: endpoint,

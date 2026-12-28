@@ -86,11 +86,12 @@ func TestWaboxappActions(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		action, wantPath string
-		input            map[string]any
+		action   string
+		input    map[string]any
+		wantPath string
 	}{
-		{"waboxapp.send_link", "/api/send/link", map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}},
-		{"waboxapp.send_media", "/api/send/media", map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}},
+		{"waboxapp.send_link", map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}, "/api/send/link"},
+		{"waboxapp.send_media", map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}, "/api/send/media"},
 	} {
 		if _, err := waboxappExecute(executor, tc.action, tc.input, creds); err != nil {
 			t.Fatalf("%s: %v", tc.action, err)
