@@ -3,6 +3,7 @@ package comms
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -63,13 +64,26 @@ func (e *waboxappExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if method == http.MethodPost {
 		call.Form = form
 	}
-	payload, err := providers.ProviderCallJSON(ctx, e.client, call, "Waboxapp", secret)
+	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, err
+		return nil, providers.ProviderRedactError(err, secret)
 	}
-	object, ok := payload.(map[string]any)
-	if !ok {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Waboxapp response must be a JSON object.")
+	var object map[string]any
+	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
+		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Waboxapp response must be a JSON object."), secret)
+	}
+	if status >= 400 {
+		message := providers.ProviderErrorMessage(object)
+		if message == "" {
+			message = fmt.Sprintf("Waboxapp request failed with status %d", status)
+		}
+		mapped := status
+		if mapped >= 500 {
+			mapped = http.StatusBadGateway
+		}
+		return nil, providers.ProviderRedactError(&contract.RuntimeError{
+			Code: "provider_error", Status: mapped, Message: providers.ProviderRedactKey(message, secret),
+		}, secret)
 	}
 	if object["success"] != true {
 		message := providers.ProviderErrorMessage(object)

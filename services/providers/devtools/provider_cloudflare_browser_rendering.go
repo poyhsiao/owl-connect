@@ -122,9 +122,12 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	}
 	_ = tokenType
 
-	input := req.Input
-	if input == nil {
-		input = map[string]any{}
+	input := make(map[string]any, len(req.Input)+len(oauthValues))
+	for key, value := range oauthValues {
+		input[key] = value
+	}
+	for key, value := range req.Input {
+		input[key] = value
 	}
 	if strings.TrimSpace(providers.ProviderOptionalString(input, "accountId")) == "" {
 		if account := strings.TrimSpace(oauthValues["accountId"]); account != "" {

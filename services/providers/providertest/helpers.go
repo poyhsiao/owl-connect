@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"app/services/contract"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -55,5 +57,42 @@ func NewProviderTestServer(t *testing.T, handler http.HandlerFunc) *httptest.Ser
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
+	return server
+}
+
+// MCPTestTool describes one fake MCP tool exposed by NewMCPTestServer.
+type MCPTestTool struct {
+	Structured any
+	Text       string
+	IsError    bool
+}
+
+// AppleTestPrivateKey is a throwaway EC P-256 PKCS#8 key for tests of Apple
+// ES256 JWT authentication (with escaped literal "\n" line breaks).
+const AppleTestPrivateKey = "-----BEGIN PRIVATE KEY-----\\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgJe5Tefvp78Wmb9hC\\ndJYDT6Aoc/a9M1Kf8uN2RA7/EqahRANCAATEUqg5IdwxX6SHMuLCJSY84s135FgS\\nDJdzpkbvIWShr+4zdjEEBlE2YxY1uLDtSxN7fE0ywOlmgKBK1PZtVD4R\\n-----END PRIVATE KEY-----"
+
+// NewMCPTestServer serves a streamable-HTTP MCP server with the given tools.
+func NewMCPTestServer(t *testing.T, tools map[string]MCPTestTool, before http.HandlerFunc) *httptest.Server {
+	t.Helper()
+
+	mcpServer := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "fake-mcp", Version: "1.0"}, nil)
+	for name, spec := range tools {
+		tool := &mcpsdk.Tool{Name: name, InputSchema: map[string]any{"type": "object"}}
+		current := spec
+		mcpServer.AddTool(tool, func(_ context.Context, _ *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+			result := &mcpsdk.CallToolResult{IsError: current.IsError, StructuredContent: current.Structured}
+			if current.Text != "" {
+				result.Content = []mcpsdk.Content{&mcpsdk.TextContent{Text: current.Text}}
+			}
+			return result, nil
+		})
+	}
+	handler := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return mcpServer }, nil)
+	server := NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if before != nil {
+			before(w, r)
+		}
+		handler.ServeHTTP(w, r)
+	})
 	return server
 }
