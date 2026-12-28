@@ -16,7 +16,7 @@ on:
     # pull_request_target 讓 fork 的 PR 也能取得 secrets。
     # OCR 只讀取 diff，不會執行 PR 內的程式碼。
     pull_request_target:
-        types: [opened, synchronize, reopened]
+        types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
     # resolve_outdated='true' 需要 contents: write；預設 'false' 用 read 即可。
