@@ -174,8 +174,15 @@ func sfExpressBuildPayload(route sfRoute, action string, input map[string]any, c
 		}
 	}
 
+	formFields := make(map[string]bool, len(route.extraForm))
+	for _, field := range route.extraForm {
+		formFields[field.in] = true
+	}
 	payload := map[string]any{}
 	for _, field := range route.fields {
+		if formFields[field.in] {
+			continue
+		}
 		value, present := input[field.in]
 		if !present || value == nil {
 			if field.required {
@@ -227,15 +234,20 @@ func sfExpressConvertField(field sfField, value any) (any, bool, error) {
 		if len(table.allowed) > 0 && !table.allowed[text] {
 			return nil, false, contract.Errorf(contract.ErrInvalidInput, "%s must be one of the allowed values.", field.in)
 		}
-		for wireValue, inputValue := range table.values {
+		wireValue := table.defaultValue
+		for candidate, inputValue := range table.values {
 			if inputValue == text {
-				return wireValue, true, nil
+				wireValue = candidate
+				break
 			}
 		}
-		if table.defaultValue == "" {
+		if wireValue == "" {
 			return nil, false, nil
 		}
-		return table.defaultValue, true, nil
+		if number, err := strconv.Atoi(wireValue); err == nil {
+			return number, true, nil
+		}
+		return wireValue, true, nil
 	}
 
 	if field.datetime {
