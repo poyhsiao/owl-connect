@@ -139,6 +139,14 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 			input = copied
 		}
 	}
+	if input["accountId"] == nil && oauthValues["accountId"] != "" {
+		copied := make(map[string]any, len(input)+1)
+		for k, v := range input {
+			copied[k] = v
+		}
+		copied["accountId"] = oauthValues["accountId"]
+		input = copied
+	}
 	for _, field := range cloudflarebrowserrenderingRequiredFields[req.ActionID] {
 		if err := cloudflarebrowserrenderingRequireField(input, field); err != nil {
 			return nil, err
