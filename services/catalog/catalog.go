@@ -1661,6 +1661,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("wecom_mcp", comms.NewWeComMCPExecutor()),
 		mustImportedProvider("weixin_bot", comms.NewWeixinBotExecutor(uploadTransit, reader)),
 		mustImportedProvider("weixin_official_account", comms.NewWeixinOfficialAccountExecutor(uploadTransit, reader)),
+		mustImportedProvider("weixin_store", finance.NewWeixinStoreExecutor(reader)),
 		mustImportedProvider("wejam_ai", ai.NewWejamAIExecutor()),
 		mustImportedProvider("weread", productivity.NewWereadExecutor()),
 		mustImportedProvider("what3words", geo.NewWhat3wordsExecutor()),
