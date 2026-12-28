@@ -406,8 +406,6 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("cloudflare_mcp", devtools.NewCloudflareMcpExecutor()),
 		mustImportedProvider("cloudflare_r2", devtools.NewCloudflareR2Executor()),
 		mustImportedProviderWithProxy("cloudflare_worker", devtools.NewCloudflareWorkerExecutor(), devtools.NewCloudflareWorkerProxy()),
-		mustImportedProvider("cloudflare_browser_rendering", devtools.NewCloudflareBrowserRenderingExecutor()),
-		mustImportedProvider("cloudflare_dns", devtools.NewCloudflareDnsExecutor()),
 		mustImportedProvider("cloudinary", productivity.NewCloudinaryExecutor()),
 		mustImportedProvider("cloudlayer", productivity.NewCloudlayerExecutor()),
 		mustImportedProvider("cnb", devtools.NewCnbExecutor()),
