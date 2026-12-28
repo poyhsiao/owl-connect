@@ -47,7 +47,11 @@ func TestYGyActions(t *testing.T) {
 				t.Fatalf("Execute(%s) failed: %v", tc.action, err)
 			}
 			record, ok := result.(map[string]any)
-			if !ok || record["ok"] != true {
+			if tc.action == "y_gy.delete_link" {
+				if !ok || record["deleted"] != true || record["id"] != "sample" {
+					t.Fatalf("Execute(%s) = %#v", tc.action, result)
+				}
+			} else if !ok || record["ok"] != true {
 				t.Fatalf("Execute(%s) = %#v", tc.action, result)
 			}
 		})

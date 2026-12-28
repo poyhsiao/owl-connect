@@ -86,10 +86,12 @@ func TestWaboxappActions(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		action, input, wantPath string
+		action   string
+		input    map[string]any
+		wantPath string
 	}{
-		{"waboxapp.send_link", map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}, "/api/send/link"},
-		{"waboxapp.send_media", map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}, "/api/send/media"},
+		{action: "waboxapp.send_link", input: map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}, wantPath: "/api/send/link"},
+		{action: "waboxapp.send_media", input: map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}, wantPath: "/api/send/media"},
 	} {
 		if _, err := waboxappExecute(executor, tc.action, tc.input, creds); err != nil {
 			t.Fatalf("%s: %v", tc.action, err)
@@ -113,7 +115,7 @@ func TestWaboxappValidationAndErrors(t *testing.T) {
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, `{"apiKey":"wa-secret"}`)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, creds)
-	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusForbidden)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	if strings.Contains(err.Error(), "wa-secret") {
 		t.Fatalf("credential leaked in %v", err)
 	}

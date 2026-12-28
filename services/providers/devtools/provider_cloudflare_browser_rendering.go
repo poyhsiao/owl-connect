@@ -120,11 +120,21 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	if err != nil {
 		return nil, err
 	}
-	_, _ = tokenType, oauthValues
+	_ = tokenType
 
 	input := req.Input
 	if input == nil {
 		input = map[string]any{}
+	}
+	if strings.TrimSpace(providers.ProviderOptionalString(input, "accountId")) == "" {
+		if account := strings.TrimSpace(oauthValues["accountId"]); account != "" {
+			copied := make(map[string]any, len(input)+1)
+			for k, v := range input {
+				copied[k] = v
+			}
+			copied["accountId"] = account
+			input = copied
+		}
 	}
 	for _, field := range cloudflarebrowserrenderingRequiredFields[req.ActionID] {
 		if err := cloudflarebrowserrenderingRequireField(input, field); err != nil {
@@ -138,6 +148,11 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	}
 
 	path := route.Path
+	if providers.ProviderOptionalString(input, "accountId") == "" {
+		if accountID := strings.TrimSpace(oauthValues["accountId"]); accountID != "" {
+			input["accountId"] = accountID
+		}
+	}
 
 	for _, key := range route.PathKeys {
 		value, err := cloudflarebrowserrenderingPathValue(input, key)

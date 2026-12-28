@@ -178,7 +178,7 @@ func (e *DatadogExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	}
 
 	apiBase := e.baseURL
-	if site != "" && site != "datadoghq.com" {
+	if site != "" && site != "datadoghq.com" && apiBase == datadogAPIBaseURL {
 		apiBase = "https://api." + site
 	}
 	target := strings.TrimRight(apiBase, "/") + path

@@ -244,7 +244,7 @@ func wufooOutput(action string, record map[string]any, input map[string]any) (an
 		if err != nil || count < 0 {
 			return nil, contract.Errorf(contract.ErrProviderRequest, "Wufoo returned an invalid entry count.")
 		}
-		return map[string]any{"count": count}, nil
+		return map[string]any{"count": float64(count)}, nil
 	case "wufoo.submit_entry":
 		successMarker := providers.ProviderStringValue(record["Success"])
 		if successMarker != "0" && successMarker != "1" {
@@ -273,7 +273,7 @@ func wufooOutput(action string, record map[string]any, input map[string]any) (an
 		}
 		out := map[string]any{
 			"success":     successMarker == "1",
-			"entryId":     entryID,
+			"entryId":     float64(entryID),
 			"entryLink":   record["EntryLink"],
 			"redirectUrl": record["RedirectUrl"],
 			"errorText":   record["ErrorText"],
