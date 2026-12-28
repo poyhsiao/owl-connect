@@ -1677,6 +1677,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("wiza", marketing.NewWizaExecutor()),
 		mustImportedProvider("writer", ai.NewWriterExecutor()),
 		mustImportedProvider("wttr_in", geo.NewWttrInExecutor()),
+		mustImportedProvider("xiaohongshu_store", finance.NewXiaohongshuStoreExecutor()),
 		mustImportedProvider("yelp", geo.NewYelpExecutor()),
 		mustImportedProvider("yingmi_mcp", finance.NewYingmiMCPExecutor()),
 		mustImportedProvider("ynab", finance.NewYnabExecutor()),
