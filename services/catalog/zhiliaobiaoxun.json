@@ -1,0 +1,812 @@
+{
+  "service": "zhiliaobiaoxun",
+  "displayName": "Zhiliao Biaoxun",
+  "homepageUrl": "https://www.zhiliaobiaoxun.com/",
+  "categories": [
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "zlbx_...",
+      "description": "Sign in at https://ai.zhiliaobiaoxun.com/ and copy an API key from your personal center. Data queries consume provider credits; checking your balance is free."
+    }
+  ],
+  "actions": [
+    {
+      "id": "zhiliaobiaoxun.get_account_balance",
+      "service": "zhiliaobiaoxun",
+      "name": "get_account_balance",
+      "description": "Read available credits and cumulative charged and consumed credits for the connected account. This endpoint does not consume credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "const": true,
+            "type": "boolean",
+            "description": "Whether the request succeeded."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "user_id": {
+                "type": "integer",
+                "description": "The account ID associated with the API key."
+              },
+              "balance": {
+                "type": "number",
+                "description": "Available credits."
+              },
+              "total_charged": {
+                "type": "number",
+                "description": "Cumulative credits added to the account."
+              },
+              "total_consumed": {
+                "type": "number",
+                "description": "Cumulative credits consumed."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Account credit balance."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Upstream error information; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream error information; null on success."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "description": "The upstream request ID."
+              },
+              "tool_name": {
+                "type": "string",
+                "description": "The upstream tool name."
+              },
+              "cost_units": {
+                "type": "number",
+                "description": "Credits charged for this request."
+              },
+              "execution_time_ms": {
+                "type": "number",
+                "description": "Upstream execution time in milliseconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request and billing metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success",
+          "data",
+          "error",
+          "meta"
+        ],
+        "description": "The successful upstream response, including billing metadata."
+      }
+    },
+    {
+      "id": "zhiliaobiaoxun.get_bid_detail",
+      "service": "zhiliaobiaoxun",
+      "name": "get_bid_detail",
+      "description": "Read a procurement notice with its full text and attachment links. Supply a notice URL, unique key, or notice ID. Charges provider credits; attachments are returned as URLs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bid_id": {
+            "type": "integer",
+            "description": "The notice ID; pair it with bid_type."
+          },
+          "bid_type": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "The notice type: 1 for tenders, 2 for awards."
+          },
+          "bid_url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The notice URL; forwarded to the provider without downloading it.",
+            "pattern": "\\S"
+          },
+          "uniq_key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The provider's unique notice key.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Notice identifiers; supply at least one locator.",
+        "anyOf": [
+          {
+            "required": [
+              "bid_id"
+            ]
+          },
+          {
+            "required": [
+              "bid_url"
+            ]
+          },
+          {
+            "required": [
+              "uniq_key"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "const": true,
+            "type": "boolean",
+            "description": "Whether the request succeeded."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "bid_id": {
+                "type": "integer",
+                "description": "The notice ID."
+              },
+              "title": {
+                "type": "string",
+                "description": "The notice title."
+              },
+              "bid_type": {
+                "type": "string",
+                "description": "The notice type returned by the provider, such as 招标 or 中标."
+              },
+              "bid_process": {
+                "type": "string",
+                "description": "The procurement stage name."
+              },
+              "pub_time": {
+                "type": "string",
+                "description": "The publication time as returned by the provider."
+              },
+              "money": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "The amount in CNY."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The amount in CNY."
+              },
+              "money_wan": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "The amount in ten thousand CNY."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The amount in ten thousand CNY."
+              },
+              "province": {
+                "type": "string",
+                "description": "The province name."
+              },
+              "city": {
+                "type": "string",
+                "description": "The city name."
+              },
+              "county": {
+                "type": "string",
+                "description": "The county or district name."
+              },
+              "caller_name": {
+                "type": "string",
+                "description": "The purchaser name."
+              },
+              "winner_names": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "A supplier name."
+                },
+                "description": "Winning suppliers."
+              },
+              "url": {
+                "type": "string",
+                "description": "The notice URL on Zhiliao Biaoxun."
+              },
+              "uniq_key": {
+                "type": "string",
+                "description": "The provider's unique notice key."
+              },
+              "source": {
+                "type": "string",
+                "description": "The notice body."
+              },
+              "source_ext": {
+                "type": "string",
+                "description": "Extracted attachment content."
+              },
+              "source_url": {
+                "type": "string",
+                "description": "The original publication URL."
+              },
+              "attachment_urls": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "An attachment URL."
+                },
+                "description": "Attachment URLs; no files are downloaded by this action."
+              },
+              "contact_privacy": {
+                "type": "string",
+                "description": "Provider contact visibility: full or masked, depending on the account."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Notice details, preserving additional provider fields."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Upstream error information; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream error information; null on success."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "description": "The upstream request ID."
+              },
+              "tool_name": {
+                "type": "string",
+                "description": "The upstream tool name."
+              },
+              "cost_units": {
+                "type": "number",
+                "description": "Credits charged for this request."
+              },
+              "execution_time_ms": {
+                "type": "number",
+                "description": "Upstream execution time in milliseconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request and billing metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success",
+          "data",
+          "error",
+          "meta"
+        ],
+        "description": "The successful upstream response, including billing metadata."
+      }
+    },
+    {
+      "id": "zhiliaobiaoxun.get_bid_timeline",
+      "service": "zhiliaobiaoxun",
+      "name": "get_bid_timeline",
+      "description": "Retrieve notices for every stage of the same procurement project, ordered by publication time ascending. Supply a notice URL or a notice ID with its type. Charges provider credits.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bid_id": {
+            "type": "integer",
+            "description": "The notice ID; pair it with bid_type."
+          },
+          "bid_type": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "enum": [
+              1,
+              2,
+              "1",
+              "2"
+            ],
+            "description": "The notice type: 1 for tenders, 2 for awards; numeric strings are accepted."
+          },
+          "bid_url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The notice URL; forwarded to the provider without downloading it.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A notice identifying the procurement project.",
+        "anyOf": [
+          {
+            "required": [
+              "bid_url"
+            ]
+          },
+          {
+            "required": [
+              "bid_id",
+              "bid_type"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "const": true,
+            "type": "boolean",
+            "description": "Whether the request succeeded."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "description": "The number of notices across project stages."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bid_id": {
+                      "type": "integer",
+                      "description": "The notice ID."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The notice title."
+                    },
+                    "bid_type": {
+                      "type": "string",
+                      "description": "The notice type returned by the provider, such as 招标 or 中标."
+                    },
+                    "bid_process": {
+                      "type": "string",
+                      "description": "The procurement stage name."
+                    },
+                    "pub_time": {
+                      "type": "string",
+                      "description": "The publication time as returned by the provider."
+                    },
+                    "money": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "The amount in CNY."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The amount in CNY."
+                    },
+                    "money_wan": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "The amount in ten thousand CNY."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The amount in ten thousand CNY."
+                    },
+                    "province": {
+                      "type": "string",
+                      "description": "The province name."
+                    },
+                    "city": {
+                      "type": "string",
+                      "description": "The city name."
+                    },
+                    "county": {
+                      "type": "string",
+                      "description": "The county or district name."
+                    },
+                    "caller_name": {
+                      "type": "string",
+                      "description": "The purchaser name."
+                    },
+                    "winner_names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "A supplier name."
+                      },
+                      "description": "Winning suppliers."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The notice URL on Zhiliao Biaoxun."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A procurement notice."
+                },
+                "description": "Project notices ordered by publication time ascending."
+              }
+            },
+            "additionalProperties": true,
+            "description": "The project timeline."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Upstream error information; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream error information; null on success."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "description": "The upstream request ID."
+              },
+              "tool_name": {
+                "type": "string",
+                "description": "The upstream tool name."
+              },
+              "cost_units": {
+                "type": "number",
+                "description": "Credits charged for this request."
+              },
+              "execution_time_ms": {
+                "type": "number",
+                "description": "Upstream execution time in milliseconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request and billing metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success",
+          "data",
+          "error",
+          "meta"
+        ],
+        "description": "The successful upstream response, including billing metadata."
+      }
+    },
+    {
+      "id": "zhiliaobiaoxun.search_bids",
+      "service": "zhiliaobiaoxun",
+      "name": "search_bids",
+      "description": "Search Chinese tender and award notices by keywords, region, publication date, or amount. Returns one page per call and charges provider credits. Increase page to continue.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A search keyword.",
+              "pattern": "\\S"
+            },
+            "description": "Search keywords.",
+            "minItems": 1
+          },
+          "match_modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "all",
+                "sm",
+                "title",
+                "brand",
+                "fulltext",
+                "caller",
+                "winner",
+                "winner_tender",
+                "tender",
+                "agency"
+              ],
+              "description": "A keyword matching mode."
+            },
+            "description": "Fields in which to match keywords; omit for provider defaults."
+          },
+          "bid_type": {
+            "type": "string",
+            "enum": [
+              "招标",
+              "中标",
+              "全部"
+            ],
+            "description": "Notice category: 招标 for tenders, 中标 for awards, 全部 for both."
+          },
+          "bid_process": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": "A procurement stage ID."
+            },
+            "description": "Procurement stages: 1 intent, 2 pre-tender, 4 tender, 5 amendment, 6 award candidates, 7 award, 8 contract, 9 acceptance, 10 cancellation. Default: [1,2,4,7,8]."
+          },
+          "begin_date": {
+            "type": "string",
+            "description": "Inclusive publication start date, YYYY-MM-DD.",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Inclusive publication end date, YYYY-MM-DD.",
+            "format": "date"
+          },
+          "provinces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A province name.",
+              "pattern": "\\S"
+            },
+            "description": "Province names, such as 北京 or 内蒙古."
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A city name.",
+              "pattern": "\\S"
+            },
+            "description": "City names, such as 石家庄 or 合肥."
+          },
+          "counties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A county or district name.",
+              "pattern": "\\S"
+            },
+            "description": "County or district names, such as 长安区."
+          },
+          "min_amount": {
+            "type": "number",
+            "description": "Minimum amount in ten thousand CNY."
+          },
+          "max_amount": {
+            "type": "number",
+            "description": "Maximum amount in ten thousand CNY."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Page number, starting at 1; defaults to 1.",
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Notices per page; defaults to 20.",
+            "default": 20
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keywords"
+        ],
+        "description": "Notice search filters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "const": true,
+            "type": "boolean",
+            "description": "Whether the request succeeded."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "description": "The total number of matching notices."
+              },
+              "returned": {
+                "type": "integer",
+                "description": "The number of notices returned on this page."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "bid_id": {
+                      "type": "integer",
+                      "description": "The notice ID."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The notice title."
+                    },
+                    "bid_type": {
+                      "type": "string",
+                      "description": "The notice type returned by the provider, such as 招标 or 中标."
+                    },
+                    "bid_process": {
+                      "type": "string",
+                      "description": "The procurement stage name."
+                    },
+                    "pub_time": {
+                      "type": "string",
+                      "description": "The publication time as returned by the provider."
+                    },
+                    "money": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "The amount in CNY."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The amount in CNY."
+                    },
+                    "money_wan": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "description": "The amount in ten thousand CNY."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The amount in ten thousand CNY."
+                    },
+                    "province": {
+                      "type": "string",
+                      "description": "The province name."
+                    },
+                    "city": {
+                      "type": "string",
+                      "description": "The city name."
+                    },
+                    "county": {
+                      "type": "string",
+                      "description": "The county or district name."
+                    },
+                    "caller_name": {
+                      "type": "string",
+                      "description": "The purchaser name."
+                    },
+                    "winner_names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "A supplier name."
+                      },
+                      "description": "Winning suppliers."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The notice URL on Zhiliao Biaoxun."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A procurement notice."
+                },
+                "description": "Notices on this page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Matching procurement notices."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Upstream error information; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream error information; null on success."
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "description": "The upstream request ID."
+              },
+              "tool_name": {
+                "type": "string",
+                "description": "The upstream tool name."
+              },
+              "cost_units": {
+                "type": "number",
+                "description": "Credits charged for this request."
+              },
+              "execution_time_ms": {
+                "type": "number",
+                "description": "Upstream execution time in milliseconds."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Request and billing metadata."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "success",
+          "data",
+          "error",
+          "meta"
+        ],
+        "description": "The successful upstream response, including billing metadata."
+      }
+    }
+  ]
+}
