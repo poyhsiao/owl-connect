@@ -13705,7 +13705,8 @@
         }
       ],
       "provider": "github",
-      "type": "integration"
+      "type": "integration",
+      "id": "github.on_repo_event"
     },
     {
       "configInputs": [
@@ -13819,7 +13820,8 @@
           },
           "nullable": false
         }
-      ]
+      ],
+      "id": "github.watch_pull_request"
     }
   ],
   "triggerPermissions": [
