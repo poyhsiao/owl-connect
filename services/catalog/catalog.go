@@ -1410,6 +1410,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("seatable", productivity.NewSeaTableExecutor()),
 		mustImportedProvider("securityscorecard", security.NewSecurityScorecardExecutor()),
 		mustImportedProvider("sentry", devtools.NewSentryExecutor()),
+		mustImportedProvider("sf_express", productivity.NewSfExpressExecutor()),
 		mustImportedProvider("shopee", finance.NewShopeeExecutor()),
 		mustImportedProvider("shopify", marketing.NewShopifyExecutor()),
 		mustImportedProvider("shotstack", devtools.NewShotstackExecutor()),
