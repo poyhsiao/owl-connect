@@ -410,6 +410,8 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProviderWithProxy("cloro", ai.NewCloroExecutor(), ai.NewCloroProxy()),
 		mustImportedProviderWithProxy("close", marketing.NewCloseExecutor(), marketing.NewCloseProxy()),
 		mustImportedProvider("cloudconvert", productivity.NewCloudconvertExecutor()),
+		mustImportedProvider("cloudflare_browser_rendering", devtools.NewCloudflareBrowserRenderingExecutor()),
+		mustImportedProvider("cloudflare_dns", devtools.NewCloudflareDnsExecutor()),
 		mustImportedProviderWithProxy("cloudflare_docs", devtools.NewCloudflareDocsExecutor(), devtools.NewCloudflareDocsProxy()),
 		mustImportedProviderWithProxy("cloudflare_email_routing", devtools.NewCloudflareEmailRoutingExecutor(), devtools.NewCloudflareEmailRoutingProxy()),
 		mustImportedProviderWithProxy("cloudflare_worker", devtools.NewCloudflareWorkerExecutor(), devtools.NewCloudflareWorkerProxy()),
