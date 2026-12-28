@@ -1696,6 +1696,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("xingpan", knowledge.NewXingpanExecutor()),
 		mustImportedProvider("xydc_mcp", marketing.NewXydcMcpExecutor()),
 		mustImportedProvider("y_gy", marketing.NewYGyExecutor()),
+		mustImportedProvider("youtube", social.NewYoutubeExecutor()),
 		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
 		mustImportedProvider("yuandian", knowledge.NewYuandianExecutor()),
 		mustImportedProvider("yuanfenju", knowledge.NewYuanfenjuExecutor()),
