@@ -39,7 +39,12 @@ func (e *waboxappExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	} else {
 		fields, ok := waboxappSendFields(req.ActionID, input)
 		if !ok {
-			return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+			switch req.ActionID {
+			case "waboxapp.send_chat", "waboxapp.send_image", "waboxapp.send_link", "waboxapp.send_media":
+				return nil, contract.Errorf(contract.ErrInvalidInput, "Action %s requires valid input.", req.ActionID)
+			default:
+				return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+			}
 		}
 		path = "/api/send/" + strings.TrimPrefix(req.ActionID, "waboxapp.send_")
 		form = url.Values{"token": {token}, "uid": {uid}}
