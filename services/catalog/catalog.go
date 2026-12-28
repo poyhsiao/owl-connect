@@ -837,7 +837,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("it_glue", productivity.NewITGlueExecutor()),
 		mustImportedProvider("itunes_search", knowledge.NewITunesSearchExecutor()),
 		mustImportedProvider("ixspy", marketing.NewIXSPYExecutor()),
-		mustImportedProvider("iyunbiao", productivity.NewIyunbiaoExecutor()),
+		mustImportedProvider("iyunbiao", productivity.NewIyunbiaoExecutor(reader, uploadTransit)),
 		mustImportedProvider("jamie", productivity.NewJamieExecutor()),
 		mustImportedProvider("jazzhr", productivity.NewJazzhrExecutor()),
 		mustImportedProvider("jibble", productivity.NewJibbleExecutor()),
