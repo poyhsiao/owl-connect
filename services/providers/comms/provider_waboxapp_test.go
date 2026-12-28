@@ -115,7 +115,7 @@ func TestWaboxappValidationAndErrors(t *testing.T) {
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, `{"apiKey":"wa-secret"}`)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, creds)
-	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusForbidden)
 	if strings.Contains(err.Error(), "wa-secret") {
 		t.Fatalf("credential leaked in %v", err)
 	}
