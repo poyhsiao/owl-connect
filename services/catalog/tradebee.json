@@ -1,0 +1,915 @@
+{
+  "service": "tradebee",
+  "displayName": "Tradebee",
+  "homepageUrl": "https://www.tradebee.cn/",
+  "categories": [
+    "Cross-border E-commerce"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "YOUR_API_KEY",
+      "description": "Create an API key at https://open.tradew.com/developer/secret to access your Tradebee site. Copy it when created; it is shown only once."
+    }
+  ],
+  "actions": [
+    {
+      "id": "tradebee.list_blog_groups",
+      "service": "tradebee",
+      "name": "list_blog_groups",
+      "description": "Read Tradebee blog groups in an enabled language, optionally selecting one group. Follow pagination.next_page to continue.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An enabled site language code returned by list_languages.",
+            "pattern": "\\S"
+          },
+          "bloggroup_id": {
+            "type": "integer",
+            "description": "Read one blog group; omit to list all blog groups."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "bloggroup_id",
+                "language",
+                "tags",
+                "seo",
+                "create_time",
+                "update_time",
+                "group_name",
+                "brief_description",
+                "bloggroup_url"
+              ],
+              "description": "A documented response field."
+            },
+            "description": "Return only these fields; omit to use the provider defaults."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Page number, starting at 1."
+              },
+              "page_size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Items per page, from 1 to 10."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Pagination; omitted values default to page 1 and 5 items."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "language"
+        ],
+        "description": "Blog group query."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bloggroup_id": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "description": "The resource ID, returned as an integer or string by Tradebee."
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The site language code."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A keyword."
+                  },
+                  "description": "Resource keywords."
+                },
+                "seo": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "description": "The SEO title."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "The SEO description."
+                    },
+                    "keywords": {
+                      "type": "string",
+                      "description": "Comma-separated SEO keywords."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Search engine metadata."
+                },
+                "create_time": {
+                  "type": "string",
+                  "description": "The creation time as returned by Tradebee."
+                },
+                "update_time": {
+                  "type": "string",
+                  "description": "The last update time as returned by Tradebee."
+                },
+                "group_name": {
+                  "type": "string",
+                  "description": "The group name."
+                },
+                "brief_description": {
+                  "type": "string",
+                  "description": "A short blog group description."
+                },
+                "bloggroup_url": {
+                  "type": "string",
+                  "description": "The blog group page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A blog group with the selected fields."
+            },
+            "description": "Blog groups on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "description": "The current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "The returned page size."
+              },
+              "total_page": {
+                "type": "integer",
+                "description": "The total number of pages."
+              },
+              "total_count": {
+                "type": "integer",
+                "description": "The total number of matching records."
+              },
+              "has_next_page": {
+                "type": "boolean",
+                "description": "Whether another page is available."
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "The next page number, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The next page number, or null on the last page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination returned by Tradebee; use next_page while has_next_page is true."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "list",
+          "pagination"
+        ],
+        "description": "A page of blog groups with selected fields."
+      }
+    },
+    {
+      "id": "tradebee.list_blogs",
+      "service": "tradebee",
+      "name": "list_blogs",
+      "description": "Read Tradebee blogs in an enabled language, optionally by blog or group. Filters are mutually exclusive. Follow pagination.next_page to continue.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An enabled site language code returned by list_languages.",
+            "pattern": "\\S"
+          },
+          "blog_id": {
+            "type": "integer",
+            "description": "Filter by blog ID; cannot be combined with bloggroup_id."
+          },
+          "bloggroup_id": {
+            "type": "integer",
+            "description": "Filter by blog group ID; cannot be combined with blog_id."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "blog_id",
+                "language",
+                "tags",
+                "seo",
+                "create_time",
+                "update_time",
+                "group",
+                "publisher",
+                "publication_date",
+                "title",
+                "images",
+                "summary",
+                "description",
+                "blog_url"
+              ],
+              "description": "A documented response field."
+            },
+            "description": "Return only these fields; omit to use the provider defaults."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Page number, starting at 1."
+              },
+              "page_size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Items per page, from 1 to 10."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Pagination; omitted values default to page 1 and 5 items."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "language"
+        ],
+        "description": "Blog query.",
+        "not": {
+          "required": [
+            "blog_id",
+            "bloggroup_id"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "blog_id": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "description": "The resource ID, returned as an integer or string by Tradebee."
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The site language code."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A keyword."
+                  },
+                  "description": "Resource keywords."
+                },
+                "seo": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "description": "The SEO title."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "The SEO description."
+                    },
+                    "keywords": {
+                      "type": "string",
+                      "description": "Comma-separated SEO keywords."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Search engine metadata."
+                },
+                "create_time": {
+                  "type": "string",
+                  "description": "The creation time as returned by Tradebee."
+                },
+                "update_time": {
+                  "type": "string",
+                  "description": "The last update time as returned by Tradebee."
+                },
+                "group": {
+                  "type": "object",
+                  "properties": {
+                    "bloggroup_id": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "The resource ID, returned as an integer or string by Tradebee."
+                    },
+                    "group_name": {
+                      "type": "string",
+                      "description": "The group name."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "The blog group."
+                },
+                "publisher": {
+                  "type": "string",
+                  "description": "The publisher name."
+                },
+                "publication_date": {
+                  "type": "string",
+                  "description": "The publication date as returned by Tradebee."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The blog title."
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "An image URL."
+                  },
+                  "description": "Blog cover image URLs."
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "The blog summary."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The blog HTML body."
+                },
+                "blog_url": {
+                  "type": "string",
+                  "description": "The blog page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A blog with the selected fields."
+            },
+            "description": "Blogs on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "description": "The current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "The returned page size."
+              },
+              "total_page": {
+                "type": "integer",
+                "description": "The total number of pages."
+              },
+              "total_count": {
+                "type": "integer",
+                "description": "The total number of matching records."
+              },
+              "has_next_page": {
+                "type": "boolean",
+                "description": "Whether another page is available."
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "The next page number, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The next page number, or null on the last page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination returned by Tradebee; use next_page while has_next_page is true."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "list",
+          "pagination"
+        ],
+        "description": "A page of blogs with selected fields."
+      }
+    },
+    {
+      "id": "tradebee.list_languages",
+      "service": "tradebee",
+      "name": "list_languages",
+      "description": "List the enabled Tradebee site languages before querying products or blogs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The language display name."
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The site language code."
+                }
+              },
+              "additionalProperties": true,
+              "description": "An enabled language."
+            },
+            "description": "The enabled languages."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "list"
+        ],
+        "description": "Enabled site languages."
+      }
+    },
+    {
+      "id": "tradebee.list_product_groups",
+      "service": "tradebee",
+      "name": "list_product_groups",
+      "description": "Read Tradebee product groups and their children. Omit both filters for top-level groups, or select one group or parent. This endpoint is not paginated.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An enabled site language code returned by list_languages.",
+            "pattern": "\\S"
+          },
+          "productsgroup_id": {
+            "type": "integer",
+            "description": "Read one product group; cannot be combined with parent_productsgroup_id."
+          },
+          "parent_productsgroup_id": {
+            "type": "integer",
+            "description": "Read children of this group; 0 selects top-level groups. Cannot be combined with productsgroup_id."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "productsgroup_id",
+                "language",
+                "tags",
+                "seo",
+                "create_time",
+                "update_time",
+                "group_name",
+                "productsgroup_url",
+                "section",
+                "is_leaf",
+                "children"
+              ],
+              "description": "A documented response field."
+            },
+            "description": "Return only these fields; omit to use the provider defaults."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "language"
+        ],
+        "description": "Product group query.",
+        "not": {
+          "required": [
+            "productsgroup_id",
+            "parent_productsgroup_id"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productsgroup_id": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "description": "The resource ID, returned as an integer or string by Tradebee."
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The site language code."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A keyword."
+                  },
+                  "description": "Resource keywords."
+                },
+                "seo": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "description": "The SEO title."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "The SEO description."
+                    },
+                    "keywords": {
+                      "type": "string",
+                      "description": "Comma-separated SEO keywords."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Search engine metadata."
+                },
+                "create_time": {
+                  "type": "string",
+                  "description": "The creation time as returned by Tradebee."
+                },
+                "update_time": {
+                  "type": "string",
+                  "description": "The last update time as returned by Tradebee."
+                },
+                "group_name": {
+                  "type": "string",
+                  "description": "The group name."
+                },
+                "productsgroup_url": {
+                  "type": "string",
+                  "description": "The product group page URL."
+                },
+                "section": {
+                  "type": "object",
+                  "properties": {
+                    "top": {
+                      "type": "string",
+                      "description": "The header HTML fragment."
+                    },
+                    "bottom": {
+                      "type": "string",
+                      "description": "The footer HTML fragment."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "HTML sections of the product group page."
+                },
+                "is_leaf": {
+                  "type": "boolean",
+                  "description": "Whether the group has no child groups."
+                },
+                "children": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "A child product group."
+                  },
+                  "description": "Recursive child groups, preserving provider-defined fields."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A product group with the selected fields."
+            },
+            "description": "Product groups."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "list"
+        ],
+        "description": "Product group hierarchy with selected fields."
+      }
+    },
+    {
+      "id": "tradebee.list_products",
+      "service": "tradebee",
+      "name": "list_products",
+      "description": "Read Tradebee products in an enabled language, optionally by product or group. Filters are mutually exclusive. Follow pagination.next_page to continue.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An enabled site language code returned by list_languages.",
+            "pattern": "\\S"
+          },
+          "products_id": {
+            "type": "integer",
+            "description": "Filter by product ID; cannot be combined with productsgroup_id."
+          },
+          "productsgroup_id": {
+            "type": "integer",
+            "description": "Filter by product group ID; cannot be combined with products_id."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "products_id",
+                "language",
+                "tags",
+                "seo",
+                "create_time",
+                "update_time",
+                "group",
+                "product_name",
+                "model",
+                "images",
+                "attributes",
+                "brief_description",
+                "description",
+                "view_count",
+                "inquiry_count",
+                "products_url"
+              ],
+              "description": "A documented response field."
+            },
+            "description": "Return only these fields; omit to use the provider defaults."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Page number, starting at 1."
+              },
+              "page_size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Items per page, from 1 to 10."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Pagination; omitted values default to page 1 and 5 items."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "language"
+        ],
+        "description": "Product query.",
+        "not": {
+          "required": [
+            "products_id",
+            "productsgroup_id"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "products_id": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "description": "The resource ID, returned as an integer or string by Tradebee."
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The site language code."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "A keyword."
+                  },
+                  "description": "Resource keywords."
+                },
+                "seo": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "description": "The SEO title."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "The SEO description."
+                    },
+                    "keywords": {
+                      "type": "string",
+                      "description": "Comma-separated SEO keywords."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Search engine metadata."
+                },
+                "create_time": {
+                  "type": "string",
+                  "description": "The creation time as returned by Tradebee."
+                },
+                "update_time": {
+                  "type": "string",
+                  "description": "The last update time as returned by Tradebee."
+                },
+                "group": {
+                  "type": "object",
+                  "properties": {
+                    "productsgroup_id": {
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "description": "The resource ID, returned as an integer or string by Tradebee."
+                    },
+                    "group_name": {
+                      "type": "string",
+                      "description": "The group name."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "The product group."
+                },
+                "product_name": {
+                  "type": "string",
+                  "description": "The product name."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "The product model."
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "An image URL."
+                  },
+                  "description": "Product image URLs."
+                },
+                "attributes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "The attribute name."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "The attribute value."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A product attribute."
+                  },
+                  "description": "Product attributes."
+                },
+                "brief_description": {
+                  "type": "string",
+                  "description": "A short product description."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "The product HTML description."
+                },
+                "view_count": {
+                  "type": "integer",
+                  "description": "The product view count."
+                },
+                "inquiry_count": {
+                  "type": "integer",
+                  "description": "The product inquiry count."
+                },
+                "products_url": {
+                  "type": "string",
+                  "description": "The product page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A product with the selected fields."
+            },
+            "description": "Products on this page."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer",
+                "description": "The current page number."
+              },
+              "page_size": {
+                "type": "integer",
+                "description": "The returned page size."
+              },
+              "total_page": {
+                "type": "integer",
+                "description": "The total number of pages."
+              },
+              "total_count": {
+                "type": "integer",
+                "description": "The total number of matching records."
+              },
+              "has_next_page": {
+                "type": "boolean",
+                "description": "Whether another page is available."
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "description": "The next page number, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The next page number, or null on the last page."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination returned by Tradebee; use next_page while has_next_page is true."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "list",
+          "pagination"
+        ],
+        "description": "A page of products with selected fields."
+      }
+    }
+  ]
+}
