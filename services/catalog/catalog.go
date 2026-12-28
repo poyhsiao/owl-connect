@@ -1000,6 +1000,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("netease_enterprise_mail", comms.NewNeteaseEnterpriseMailExecutor()),
 		mustImportedProvider("netease_mail", comms.NewNeteaseMailExecutor()),
 		mustImportedProvider("nethunt", productivity.NewNethuntExecutor()),
+		mustImportedProvider("netsuite", finance.NewNetsuiteExecutor()),
 		mustImportedProvider("neutrino", security.NewNeutrinoExecutor()),
 		mustImportedProvider("neverbounce", marketing.NewNeverbounceExecutor()),
 		mustImportedProvider("new_relic", devtools.NewNewRelicExecutor()),
