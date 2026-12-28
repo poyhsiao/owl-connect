@@ -1716,6 +1716,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("zenkit", productivity.NewZenkitExecutor()),
 		mustImportedProvider("zenrows", devtools.NewZenRowsExecutor()),
 		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),
+		mustImportedProvider("zerotier", devtools.NewZerotierExecutor()),
 		mustImportedProvider("zlibrary", knowledge.NewZLibraryExecutor(uploadTransit)),
 		mustImportedProvider("zenserp", devtools.NewZenserpExecutor()),
 		mustImportedProvider("zenventory", productivity.NewZenventoryExecutor()),
