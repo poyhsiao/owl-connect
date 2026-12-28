@@ -1,0 +1,1301 @@
+{
+  "service": "tencent_meeting_mcp",
+  "displayName": "Tencent Meeting MCP",
+  "homepageUrl": "https://meeting.tencent.com/",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "Tencent Meeting Token",
+      "placeholder": "Paste your Tencent Meeting MCP token",
+      "description": "Sign in at https://meeting.tencent.com/ai-skill/ and copy your Token. Switch to a personal account if your enterprise account does not yet have access. The Token represents your account; reset it on the same page if exposed."
+    }
+  ],
+  "actions": [
+    {
+      "id": "tencent_meeting_mcp.apply_record_permission_commit",
+      "service": "tencent_meeting_mcp",
+      "name": "apply_record_permission_commit",
+      "description": "Submit a recording-access request only after prepare has displayed the preview and the user has explicitly confirmed. Use the same meeting_record_id; refresh an expired preview first.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "meeting_record_id": {
+            "type": "string",
+            "description": "Meeting recording ID returned by get_records_list. Preserve the ID as a string."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_record_id"
+        ],
+        "description": "Arguments for apply_record_permission_commit."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.apply_record_permission_prepare",
+      "service": "tencent_meeting_mcp",
+      "name": "apply_record_permission_prepare",
+      "description": "Preview a recording-access request. Show the meeting, owner, applicant, and requested permission to the user before submitting.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "meeting_record_id": {
+            "type": "string",
+            "description": "Meeting recording ID returned by get_records_list. Preserve the ID as a string."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_record_id"
+        ],
+        "description": "Arguments for apply_record_permission_prepare."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.call_tool",
+      "service": "tencent_meeting_mcp",
+      "name": "call_tool",
+      "description": "Call a tool discovered by list_tools using its current argument schema. This can modify or delete business data. Confirm meeting changes and cancellations with the user. Preview recording-access requests with apply_record_permission_prepare and obtain user confirmation before commit. Submit feedback only with explicit consent. Async tools may require get_job_result.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "toolName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact tool name from list_tools."
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Arguments matching the live tool schema; explicit _client_info is preserved."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "toolName"
+        ],
+        "description": "Call a discovered MCP tool."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.cancel_meeting",
+      "service": "tencent_meeting_mcp",
+      "name": "cancel_meeting",
+      "description": "Cancel a meeting, one recurring occurrence, or the whole series after showing the meeting and obtaining user confirmation.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "meeting_type": {
+            "type": "number",
+            "description": "Meeting type: 0 for a normal meeting or 1 for a recurring meeting."
+          },
+          "sub_meeting_id": {
+            "type": "string",
+            "description": "Recurring meeting occurrence ID, obtained from current_sub_meeting_id in meeting details."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for cancel_meeting."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_meeting",
+      "service": "tencent_meeting_mcp",
+      "name": "get_meeting",
+      "description": "Get meeting details by meeting_id. Resolve a meeting code with get_meeting_by_code first.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for get_meeting."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_meeting_by_code",
+      "service": "tencent_meeting_mcp",
+      "name": "get_meeting_by_code",
+      "description": "Resolve a meeting code to meeting_id and meeting details. Accept the meeting-code formats supported by Tencent Meeting.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_code": {
+            "type": "string",
+            "description": "Meeting code in an upstream-supported format, including hyphenated or spaced codes."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_code"
+        ],
+        "description": "Arguments for get_meeting_by_code."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_meeting_invitees",
+      "service": "tencent_meeting_mcp",
+      "name": "get_meeting_invitees",
+      "description": "List invited meeting members, preserving pagination cursors.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for get_meeting_invitees."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_meeting_participants",
+      "service": "tencent_meeting_mcp",
+      "name": "get_meeting_participants",
+      "description": "List meeting participants. Pass next_page_token as page_token while has_more is true. Recurring meetings require sub_meeting_id; time filters apply to non-recurring meetings and cover at most 90 days.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "sub_meeting_id": {
+            "type": "string",
+            "description": "Recurring meeting occurrence ID, obtained from current_sub_meeting_id in meeting details."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for get_meeting_participants."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_record_addresses",
+      "service": "tencent_meeting_mcp",
+      "name": "get_record_addresses",
+      "description": "Get recording download URLs. Return the URLs without downloading the media. A permission failure does not automatically submit an access request.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_record_id": {
+            "type": "string",
+            "description": "Meeting recording ID returned by get_records_list. Preserve the ID as a string."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_record_id"
+        ],
+        "description": "Arguments for get_record_addresses."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_records_list",
+      "service": "tencent_meeting_mcp",
+      "name": "get_records_list",
+      "description": "List recordings by meeting ID, meeting code, or time range. Without a meeting ID or code, supply both times; the range must not exceed 31 days or start more than one year ago.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_code": {
+            "type": "string",
+            "description": "Meeting code in an upstream-supported format, including hyphenated or spaced codes."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Arguments for get_records_list."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_smart_minutes",
+      "service": "tencent_meeting_mcp",
+      "name": "get_smart_minutes",
+      "description": "Get AI meeting minutes, optionally translated into a supported language. Supply the recording file ID, not the meeting recording ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "default",
+              "zh",
+              "en",
+              "ja"
+            ],
+            "description": "Minutes language: default for the original language, zh for Simplified Chinese, en for English, or ja for Japanese."
+          },
+          "pwd": {
+            "type": "string",
+            "description": "Recording access password."
+          },
+          "record_file_id": {
+            "type": "string",
+            "description": "Recording file ID returned by get_records_list. This is distinct from meeting_record_id; preserve the ID as a string."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "record_file_id"
+        ],
+        "description": "Arguments for get_smart_minutes."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_transcripts_details",
+      "service": "tencent_meeting_mcp",
+      "name": "get_transcripts_details",
+      "description": "Get transcript text starting at a paragraph ID returned by get_transcripts_paragraphs. Omit limit to request all remaining paragraphs.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "limit": {
+            "type": "number",
+            "description": "Number of transcript paragraphs to return. Omit to request all remaining paragraphs."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "pid": {
+            "type": "string",
+            "description": "Starting paragraph ID, inclusive. Obtain it using get_transcripts_paragraphs."
+          },
+          "record_file_id": {
+            "type": "string",
+            "description": "Recording file ID returned by get_records_list. This is distinct from meeting_record_id; preserve the ID as a string."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "record_file_id"
+        ],
+        "description": "Arguments for get_transcripts_details."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_transcripts_paragraphs",
+      "service": "tencent_meeting_mcp",
+      "name": "get_transcripts_paragraphs",
+      "description": "Get transcript paragraph identifiers for a recording file. Use get_transcripts_details to retrieve the text.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "record_file_id": {
+            "type": "string",
+            "description": "Recording file ID returned by get_records_list. This is distinct from meeting_record_id; preserve the ID as a string."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "record_file_id"
+        ],
+        "description": "Arguments for get_transcripts_paragraphs."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_user_ended_meetings",
+      "service": "tencent_meeting_mcp",
+      "name": "get_user_ended_meetings",
+      "description": "List ended meetings, optionally filtered by time. Use get_user_meetings separately for upcoming and ongoing meetings.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Arguments for get_user_ended_meetings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_user_meetings",
+      "service": "tencent_meeting_mcp",
+      "name": "get_user_meetings",
+      "description": "List upcoming and ongoing meetings. Use get_user_ended_meetings separately for ended meetings.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "is_show_all_sub_meetings": {
+            "type": "number",
+            "description": "Whether to include all recurring meeting occurrences."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Arguments for get_user_meetings."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.get_waiting_room",
+      "service": "tencent_meeting_mcp",
+      "name": "get_waiting_room",
+      "description": "List members in the meeting waiting room, preserving pagination cursors.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "page_size": {
+            "type": "number",
+            "description": "Number of records per page. Omit to use the upstream default."
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination cursor from next_page_token. Omit for the first page; continue while has_more is true."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for get_waiting_room."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.list_tools",
+      "service": "tencent_meeting_mcp",
+      "name": "list_tools",
+      "description": "Discover current Tencent Meeting MCP tools and their live schemas, including capabilities not exposed as dedicated actions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input is required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Official tool name, description, inputSchema, optional outputSchema, and annotations."
+            },
+            "description": "Available tool definitions."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tools"
+        ],
+        "description": "Current MCP catalog."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.schedule_meeting",
+      "service": "tencent_meeting_mcp",
+      "name": "schedule_meeting",
+      "description": "Schedule a normal or recurring meeting. Supply the subject and intended start/end times; omitted options use Tencent Meeting defaults.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "audio_watermark": {
+            "type": "boolean",
+            "description": "Enable audio watermarking. Omit to use account or enterprise settings."
+          },
+          "auto_asr": {
+            "type": "boolean",
+            "description": "Enable automatic transcription. Omit to use account or enterprise settings."
+          },
+          "auto_in_waiting_room": {
+            "type": "boolean",
+            "description": "Enable the waiting room. Preserve omission when updating a meeting."
+          },
+          "auto_record_type": {
+            "type": "string",
+            "description": "Automatic recording after the host joins: none, local, or cloud. Omit to use account or enterprise settings."
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "invitees": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Enterprise member open_id."
+            },
+            "description": "Invited enterprise member open_id values, up to 100. Discover contact lookup tools with list_tools if needed."
+          },
+          "meeting_type": {
+            "type": "number",
+            "description": "Meeting type: 0 for a normal meeting or 1 for a recurring meeting."
+          },
+          "only_user_join_type": {
+            "type": "number",
+            "description": "Join restriction: 1 for all members, 2 for invited members, or 3 for enterprise members."
+          },
+          "password": {
+            "type": "string",
+            "description": "Optional meeting password of 4 to 6 digits."
+          },
+          "recurring_rule": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Provider recurring-meeting configuration: recurring_type, until_type, until_count, until_date. For updates, sub_meeting_id selects one occurrence and cannot be combined with recurrence-rule changes."
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Meeting subject."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The meeting timezone, such as Asia/Shanghai. This sets the meeting timezone rather than response formatting."
+          },
+          "water_mark_type": {
+            "type": "number",
+            "description": "Text watermark: 0 for single row, 1 for double row, or 2 for disabled. Omit to use account or enterprise settings."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "subject"
+        ],
+        "description": "Arguments for schedule_meeting."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.search_transcripts",
+      "service": "tencent_meeting_mcp",
+      "name": "search_transcripts",
+      "description": "Search a recording transcript using the upstream text parameter. Preserve the keyword encoding required by the current tool schema.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "is_compact": {
+            "type": "boolean",
+            "description": "Request a compact response. Omit or pass false for the full upstream response."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "record_file_id": {
+            "type": "string",
+            "description": "Recording file ID returned by get_records_list. This is distinct from meeting_record_id; preserve the ID as a string."
+          },
+          "text": {
+            "type": "string",
+            "description": "Transcript search keyword. The official skill requests URL encoding for Chinese keywords."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone for displaying response timestamps, default Asia/Shanghai. This does not change the meeting timezone; use time_zone for that."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "record_file_id",
+          "text"
+        ],
+        "description": "Arguments for search_transcripts."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    },
+    {
+      "id": "tencent_meeting_mcp.update_meeting",
+      "service": "tencent_meeting_mcp",
+      "name": "update_meeting",
+      "description": "Update a meeting after showing the existing meeting and obtaining user confirmation. Omitted fields are left to the provider; do not supply unrelated changes.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "_client_info": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Optional client environment metadata. Connector supplies its OS and agent identity when omitted; provide model only when known."
+          },
+          "audio_watermark": {
+            "type": "boolean",
+            "description": "Enable audio watermarking. Omit to use account or enterprise settings."
+          },
+          "auto_asr": {
+            "type": "boolean",
+            "description": "Enable automatic transcription. Omit to use account or enterprise settings."
+          },
+          "auto_in_waiting_room": {
+            "type": "boolean",
+            "description": "Enable the waiting room. Preserve omission when updating a meeting."
+          },
+          "auto_record_type": {
+            "type": "string",
+            "description": "Automatic recording after the host joins: none, local, or cloud. Omit to use account or enterprise settings."
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "invitees": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Enterprise member open_id."
+            },
+            "description": "Invited enterprise member open_id values, up to 100. Discover contact lookup tools with list_tools if needed."
+          },
+          "invitees_operate_type": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "replace"
+            ],
+            "description": "How to update nonempty invitees: add, remove, or replace."
+          },
+          "meeting_id": {
+            "type": "string",
+            "description": "Meeting ID as a string. Resolve a meeting code with get_meeting_by_code; do not convert uint64 IDs to JavaScript numbers."
+          },
+          "meeting_type": {
+            "type": "number",
+            "description": "Meeting type: 0 for a normal meeting or 1 for a recurring meeting."
+          },
+          "only_user_join_type": {
+            "type": "number",
+            "description": "Join restriction: 1 for all members, 2 for invited members, or 3 for enterprise members."
+          },
+          "password": {
+            "type": "string",
+            "description": "Optional meeting password of 4 to 6 digits."
+          },
+          "recurring_rule": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Provider recurring-meeting configuration: recurring_type, until_type, until_count, until_date. For updates, sub_meeting_id selects one occurrence and cannot be combined with recurrence-rule changes."
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start time in ISO 8601 or the provider-supported date-time format. Times without an offset use Asia/Shanghai."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Meeting subject."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The meeting timezone, such as Asia/Shanghai. This sets the meeting timezone rather than response formatting."
+          },
+          "water_mark_type": {
+            "type": "number",
+            "description": "Text watermark: 0 for single row, 1 for double row, or 2 for disabled. Omit to use account or enterprise settings."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "meeting_id"
+        ],
+        "description": "Arguments for update_meeting."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Complete MCP result, including content, structuredContent, and upstream metadata when present. JSON text can contain _meta and data with status_code, headers, and body. Preserve trace IDs and unknown fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "result"
+        ],
+        "description": "Tencent Meeting MCP response."
+      }
+    }
+  ]
+}

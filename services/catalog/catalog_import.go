@@ -151,6 +151,9 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 	triggerIDs := make(map[string]bool, len(raw.Triggers))
 	for _, trigger := range raw.Triggers {
 		expected := raw.Service + "." + trigger.Name
+		if trigger.ID == "" {
+			trigger.ID = expected
+		}
 		if trigger.ID != expected {
 			return nil, fmt.Errorf("trigger id %s does not match %s", trigger.ID, expected)
 		}
