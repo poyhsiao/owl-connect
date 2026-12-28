@@ -1452,6 +1452,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("vincario", knowledge.NewVincarioExecutor()),
 		mustImportedProvider("voicemaker", ai.NewVoicemakerExecutor()),
 		mustImportedProviderWithProxy("vonage", comms.NewVonageExecutor(), comms.NewVonageProxy()),
+		mustImportedProvider("waffo", finance.NewWaffoExecutor()),
 		mustImportedProviderWithProxy("walmart_marketplace", finance.NewWalmartMarketplaceExecutor(), finance.NewWalmartMarketplaceProxy()),
 		mustImportedProvider("wangdian", productivity.NewWangdianExecutor()),
 		mustImportedProvider("weatherbit", geo.NewWeatherbitExecutor()),
