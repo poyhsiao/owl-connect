@@ -23,25 +23,25 @@ func NewPolarExecutor() *polarExecutor {
 }
 
 type polarRoute struct {
-	path     string
-	idField  string
-	wrap     bool
+	path    string
+	idField string
+	wrap    bool
 }
 
 var polarRoutes = map[string]polarRoute{
-	"polar.list_organizations":                 {"/organizations/", "", false},
-	"polar.get_organization":                   {"/organizations", "id", true},
-	"polar.list_products":                      {"/products/", "", false},
-	"polar.get_product":                        {"/products", "id", true},
-	"polar.list_customers":                     {"/customers/", "", false},
-	"polar.get_customer":                       {"/customers", "id", true},
-	"polar.get_customer_by_external_id":        {"/customers/external", "external_id", true},
-	"polar.get_customer_state":                 {"/customers", "id:state", true},
-	"polar.get_customer_state_by_external_id":  {"/customers/external", "external_id:state", true},
-	"polar.list_orders":                        {"/orders/", "", false},
-	"polar.get_order":                          {"/orders", "id", true},
-	"polar.list_subscriptions":                 {"/subscriptions/", "", false},
-	"polar.get_subscription":                   {"/subscriptions", "id", true},
+	"polar.list_organizations":                {"/organizations/", "", false},
+	"polar.get_organization":                  {"/organizations", "id", true},
+	"polar.list_products":                     {"/products/", "", false},
+	"polar.get_product":                       {"/products", "id", true},
+	"polar.list_customers":                    {"/customers/", "", false},
+	"polar.get_customer":                      {"/customers", "id", true},
+	"polar.get_customer_by_external_id":       {"/customers/external", "external_id", true},
+	"polar.get_customer_state":                {"/customers", "id:state", true},
+	"polar.get_customer_state_by_external_id": {"/customers/external", "external_id:state", true},
+	"polar.list_orders":                       {"/orders/", "", false},
+	"polar.get_order":                         {"/orders", "id", true},
+	"polar.list_subscriptions":                {"/subscriptions/", "", false},
+	"polar.get_subscription":                  {"/subscriptions", "id", true},
 }
 
 func (e *polarExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

@@ -26,7 +26,7 @@ var processplanActionNames = map[string]bool{
 	"processplan.list_my_pending_tasks":  true,
 	"processplan.list_process_instances": true,
 	"processplan.list_process_templates": true,
-	"processplan.start_process":         true,
+	"processplan.start_process":          true,
 }
 
 func (e *processplanExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -110,9 +110,9 @@ func (e *processplanExecutor) Execute(ctx context.Context, req contract.ExecuteR
 		return map[string]any{outputKey: record}, nil
 	}
 	listKey := map[string]string{
-		"processTemplates":  "process_template_header_list",
-		"processInstances":  "process_instance_header_list",
-		"tasks":             "process_instance_task_list",
+		"processTemplates": "process_template_header_list",
+		"processInstances": "process_instance_header_list",
+		"tasks":            "process_instance_task_list",
 	}[outputKey]
 	items, ok := record[listKey].([]any)
 	if !ok {

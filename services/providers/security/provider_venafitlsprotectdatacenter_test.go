@@ -13,7 +13,7 @@ import (
 
 const venafiTestCredential = `{"domain":"https://venafi.example.com","clientId":"client-1","username":"admin","password":"venafi-secret"}`
 
-func newVenafiTestExecutor(t *testing.T, handler http.HandlerFunc) *venafiExecutor {
+func newVenafiDatacenterTestExecutor(t *testing.T, handler http.HandlerFunc) *venafiExecutor {
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
@@ -27,7 +27,7 @@ func newVenafiTestExecutor(t *testing.T, handler http.HandlerFunc) *venafiExecut
 func TestVenafiActions(t *testing.T) {
 	t.Parallel()
 
-	executor := newVenafiTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+	executor := newVenafiDatacenterTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/vedauth/authorize/oauth":
 			var body map[string]any
@@ -36,17 +36,22 @@ func TestVenafiActions(t *testing.T) {
 				t.Errorf("auth body = %v", body)
 			}
 			_, _ = w.Write([]byte(`{"access_token":"venafi-token"}`))
-		case r.URL.Path == "/vedsdk/Certificates/cert%2F1":
+		case r.URL.EscapedPath() == "/vedsdk/Certificates/cert%2F1":
 			if r.Header.Get("authorization") != "Bearer venafi-token" {
 				t.Errorf("authorization = %s", r.Header.Get("authorization"))
 			}
 			_, _ = w.Write([]byte(`{"CN":"example.com"}`))
 		case r.URL.Path == "/vedsdk/Certificates/CheckPolicy":
-			if r.URL.Query().Get("Limit") != "5" {
-				t.Errorf("query = %v", r.URL.Query())
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["PolicyDN"] != `\VED\Policy` {
+				t.Errorf("check policy body = %v", body)
 			}
 			_, _ = w.Write([]byte(`{"PolicyDN":"\\VED\\Policy"}`))
 		case r.URL.Path == "/vedsdk/Certificates":
+			if r.URL.Query().Get("Limit") != "5" {
+				t.Errorf("query = %v", r.URL.Query())
+			}
 			_, _ = w.Write([]byte(`{"Certificates":[{"CN":"a.example.com"}],"_links":[{"Next":"https://venafi.example.com/vedsdk/Certificates?Limit=5"}]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -82,7 +87,7 @@ func TestVenafiActions(t *testing.T) {
 func TestVenafiErrors(t *testing.T) {
 	t.Parallel()
 
-	executor := newVenafiTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+	executor := newVenafiDatacenterTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"message":"bad password venafi-secret"}`))
 	})
@@ -103,6 +108,6 @@ func TestVenafiErrors(t *testing.T) {
 		ActionID: "venafitlsprotectdatacenter.get_certificate", Credentials: venafiTestCredential,
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", 422)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "venafitlsprotectdatacenter.unknown"})
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "venafitlsprotectdatacenter.unknown", Credentials: venafiTestCredential})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

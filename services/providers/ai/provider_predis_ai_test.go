@@ -32,8 +32,8 @@ func TestPredisAIActions(t *testing.T) {
 			_, _ = io.WriteString(w, `{"templates":[{"template_id":"t1"}],"total_pages":2}`)
 		})
 		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "predis_ai.list_templates",
-			Input: map[string]any{"brandId": "b1", "postType": "single", "pageNumber": float64(1)},
+			ActionID:    "predis_ai.list_templates",
+			Input:       map[string]any{"brandId": "b1", "postType": "single", "pageNumber": float64(1)},
 			Credentials: predisAITestCredentials,
 		})
 		if err != nil {
@@ -55,8 +55,8 @@ func TestPredisAIActions(t *testing.T) {
 			_, _ = io.WriteString(w, `{"posts":[{"post_id":"p1"}]}`)
 		})
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "predis_ai.list_posts",
-			Input: map[string]any{"brandId": "b1", "itemsPerPage": float64(5)},
+			ActionID:    "predis_ai.list_posts",
+			Input:       map[string]any{"brandId": "b1", "itemsPerPage": float64(5)},
 			Credentials: predisAITestCredentials,
 		})
 		if err != nil {
@@ -104,7 +104,10 @@ func TestPredisAIValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"predis-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"predis_ai.list_posts", map[string]any{}},
 		{"predis_ai.list_templates", map[string]any{}},
 		{"predis_ai.create_content", map[string]any{"brandId": "b1", "text": "too short"}},

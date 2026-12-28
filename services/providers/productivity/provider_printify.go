@@ -123,7 +123,7 @@ func (e *printifyExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 			return nil, contract.Errorf(contract.ErrProviderRequest, "Printify returned an invalid paginated response.")
 		}
 		return map[string]any{
-			outputKey:    items,
+			outputKey:     items,
 			"currentPage": printifyPageNumber(record["current_page"], 1),
 			"lastPage":    printifyPageNumber(record["last_page"], 1),
 			"total":       printifyPageNumber(record["total"], 0),

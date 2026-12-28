@@ -32,9 +32,9 @@ func TestLinearActions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			executor := newLinearTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("authorization") != "Bearer test-secret" {
-				t.Errorf("missing auth header: %q", r.Header.Get("authorization"))
-			}
+				if r.Header.Get("authorization") != "Bearer test-secret" {
+					t.Errorf("missing auth header: %q", r.Header.Get("authorization"))
+				}
 				w.Header().Set("content-type", "application/json")
 				_, _ = w.Write([]byte(`{"ok":true}`))
 			})

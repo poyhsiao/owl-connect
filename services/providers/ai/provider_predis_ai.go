@@ -180,10 +180,10 @@ func predisAINormalizeList(object map[string]any, key string) map[string]any {
 		}
 	}
 	return map[string]any{
-		key:        items,
+		key:          items,
 		"totalPages": predisAINullableInt(object["total_pages"]),
-		"errors":   predisAIErrorList(object["errors"]),
-		"raw":      object,
+		"errors":     predisAIErrorList(object["errors"]),
+		"raw":        object,
 	}
 }
 

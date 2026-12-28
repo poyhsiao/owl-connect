@@ -82,7 +82,10 @@ func TestPostmarkValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"Message":"postmark-secret rejected","ErrorCode":10}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"postmark.send_email", map[string]any{"From": "a@example.com"}},
 		{"postmark.create_template", map[string]any{}},
 		{"postmark.edit_template", map[string]any{}},

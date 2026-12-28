@@ -83,7 +83,10 @@ func TestPointagramValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"error","message":"pointagram-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"pointagram.get_player", map[string]any{}},
 		{"pointagram.create_player", map[string]any{}},
 		{"pointagram.create_team", map[string]any{"team_name": "Red"}},

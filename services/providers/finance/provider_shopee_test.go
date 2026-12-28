@@ -77,9 +77,9 @@ func TestShopeeTokenExchange(t *testing.T) {
 	executor := NewShopeeExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "shopee.get_global_attribute_tree",
+		ActionID:    "shopee.get_global_attribute_tree",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + server.URL + `/oauth/token"}`,
-		Input: map[string]any{"categoryIds": []any{"x"}},
+		Input:       map[string]any{"categoryIds": []any{"x"}},
 	})
 	if err != nil {
 		t.Fatalf("token exchange Execute failed: %v", err)
@@ -97,9 +97,9 @@ func TestShopeeTokenExchange(t *testing.T) {
 	bad := NewShopeeExecutor()
 	bad.client, bad.baseURL = badServer.Client(), badServer.URL
 	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "shopee.get_global_attribute_tree",
+		ActionID:    "shopee.get_global_attribute_tree",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + badServer.URL + `/oauth/token"}`,
-		Input: map[string]any{"categoryIds": []any{"x"}},
+		Input:       map[string]any{"categoryIds": []any{"x"}},
 	})
 	if err == nil || strings.Contains(err.Error(), "client-secret") {
 		t.Fatalf("token exchange error = %v", err)

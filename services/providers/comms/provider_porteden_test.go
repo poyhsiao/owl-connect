@@ -82,7 +82,10 @@ func TestPortedenValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"success":false,"error":"porteden-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"porteden.get_email", map[string]any{}},
 		{"porteden.get_thread", map[string]any{}},
 		{"porteden.send_email", map[string]any{"to": "a@example.com"}},

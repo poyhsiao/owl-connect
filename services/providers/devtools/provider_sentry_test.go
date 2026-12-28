@@ -53,6 +53,33 @@ func TestSentryActions(t *testing.T) {
 	}
 }
 
+func TestSentryGetIssueEventUsesEventIDInPath(t *testing.T) {
+	t.Parallel()
+	executor := newSentryTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/organizations/acme/issues/issue-7/events/evt-42" || !strings.Contains(r.URL.Path, "evt-42") {
+			t.Errorf("request path = %q, want /organizations/acme/issues/issue-7/events/evt-42", r.URL.Path)
+		}
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
+	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "sentry.get_issue_event",
+		Credentials: sentryTestCredentials,
+		Input: map[string]any{
+			"organizationIdOrSlug": "acme",
+			"issueId":              "issue-7",
+			"eventId":              "evt-42",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Execute(sentry.get_issue_event) failed: %v", err)
+	}
+	record, ok := result.(map[string]any)
+	if !ok || record["ok"] != true {
+		t.Fatalf("Execute(sentry.get_issue_event) = %#v", result)
+	}
+}
+
 func TestSentryTokenExchange(t *testing.T) {
 	t.Parallel()
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -76,9 +103,9 @@ func TestSentryTokenExchange(t *testing.T) {
 	executor := NewSentryExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "sentry.get_alert",
+		ActionID:    "sentry.get_alert",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + server.URL + `/oauth/token"}`,
-		Input: map[string]any{"alertId": "sample", "organizationIdOrSlug": "sample"},
+		Input:       map[string]any{"alertId": "sample", "organizationIdOrSlug": "sample"},
 	})
 	if err != nil {
 		t.Fatalf("token exchange Execute failed: %v", err)
@@ -96,9 +123,9 @@ func TestSentryTokenExchange(t *testing.T) {
 	bad := NewSentryExecutor()
 	bad.client, bad.baseURL = badServer.Client(), badServer.URL
 	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "sentry.get_alert",
+		ActionID:    "sentry.get_alert",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + badServer.URL + `/oauth/token"}`,
-		Input: map[string]any{"alertId": "sample", "organizationIdOrSlug": "sample"},
+		Input:       map[string]any{"alertId": "sample", "organizationIdOrSlug": "sample"},
 	})
 	if err == nil || strings.Contains(err.Error(), "client-secret") {
 		t.Fatalf("token exchange error = %v", err)

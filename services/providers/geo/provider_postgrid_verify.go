@@ -27,8 +27,8 @@ func (e *postgridVerifyExecutor) Execute(ctx context.Context, req contract.Execu
 		return nil, err
 	}
 	headers := map[string]string{
-		"x-api-key": auth.HeaderValue,
-		"accept":    "application/json",
+		"x-api-key":  auth.HeaderValue,
+		"accept":     "application/json",
 		"user-agent": providers.ProviderUserAgent,
 	}
 	var path string

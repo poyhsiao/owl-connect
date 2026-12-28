@@ -44,6 +44,19 @@ func (e *venafiExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	if err != nil {
 		return nil, err
 	}
+	switch req.ActionID {
+	case "venafitlsprotectdatacenter.get_certificate":
+		if _, err := providers.ProviderInputString(req.Input, "certificateId"); err != nil {
+			return nil, err
+		}
+	case "venafitlsprotectdatacenter.check_policy":
+		if _, err := providers.ProviderInputString(req.Input, "policyDn"); err != nil {
+			return nil, err
+		}
+	case "venafitlsprotectdatacenter.list_certificates":
+	default:
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+	}
 	token, err := e.getAccessToken(ctx, credential)
 	if err != nil {
 		return nil, providers.ProviderRedactAll(err, credential.Password)

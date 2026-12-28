@@ -23,12 +23,12 @@ func NewPromptlayerExecutor() *promptlayerExecutor {
 }
 
 var promptlayerActionNames = map[string]bool{
-	"promptlayer.get_request":            true,
-	"promptlayer.list_prompt_templates":  true,
-	"promptlayer.get_prompt_template":    true,
-	"promptlayer.list_tables":            true,
-	"promptlayer.list_table_sheets":      true,
-	"promptlayer.list_table_sheet_rows":  true,
+	"promptlayer.get_request":           true,
+	"promptlayer.list_prompt_templates": true,
+	"promptlayer.get_prompt_template":   true,
+	"promptlayer.list_tables":           true,
+	"promptlayer.list_table_sheets":     true,
+	"promptlayer.list_table_sheet_rows": true,
 }
 
 func (e *promptlayerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

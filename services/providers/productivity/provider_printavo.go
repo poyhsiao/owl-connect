@@ -406,10 +406,10 @@ func printavoNormalize(action string, data map[string]any) (any, error) {
 			}
 		}
 		result := map[string]any{
-			"pageInfo":  pageInfo,
-			"totalNodes": connection["totalNodes"],
+			"pageInfo":    pageInfo,
+			"totalNodes":  connection["totalNodes"],
 			"totalAmount": connection["totalAmount"],
-			field:        nodes,
+			field:         nodes,
 		}
 		return result, nil
 	}

@@ -64,7 +64,10 @@ func TestPlisioValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"error","message":"plisio-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"plisio.create_invoice", map[string]any{"order_name": "Order"}},
 		{"plisio.get_operation", map[string]any{}},
 		{"plisio.get_balance", map[string]any{}},
