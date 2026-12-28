@@ -2,8 +2,8 @@ package devtools
 
 import (
 	"context"
-	"net/http"
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -33,134 +33,135 @@ type SentryRoute struct {
 }
 
 var sentryRequiredFields = map[string][]string{
-	"sentry.get_alert": []string{"organizationIdOrSlug", "alertId"},
-	"sentry.get_issue": []string{"organizationIdOrSlug", "issueId"},
-	"sentry.get_issue_event": []string{"organizationIdOrSlug", "issueId", "eventId"},
-	"sentry.get_organization_integration": []string{"organizationIdOrSlug", "integrationId"},
+	"sentry.get_alert":                           []string{"organizationIdOrSlug", "alertId"},
+	"sentry.get_issue":                           []string{"organizationIdOrSlug", "issueId"},
+	"sentry.get_issue_event":                     []string{"organizationIdOrSlug", "issueId", "eventId"},
+	"sentry.get_organization_integration":        []string{"organizationIdOrSlug", "integrationId"},
 	"sentry.get_organization_integration_config": []string{"organizationIdOrSlug"},
-	"sentry.get_organization_release": []string{"organizationIdOrSlug", "version"},
-	"sentry.get_project": []string{"organizationIdOrSlug", "projectIdOrSlug"},
-	"sentry.get_release_health_stats": []string{"organizationIdOrSlug", "version", "fields"},
-	"sentry.get_replay": []string{"organizationIdOrSlug", "replayId"},
-	"sentry.get_sentry_app": []string{"sentryAppIdOrSlug"},
-	"sentry.list_alerts": []string{"organizationIdOrSlug"},
-	"sentry.list_issue_events": []string{"organizationIdOrSlug", "issueId"},
-	"sentry.list_organization_integrations": []string{"organizationIdOrSlug"},
-	"sentry.list_organization_issues": []string{"organizationIdOrSlug"},
-	"sentry.list_organization_projects": []string{"organizationIdOrSlug"},
-	"sentry.list_organization_releases": []string{"organizationIdOrSlug"},
-	"sentry.list_organization_replays": []string{"organizationIdOrSlug"},
-	"sentry.list_organization_sentry_apps": []string{"organizationIdOrSlug"},
-	"sentry.update_issue": []string{"organizationIdOrSlug", "issueId"},
+	"sentry.get_organization_release":            []string{"organizationIdOrSlug", "version"},
+	"sentry.get_project":                         []string{"organizationIdOrSlug", "projectIdOrSlug"},
+	"sentry.get_release_health_stats":            []string{"organizationIdOrSlug", "version", "fields"},
+	"sentry.get_replay":                          []string{"organizationIdOrSlug", "replayId"},
+	"sentry.get_sentry_app":                      []string{"sentryAppIdOrSlug"},
+	"sentry.list_alerts":                         []string{"organizationIdOrSlug"},
+	"sentry.list_issue_events":                   []string{"organizationIdOrSlug", "issueId"},
+	"sentry.list_organization_integrations":      []string{"organizationIdOrSlug"},
+	"sentry.list_organization_issues":            []string{"organizationIdOrSlug"},
+	"sentry.list_organization_projects":          []string{"organizationIdOrSlug"},
+	"sentry.list_organization_releases":          []string{"organizationIdOrSlug"},
+	"sentry.list_organization_replays":           []string{"organizationIdOrSlug"},
+	"sentry.list_organization_sentry_apps":       []string{"organizationIdOrSlug"},
+	"sentry.update_issue":                        []string{"organizationIdOrSlug", "issueId"},
 }
 
 var sentryRoutes = map[string]SentryRoute{
 	"sentry.get_alert": {
 		Method: "GET",
-		Path: "/get-alert",
-		Query: []string{"organizationIdOrSlug", "alertId"},
-		},
+		Path:   "/get-alert",
+		Query:  []string{"organizationIdOrSlug", "alertId"},
+	},
 	"sentry.get_issue": {
 		Method: "GET",
-		Path: "/organizations/{organizationIdOrSlug}/issues/{issueId}",
+		Path:   "/organizations/{organizationIdOrSlug}/issues/{issueId}",
 		PathMap: map[string]string{
-			"{issueId}": "issueId",
-			"{organizationIdOrSlug}": "organizationIdOrSlug",
+			"issueId":              "issueId",
+			"organizationIdOrSlug": "organizationIdOrSlug",
 		},
-		},
+	},
 	"sentry.get_issue_event": {
 		Method: "GET",
-		Path: "/organizations/{organizationIdOrSlug}/issues/{issueId}",
+		Path:   "/organizations/{organizationIdOrSlug}/issues/{issueId}/events/{eventId}",
 		PathMap: map[string]string{
-			"{issueId}": "issueId",
-			"{organizationIdOrSlug}": "organizationIdOrSlug",
+			"eventId":              "eventId",
+			"issueId":              "issueId",
+			"organizationIdOrSlug": "organizationIdOrSlug",
 		},
-		},
+	},
 	"sentry.get_organization_integration": {
 		Method: "GET",
-		Path: "/get-organization-integration",
-		Query: []string{"organizationIdOrSlug", "integrationId"},
-		},
+		Path:   "/get-organization-integration",
+		Query:  []string{"organizationIdOrSlug", "integrationId"},
+	},
 	"sentry.get_organization_integration_config": {
 		Method: "GET",
-		Path: "/get-organization-integration-config",
-		Query: []string{"organizationIdOrSlug"},
-		},
+		Path:   "/get-organization-integration-config",
+		Query:  []string{"organizationIdOrSlug"},
+	},
 	"sentry.get_organization_release": {
 		Method: "GET",
-		Path: "/get-organization-release",
-		Query: []string{"organizationIdOrSlug", "version", "query", "sort"},
-		},
+		Path:   "/get-organization-release",
+		Query:  []string{"organizationIdOrSlug", "version", "query", "sort"},
+	},
 	"sentry.get_project": {
 		Method: "GET",
-		Path: "/get-project",
-		Query: []string{"organizationIdOrSlug", "projectIdOrSlug"},
-		},
+		Path:   "/get-project",
+		Query:  []string{"organizationIdOrSlug", "projectIdOrSlug"},
+	},
 	"sentry.get_release_health_stats": {
 		Method: "GET",
-		Path: "/get-release-health-stats",
-		Query: []string{"organizationIdOrSlug", "version", "fields", "query"},
-		},
+		Path:   "/get-release-health-stats",
+		Query:  []string{"organizationIdOrSlug", "version", "fields", "query"},
+	},
 	"sentry.get_replay": {
 		Method: "GET",
-		Path: "/get-replay",
-		Query: []string{"organizationIdOrSlug", "replayId", "sort", "query", "cursor"},
-		},
+		Path:   "/get-replay",
+		Query:  []string{"organizationIdOrSlug", "replayId", "sort", "query", "cursor"},
+	},
 	"sentry.get_sentry_app": {
 		Method: "GET",
-		Path: "/get-sentry-app",
-		Query: []string{"sentryAppIdOrSlug"},
-		},
+		Path:   "/get-sentry-app",
+		Query:  []string{"sentryAppIdOrSlug"},
+	},
 	"sentry.list_alerts": {
 		Method: "GET",
-		Path: "/list-alerts",
-		Query: []string{"organizationIdOrSlug", "query"},
-		},
+		Path:   "/list-alerts",
+		Query:  []string{"organizationIdOrSlug", "query"},
+	},
 	"sentry.list_issue_events": {
 		Method: "GET",
-		Path: "/list-issue-events",
-		Query: []string{"organizationIdOrSlug", "issueId", "query"},
-		},
+		Path:   "/list-issue-events",
+		Query:  []string{"organizationIdOrSlug", "issueId", "query"},
+	},
 	"sentry.list_organization_integrations": {
 		Method: "GET",
-		Path: "/list-organization-integrations",
-		Query: []string{"organizationIdOrSlug"},
-		},
+		Path:   "/list-organization-integrations",
+		Query:  []string{"organizationIdOrSlug"},
+	},
 	"sentry.list_organization_issues": {
 		Method: "GET",
-		Path: "/list-organization-issues",
-		Query: []string{"organizationIdOrSlug", "query", "sort", "limit", "cursor"},
-		},
+		Path:   "/list-organization-issues",
+		Query:  []string{"organizationIdOrSlug", "query", "sort", "limit", "cursor"},
+	},
 	"sentry.list_organization_projects": {
 		Method: "GET",
-		Path: "/list-organization-projects",
-		Query: []string{"organizationIdOrSlug", "cursor"},
-		},
+		Path:   "/list-organization-projects",
+		Query:  []string{"organizationIdOrSlug", "cursor"},
+	},
 	"sentry.list_organization_releases": {
 		Method: "GET",
-		Path: "/list-organization-releases",
-		Query: []string{"organizationIdOrSlug", "query"},
-		},
+		Path:   "/list-organization-releases",
+		Query:  []string{"organizationIdOrSlug", "query"},
+	},
 	"sentry.list_organization_replays": {
 		Method: "GET",
-		Path: "/list-organization-replays",
-		Query: []string{"organizationIdOrSlug", "sort", "query", "cursor"},
-		},
+		Path:   "/list-organization-replays",
+		Query:  []string{"organizationIdOrSlug", "sort", "query", "cursor"},
+	},
 	"sentry.list_organization_sentry_apps": {
 		Method: "GET",
-		Path: "/list-organization-sentry-apps",
-		Query: []string{"organizationIdOrSlug"},
-		},
+		Path:   "/list-organization-sentry-apps",
+		Query:  []string{"organizationIdOrSlug"},
+	},
 	"sentry.update_issue": {
 		Method: "PATCH",
-		Path: "/update-issue",
-		Body: []string{"organizationIdOrSlug", "issueId", "status", "hasSeen", "isPublic", "assignedTo", "isBookmarked", "isSubscribed", "statusDetails"},
-		},
+		Path:   "/update-issue",
+		Body:   []string{"organizationIdOrSlug", "issueId", "status", "hasSeen", "isPublic", "assignedTo", "isBookmarked", "isSubscribed", "statusDetails"},
+	},
 }
 
 type SentryExecutor struct {
-	client  *http.Client
-	baseURL string
+	client   *http.Client
+	baseURL  string
 	tokenURL string
 }
 
@@ -184,7 +185,6 @@ func (e *SentryExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	}
 	token, err := providers.OAuth2AccessToken(ctx, e.client, "Sentry", providers.OAuth2TokenExchange{
 		URL: tokenEndpoint,
-
 	}, credential)
 	if err != nil {
 		return nil, err
@@ -290,12 +290,12 @@ func (e *SentryExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if len(strings.TrimSpace(string(raw))) == 0 {
 			return map[string]any{}, nil
 		}
-		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Sentry" + " returned invalid JSON."), secrets...)
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Sentry"+" returned invalid JSON."), secrets...)
 	}
 	if route.OutputKey != "" {
 		record, ok := payload.(map[string]any)
 		if !ok {
-			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(http.StatusBadGateway, "Sentry" + " returned invalid JSON."), secrets...)
+			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(http.StatusBadGateway, "Sentry"+" returned invalid JSON."), secrets...)
 		}
 		payload = record[route.OutputKey]
 	}
@@ -373,4 +373,3 @@ func sentryPathValue(input map[string]any, name string) (string, error) {
 	}
 	return strings.ReplaceAll(url.QueryEscape(providers.ProviderStringValue(input[name])), "+", "%20"), nil
 }
-
