@@ -315,6 +315,9 @@ func (e *awsS3Executor) Execute(ctx context.Context, req contract.ExecuteRequest
 		if sources > 1 {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Provide only one of contentText, contentBase64 or sourceUrl.")
 		}
+		if sources == 0 {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "Provide one of contentText, contentBase64 or sourceUrl.")
+		}
 		headers := http.Header{}
 		if contentType := providers.ProviderOptionalString(input, "contentType"); contentType != "" {
 			headers.Set("content-type", contentType)

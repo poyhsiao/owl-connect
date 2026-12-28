@@ -27,6 +27,10 @@ func newAWSS3TestExecutor(t *testing.T, handler http.HandlerFunc) *awsS3Executor
 func TestAWSS3Actions(t *testing.T) {
 	t.Parallel()
 	executor := newAWSS3TestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		r.URL.Path = strings.TrimPrefix(r.URL.Path, "/demo-bucket")
+		if r.URL.Path == "" {
+			r.URL.Path = "/"
+		}
 		if !strings.HasPrefix(r.Header.Get("authorization"), "AWS4-HMAC-SHA256 ") {
 			t.Errorf("authorization = %q", r.Header.Get("authorization"))
 		}

@@ -3,6 +3,7 @@ package comms
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -37,9 +38,9 @@ func (e *waboxappExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		path = "/api/status/" + providers.JSEncode(uid)
 		form = url.Values{"token": {token}}
 	} else {
-		fields, ok := waboxappSendFields(req.ActionID, input)
-		if !ok {
-			return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+		fields, err := waboxappSendFields(req.ActionID, input)
+		if err != nil {
+			return nil, err
 		}
 		path = "/api/send/" + strings.TrimPrefix(req.ActionID, "waboxapp.send_")
 		form = url.Values{"token": {token}, "uid": {uid}}
@@ -63,13 +64,26 @@ func (e *waboxappExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if method == http.MethodPost {
 		call.Form = form
 	}
-	payload, err := providers.ProviderCallJSON(ctx, e.client, call, "Waboxapp", secret)
+	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, err
+		return nil, providers.ProviderRedactError(err, secret)
 	}
-	object, ok := payload.(map[string]any)
-	if !ok {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Waboxapp response must be a JSON object.")
+	var object map[string]any
+	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
+		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Waboxapp response must be a JSON object."), secret)
+	}
+	if status >= 400 {
+		message := providers.ProviderErrorMessage(object)
+		if message == "" {
+			message = fmt.Sprintf("Waboxapp request failed with status %d", status)
+		}
+		mapped := status
+		if mapped >= 500 {
+			mapped = http.StatusBadGateway
+		}
+		return nil, providers.ProviderRedactError(&contract.RuntimeError{
+			Code: "provider_error", Status: mapped, Message: providers.ProviderRedactKey(message, secret),
+		}, secret)
 	}
 	if object["success"] != true {
 		message := providers.ProviderErrorMessage(object)
@@ -130,12 +144,12 @@ func waboxappCredential(credentials string) (token, uid, secret string, err erro
 	return strings.TrimSpace(token), uid, strings.TrimSpace(token), nil
 }
 
-func waboxappSendFields(action string, input map[string]any) (map[string]string, bool) {
+func waboxappSendFields(action string, input map[string]any) (map[string]string, error) {
 	fields := map[string]string{}
 	for _, key := range []string{"to", "customUid"} {
 		value, err := providers.ProviderInputString(input, key)
 		if err != nil {
-			return nil, false
+			return nil, err
 		}
 		if key == "customUid" {
 			fields["custom_uid"] = value
@@ -148,10 +162,10 @@ func waboxappSendFields(action string, input map[string]any) (map[string]string,
 	case "waboxapp.send_chat":
 		text, err := providers.ProviderInputString(input, "text")
 		if err != nil {
-			return nil, false
+			return nil, err
 		}
 		fields["text"] = text
-		return fields, true
+		return fields, nil
 	case "waboxapp.send_image":
 		urlKey = "imageUrl"
 	case "waboxapp.send_link":
@@ -159,11 +173,11 @@ func waboxappSendFields(action string, input map[string]any) (map[string]string,
 	case "waboxapp.send_media":
 		urlKey = "mediaUrl"
 	default:
-		return nil, false
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", action)
 	}
 	value, err := providers.ProviderInputString(input, urlKey)
 	if err != nil {
-		return nil, false
+		return nil, err
 	}
 	fields["url"] = value
 	for inputKey, formKey := range map[string]string{
@@ -173,5 +187,5 @@ func waboxappSendFields(action string, input map[string]any) (map[string]string,
 			fields[formKey] = text
 		}
 	}
-	return fields, true
+	return fields, nil
 }

@@ -120,11 +120,14 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	if err != nil {
 		return nil, err
 	}
-	_, _ = tokenType, oauthValues
+	_ = tokenType
 
-	input := req.Input
-	if input == nil {
-		input = map[string]any{}
+	input := make(map[string]any, len(req.Input)+len(oauthValues))
+	for key, value := range oauthValues {
+		input[key] = value
+	}
+	for key, value := range req.Input {
+		input[key] = value
 	}
 	for _, field := range cloudflarebrowserrenderingRequiredFields[req.ActionID] {
 		if err := cloudflarebrowserrenderingRequireField(input, field); err != nil {
