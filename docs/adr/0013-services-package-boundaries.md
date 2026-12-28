@@ -43,7 +43,6 @@
 5. **共用詞彙只放 `contract`。** 兩個以上套件共用的型別或錯誤碼才進核心；只有單一領域使用的東西留在該領域。
 6. **子套件不提供跨套件的 `DefaultX()`。** 預設組裝集中在根套件的 `New`。子套件只提供純建構子（catalog 的例外見第 2 節）。
 7. **不使用 `init()` 或可變的套件層級全域狀態。** 註冊與快取由建構子明確建立。
-=======
 
 ### 2. 目標套件
 
@@ -96,28 +95,6 @@
 - 新增 provider 的 PR 必須在同一張表加一列；移動 provider 必須同時改表與搬檔。
 - 子套件之間不得互相 import；共用程式碼上移到 `providers` 根，必要時由根套件注入。
 - 結構棘輪（B10）檢查 `providers/*/` 的實際檔案與本表一致：無重複、無遺漏、無未登記的 provider。
-
-### 2. 目標套件
-
-| 套件 | 責任（一句話） | 移入的檔案 | 可 import |
-|---|---|---|---|
-| `services`（根） | Facade：`Services`、`New` 組裝、`From` | `services.go`；組裝用的建構子 | 全部 |
-| `services/contract` | 跨套件共用的 Runtime 契約與 wire 錯誤詞彙 | `runtime.go` 的 `RuntimeError`、通用 `Err*`；`catalog.go` 的 `Provider`、`ActionDefinition`、`TriggerDefinition`、`Executor`、`TriggerExecutor`、`TriggerExecuteRequest`、`ExecuteRequest`、`ProxyExecutor`、`ProxyFile`、`ProxyRequest`、`ProxyResponse`；`http_proxy.go` 的 proxy 錯誤碼與 `DefaultProxyMaxResponseBytes`；`credential_validation.go` 的 `CredentialIdentity`、`CredentialValidator`、`IdentityQuerier` | `models` |
-| `services/credentials` | 憑證驗證與 Provider 身分查詢 | `credential_validation.go`、`identity_runner.go` 及其測試 | `contract`、`models` |
-| `services/providers` | Provider 共用框架：API key 注入、HTTP 呼叫、Cloudflare envelope、MCP client、UUID、proxy helper、example 樣板 | `api_key.go`、`provider_http.go`、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`、`provider_test_layout_test.go`；測試專用 helper 在子套件 `providertest/` | `contract`、`credentials`、`models` |
-| `services/providers/<domain>` | 10 個依分類拆分的 Provider executor 子套件（見 2.1） | 其餘 `provider_*.go` 與 `provider_*_test.go` 依 2.1 對照表分配 | `providers`、`contract`、`credentials`、`models` |
-| `services/catalog` | Provider registry、嵌入 metadata、市集偏好 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `contract`、`providers`、`providers/<domain>`、`mail`、`models` |
-| `services/connections` | Connection 生命週期、狀態機、Connection Request | `connections.go`、`connection_transitions.go`、`connection_request_transitions.go` | `contract`、`credentials`、`models` |
-| `services/saas` | 託管 OAuth 流程、遠端 client、清理 | `saas.go`、`saas_oauth.go`、`saas_remote.go`、`saas_cleanup.go` | `contract`、`connections`、`models` |
-| `services/files` | 檔案上傳、下載、transit 清理 | `files.go` | `contract`、`models` |
-| `services/mail` | IMAP/SMTP 協定與 mail provider | `mail.go`、`mail_imap.go`、`mail_protocol.go`、`mail_smtp_test.go`、`mail_tls_test.go`、`mail_imap_test.go`、`mail_protocol_test.go`，以及 `services/mail/` 現有外部測試 | `contract`、`models` |
-| `services/runs` | Run 稽核、摘要、保留政策 | `run_recorder.go`、`run_summary.go`、`run_retention.go` 及其測試 | `contract`、`models` |
-| `services/runtime` | Action/Proxy 執行管線、policy、Runtime Token | `runtime.go`、`proxy.go`、`runtime_policy.go`、`runtime_tokens.go` 及其測試 | `contract`、`catalog`、`runs`、`files`、`models` |
-| `services/triggers` | Trigger 訂閱、執行、輪詢、webhook | `triggers.go` | `contract`、`catalog`、`runtime`、`runs`、`models` |
-| `services/mcp` | MCP server 介面 | `mcp.go` | `contract`、`catalog`、`runtime`、`models` |
-| `services/workspace` | Workspace 存取解析與 provision | `workspace_access.go`、`provisioning.go` 及其測試 | `models` |
-
-`uuid.go` 只有 provider 使用，因此歸 `providers` 根（共用 helper）；若未來其他套件需要，再依規則 5 下移到核心。
 
 **為何是 10 個而不是 181 個：** 每個 provider 一個套件會產生 181 個幾乎只有 1–2 個檔的套件，import 路徑變長、編譯單元碎片化、共用 helper 還要再抽一層，review 成本大於隔離收益。單一 `providers` 則讓 181 個 provider 的測試與 helper 繼續互相衝突。10 個分類子套件（每個 6–30 個 provider）是中間點：同領域檔案與擁有者在一起，又不至於把每個 provider 變成一個套件。代價是分類本身有判斷成分，所以用明列對照表固定，而不是用 catalog 的 categories 自動分類；若某分類日後過大，再依第 7 節另開 ADR 細拆。
 
