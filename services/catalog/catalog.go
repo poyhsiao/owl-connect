@@ -1658,6 +1658,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("webscraping_ai", devtools.NewWebscrapingAiExecutor()),
 		mustImportedProvider("webshare", devtools.NewWebshareExecutor()),
 		mustImportedProvider("webvizio", devtools.NewWebvizioExecutor()),
+		mustImportedProvider("wecom_bot", comms.NewWeComBotExecutor()),
 		mustImportedProvider("wecom_mcp", comms.NewWeComMCPExecutor()),
 		mustImportedProvider("weixin_bot", comms.NewWeixinBotExecutor(uploadTransit, reader)),
 		mustImportedProvider("weixin_official_account", comms.NewWeixinOfficialAccountExecutor(uploadTransit, reader)),
