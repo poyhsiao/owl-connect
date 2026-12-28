@@ -961,7 +961,9 @@ func (e *LongbridgeExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 			query.Set(key, string(encoded))
 		}
 	}
-	longbridgeApplyQuery(req.ActionID, input, query)
+	if err := longbridgeApplyQuery(req.ActionID, input, query); err != nil {
+		return nil, providers.ProviderRedactError(err, secret)
+	}
 
 	for _, key := range route.QueryCSV {
 		if value, ok := input[key]; ok && value != nil {
@@ -1113,10 +1115,13 @@ type longbridgePathRule struct {
 }
 
 var longbridgePathRules = map[string]longbridgePathRule{
-	"longbridge.short_positions":                  longbridgePathRule{Kind: "symbolMarketPath", InputName: "symbol", Token: "", Paths: map[string]string{"HK": "/v1/quote/short-positions/hk", "US": "/v1/quote/short-positions/us"}},
-	"longbridge.short_trades":                     longbridgePathRule{Kind: "symbolMarketPath", InputName: "symbol", Token: "", Paths: map[string]string{"HK": "/v1/quote/short-trades/hk", "US": "/v1/quote/short-trades/us"}},
-	"longbridge.news":                             longbridgePathRule{Kind: "pathParam", InputName: "symbol", Token: "{symbol}", Paths: map[string]string{}},
-	"longbridge.screener_strategy":                longbridgePathRule{Kind: "pathParam", InputName: "id", Token: "{id}", Paths: map[string]string{}},
+	"longbridge.short_positions":   {Kind: "symbolMarketPath", InputName: "symbol", Paths: map[string]string{"HK": "/v1/quote/short-positions/hk", "US": "/v1/quote/short-positions/us"}},
+	"longbridge.short_trades":      {Kind: "symbolMarketPath", InputName: "symbol", Paths: map[string]string{"HK": "/v1/quote/short-trades/hk", "US": "/v1/quote/short-trades/us"}},
+	"longbridge.news":              {Kind: "pathParam", InputName: "symbol", Token: "{symbol}"},
+	"longbridge.screener_strategy": {Kind: "pathParam", InputName: "id", Token: "{id}"},
+}
+
+var longbridgeQueryTransforms = map[string]map[string]string{
 	"longbridge.broker_holding":                   map[string]string{"counter_id": "symbolToCounterId"},
 	"longbridge.broker_holding_detail":            map[string]string{"counter_id": "symbolToCounterId"},
 	"longbridge.broker_holding_daily":             map[string]string{"counter_id": "symbolToCounterId"},
@@ -1127,8 +1132,6 @@ var longbridgePathRules = map[string]longbridgePathRule{
 	"longbridge.constituent":                      map[string]string{"counter_id": "indexSymbolToCounterId"},
 	"longbridge.finance_calendar":                 map[string]string{"counter_ids[]": "symbolsToCounterIds"},
 	"longbridge.rank_list":                        map[string]string{"key": "rankKey", "need_article": "booleanString"},
-	"longbridge.short_positions":                  map[string]string{"counter_id": "symbolToCounterId"},
-	"longbridge.short_trades":                     map[string]string{"counter_id": "symbolToCounterId"},
 	"longbridge.option_volume":                    map[string]string{"underlying_counter_id": "symbolToCounterId"},
 	"longbridge.option_volume_daily":              map[string]string{"counter_id": "symbolToCounterId"},
 	"longbridge.financial_report":                 map[string]string{"counter_id": "symbolToCounterId"},
@@ -1213,56 +1216,71 @@ func longbridgeSymbolToCounterID(value string) string {
 	return prefix + market + "/" + code
 }
 
-func longbridgeApplyTransform(transform, value string) string {
+func longbridgeApplyTransform(transform, value string) (string, error) {
 	value = strings.TrimSpace(value)
 	switch transform {
 	case "symbolToCounterId":
-		return longbridgeSymbolToCounterID(value)
+		return longbridgeSymbolToCounterID(value), nil
 	case "indexSymbolToCounterId":
 		if !strings.HasPrefix(value, ".") {
-			return "IX/" + strings.ToUpper(value[strings.LastIndex(value, ".")+1:]) + "/" + value[:strings.LastIndex(value, ".")]
+			idx := strings.LastIndex(value, ".")
+			return "IX/" + strings.ToUpper(value[idx+1:]) + "/" + value[:idx], nil
 		}
-		return longbridgeSymbolToCounterID(value)
+		return longbridgeSymbolToCounterID(value), nil
 	case "rankKey":
 		if !strings.HasPrefix(value, "ib_") {
-			return "ib_" + value
+			return "ib_" + value, nil
 		}
-		return value
+		return value, nil
 	case "booleanString":
 		if value == "true" || value == "1" {
-			return "true"
+			return "true", nil
 		}
-		return "false"
+		return "false", nil
+	case "dateToUnixStart", "dateToUnixEnd":
+		parsed, err := time.Parse("2006-01-02", value)
+		if err != nil {
+			return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid YYYY-MM-DD date.", value)
+		}
+		timestamp := parsed.Unix()
+		if transform == "dateToUnixEnd" {
+			timestamp += 86399
+		}
+		return strconv.FormatInt(timestamp, 10), nil
 	case "ahPremiumPeriod":
 		switch strings.ToLower(value) {
 		case "1m", "min1", "1":
-			return "1"
+			return "1", nil
 		case "5m", "min5", "5":
-			return "5"
+			return "5", nil
 		case "15m", "min15", "15":
-			return "15"
+			return "15", nil
 		case "30m", "min30", "30":
-			return "30"
+			return "30", nil
 		case "60m", "min60", "60":
-			return "60"
+			return "60", nil
 		case "week", "w", "2000":
-			return "2000"
+			return "2000", nil
 		case "month", "m", "3000":
-			return "3000"
+			return "3000", nil
 		case "year", "y", "4000":
-			return "4000"
+			return "4000", nil
 		default:
-			return "1000"
+			return "1000", nil
 		}
 	default:
-		return value
+		return value, nil
 	}
 }
 
-func longbridgeApplyQuery(action string, input map[string]any, query url.Values) {
+func longbridgeApplyQuery(action string, input map[string]any, query url.Values) error {
 	for key, transform := range longbridgeQueryTransforms[action] {
 		if value := query.Get(key); value != "" {
-			query.Set(key, longbridgeApplyTransform(transform, value))
+			resolved, err := longbridgeApplyTransform(transform, value)
+			if err != nil {
+				return err
+			}
+			query.Set(key, resolved)
 		}
 	}
 	for key, inputName := range longbridgeRepeatArrays[action] {
@@ -1272,12 +1290,24 @@ func longbridgeApplyQuery(action string, input map[string]any, query url.Values)
 		}
 		transform := longbridgeQueryTransforms[action][key]
 		query.Del(key)
+		values := make([]string, 0, len(items))
 		for _, item := range items {
 			value := providers.ProviderStringValue(item)
 			if transform == "symbolsToCounterIds" || transform == "symbolsToCounterIdsJson" {
 				value = longbridgeSymbolToCounterID(value)
 			}
-			query.Add(key, value)
+			values = append(values, value)
+		}
+		if transform == "symbolsToCounterIdsJson" {
+			encoded, err := json.Marshal(values)
+			if err != nil {
+				return contract.Errorf(contract.ErrInvalidInput, "%s must be JSON-serializable.", inputName)
+			}
+			query.Set(key, string(encoded))
+		} else {
+			for _, value := range values {
+				query.Add(key, value)
+			}
 		}
 	}
 	for _, def := range longbridgeDynamicDefaults[action] {
@@ -1302,6 +1332,7 @@ func longbridgeApplyQuery(action string, input map[string]any, query url.Values)
 			query.Set(def["apiName"], suffix)
 		}
 	}
+	return nil
 }
 
 func longbridgeCustomBody(action string, input map[string]any, headers map[string]string) (any, error) {
