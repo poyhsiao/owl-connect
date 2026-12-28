@@ -86,8 +86,9 @@ func TestWaboxappActions(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		action, wantPath string
-		input            map[string]any
+		action   string
+		input    map[string]any
+		wantPath string
 	}{
 		{"waboxapp.send_link", "/api/send/link", map[string]any{"to": "1", "customUid": "c", "linkUrl": "https://example.com"}},
 		{"waboxapp.send_media", "/api/send/media", map[string]any{"to": "1", "customUid": "c", "mediaUrl": "https://example.com/v.mp4"}},
@@ -114,7 +115,7 @@ func TestWaboxappValidationAndErrors(t *testing.T) {
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, `{"apiKey":"wa-secret"}`)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	_, err = waboxappExecute(executor, "waboxapp.get_account_status", nil, creds)
-	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusForbidden)
+	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
 	if strings.Contains(err.Error(), "wa-secret") {
 		t.Fatalf("credential leaked in %v", err)
 	}

@@ -27,8 +27,8 @@ func TestCloudflareBrowserRenderingActions(t *testing.T) {
 		input  map[string]any
 	}{
 		{action: "cloudflare_browser_rendering.list_accounts", input: map[string]any{}},
-		{action: "cloudflare_browser_rendering.get_html_content", input: map[string]any{}},
-		{action: "cloudflare_browser_rendering.get_json", input: map[string]any{}},
+		{action: "cloudflare_browser_rendering.get_html_content", input: map[string]any{"accountId": "test-account"}},
+		{action: "cloudflare_browser_rendering.get_json", input: map[string]any{"accountId": "test-account"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {

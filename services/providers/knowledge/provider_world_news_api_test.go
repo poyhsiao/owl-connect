@@ -3,6 +3,8 @@ package knowledge
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,7 +34,7 @@ func TestWorldNewsAPIActions(t *testing.T) {
 		action, path, query string
 		input               map[string]any
 	}{
-		{"world_news_api.search_news", "/search-news", "source-countries=us&min-sentiment=0.2",
+		{"world_news_api.search_news", "/search-news", "min-sentiment=0.2&source-countries=us",
 			map[string]any{"sourceCountries": "us", "minSentiment": 0.2}},
 		{"world_news_api.get_top_news", "/top-news", "source-country=us&language=en",
 			map[string]any{"sourceCountry": "us", "language": "en"}},
@@ -50,7 +52,15 @@ func TestWorldNewsAPIActions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", check.action, err)
 		}
-		if gotPath != check.path || gotKey != "worldnews-secret" || !strings.Contains(gotQuery, check.query) {
+		wantQuery, err := url.ParseQuery(check.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotParsed, err := url.ParseQuery(gotQuery)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gotPath != check.path || gotKey != "worldnews-secret" || !reflect.DeepEqual(wantQuery, gotParsed) {
 			t.Fatalf("%s: path=%s key=%s query=%s", check.action, gotPath, gotKey, gotQuery)
 		}
 	}

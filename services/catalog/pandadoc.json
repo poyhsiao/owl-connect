@@ -7,7 +7,11 @@
       "provider": "pandadoc",
       "name": "on_document_event",
       "displayName": "Document Status Changed",
-      "operations": ["options", "reconcile", "receive"],
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
+      ],
       "description": "Receives document status changes in the connected workspace, optionally only when the entire document is completed.",
       "definitionVersion": 2,
       "type": "integration",
@@ -58,7 +62,8 @@
             }
           }
         }
-      ]
+      ],
+      "service": "pandadoc"
     }
   ],
   "triggerPermissions": [

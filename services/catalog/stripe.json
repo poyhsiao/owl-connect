@@ -1790,7 +1790,13 @@
         }
       ],
       "provider": "stripe",
-      "type": "integration"
+      "type": "integration",
+      "service": "stripe",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
+      ]
     }
   ],
   "triggerPermissions": [

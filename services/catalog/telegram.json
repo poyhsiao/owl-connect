@@ -3929,7 +3929,8 @@
         "options",
         "reconcile",
         "receive"
-      ]
+      ],
+      "service": "telegram"
     }
   ],
   "triggerPermissions": [

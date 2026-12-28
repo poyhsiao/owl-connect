@@ -145,11 +145,17 @@ func waboxappCredential(credentials string) (token, uid, secret string, err erro
 }
 
 func waboxappSendFields(action string, input map[string]any) (map[string]string, error) {
+	var urlKey string
+	switch action {
+	case "waboxapp.send_chat", "waboxapp.send_image", "waboxapp.send_link", "waboxapp.send_media":
+	default:
+		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", action)
+	}
 	fields := map[string]string{}
 	for _, key := range []string{"to", "customUid"} {
 		value, err := providers.ProviderInputString(input, key)
 		if err != nil {
-			return nil, err
+			return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required.", key)
 		}
 		if key == "customUid" {
 			fields["custom_uid"] = value
@@ -157,27 +163,25 @@ func waboxappSendFields(action string, input map[string]any) (map[string]string,
 			fields["to"] = value
 		}
 	}
-	var urlKey string
-	switch action {
-	case "waboxapp.send_chat":
+	if action == "waboxapp.send_chat" {
 		text, err := providers.ProviderInputString(input, "text")
 		if err != nil {
-			return nil, err
+			return nil, contract.Errorf(contract.ErrInvalidInput, "text is required.")
 		}
 		fields["text"] = text
 		return fields, nil
+	}
+	switch action {
 	case "waboxapp.send_image":
 		urlKey = "imageUrl"
 	case "waboxapp.send_link":
 		urlKey = "linkUrl"
 	case "waboxapp.send_media":
 		urlKey = "mediaUrl"
-	default:
-		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", action)
 	}
 	value, err := providers.ProviderInputString(input, urlKey)
 	if err != nil {
-		return nil, err
+		return nil, contract.Errorf(contract.ErrInvalidInput, "%s is required.", urlKey)
 	}
 	fields["url"] = value
 	for inputKey, formKey := range map[string]string{

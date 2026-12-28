@@ -44,7 +44,7 @@ func TestXingpanActions(t *testing.T) {
 		{"xingpan.get_chart_config", "/common/planetconfig", map[string]any{}, "config"},
 		{"xingpan.get_daily_horoscope", "/Horoscope/index", map[string]any{"date": "2026-01-02", "sign": "aries"}, "horoscopes"},
 		{"xingpan.calculate_natal_chart", "/chart/natal", map[string]any{"birth": birth}, "chart"},
-		{"xingpan.calculate_comparison_chart", "/chart/comparision", map[string]any{"people": []any{map[string]any{"birth": birth}, map[string]any{"birth": birth}}}, "chart"},
+		{"xingpan.calculate_comparison_chart", "/chart/comparision", map[string]any{"people": []any{birth, birth}}, "chart"},
 		{"xingpan.calculate_solar_return_chart", "/chart/solarreturn", map[string]any{"birth": birth, "returnReference": map[string]any{"dateTime": "2026-01-01 12:00:00", "longitude": float64(121), "latitude": float64(25), "timezone": float64(8)}}, "chart"},
 	}
 	for _, check := range checks {
