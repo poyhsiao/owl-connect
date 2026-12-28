@@ -120,7 +120,7 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	if err != nil {
 		return nil, err
 	}
-	_, _ = tokenType, oauthValues
+	_ = tokenType
 
 	input := req.Input
 	if input == nil {
@@ -138,6 +138,11 @@ func (e *CloudflareBrowserRenderingExecutor) Execute(ctx context.Context, req co
 	}
 
 	path := route.Path
+	if providers.ProviderOptionalString(input, "accountId") == "" {
+		if accountID := strings.TrimSpace(oauthValues["accountId"]); accountID != "" {
+			input["accountId"] = accountID
+		}
+	}
 
 	for _, key := range route.PathKeys {
 		value, err := cloudflarebrowserrenderingPathValue(input, key)
