@@ -178,6 +178,7 @@ func (e *ConfluenceExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
 
 	var body any
+	var buildErr error
 	switch req.ActionID {
 	case "confluence.create_page":
 		body, buildErr = confluencePageBody(input, true)
