@@ -74,7 +74,10 @@ func TestPostgridVerifyValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"verify-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"postgrid_verify.autocomplete_address", map[string]any{}},
 		{"postgrid_verify.parse_address", map[string]any{}},
 		{"postgrid_verify.lookup_city_state_from_postal", map[string]any{}},

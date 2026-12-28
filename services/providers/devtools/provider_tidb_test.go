@@ -19,9 +19,9 @@ func newTiDBTestExecutor(t *testing.T, handler http.HandlerFunc) *tidbExecutor {
 	return &tidbExecutor{
 		client: server.Client(),
 		bases: map[string]string{
-			"iam":              server.URL + "/iam",
+			"iam":               server.URL + "/iam",
 			"starter_essential": server.URL + "/serverless",
-			"dedicated":        server.URL + "/dedicated",
+			"dedicated":         server.URL + "/dedicated",
 		},
 	}
 }

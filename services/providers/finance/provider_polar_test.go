@@ -81,7 +81,10 @@ func TestPolarValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"detail":"polar-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"polar.get_organization", map[string]any{}},
 		{"polar.get_product", map[string]any{}},
 		{"polar.get_customer", map[string]any{}},

@@ -164,18 +164,18 @@ func platerecognizerNormalizeReader(object map[string]any) (any, error) {
 			return nil, providers.ProviderStatusError(http.StatusBadGateway, "Plate Recognizer result is invalid.")
 		}
 		normalized = append(normalized, map[string]any{
-			"box":       providers.ProviderNullableObject(result["box"]),
-			"plate":     providers.ProviderStringOrEmpty(result["plate"]),
-			"region":    providers.ProviderNullableObject(result["region"]),
-			"score":     providers.ProviderNullableNumber(result["score"]),
-			"dscore":    providers.ProviderNullableNumber(result["dscore"]),
-			"vehicle":   providers.ProviderNullableObject(result["vehicle"]),
-			"candidates": platerecognizerArrayOrEmpty(result["candidates"]),
-			"model_make": platerecognizerOptionalArray(result["model_make"]),
-			"color":      platerecognizerOptionalArray(result["color"]),
-			"orientation": platerecognizerOptionalArray(result["orientation"]),
-			"year":       providers.ProviderNullableObject(result["year"]),
-			"direction":  providers.ProviderNullableNumber(result["direction"]),
+			"box":             providers.ProviderNullableObject(result["box"]),
+			"plate":           providers.ProviderStringOrEmpty(result["plate"]),
+			"region":          providers.ProviderNullableObject(result["region"]),
+			"score":           providers.ProviderNullableNumber(result["score"]),
+			"dscore":          providers.ProviderNullableNumber(result["dscore"]),
+			"vehicle":         providers.ProviderNullableObject(result["vehicle"]),
+			"candidates":      platerecognizerArrayOrEmpty(result["candidates"]),
+			"model_make":      platerecognizerOptionalArray(result["model_make"]),
+			"color":           platerecognizerOptionalArray(result["color"]),
+			"orientation":     platerecognizerOptionalArray(result["orientation"]),
+			"year":            providers.ProviderNullableObject(result["year"]),
+			"direction":       providers.ProviderNullableNumber(result["direction"]),
 			"direction_score": providers.ProviderNullableNumber(result["direction_score"]),
 		})
 	}

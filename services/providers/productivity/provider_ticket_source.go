@@ -24,7 +24,7 @@ func (e *ticketSourceExecutor) Execute(ctx context.Context, req contract.Execute
 		Label:   "TicketSource",
 		BaseURL: e.baseURL,
 		Auth:    providers.APIKeyHeader("Authorization", "Bearer "),
-		Message:  func(payload any, _ int) string { return providers.ProviderRESTPayloadMessage(payload) },
+		Message: func(payload any, _ int) string { return providers.ProviderRESTPayloadMessage(payload) },
 		Prepare: func(_ string, input map[string]any) (map[string]any, error) {
 			prepared := map[string]any{}
 			for key, value := range input {

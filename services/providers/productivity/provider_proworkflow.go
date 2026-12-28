@@ -23,11 +23,11 @@ func NewProworkflowExecutor() *proworkflowExecutor {
 }
 
 var proworkflowActionNames = map[string]bool{
-	"proworkflow.get_project":       true,
-	"proworkflow.get_project_item":  true,
-	"proworkflow.list_project_items": true,
-	"proworkflow.list_projects":     true,
-	"proworkflow.update_project":    true,
+	"proworkflow.get_project":         true,
+	"proworkflow.get_project_item":    true,
+	"proworkflow.list_project_items":  true,
+	"proworkflow.list_projects":       true,
+	"proworkflow.update_project":      true,
 	"proworkflow.update_project_item": true,
 }
 

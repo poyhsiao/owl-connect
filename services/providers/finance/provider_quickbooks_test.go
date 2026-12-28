@@ -78,9 +78,9 @@ func TestQuickBooksTokenExchange(t *testing.T) {
 	executor := NewQuickBooksExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "quickbooks.get_account",
+		ActionID:    "quickbooks.get_account",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + server.URL + `/oauth/token"}`,
-		Input: map[string]any{"id": "sample"},
+		Input:       map[string]any{"id": "sample"},
 	})
 	if err != nil {
 		t.Fatalf("token exchange Execute failed: %v", err)
@@ -98,9 +98,9 @@ func TestQuickBooksTokenExchange(t *testing.T) {
 	bad := NewQuickBooksExecutor()
 	bad.client, bad.baseURL = badServer.Client(), badServer.URL
 	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "quickbooks.get_account",
+		ActionID:    "quickbooks.get_account",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + badServer.URL + `/oauth/token"}`,
-		Input: map[string]any{"id": "sample"},
+		Input:       map[string]any{"id": "sample"},
 	})
 	if err == nil || strings.Contains(err.Error(), "client-secret") {
 		t.Fatalf("token exchange error = %v", err)

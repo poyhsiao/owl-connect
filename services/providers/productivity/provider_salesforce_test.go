@@ -77,9 +77,9 @@ func TestSalesforceTokenExchange(t *testing.T) {
 	executor := NewSalesforceExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
 	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "salesforce.describe_invocable_action",
+		ActionID:    "salesforce.describe_invocable_action",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + server.URL + `/oauth/token"}`,
-		Input: map[string]any{"actionName": "sample", "category": "sample"},
+		Input:       map[string]any{"actionName": "sample", "category": "sample"},
 	})
 	if err != nil {
 		t.Fatalf("token exchange Execute failed: %v", err)
@@ -97,9 +97,9 @@ func TestSalesforceTokenExchange(t *testing.T) {
 	bad := NewSalesforceExecutor()
 	bad.client, bad.baseURL = badServer.Client(), badServer.URL
 	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "salesforce.describe_invocable_action",
+		ActionID:    "salesforce.describe_invocable_action",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + badServer.URL + `/oauth/token"}`,
-		Input: map[string]any{"actionName": "sample", "category": "sample"},
+		Input:       map[string]any{"actionName": "sample", "category": "sample"},
 	})
 	if err == nil || strings.Contains(err.Error(), "client-secret") {
 		t.Fatalf("token exchange error = %v", err)

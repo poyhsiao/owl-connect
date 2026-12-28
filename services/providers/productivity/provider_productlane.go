@@ -23,17 +23,17 @@ func NewProductlaneExecutor() *productlaneExecutor {
 }
 
 var productlaneActionNames = map[string]bool{
-	"productlane.create_company":          true,
-	"productlane.create_contact":          true,
-	"productlane.delete_company":          true,
-	"productlane.delete_contact":          true,
+	"productlane.create_company":             true,
+	"productlane.create_contact":             true,
+	"productlane.delete_company":             true,
+	"productlane.delete_contact":             true,
 	"productlane.get_authenticated_identity": true,
-	"productlane.get_company":             true,
-	"productlane.get_contact":             true,
-	"productlane.list_companies":          true,
-	"productlane.list_contacts":           true,
-	"productlane.update_company":          true,
-	"productlane.update_contact":          true,
+	"productlane.get_company":                true,
+	"productlane.get_contact":                true,
+	"productlane.list_companies":             true,
+	"productlane.list_contacts":              true,
+	"productlane.update_company":             true,
+	"productlane.update_contact":             true,
 }
 
 func (e *productlaneExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

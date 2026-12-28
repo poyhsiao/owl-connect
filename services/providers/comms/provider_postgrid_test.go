@@ -77,7 +77,10 @@ func TestPostgridValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"postgrid-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"postgrid.create_contact", map[string]any{"addressLine1": "123 Main"}},
 		{"postgrid.get_contact", map[string]any{}},
 		{"postgrid.delete_template", map[string]any{}},

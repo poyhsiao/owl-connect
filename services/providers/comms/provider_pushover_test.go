@@ -168,8 +168,8 @@ func TestPushoverSendMessageCredentialsAndAttachment(t *testing.T) {
 		_, _ = w.Write([]byte(`{"status":1,"request":"req1"}`))
 	})
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "pushover.send_message",
-		Input:    map[string]any{"token": "override-token", "user": "u1", "message": "hello", "html": true},
+		ActionID:    "pushover.send_message",
+		Input:       map[string]any{"token": "override-token", "user": "u1", "message": "hello", "html": true},
 		Credentials: pushoverTestCredentials,
 	})
 	if err != nil {
@@ -180,8 +180,8 @@ func TestPushoverSendMessageCredentialsAndAttachment(t *testing.T) {
 	}
 
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "pushover.send_message",
-		Input:    map[string]any{"user": "u1", "message": "hello", "attachment_base64": base64.StdEncoding.EncodeToString([]byte("image")), "attachment_type": "image/png"},
+		ActionID:    "pushover.send_message",
+		Input:       map[string]any{"user": "u1", "message": "hello", "attachment_base64": base64.StdEncoding.EncodeToString([]byte("image")), "attachment_type": "image/png"},
 		Credentials: pushoverTestCredentials,
 	})
 	if err != nil {

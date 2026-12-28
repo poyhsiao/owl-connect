@@ -24,20 +24,20 @@ func NewPushbulletExecutor() *pushbulletExecutor {
 }
 
 var pushbulletActionNames = map[string]bool{
-	"pushbullet.get_current_user":    true,
-	"pushbullet.list_devices":        true,
-	"pushbullet.create_device":       true,
-	"pushbullet.update_device":       true,
-	"pushbullet.delete_device":       true,
-	"pushbullet.list_pushes":         true,
-	"pushbullet.create_push":         true,
-	"pushbullet.update_push":         true,
-	"pushbullet.delete_push":         true,
-	"pushbullet.delete_all_pushes":   true,
-	"pushbullet.list_chats":          true,
-	"pushbullet.create_chat":         true,
-	"pushbullet.update_chat":         true,
-	"pushbullet.delete_chat":         true,
+	"pushbullet.get_current_user":  true,
+	"pushbullet.list_devices":      true,
+	"pushbullet.create_device":     true,
+	"pushbullet.update_device":     true,
+	"pushbullet.delete_device":     true,
+	"pushbullet.list_pushes":       true,
+	"pushbullet.create_push":       true,
+	"pushbullet.update_push":       true,
+	"pushbullet.delete_push":       true,
+	"pushbullet.delete_all_pushes": true,
+	"pushbullet.list_chats":        true,
+	"pushbullet.create_chat":       true,
+	"pushbullet.update_chat":       true,
+	"pushbullet.delete_chat":       true,
 }
 
 func (e *pushbulletExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

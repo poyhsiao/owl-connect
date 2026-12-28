@@ -21,11 +21,11 @@ func NewProxiedmailExecutor() *proxiedmailExecutor {
 }
 
 var proxiedmailActionNames = map[string]bool{
-	"proxiedmail.list_proxy_bindings":      true,
-	"proxiedmail.create_proxy_binding":     true,
-	"proxiedmail.update_proxy_binding":     true,
+	"proxiedmail.list_proxy_bindings":       true,
+	"proxiedmail.create_proxy_binding":      true,
+	"proxiedmail.update_proxy_binding":      true,
 	"proxiedmail.list_received_email_links": true,
-	"proxiedmail.get_received_email":       true,
+	"proxiedmail.get_received_email":        true,
 }
 
 func (e *proxiedmailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {

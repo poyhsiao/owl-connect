@@ -138,7 +138,7 @@ func TestPloidAllActionsRecognized(t *testing.T) {
 	}
 	var catalog struct {
 		Actions []struct {
-			ID         string `json:"id"`
+			ID          string `json:"id"`
 			InputSchema struct {
 				Required   []string `json:"required"`
 				Properties map[string]struct {
@@ -179,7 +179,10 @@ func TestPloidValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"code":"internal_error","message":"ploid-secret rejected"}}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"ploid.get_monitor", map[string]any{}},
 		{"ploid.get_monitor_run", map[string]any{"id": "m1"}},
 		{"ploid.get_monitor_run", map[string]any{"id": "..", "runId": "r1"}},

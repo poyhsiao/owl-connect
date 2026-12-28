@@ -67,7 +67,10 @@ func TestPrecoroValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"precoro-secret rejected"}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"precoro.get_purchase_order", map[string]any{}},
 		{"precoro.get_supplier", map[string]any{}},
 		{"precoro.get_item", map[string]any{}},

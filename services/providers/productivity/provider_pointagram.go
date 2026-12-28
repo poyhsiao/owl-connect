@@ -23,10 +23,10 @@ func NewPointagramExecutor() *pointagramExecutor {
 }
 
 type pointagramRoute struct {
-	method  string
-	path    string
+	method   string
+	path     string
 	required []string
-	anyOf   [][]string
+	anyOf    [][]string
 }
 
 var pointagramRoutes = map[string]pointagramRoute{
