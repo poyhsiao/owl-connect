@@ -1462,6 +1462,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("wejam_ai", ai.NewWejamAIExecutor()),
 		mustImportedProvider("whatsable", comms.NewWhatsableExecutor()),
 		mustImportedProvider("who_gho", knowledge.NewWhoGhoExecutor()),
+		mustImportedProvider("woocommerce", finance.NewWooCommerceExecutor(reader)),
 		mustImportedProvider("writer", ai.NewWriterExecutor()),
 		mustImportedProvider("wttr_in", geo.NewWttrInExecutor()),
 		mustImportedProviderWithProxy("youzan", finance.NewYouzanExecutor(), finance.NewYouzanProxy()),
