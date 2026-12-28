@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,27 +33,37 @@ func TestData247Actions(t *testing.T) {
 		input       map[string]any
 		wantQuery   map[string]string
 		response    string
-		wantField   string
+		wantResults []any
+		wantPhone   string
+		wantDNC     string
 	}{
 		{
-			action: "data247.check_balance", api: "B", response: `{"response":{"status":"OK","results":[{"balance":"12.5"}]}}`,
+			action: "data247.check_balance", api: "B",
+			response:    `{"response":{"status":"OK","results":[{"balance":"12.5"}]}}`,
+			wantResults: []any{map[string]any{"balance": "12.5"}},
 		},
 		{
 			action: "data247.get_carrier_type", api: "CT", input: map[string]any{"phone": "15551234567"},
-			wantQuery: map[string]string{"phone": "15551234567"}, response: `{"response":{"status":"OK","results":[{"carrier":"Verizon"}]}}`,
+			wantQuery:   map[string]string{"phone": "15551234567"},
+			response:    `{"response":{"status":"OK","results":[{"phone":"15551234567","type":"M"}]}}`,
+			wantResults: []any{map[string]any{"phone": "15551234567", "type": "M"}},
 		},
 		{
 			action: "data247.verify_phone", api: "VP", input: map[string]any{"phone": "15551234567"},
-			wantQuery: map[string]string{"phone": "15551234567"}, response: `{"response":{"status":"OK","results":[{"valid":"true"}]}}`,
+			wantQuery:   map[string]string{"phone": "15551234567"},
+			response:    `{"response":{"status":"OK","results":[{"phone":"15551234567","active":"true","confidence":"high"}]}}`,
+			wantResults: []any{map[string]any{"phone": "15551234567", "active": "true", "confidence": "high"}},
 		},
 		{
 			action: "data247.check_dnc", api: "DC", input: map[string]any{"phone": "15551234567"},
 			wantQuery: map[string]string{"phone": "15551234567"}, response: `{"response":{"status":"OK","phone":"15551234567","dnc":"false"}}`,
-			wantField: "dnc",
+			wantPhone: "15551234567", wantDNC: "false",
 		},
 		{
 			action: "data247.append_gender", api: "AG", input: map[string]any{"fname": "Ada"},
-			wantQuery: map[string]string{"fname": "Ada"}, response: `{"response":{"status":"OK","results":[{"gender":"F"}]}}`,
+			wantQuery:   map[string]string{"fname": "Ada"},
+			response:    `{"response":{"status":"OK","results":[{"fname":"Ada","gender":"F","gender_pct":"0.95"}]}}`,
+			wantResults: []any{map[string]any{"fname": "Ada", "gender": "F", "gender_pct": "0.95"}},
 		},
 	}
 
@@ -81,7 +92,13 @@ func TestData247Actions(t *testing.T) {
 			if payload["status"] != "OK" {
 				t.Errorf("payload = %#v", payload)
 			}
-			if tc.wantField != "" && payload[tc.wantField] != "false" {
+			if _, present := payload["message"]; present {
+				t.Errorf("message should be omitted when upstream has none: %#v", payload)
+			}
+			if tc.wantResults != nil && !reflect.DeepEqual(payload["results"], tc.wantResults) {
+				t.Errorf("results = %#v, want %#v", payload["results"], tc.wantResults)
+			}
+			if tc.wantDNC != "" && (payload["phone"] != tc.wantPhone || payload["dnc"] != tc.wantDNC) {
 				t.Errorf("payload = %#v", payload)
 			}
 		})

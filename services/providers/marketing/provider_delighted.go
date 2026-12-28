@@ -72,8 +72,12 @@ func (e *delightedExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		path = "/bounces.json"
 		query = delightedPagedQuery(req.Input)
 	case "delighted.unsubscribe_person":
+		email := providers.ProviderOptionalString(req.Input, "person_email")
+		if strings.TrimSpace(email) == "" {
+			return nil, contract.Errorf(contract.ErrInvalidInput, "person_email is required.")
+		}
 		method, path = http.MethodPost, "/unsubscribes.json"
-		body = map[string]any{"person_email": providers.ProviderOptionalString(req.Input, "person_email")}
+		body = map[string]any{"person_email": email}
 	case "delighted.delete_person":
 		method = http.MethodDelete
 		path, err = delightedDeletePath(req.Input)
@@ -135,7 +139,12 @@ func (e *delightedExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 
 	switch req.ActionID {
 	case "delighted.create_or_update_person":
-		return map[string]any{"person": delightedObject(payload)}, nil
+		record, ok := payload.(map[string]any)
+		if !ok {
+			return nil, providers.ProviderRedactError(
+				providers.ProviderStatusError(http.StatusBadGateway, "Delighted person response must be an object."), secret)
+		}
+		return map[string]any{"person": record}, nil
 	case "delighted.list_people":
 		items, ok := payload.([]any)
 		if !ok {
@@ -177,10 +186,15 @@ func (e *delightedExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		}
 		return map[string]any{outputKey: items, "next_page": nextPage}, nil
 	case "delighted.get_metrics":
-		return map[string]any{"metrics": delightedObject(payload)}, nil
+		record, ok := payload.(map[string]any)
+		if !ok {
+			return nil, providers.ProviderRedactError(
+				providers.ProviderStatusError(http.StatusBadGateway, "Delighted metrics response must be an object."), secret)
+		}
+		return map[string]any{"metrics": record}, nil
 	default:
-		record := delightedObject(payload)
-		if record["ok"] != true {
+		record, ok := payload.(map[string]any)
+		if !ok || record["ok"] != true {
 			return nil, providers.ProviderRedactError(
 				providers.ProviderStatusError(http.StatusBadGateway, "Delighted mutation response must include ok=true."), secret)
 		}
@@ -287,11 +301,6 @@ func delightedNextLink(header string) string {
 	}
 
 	return ""
-}
-
-func delightedObject(value any) map[string]any {
-	record, _ := value.(map[string]any)
-	return record
 }
 
 func delightedErrorMessage(payload any) string {

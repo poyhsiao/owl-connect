@@ -124,4 +124,14 @@ func TestDaytonaErrorsAndRedaction(t *testing.T) {
 	if gotPath != "/sandbox/..%2Fetc%2Fpasswd" {
 		t.Errorf("path = %q", gotPath)
 	}
+	_, err = okExecutor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "daytona.get_sandbox", Input: map[string]any{"sandboxIdOrName": "café"},
+		Credentials: daytonaTestCredentials,
+	})
+	if err != nil {
+		t.Fatalf("get_sandbox utf8: %v", err)
+	}
+	if gotPath != "/sandbox/caf%C3%A9" {
+		t.Errorf("path = %q, want /sandbox/caf%%C3%%A9", gotPath)
+	}
 }

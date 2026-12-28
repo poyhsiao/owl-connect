@@ -55,8 +55,12 @@ func (e *dandelionExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		path = "/datatxt/nex/v1/"
 		form.Set("text", text)
 		dandelionSetOptional(&form, req.Input, "language", "lang")
-		dandelionSetOptionalNumber(&form, req.Input, "minimumConfidence", "min_confidence")
-		dandelionSetOptionalNumber(&form, req.Input, "maximumEntities", "top_entities")
+		if err := dandelionSetOptionalNumber(&form, req.Input, "minimumConfidence", "min_confidence"); err != nil {
+			return nil, err
+		}
+		if err := dandelionSetOptionalNumber(&form, req.Input, "maximumEntities", "top_entities"); err != nil {
+			return nil, err
+		}
 		if include != "" {
 			form.Set("include", include)
 		}
@@ -163,10 +167,16 @@ func dandelionSetOptional(form *url.Values, input map[string]any, inputName, for
 	}
 }
 
-func dandelionSetOptionalNumber(form *url.Values, input map[string]any, inputName, formName string) {
-	if value, ok, err := providers.ProviderOptionalNumber(input, inputName); err == nil && ok {
+func dandelionSetOptionalNumber(form *url.Values, input map[string]any, inputName, formName string) error {
+	value, ok, err := providers.ProviderOptionalNumber(input, inputName)
+	if err != nil {
+		return err
+	}
+	if ok {
 		form.Set(formName, dandelionNumber(value))
 	}
+
+	return nil
 }
 
 func dandelionStringList(input map[string]any, name string) (string, error) {

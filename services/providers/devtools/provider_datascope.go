@@ -54,7 +54,10 @@ func (e *datascopeExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 		} else {
 			path = "answers"
 		}
-		query = datascopeAnswersQuery(req.Input, req.ActionID == "datascope.list_answers")
+		query, err = datascopeAnswersQuery(req.Input, req.ActionID == "datascope.list_answers")
+		if err != nil {
+			return nil, err
+		}
 	case "datascope.list_locations":
 		path = "locations"
 	case "datascope.create_location":
@@ -193,10 +196,14 @@ func datascopePick(input map[string]any, keys ...string) map[string]any {
 	return result
 }
 
-func datascopeAnswersQuery(input map[string]any, includePagination bool) url.Values {
+func datascopeAnswersQuery(input map[string]any, includePagination bool) (url.Values, error) {
 	query := url.Values{}
 	for inputKey, queryKey := range map[string]string{"formId": "form_id", "userId": "user_id", "locationId": "location_id"} {
-		if value, ok, err := providers.ProviderOptionalInt(input, inputKey); err == nil && ok {
+		value, ok, err := providers.ProviderOptionalInt(input, inputKey)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			query.Set(queryKey, strconv.Itoa(value))
 		}
 	}
@@ -210,13 +217,17 @@ func datascopeAnswersQuery(input map[string]any, includePagination bool) url.Val
 			query.Set("date_modified", strconv.FormatBool(value))
 		}
 		for inputKey, queryKey := range map[string]string{"limit": "limit", "offset": "offset"} {
-			if value, ok, err := providers.ProviderOptionalInt(input, inputKey); err == nil && ok {
+			value, ok, err := providers.ProviderOptionalInt(input, inputKey)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
 				query.Set(queryKey, strconv.Itoa(value))
 			}
 		}
 	}
 
-	return query
+	return query, nil
 }
 
 func datascopeNormalizeAnswer(value any, fullMetadata bool) map[string]any {
@@ -227,7 +238,11 @@ func datascopeNormalizeAnswer(value any, fullMetadata bool) map[string]any {
 	}
 	if fullMetadata {
 		questions, _ := record["answers"].([]any)
-		out["questions"] = questions
+		normalized := make([]any, 0, len(questions))
+		for _, item := range questions {
+			normalized = append(normalized, datascopeNormalizeQuestion(item))
+		}
+		out["questions"] = normalized
 	} else {
 		answers := make(map[string]any)
 		for key, item := range record {
@@ -250,7 +265,31 @@ func datascopeNormalizeAnswer(value any, fullMetadata bool) map[string]any {
 		}
 	}
 	if _, ok := out["formCode"]; !ok {
-		out["formCode"] = record["code"]
+		if code, ok := record["code"].(string); ok && code != "" {
+			out["formCode"] = code
+		}
+	}
+
+	return out
+}
+
+func datascopeNormalizeQuestion(value any) map[string]any {
+	record, _ := value.(map[string]any)
+	out := make(map[string]any, len(record))
+	for camel, source := range map[string]string{
+		"formId": "form_id", "formAnswerId": "form_answer_id", "formCode": "form_code",
+		"formState": "form_state", "questionId": "question_id", "questionName": "question_name",
+		"name": "name", "questionValue": "question_value", "questionType": "question_type",
+		"subformIndex": "subform_index", "metadataType": "metadata_type", "metadataId": "metadata_id",
+	} {
+		if v, ok := record[source]; ok {
+			out[camel] = v
+		}
+	}
+	if _, ok := out["questionValue"]; !ok {
+		if v, ok := record["questionValue"]; ok {
+			out["questionValue"] = v
+		}
 	}
 
 	return out

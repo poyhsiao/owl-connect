@@ -180,6 +180,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "sandboxIdOrName"
+        ],
         "description": "A Daytona sandbox lookup."
       },
       "outputSchema": {
@@ -267,6 +270,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "sandboxIdOrName"
+        ],
         "description": "A Daytona sandbox lookup."
       },
       "outputSchema": {
@@ -486,6 +492,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "sandboxIdOrName"
+        ],
         "description": "A Daytona sandbox lookup."
       },
       "outputSchema": {

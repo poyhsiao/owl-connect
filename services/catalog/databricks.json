@@ -1012,6 +1012,10 @@
           "startTimeTo": {
             "type": "integer",
             "description": "Unix-millis start upper bound."
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "A page token returned by a previous Databricks response."
           }
         },
         "additionalProperties": false

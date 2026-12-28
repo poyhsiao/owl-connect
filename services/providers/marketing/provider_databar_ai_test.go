@@ -43,8 +43,8 @@ func TestDatabarAIActions(t *testing.T) {
 		{"databar_ai.get_table_rows", http.MethodGet, "/v1/table/tbl_1/rows", map[string]any{"table_uuid": "tbl_1", "page": float64(2), "filter": map[string]any{"a": 1}}, map[string]string{"page": "2", "filter": `{"a":1}`}, false, `{"has_next_page":true,"data":[{"id":1}]}`, "rows"},
 		{"databar_ai.insert_rows", http.MethodPost, "/v1/table/tbl_1/rows", map[string]any{"table_uuid": "tbl_1", "rows": []any{map[string]any{"a": 1}}}, nil, true, `{"results":[{"action":"insert","index":0}]}`, "results"},
 		{"databar_ai.list_enrichments", http.MethodGet, "/v1/enrichments/", map[string]any{"q": "email", "authorized_only": true}, map[string]string{"q": "email", "authorized_only": "true"}, false, `{"items":[]}`, "result"},
-		{"databar_ai.get_enrichment", http.MethodGet, "/v1/enrichments/enr_1", map[string]any{"enrichment_id": "enr_1"}, nil, false, `{"id":"enr_1"}`, "enrichment"},
-		{"databar_ai.run_enrichment", http.MethodPost, "/v1/enrichments/enr_1/run", map[string]any{"enrichment_id": "enr_1", "params": map[string]any{"email": "a@b.c"}}, nil, true, `{"task_id":"task_1"}`, "task"},
+		{"databar_ai.get_enrichment", http.MethodGet, "/v1/enrichments/42", map[string]any{"enrichment_id": float64(42)}, nil, false, `{"id":42}`, "enrichment"},
+		{"databar_ai.run_enrichment", http.MethodPost, "/v1/enrichments/42/run", map[string]any{"enrichment_id": float64(42), "params": map[string]any{"email": "a@b.c"}}, nil, true, `{"task_id":"task_1"}`, "task"},
 		{"databar_ai.get_task_status", http.MethodGet, "/v1/tasks/task_1", map[string]any{"task_id": "task_1"}, nil, false, `{"task_id":"task_1","status":"done"}`, "task"},
 		{"databar_ai.run_waterfall", http.MethodPost, "/v1/waterfalls/wf_1/run", map[string]any{"waterfall_identifier": "wf_1", "params": map[string]any{}, "enrichments": []any{"enr_1"}}, nil, true, `{"task_id":"task_2"}`, "task"},
 	}
@@ -94,6 +94,11 @@ func TestDatabarAIErrorsAndRedaction(t *testing.T) {
 
 	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "databar_ai.get_enrichment", Input: map[string]any{}, Credentials: databarAITestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
+
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "databar_ai.get_enrichment", Input: map[string]any{"enrichment_id": "enr_1"}, Credentials: databarAITestCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 

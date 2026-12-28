@@ -82,8 +82,8 @@ func TestDeepseekValidationAndErrors(t *testing.T) {
 	}{
 		{"deepseek.fetch", map[string]any{"url": "ftp://example.com"}},
 		{"deepseek.fetch", map[string]any{"url": "https://user:pass@example.com"}},
-		{"deepseek.create_chat_completion", map[string]any{"model": "deepseek-chat", "messages": []any{}, "stream": true}},
-		{"deepseek.create_anthropic_message", map[string]any{"model": "claude", "max_tokens": float64(10), "messages": []any{}, "stream": true}},
+		{"deepseek.create_chat_completion", map[string]any{"model": "deepseek-chat", "messages": []any{map[string]any{"role": "user", "content": "hi"}}, "stream": true}},
+		{"deepseek.create_anthropic_message", map[string]any{"model": "claude", "max_tokens": float64(10), "messages": []any{map[string]any{"role": "user", "content": "hi"}}, "stream": true}},
 		{"deepseek.search", map[string]any{}},
 	}
 	for _, tc := range cases {
@@ -110,4 +110,18 @@ func TestDeepseekValidationAndErrors(t *testing.T) {
 	if !strings.Contains(err.Error(), "[REDACTED]") || strings.Contains(err.Error(), "ds-secret") {
 		t.Fatalf("secret leaked: %v", err)
 	}
+}
+
+func TestDeepseekRateLimited(t *testing.T) {
+	t.Parallel()
+
+	executor := newDeepseekTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, "rate limit exceeded")
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "deepseek.create_chat_completion", Input: map[string]any{"model": "deepseek-chat", "messages": []any{map[string]any{"role": "user", "content": "hi"}}},
+		Credentials: deepseekTestCredentials,
+	})
+	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)
 }

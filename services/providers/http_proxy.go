@@ -209,6 +209,74 @@ func BlockedProxyIP(ip net.IP) bool {
 		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
 }
 
+// CheckProviderTarget enforces always-blocked loopback, reserved and
+// cloud-metadata targets regardless of the private-network opt-in. Private
+// addresses are allowed only when allowPrivateNetwork is true. An optional
+// resolver overrides DNS lookup for tests.
+func CheckProviderTarget(host string, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) error {
+	clean := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if clean == "" || clean == "localhost" || strings.HasSuffix(clean, ".localhost") ||
+		clean == "metadata" || clean == "metadata.google.internal" || clean == "metadata.goog" {
+		return ErrProxyTargetBlocked
+	}
+	var resolver func(string) ([]net.IP, error)
+	if len(resolve) > 0 {
+		resolver = resolve[0]
+	}
+	if resolver == nil {
+		if ip := net.ParseIP(clean); ip != nil {
+			if alwaysBlockedProviderIP(ip) || (!allowPrivateNetwork && BlockedProxyIP(ip)) {
+				return ErrProxyTargetBlocked
+			}
+			return nil
+		}
+		resolver = net.LookupIP
+	}
+	ips, err := resolver(clean)
+	if err != nil {
+		return err
+	}
+	if len(ips) == 0 {
+		return ErrProxyTargetBlocked
+	}
+	for _, ip := range ips {
+		if alwaysBlockedProviderIP(ip) || (!allowPrivateNetwork && BlockedProxyIP(ip)) {
+			return ErrProxyTargetBlocked
+		}
+	}
+
+	return nil
+}
+
+func alwaysBlockedProviderIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast() || ip.String() == "fd00:ec2::254"
+}
+
+// ProviderPolicyClient copies client with a redirect policy that applies
+// CheckProviderTarget to every redirect destination.
+func ProviderPolicyClient(client *http.Client, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	policy := *client
+	previous := policy.CheckRedirect
+	policy.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		if previous != nil {
+			if err := previous(req, via); err != nil {
+				return err
+			}
+		}
+
+		return CheckProviderTarget(req.URL.Hostname(), allowPrivateNetwork, resolve...)
+	}
+
+	return &policy
+}
+
 func ProxyTargetError(err error) error {
 	if errors.Is(err, ErrProxyTargetBlocked) {
 		return contract.Errorf(contract.ErrProxyTargetBlocked, "The provider address is not allowed.")

@@ -103,16 +103,17 @@ func (e *deepseekExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, secret)
 	}
-	payload, err := providers.ProviderJSONValue(raw)
-	if err != nil {
-		return nil, providers.ProviderRedactError(err, secret)
-	}
 	if status < 200 || status >= 300 {
+		payload, _ := providers.ProviderJSONValue(raw)
 		message := deepseekErrorMessage(payload)
 		if message == "" {
 			message = strings.TrimSpace(string(raw))
 		}
 		return nil, providers.ProviderRedactError(providers.ProviderStatusError(status, message), secret)
+	}
+	payload, err := providers.ProviderJSONValue(raw)
+	if err != nil {
+		return nil, providers.ProviderRedactError(err, secret)
 	}
 
 	return payload, nil

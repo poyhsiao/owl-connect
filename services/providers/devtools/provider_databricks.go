@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 	"app/services/providers"
 )
 
@@ -109,7 +110,7 @@ func (e *databricksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		target += "?" + call.query.Encode()
 	}
 	var responseHeaders http.Header
-	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork), providers.ProviderCall{
 		Method:         call.method,
 		URL:            target,
 		Headers:        headers,
@@ -139,6 +140,35 @@ func (e *databricksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	}
 
 	return databricksShape(req.ActionID, req.Input, payload, secret), nil
+}
+
+var databricksIdentitySpec = credentials.IdentitySpec{
+	Label:          "Databricks",
+	Path:           databricksCurrentUserPath,
+	Injection:      providers.APIKeyHeader("Authorization", "Bearer "),
+	IdentityFields: []string{"userName", "id"},
+	ErrorMessage: func(raw []byte) string {
+		record, _ := providers.ProviderJSONObject(raw, "Databricks")
+		message, _ := record["message"].(string)
+		if message == "" {
+			message = strings.TrimSpace(string(raw))
+		}
+		return message
+	},
+	InvalidResponse: "Databricks identity response is not an object.",
+	MissingIdentity: "Databricks identity response has no user name.",
+}
+
+// QueryIdentity validates the workspace token before a Connection is saved.
+func (e *databricksExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	host, err := e.host(credential)
+	if err != nil {
+		return "", err
+	}
+
+	return providers.NewIdentityRunner(
+		providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork), host, databricksIdentitySpec,
+	).QueryIdentity(ctx, credential)
 }
 
 func (e *databricksExecutor) host(credentials string) (string, error) {
@@ -264,7 +294,7 @@ func databricksBuildCall(action string, input map[string]any) (databricksCall, e
 		call.query = databricksQuery(input, map[string]string{
 			"jobId": "job_id", "limit": "limit", "offset": "offset", "runType": "run_type",
 			"activeOnly": "active_only", "completedOnly": "completed_only", "expandTasks": "expand_tasks",
-			"startTimeFrom": "start_time_from", "startTimeTo": "start_time_to",
+			"startTimeFrom": "start_time_from", "startTimeTo": "start_time_to", "pageToken": "page_token",
 		})
 	case "databricks.get_run_by_id":
 		id, err := requiredInt("runId")
@@ -408,7 +438,7 @@ func databricksBuildCall(action string, input map[string]any) (databricksCall, e
 		if err := databricksBranchTag(input); err != nil {
 			return call, err
 		}
-		repoID, err := requiredString("repoId")
+		repoID, err := databricksRepoID(input)
 		if err != nil {
 			return call, err
 		}
@@ -418,7 +448,7 @@ func databricksBuildCall(action string, input map[string]any) (databricksCall, e
 		}
 		call.method, call.path, call.body = http.MethodPatch, databricksReposBase+"/"+providers.JSEncode(repoID), body
 	case "databricks.delete_repo":
-		repoID, err := requiredString("repoId")
+		repoID, err := databricksRepoID(input)
 		if err != nil {
 			return call, err
 		}
@@ -493,65 +523,109 @@ func databricksShape(action string, input map[string]any, payload any, secret st
 		result, _ := value.(map[string]any)
 		return result
 	}
-	stringField := func(name string) any {
-		if value, ok := record[name].(string); ok {
-			return providers.ProviderRedactKey(value, secret)
+	stringField := func(source string) (string, bool) {
+		value, ok := record[source].(string)
+		if ok {
+			return providers.ProviderRedactKey(value, secret), true
 		}
-		return nil
+		return "", false
 	}
-	numberField := func(name string) any {
-		if value, ok := record[name].(float64); ok {
-			return value
-		}
-		return nil
+	numberField := func(source string) (float64, bool) {
+		value, ok := record[source].(float64)
+		return value, ok
+	}
+	boolField := func(source string) (bool, bool) {
+		value, ok := record[source].(bool)
+		return value, ok
 	}
 	inputField := func(name string) any {
 		return providers.ProviderRedactKey(databricksScalar(input[name]), secret)
+	}
+	requiredString := func(source string) any {
+		value, _ := stringField(source)
+		return value
+	}
+	requiredNumber := func(source string) any {
+		value, _ := numberField(source)
+		return value
+	}
+	inputInt := func(name string) any {
+		value, ok, err := providers.ProviderOptionalInt(input, name)
+		if err != nil || !ok {
+			return nil
+		}
+		return value
 	}
 
 	switch action {
 	case "databricks.get_current_user":
 		return map[string]any{"user": object(payload)}
 	case "databricks.list_jobs":
-		return map[string]any{
-			"jobs": array("jobs"), "hasMore": record["has_more"],
-			"nextPageToken": stringField("next_page_token"), "prevPageToken": stringField("prev_page_token"),
+		out := map[string]any{"jobs": array("jobs")}
+		if value, ok := boolField("has_more"); ok {
+			out["hasMore"] = value
 		}
+		if value, ok := stringField("next_page_token"); ok {
+			out["nextPageToken"] = value
+		}
+		if value, ok := stringField("prev_page_token"); ok {
+			out["prevPageToken"] = value
+		}
+		return out
 	case "databricks.get_job":
-		return map[string]any{"job": object(payload), "nextPageToken": stringField("next_page_token")}
-	case "databricks.create_job", "databricks.submit_run":
-		return map[string]any{"jobId": numberField("job_id"), "runId": numberField("run_id")}
-	case "databricks.update_job_by_id":
-		return map[string]any{"jobId": inputField("jobId"), "updated": true}
-	case "databricks.delete_job":
-		return map[string]any{"jobId": inputField("jobId"), "deleted": true}
-	case "databricks.run_now_job":
-		return map[string]any{"runId": numberField("run_id"), "numberInJob": numberField("number_in_job")}
-	case "databricks.list_runs":
-		return map[string]any{
-			"runs": array("runs"), "hasMore": record["has_more"], "nextPageToken": stringField("next_page_token"),
+		out := map[string]any{"job": object(payload)}
+		if value, ok := stringField("next_page_token"); ok {
+			out["nextPageToken"] = value
 		}
+		return out
+	case "databricks.create_job":
+		return map[string]any{"jobId": requiredNumber("job_id")}
+	case "databricks.submit_run":
+		return map[string]any{"runId": requiredNumber("run_id")}
+	case "databricks.update_job_by_id":
+		return map[string]any{"jobId": inputInt("jobId"), "updated": true}
+	case "databricks.delete_job":
+		return map[string]any{"jobId": inputInt("jobId"), "deleted": true}
+	case "databricks.run_now_job":
+		out := map[string]any{"runId": requiredNumber("run_id")}
+		if value, ok := numberField("number_in_job"); ok {
+			out["numberInJob"] = value
+		}
+		return out
+	case "databricks.list_runs":
+		out := map[string]any{"runs": array("runs")}
+		if value, ok := boolField("has_more"); ok {
+			out["hasMore"] = value
+		}
+		if value, ok := stringField("next_page_token"); ok {
+			out["nextPageToken"] = value
+		}
+		return out
 	case "databricks.get_run_by_id":
 		return map[string]any{"run": object(payload)}
 	case "databricks.get_run_output":
 		return map[string]any{"runOutput": object(payload)}
 	case "databricks.cancel_run":
-		return map[string]any{"runId": inputField("runId"), "cancelled": true}
+		return map[string]any{"runId": inputInt("runId"), "cancelled": true}
 	case "databricks.list_clusters":
-		return map[string]any{
-			"clusters": array("clusters"), "nextPageToken": stringField("next_page_token"), "prevPageToken": stringField("prev_page_token"),
+		out := map[string]any{"clusters": array("clusters")}
+		if value, ok := stringField("next_page_token"); ok {
+			out["nextPageToken"] = value
 		}
+		if value, ok := stringField("prev_page_token"); ok {
+			out["prevPageToken"] = value
+		}
+		return out
 	case "databricks.get_cluster":
 		return map[string]any{"cluster": object(payload)}
 	case "databricks.create_cluster":
-		return map[string]any{"clusterId": stringField("cluster_id")}
-	case "databricks.edit_cluster", "databricks.start_cluster", "databricks.permanent_delete_cluster":
-		return map[string]any{
-			"clusterId": inputField("clusterId"),
-			"edited":    action == "databricks.edit_cluster",
-			"started":   action == "databricks.start_cluster",
-			"deleted":   action == "databricks.permanent_delete_cluster",
-		}
+		return map[string]any{"clusterId": requiredString("cluster_id")}
+	case "databricks.edit_cluster":
+		return map[string]any{"clusterId": inputField("clusterId"), "edited": true}
+	case "databricks.start_cluster":
+		return map[string]any{"clusterId": inputField("clusterId"), "started": true}
+	case "databricks.permanent_delete_cluster":
+		return map[string]any{"clusterId": inputField("clusterId"), "deleted": true}
 	case "databricks.list_cluster_node_types":
 		return map[string]any{"nodeTypes": array("node_types")}
 	case "databricks.list_cluster_zones":
@@ -561,7 +635,11 @@ func databricksShape(action string, input map[string]any, payload any, secret st
 				zones = append(zones, providers.ProviderRedactKey(text, secret))
 			}
 		}
-		return map[string]any{"zones": zones, "defaultZone": stringField("default_zone")}
+		out := map[string]any{"zones": zones}
+		if value, ok := stringField("default_zone"); ok {
+			out["defaultZone"] = value
+		}
+		return out
 	case "databricks.list_cluster_spark_versions":
 		return map[string]any{"versions": array("versions")}
 	case "databricks.workspace_list":
@@ -569,7 +647,14 @@ func databricksShape(action string, input map[string]any, payload any, secret st
 	case "databricks.workspace_get_status":
 		return map[string]any{"object": object(payload)}
 	case "databricks.workspace_export":
-		return map[string]any{"content": stringField("content"), "fileType": stringField("file_type")}
+		out := map[string]any{}
+		if value, ok := stringField("content"); ok {
+			out["content"] = value
+		}
+		if value, ok := stringField("file_type"); ok {
+			out["fileType"] = value
+		}
+		return out
 	case "databricks.workspace_import":
 		return map[string]any{"path": inputField("path"), "imported": true}
 	case "databricks.workspace_mkdirs":
@@ -631,6 +716,24 @@ func databricksScalar(value any) string {
 		return strconv.Itoa(typed)
 	default:
 		return ""
+	}
+}
+
+func databricksRepoID(input map[string]any) (string, error) {
+	switch value := input["repoId"].(type) {
+	case string:
+		if strings.TrimSpace(value) == "" {
+			return "", contract.Errorf(contract.ErrInvalidInput, "repoId must be a non-empty string or positive integer.")
+		}
+		return value, nil
+	case float64, int:
+		id, ok, err := providers.ProviderOptionalInt(input, "repoId")
+		if err != nil || !ok || id < 1 {
+			return "", contract.Errorf(contract.ErrInvalidInput, "repoId must be a positive integer.")
+		}
+		return strconv.Itoa(id), nil
+	default:
+		return "", contract.Errorf(contract.ErrInvalidInput, "repoId must be a string or positive integer.")
 	}
 }
 

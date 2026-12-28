@@ -103,20 +103,20 @@ func (e *databarAIExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 			}
 		}
 	case "databar_ai.get_enrichment":
-		id, err := providers.ProviderInputString(req.Input, "enrichment_id")
+		id, err := providers.ProviderRequiredInt(req.Input, "enrichment_id")
 		if err != nil {
 			return nil, err
 		}
-		method, path = http.MethodGet, "/v1/enrichments/"+providers.JSEncode(id)
+		method, path = http.MethodGet, "/v1/enrichments/"+strconv.Itoa(id)
 	case "databar_ai.run_enrichment":
-		id, err := providers.ProviderInputString(req.Input, "enrichment_id")
+		id, err := providers.ProviderRequiredInt(req.Input, "enrichment_id")
 		if err != nil {
 			return nil, err
 		}
 		if _, ok := req.Input["params"]; !ok || req.Input["params"] == nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "params is required.")
 		}
-		method, path = http.MethodPost, "/v1/enrichments/"+providers.JSEncode(id)+"/run"
+		method, path = http.MethodPost, "/v1/enrichments/"+strconv.Itoa(id)+"/run"
 		body = databarAIPick(req.Input, "params", "pagination")
 	case "databar_ai.get_task_status":
 		id, err := providers.ProviderInputString(req.Input, "task_id")

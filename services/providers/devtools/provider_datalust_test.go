@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 
 	"app/services/contract"
+	"app/services/providers"
 	"app/services/providers/providertest"
 )
 
@@ -30,6 +32,9 @@ func newDatalustTestExecutor(t *testing.T, handler http.HandlerFunc) *datalustEx
 	executor.client = server.Client()
 	executor.serverURL = server.URL
 	executor.allowPrivateNetwork = true
+	executor.resolve = func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("10.0.0.5")}, nil
+	}
 
 	return executor
 }
@@ -258,5 +263,95 @@ func TestDatalustValidationAndErrors(t *testing.T) {
 		if err == nil {
 			t.Errorf("expected baseUrl rejection for %q", baseURL)
 		}
+	}
+}
+
+func TestDatalustQueryIdentity(t *testing.T) {
+	t.Parallel()
+
+	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/signals" || r.Header.Get("X-Seq-ApiKey") != "seq-secret" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"Error":"invalid seq-secret"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `[]`)
+	})
+	if _, err := executor.QueryIdentity(context.Background(), datalustTestCreds(executor.serverURL)); err != nil {
+		t.Fatalf("QueryIdentity: %v", err)
+	}
+	_, err := executor.QueryIdentity(context.Background(), `{"apiKey":"bad","baseUrl":"`+executor.serverURL+`"}`)
+	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
+}
+
+func TestDatalustPrivateNetworkExclusions(t *testing.T) {
+	t.Parallel()
+
+	executor := NewDatalustExecutor()
+	executor.allowPrivateNetwork = true
+	for _, host := range []string{"127.0.0.1", "::1", "localhost", "169.254.169.254", "metadata.google.internal", "fd00:ec2::254"} {
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: "datalust.list_signals", Credentials: datalustTestCreds("https://" + host),
+		})
+		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
+	}
+	if err := providers.CheckProviderTarget("10.0.0.5", true); err != nil {
+		t.Errorf("private RFC1918 target should be permitted with opt-in: %v", err)
+	}
+	if err := providers.CheckProviderTarget("10.0.0.5", false); err == nil {
+		t.Error("private RFC1918 target should be blocked without opt-in")
+	}
+}
+
+func TestDatalustRedirectDestinationPolicy(t *testing.T) {
+	t.Parallel()
+
+	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+}
+
+func TestDatalustQueryResultDefaults(t *testing.T) {
+	t.Parallel()
+
+	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{}`)
+	})
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "datalust.execute_query", Input: map[string]any{"query": "SELECT 1"},
+		Credentials: datalustTestCreds(executor.serverURL),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := out.(map[string]any)
+	for _, key := range []string{"columns", "rows", "slices", "series", "reasons"} {
+		if items, ok := payload[key].([]any); !ok || len(items) != 0 {
+			t.Errorf("%s = %#v, want empty array", key, payload[key])
+		}
+	}
+	for _, key := range []string{"variables", "statistics", "raw"} {
+		if object, ok := payload[key].(map[string]any); !ok || object == nil {
+			t.Errorf("%s = %#v, want empty object", key, payload[key])
+		}
+	}
+}
+
+func TestDatalustNonObjectTemplates(t *testing.T) {
+	t.Parallel()
+
+	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `null`)
+	})
+	for _, action := range []string{"datalust.create_signal", "datalust.create_saved_query"} {
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: action, Input: map[string]any{"title": "x"},
+			Credentials: datalustTestCreds(executor.serverURL),
+		})
+		providertest.AssertRuntimeCode(t, err, "provider_error")
 	}
 }

@@ -55,7 +55,11 @@ func (e *deckCoExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 			path = "/sources"
 		}
 		query = url.Values{}
-		if value, ok, err := providers.ProviderOptionalInt(req.Input, "limit"); err == nil && ok {
+		value, ok, err := providers.ProviderOptionalInt(req.Input, "limit")
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			query.Set("limit", deckCoNumber(float64(value)))
 		}
 		if cursor := providers.ProviderOptionalString(req.Input, "cursor"); cursor != "" {

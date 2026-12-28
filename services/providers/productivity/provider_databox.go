@@ -46,7 +46,7 @@ func (e *databoxExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	case "databox.list_accounts":
 		method, path = http.MethodGet, "/v1/accounts"
 	case "databox.create_data_source":
-		accountID, err := providers.ProviderInputString(req.Input, "accountId")
+		accountID, err := providers.ProviderRequiredInt(req.Input, "accountId")
 		if err != nil {
 			return nil, err
 		}
@@ -140,8 +140,9 @@ func (e *databoxExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		if resource, ok := record[outputKey]; ok {
 			return map[string]any{"requestId": record["requestId"], outputKey: resource}, nil
 		}
+		requestID, _ := record["requestId"].(string)
 		delete(record, "requestId")
-		return map[string]any{"requestId": nil, outputKey: record}, nil
+		return map[string]any{"requestId": requestID, outputKey: record}, nil
 	}
 
 	return payload, nil

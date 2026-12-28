@@ -142,6 +142,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "agent_id"
+        ],
         "description": "Input parameters for retrieving a Deck.co agent."
       },
       "outputSchema": {
@@ -253,6 +256,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "source_id"
+        ],
         "description": "Input parameters for retrieving a Deck.co source."
       },
       "outputSchema": {

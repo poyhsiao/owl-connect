@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -27,18 +28,61 @@ func newDesktimeTestExecutor(t *testing.T, handler http.HandlerFunc) *desktimeEx
 func TestDesktimeActions(t *testing.T) {
 	t.Parallel()
 
+	projectPayload := map[string]any{"id": float64(1), "name": "P", "created": "2026-01-01", "tasks": []any{map[string]any{"id": float64(2), "name": "T"}}}
+	createdPayload := map[string]any{"id": float64(3), "name": "New", "created_at": "2026-01-02"}
 	cases := []struct {
 		action, method, path string
 		input                map[string]any
 		wantQuery            map[string]string
 		response             string
-		wantField            string
+		want                 map[string]any
 	}{
-		{"desktime.get_company", http.MethodGet, "/company", nil, map[string]string{"apiKey": "desktime-secret"}, `{"company":{"name":"Acme"}}`, "data"},
-		{"desktime.list_employees", http.MethodGet, "/employees", map[string]any{"date": "2026-01-01", "period": "day"}, map[string]string{"apiKey": "desktime-secret", "date": "2026-01-01", "period": "day"}, `{"employees":[]}`, "data"},
-		{"desktime.get_employee", http.MethodGet, "/employee", map[string]any{"employeeId": float64(7), "date": "2026-01-01"}, map[string]string{"apiKey": "desktime-secret", "id": "7", "date": "2026-01-01"}, `{"employee":{"id":7}}`, "data"},
-		{"desktime.list_projects", http.MethodGet, "/projects", nil, map[string]string{"apiKey": "desktime-secret"}, `{"projects":[{"id":1,"name":"P","tasks":[{"id":2,"name":"T"}]}]}`, "projects"},
-		{"desktime.create_project", http.MethodPost, "/create-project", map[string]any{"project": "New", "task": "Build"}, map[string]string{"apiKey": "desktime-secret", "project": "New", "task": "Build"}, `{"project":{"id":3,"name":"New"}}`, "project"},
+		{
+			"desktime.get_company", http.MethodGet, "/company", nil,
+			map[string]string{"apiKey": "desktime-secret"},
+			`{"company":{"name":"Acme"}}`,
+			map[string]any{"data": map[string]any{"company": map[string]any{"name": "Acme"}}},
+		},
+		{
+			"desktime.list_employees", http.MethodGet, "/employees",
+			map[string]any{"date": "2026-01-01", "period": "day"},
+			map[string]string{"apiKey": "desktime-secret", "date": "2026-01-01", "period": "day"},
+			`{"employees":[]}`,
+			map[string]any{"data": map[string]any{"employees": []any{}}},
+		},
+		{
+			"desktime.get_employee", http.MethodGet, "/employee",
+			map[string]any{"employeeId": float64(7), "date": "2026-01-01"},
+			map[string]string{"apiKey": "desktime-secret", "id": "7", "date": "2026-01-01"},
+			`{"employee":{"id":7}}`,
+			map[string]any{"data": map[string]any{"employee": map[string]any{"id": float64(7)}}},
+		},
+		{
+			"desktime.list_projects", http.MethodGet, "/projects", nil,
+			map[string]string{"apiKey": "desktime-secret"},
+			`{"projects":[{"id":1,"name":"P","created":"2026-01-01","tasks":[{"id":2,"name":"T"}]}]}`,
+			map[string]any{
+				"data": map[string]any{"projects": []any{projectPayload}},
+				"projects": []any{map[string]any{
+					"id": int64(1), "name": "P", "createdAt": "2026-01-01", "raw": projectPayload,
+					"tasks": []any{map[string]any{
+						"id": int64(2), "name": "T", "raw": map[string]any{"id": float64(2), "name": "T"},
+					}},
+				}},
+			},
+		},
+		{
+			"desktime.create_project", http.MethodPost, "/create-project",
+			map[string]any{"project": "New", "task": "Build"},
+			map[string]string{"apiKey": "desktime-secret", "project": "New", "task": "Build"},
+			`{"project":{"id":3,"name":"New","created_at":"2026-01-02"}}`,
+			map[string]any{
+				"data": map[string]any{"project": createdPayload},
+				"project": map[string]any{
+					"id": int64(3), "name": "New", "createdAt": "2026-01-02", "tasks": []any{}, "raw": createdPayload,
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -64,11 +108,29 @@ func TestDesktimeActions(t *testing.T) {
 				}
 			}
 			payload, ok := out.(map[string]any)
-			if !ok || payload[tc.wantField] == nil {
+			if !ok {
 				t.Fatalf("payload = %#v", out)
+			}
+			for key, want := range tc.want {
+				if !reflect.DeepEqual(payload[key], want) {
+					t.Errorf("%s[%q] = %#v (%T), want %#v (%T)", tc.action, key, payload[key], payload[key], want, want)
+				}
 			}
 		})
 	}
+}
+
+func TestDesktimeEmployeeIDValidation(t *testing.T) {
+	t.Parallel()
+
+	executor := newDesktimeTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("invalid employeeId should not reach upstream")
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "desktime.get_employee", Input: map[string]any{"employeeId": "abc"},
+		Credentials: desktimeTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 }
 
 func TestDesktimeErrorsAndRedaction(t *testing.T) {

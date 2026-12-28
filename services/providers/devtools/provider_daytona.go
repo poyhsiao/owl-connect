@@ -54,7 +54,7 @@ func (e *daytonaExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		if err != nil {
 			return nil, err
 		}
-		encoded := providers.JSEncode(id)
+		encoded := url.PathEscape(id)
 		switch req.ActionID {
 		case "daytona.get_sandbox":
 			path = "/sandbox/" + encoded

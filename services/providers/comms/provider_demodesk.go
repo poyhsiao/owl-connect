@@ -162,7 +162,13 @@ func (e *demodeskExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	case "demodesk.get_current_user":
 		return map[string]any{"user": dataObject}, nil
 	case "demodesk.list_users", "demodesk.list_recordings":
-		if meta["nextCursor"] == nil {
+		metaValue, ok := payload["meta"].(map[string]any)
+		if !ok || metaValue == nil {
+			return nil, providers.ProviderRedactError(
+				providers.ProviderStatusError(http.StatusBadGateway, "Demodesk response is missing the meta object."), secret)
+		}
+		meta := metaValue
+		if _, present := meta["nextCursor"]; !present {
 			meta["nextCursor"] = nil
 		}
 		outputKey := "users"

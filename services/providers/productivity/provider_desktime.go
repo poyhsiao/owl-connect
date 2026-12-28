@@ -54,7 +54,11 @@ func (e *desktimeExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		}
 	case "desktime.get_employee":
 		path = "/employee"
-		if id, ok, err := providers.ProviderOptionalInt(req.Input, "employeeId"); err == nil && ok {
+		id, ok, err := providers.ProviderOptionalInt(req.Input, "employeeId")
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			query.Set("id", strconv.Itoa(id))
 		}
 		if date := providers.ProviderOptionalString(req.Input, "date"); date != "" {

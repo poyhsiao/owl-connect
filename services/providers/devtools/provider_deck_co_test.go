@@ -93,6 +93,56 @@ func TestDeckCoActions(t *testing.T) {
 	}
 }
 
+func TestDeckCoCursorPagination(t *testing.T) {
+	t.Parallel()
+
+	var cursors []string
+	executor := newDeckCoTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		cursors = append(cursors, r.URL.Query().Get("cursor"))
+		if len(cursors) == 1 {
+			_, _ = io.WriteString(w, `{"data":[{"id":"a1"}],"has_more":true,"next_cursor":"c2"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"id":"a2"}],"has_more":false,"next_cursor":null}`)
+	})
+	first, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "deck_co.list_agents", Credentials: deckCoTestCredentials,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := first.(map[string]any)
+	if page["hasMore"] != true || page["nextCursor"] != "c2" {
+		t.Fatalf("first page = %#v", page)
+	}
+	if agents, ok := page["agents"].([]any); !ok || len(agents) != 1 || agents[0].(map[string]any)["id"] != "a1" {
+		t.Fatalf("agents = %#v", page["agents"])
+	}
+	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "deck_co.list_agents",
+		Input:       map[string]any{"cursor": page["nextCursor"]},
+		Credentials: deckCoTestCredentials,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cursors) != 2 || cursors[1] != "c2" {
+		t.Errorf("cursors = %v, want [\"\" c2]", cursors)
+	}
+}
+
+func TestDeckCoLimitValidation(t *testing.T) {
+	t.Parallel()
+
+	executor := newDeckCoTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("invalid limit should not reach upstream")
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "deck_co.list_agents", Input: map[string]any{"limit": "many"}, Credentials: deckCoTestCredentials,
+	})
+	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
+}
+
 func TestDeckCoErrorsAndRedaction(t *testing.T) {
 	t.Parallel()
 

@@ -804,6 +804,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "person_email"
+        ],
         "description": "Input payload for adding a person to the Delighted unsubscribe list."
       },
       "outputSchema": {

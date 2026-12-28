@@ -3,12 +3,14 @@ package devtools
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"app/services/contract"
+	"app/services/credentials"
 	"app/services/providers"
 )
 
@@ -23,6 +25,7 @@ type datalustExecutor struct {
 	baseURL             string
 	serverURL           string
 	allowPrivateNetwork bool
+	resolve             func(string) ([]net.IP, error)
 }
 
 func NewDatalustExecutor() *datalustExecutor {
@@ -67,6 +70,7 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		return nil, providers.ProviderRedactError(err, secret)
 	}
 
+	client := providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork, e.resolve)
 	call := func(method, path string, query url.Values, body any, rawBody, contentType string) (int, []byte, error) {
 		target := base + path
 		if len(query) > 0 {
@@ -78,7 +82,7 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		} else if body != nil {
 			requestHeaders["content-type"] = "application/json"
 		}
-		raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+		raw, status, err := providers.DoProviderCall(ctx, client, providers.ProviderCall{
 			Method: method, URL: target, Headers: requestHeaders, Body: body, RawBody: rawBody,
 		})
 		if err != nil {
@@ -142,12 +146,24 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		record, _ := payload.(map[string]any)
+		record := datalustObject(payload)
+		arrayOrEmpty := func(key string) []any {
+			if items, ok := record[key].([]any); ok {
+				return items
+			}
+			return []any{}
+		}
+		objectOrEmpty := func(key string) map[string]any {
+			if object, ok := record[key].(map[string]any); ok {
+				return object
+			}
+			return map[string]any{}
+		}
 		return map[string]any{
-			"columns": record["Columns"], "rows": record["Rows"], "slices": record["Slices"],
-			"series": record["Series"], "variables": record["Variables"], "error": record["Error"],
-			"reasons": record["Reasons"], "suggestion": record["Suggestion"],
-			"statistics": record["Statistics"], "raw": payload,
+			"columns": arrayOrEmpty("Columns"), "rows": arrayOrEmpty("Rows"), "slices": arrayOrEmpty("Slices"),
+			"series": arrayOrEmpty("Series"), "variables": objectOrEmpty("Variables"), "error": record["Error"],
+			"reasons": arrayOrEmpty("Reasons"), "suggestion": record["Suggestion"],
+			"statistics": objectOrEmpty("Statistics"), "raw": record,
 		}, nil
 	case "datalust.ingest_event":
 		event, err := datalustBuildCLEF(input, "")
@@ -248,7 +264,11 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		entity, err := datalustApplySignalChanges(datalustObject(template), input)
+		templateObject, ok := template.(map[string]any)
+		if !ok {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Seq signal template is not an object.")
+		}
+		entity, err := datalustApplySignalChanges(templateObject, input)
 		if err != nil {
 			return nil, err
 		}
@@ -281,7 +301,10 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		record := datalustObject(entity)
+		record, ok := entity.(map[string]any)
+		if !ok {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Seq saved query response is not an object.")
+		}
 		switch req.ActionID {
 		case "datalust.get_saved_query":
 			return map[string]any{"savedQuery": datalustNormalizeSavedQuery(record)}, nil
@@ -307,7 +330,11 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		if err != nil {
 			return nil, err
 		}
-		entity, err := datalustApplySavedQueryChanges(datalustObject(template), input)
+		templateObject, ok := template.(map[string]any)
+		if !ok {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Seq saved query template is not an object.")
+		}
+		entity, err := datalustApplySavedQueryChanges(templateObject, input)
 		if err != nil {
 			return nil, err
 		}
@@ -319,6 +346,41 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	}
 
 	return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
+}
+
+var datalustIdentitySpec = credentials.IdentitySpec{
+	Label:     "Datalust Seq",
+	Path:      "/api/signals",
+	Injection: providers.APIKeyHeader(datalustAPIKeyHeader, ""),
+	ErrorMessage: func(raw []byte) string {
+		return datalustErrorMessage(raw, "")
+	},
+	Record: func(payload any) (map[string]any, error) {
+		if _, ok := payload.([]any); !ok {
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Seq connection check response is not an array.")
+		}
+		return map[string]any{}, nil
+	},
+	AllowMissingIdentity: true,
+}
+
+// QueryIdentity checks that the Seq API key has Read permission before a
+// Connection is saved or rotated.
+func (e *datalustExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
+	var config struct {
+		BaseURL string `json:"baseUrl"`
+	}
+	if err := json.Unmarshal([]byte(credential), &config); err != nil {
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Datalust Seq Connection credential must be JSON with an apiKey and baseUrl.")
+	}
+	base, err := e.validateBaseURL(config.BaseURL)
+	if err != nil {
+		return "", err
+	}
+
+	return providers.NewIdentityRunner(
+		providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork, e.resolve), base, datalustIdentitySpec,
+	).QueryIdentity(ctx, credential)
 }
 
 func (e *datalustExecutor) validateBaseURL(value string) (string, error) {
@@ -334,10 +396,8 @@ func (e *datalustExecutor) validateBaseURL(value string) (string, error) {
 	if parsed.Scheme != "https" && !(e.allowPrivateNetwork && parsed.Scheme == "http") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must use HTTPS.")
 	}
-	if !e.allowPrivateNetwork {
-		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
-			return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must target a public address.")
-		}
+	if err := providers.CheckProviderTarget(parsed.Hostname(), e.allowPrivateNetwork, e.resolve); err != nil {
+		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must not target a blocked address.")
 	}
 
 	return strings.TrimRight(parsed.String(), "/"), nil

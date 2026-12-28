@@ -98,6 +98,7 @@ func (e *data247Executor) Execute(ctx context.Context, req contract.ExecuteReque
 		return nil, providers.ProviderRedactError(providers.ProviderStatusError(code, message), secret)
 	}
 
+	message, hasMessage := response["message"].(string)
 	if req.ActionID == "data247.check_dnc" {
 		phone, _ := response["phone"].(string)
 		dnc, _ := response["dnc"].(string)
@@ -105,7 +106,11 @@ func (e *data247Executor) Execute(ctx context.Context, req contract.ExecuteReque
 			return nil, providers.ProviderRedactError(
 				providers.ProviderStatusError(http.StatusBadGateway, "Data247 DNC response is incomplete."), secret)
 		}
-		return map[string]any{"status": responseStatus, "message": response["message"], "phone": phone, "dnc": dnc}, nil
+		out := map[string]any{"status": responseStatus, "phone": phone, "dnc": dnc}
+		if hasMessage {
+			out["message"] = message
+		}
+		return out, nil
 	}
 	results, ok := response["results"].([]any)
 	if !ok {
@@ -113,5 +118,9 @@ func (e *data247Executor) Execute(ctx context.Context, req contract.ExecuteReque
 			providers.ProviderStatusError(http.StatusBadGateway, "Data247 response is missing results."), secret)
 	}
 
-	return map[string]any{"status": responseStatus, "message": response["message"], "results": results}, nil
+	out := map[string]any{"status": responseStatus, "results": results}
+	if hasMessage {
+		out["message"] = message
+	}
+	return out, nil
 }

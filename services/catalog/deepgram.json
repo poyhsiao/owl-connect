@@ -37,6 +37,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "modelId"
+        ],
         "description": "The input payload for retrieving a Deepgram model."
       },
       "outputSchema": {
@@ -288,6 +291,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "projectId"
+        ],
         "description": "The input payload for retrieving a Deepgram project."
       },
       "outputSchema": {
@@ -370,6 +376,10 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "projectId",
+          "modelId"
+        ],
         "description": "The input payload for retrieving a model available to a Deepgram project."
       },
       "outputSchema": {
@@ -1106,6 +1116,9 @@
           }
         },
         "additionalProperties": false,
+        "required": [
+          "projectId"
+        ],
         "description": "The input payload for listing Deepgram project balances."
       },
       "outputSchema": {

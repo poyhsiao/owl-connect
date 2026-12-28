@@ -34,7 +34,7 @@ func TestDataboxActions(t *testing.T) {
 		wantField            string
 	}{
 		{"databox.list_accounts", http.MethodGet, "/v1/accounts", nil, `[{"accountId":"a1"}]`, ""},
-		{"databox.create_data_source", http.MethodPost, "/v1/data-sources", map[string]any{"accountId": "a1", "title": "Src", "timezone": "UTC"}, `{"dataSource":{"id":"ds1"},"requestId":"r1"}`, "dataSource"},
+		{"databox.create_data_source", http.MethodPost, "/v1/data-sources", map[string]any{"accountId": float64(42), "title": "Src", "timezone": "UTC"}, `{"dataSource":{"id":"ds1","type":"data_source","title":"Src","status":"active"},"requestId":"r1"}`, "dataSource"},
 		{"databox.delete_data_source", http.MethodDelete, "/v1/data-sources/ds1", map[string]any{"dataSourceId": "ds1"}, `{"deleted":true}`, ""},
 		{"databox.create_dataset", http.MethodPost, "/v1/datasets", map[string]any{"dataSourceId": "ds1", "title": "DS", "primaryKeys": []any{"id"}}, `{"dataset":{"id":"d1"}}`, "dataset"},
 		{"databox.delete_dataset", http.MethodDelete, "/v1/datasets/d1", map[string]any{"datasetId": "d1"}, `{"deleted":true}`, ""},
@@ -74,7 +74,42 @@ func TestDataboxActions(t *testing.T) {
 			if tc.wantField != "" && payload[tc.wantField] == nil {
 				t.Errorf("payload = %#v", payload)
 			}
+			if tc.action == "databox.create_data_source" {
+				if gotBody["accountId"] != float64(42) {
+					t.Errorf("body.accountId = %#v, want 42", gotBody["accountId"])
+				}
+				if payload["requestId"] != "r1" {
+					t.Errorf("requestId = %#v, want r1", payload["requestId"])
+				}
+			}
 		})
+	}
+}
+
+func TestDataboxFlatResponseRequestID(t *testing.T) {
+	t.Parallel()
+
+	executor := newDataboxTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"d1","title":"DS","status":"active","requestId":"r2"}`)
+	})
+	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "databox.create_dataset",
+		Input:       map[string]any{"dataSourceId": "ds1", "title": "DS", "primaryKeys": []any{"id"}},
+		Credentials: databoxTestCredentials,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := out.(map[string]any)
+	if payload["requestId"] != "r2" {
+		t.Errorf("requestId = %#v, want r2", payload["requestId"])
+	}
+	dataset := payload["dataset"].(map[string]any)
+	if _, present := dataset["requestId"]; present {
+		t.Errorf("requestId leaked into dataset: %#v", dataset)
+	}
+	if dataset["id"] != "d1" || dataset["title"] != "DS" || dataset["status"] != "active" {
+		t.Errorf("dataset = %#v", dataset)
 	}
 }
 

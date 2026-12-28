@@ -98,6 +98,8 @@ func TestDelightedValidationAndErrors(t *testing.T) {
 		{"delighted.list_people", map[string]any{"email": "a@b.c", "phone_number": "123"}},
 		{"delighted.delete_person", map[string]any{}},
 		{"delighted.delete_person", map[string]any{"email": "a@b.c", "id": "p1"}},
+		{"delighted.unsubscribe_person", map[string]any{}},
+		{"delighted.unsubscribe_person", map[string]any{"person_email": "   "}},
 	}
 	for _, tc := range cases {
 		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
@@ -122,5 +124,25 @@ func TestDelightedValidationAndErrors(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 	if !strings.Contains(err.Error(), "[REDACTED]") || strings.Contains(err.Error(), "delighted-secret") {
 		t.Fatalf("secret leaked: %v", err)
+	}
+}
+
+func TestDelightedNonObjectResponses(t *testing.T) {
+	t.Parallel()
+
+	for _, response := range []string{`null`, `[]`, `"text"`, `42`} {
+		executor := newDelightedTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, response)
+		})
+		for _, action := range []string{"delighted.create_or_update_person", "delighted.get_metrics", "delighted.unsubscribe_person"} {
+			input := map[string]any{"person_email": "ada@example.com"}
+			if action == "delighted.create_or_update_person" {
+				input = map[string]any{"email": "ada@example.com"}
+			}
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+				ActionID: action, Input: input, Credentials: delightedTestCredentials,
+			})
+			providertest.AssertRuntimeCode(t, err, "provider_error")
+		}
 	}
 }
