@@ -26,7 +26,7 @@ func TestWufooActions(t *testing.T) {
 	executor := newWufooTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		gotAuth, gotPath, gotQuery = r.Header.Get("Authorization"), r.URL.Path, r.URL.RawQuery
 		_ = r.ParseForm()
-		gotBody = r.Form.Encode()
+		gotBody = r.PostForm.Encode()
 		w.Header().Set("content-type", "application/json")
 		switch {
 		case r.URL.Path == "/forms.json":

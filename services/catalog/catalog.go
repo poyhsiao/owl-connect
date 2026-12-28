@@ -1073,6 +1073,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("nocrm_io", productivity.NewNocrmIOExecutor()),
 		mustImportedProvider("northbeam", marketing.NewNorthbeamExecutor()),
 		mustImportedProvider("northflank", devtools.NewNorthflankExecutor()),
+		mustImportedProvider("notion", productivity.NewNotionExecutor()),
 		mustImportedProvider("notion_mcp", productivity.NewNotionMCPExecutor()),
 		mustImportedProvider("novu", comms.NewNovuExecutor()),
 		mustImportedProvider("nozbe_teams", productivity.NewNozbeTeamsExecutor()),
