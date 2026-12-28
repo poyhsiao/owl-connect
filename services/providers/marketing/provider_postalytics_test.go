@@ -68,7 +68,10 @@ func TestPostalyticsValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"message":"postalytics-secret rejected"}}`)
 	})
 
-	for _, tc := range []struct{ action string; input map[string]any }{
+	for _, tc := range []struct {
+		action string
+		input  map[string]any
+	}{
 		{"postalytics.get_campaign", map[string]any{"campaignId": "abc"}},
 		{"postalytics.get_campaign", map[string]any{"campaignId": float64(0)}},
 		{"postalytics.get_campaign_stats", map[string]any{}},

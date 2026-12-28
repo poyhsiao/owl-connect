@@ -132,15 +132,15 @@ func TestPlausibleAnalyticsValidationAndErrors(t *testing.T) {
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"plausible-secret"}`} {
 		_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
-			ActionID: "plausible_analytics.query_stats",
-			Input: map[string]any{"date_range": "7d", "metrics": []any{"visitors"}},
+			ActionID:    "plausible_analytics.query_stats",
+			Input:       map[string]any{"date_range": "7d", "metrics": []any{"visitors"}},
 			Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 	}
 	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "plausible_analytics.query_stats",
-		Input: map[string]any{"date_range": "7d", "metrics": []any{"visitors"}},
+		ActionID:    "plausible_analytics.query_stats",
+		Input:       map[string]any{"date_range": "7d", "metrics": []any{"visitors"}},
 		Credentials: plausibleAnalyticsTestCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -153,8 +153,8 @@ func TestPlausibleAnalyticsValidationAndErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"slow down"}`)
 	})
 	_, err = limited.Execute(context.Background(), contract.ExecuteRequest{
-		ActionID: "plausible_analytics.record_event",
-		Input: map[string]any{"name": "signup", "url": "https://example.com"},
+		ActionID:    "plausible_analytics.record_event",
+		Input:       map[string]any{"name": "signup", "url": "https://example.com"},
 		Credentials: plausibleAnalyticsTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

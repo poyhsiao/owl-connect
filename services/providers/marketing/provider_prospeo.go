@@ -72,18 +72,18 @@ func (e *prospeoExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	case "prospeo.enrich_person":
 		path = "/enrich-person"
 		body = map[string]any{"data": prospeoCompact(map[string]any{
-			"linkedin_url":          prospeoNonEmpty(req.Input, "linkedinUrl"),
-			"first_name":            prospeoNonEmpty(req.Input, "firstName"),
-			"last_name":             prospeoNonEmpty(req.Input, "lastName"),
-			"full_name":             prospeoNonEmpty(req.Input, "fullName"),
-			"email":                 prospeoNonEmpty(req.Input, "email"),
-			"id":                    prospeoNonEmpty(req.Input, "personId"),
-			"company":               prospeoNonEmpty(req.Input, "company"),
-			"company_domain":        prospeoNonEmpty(req.Input, "companyDomain"),
-			"company_linkedin_url":  prospeoNonEmpty(req.Input, "companyLinkedinUrl"),
-			"only_verified_email":   req.Input["onlyVerifiedEmail"],
-			"enrich_mobile":         req.Input["enrichMobile"],
-			"only_verified_mobile":  req.Input["onlyVerifiedMobile"],
+			"linkedin_url":         prospeoNonEmpty(req.Input, "linkedinUrl"),
+			"first_name":           prospeoNonEmpty(req.Input, "firstName"),
+			"last_name":            prospeoNonEmpty(req.Input, "lastName"),
+			"full_name":            prospeoNonEmpty(req.Input, "fullName"),
+			"email":                prospeoNonEmpty(req.Input, "email"),
+			"id":                   prospeoNonEmpty(req.Input, "personId"),
+			"company":              prospeoNonEmpty(req.Input, "company"),
+			"company_domain":       prospeoNonEmpty(req.Input, "companyDomain"),
+			"company_linkedin_url": prospeoNonEmpty(req.Input, "companyLinkedinUrl"),
+			"only_verified_email":  req.Input["onlyVerifiedEmail"],
+			"enrich_mobile":        req.Input["enrichMobile"],
+			"only_verified_mobile": req.Input["onlyVerifiedMobile"],
 		})}
 	case "prospeo.enrich_company":
 		path = "/enrich-company"
