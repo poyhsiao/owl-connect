@@ -194,7 +194,11 @@ func (e *UnipileExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		}
 	}
 
-	target := strings.TrimRight("https://"+dsn, "/") + path
+	apiBase := e.baseURL
+	if dsn != "api.unipile.com" && apiBase == unipileAPIBaseURL {
+		apiBase = "https://" + dsn
+	}
+	target := strings.TrimRight(apiBase, "/") + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
