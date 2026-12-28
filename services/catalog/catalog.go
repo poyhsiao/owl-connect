@@ -821,6 +821,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("kickbox", marketing.NewKickboxExecutor()),
 		mustImportedProvider("kickofflabs", marketing.NewKickofflabsExecutor()),
 		mustImportedProvider("kie_ai", ai.NewKieAIExecutor()),
+		mustImportedProvider("kingdee", finance.NewKingdeeExecutor()),
 		mustImportedProvider("kintone", productivity.NewKintoneExecutor()),
 		mustImportedProvider("kit", marketing.NewKitExecutor()),
 		mustImportedProvider("klangio", ai.NewKlangioExecutor(uploadTransit)),
