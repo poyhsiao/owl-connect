@@ -49,3 +49,49 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     When 甲 Owner 檢視頁面或嘗試刪除乙的 OAuth App
     Then 乙的 OAuth App 不出現在甲的頁面
     And 刪除乙的 OAuth App 回傳 404
+
+  Scenario: 啟動 OAuth2 授權並導向 provider authorization URL
+    Given 甲已為 provider 設定 OAuth App
+    When 具 connections.write 的成員以 provider 與連線名稱啟動 OAuth 連線
+    Then 系統建立 15 分鐘內有效、單次使用的 state（PKCE verifier 加密）
+    And 導向 provider authorization URL，帶 client_id、redirect_uri、response_type=code、state、requested scopes、provider 額外 params 與必要時的 PKCE challenge
+
+  Scenario: OAuth2 callback 以 code 換 token 並建立本機 Connection
+    Given 甲已啟動一筆 OAuth2 授權
+    When provider 導回 /oauth/callback 並附上 code 與 state
+    Then 系統以 provider 定義的 token endpoint 協定交換 token
+    And 建立 auth_type=oauth2、source=local、status=active、revision=1 的 Connection（或輪替同名 Connection）
+    And Connection Request 標記 connected 並清空暫存憑證
+    And 瀏覽器導回 local return URI 並以 session flash 顯示成功
+
+  Scenario: OAuth2 callback 不需登入且 state 單次使用
+    When 未登入的瀏覽器以未知或已使用的 state 呼叫 /oauth/callback
+    Then 系統回傳 invalid_oauth_state 且不建立 Connection
+    And provider 拒絕授權時 request 標記 failed 並顯示可讀訊息
+
+  Scenario: 同名 Connection 重新授權使 revision 遞增
+    Given 甲已有同名 OAuth2 Connection（revision 1）
+    When 甲重新完成該連線名稱的 OAuth2 授權
+    Then 同名 Connection 的 revision 變為 2 且憑證更新為新的 token
+
+  Scenario: 依 provider 定義處理 token 協定變體
+    Given provider 宣告 tokenRequestFields、tokenRequestFormat、tokenResponseEnvelope 或 authorizationRequestFields
+    When 系統建構授權 URL 並交換 token
+    Then 參數名稱、JSON／form 格式與回應 envelope 皆依 provider 定義處理
+    And 被抑制的標準欄位不出現
+
+  Scenario: authorizationOptions 必填與依賴選項
+    When 啟動連線時選擇 provider 宣告的 authorization option
+    Then 必填選項與其 requires 依賴一律納入 scope
+    And 未知的 option 被拒絕
+
+  Scenario: provider 身分查詢填入 provider_account_id
+    Given provider 的 OAuth2 身分查詢可取得帳號
+    When OAuth2 callback 完成連線
+    Then Connection 的 provider_account_id 為查詢所得帳號
+    And 沒有 OAuth2 身分查詢的 provider 維持 NULL
+
+  Scenario: 排程清理過期的 OAuth state
+    Given 一筆 oauth_states 已過期
+    When 過期清理工作執行
+    Then 該 oauth_state 被移除

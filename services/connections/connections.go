@@ -57,9 +57,12 @@ type RequestInput struct {
 	Provider         string
 	Name             string
 	Kind             models.ConnectionRequestKind
+	AuthType         models.ConnectionAuthType
+	State            string
 	Value            *string
 	ManagedProjectID *string
 	ProviderConfigID *string
+	ReturnURI        *string
 	TTL              time.Duration
 }
 
@@ -73,6 +76,15 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.Co
 	if in.Kind == "" {
 		in.Kind = models.ConnectionRequestLocal
 	}
+	if in.Kind == "" {
+		in.Kind = models.ConnectionRequestLocal
+	}
+	if in.AuthType == "" {
+		in.AuthType = models.AuthAPIKey
+	}
+	if in.State == "" {
+		in.State = uuid.NewString()
+	}
 	if in.TTL <= 0 {
 		in.TTL = 15 * time.Minute
 	}
@@ -81,10 +93,12 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.Co
 		Provider:         in.Provider,
 		Name:             in.Name,
 		Kind:             in.Kind,
-		State:            uuid.NewString(),
+		AuthType:         in.AuthType,
+		State:            in.State,
 		Status:           models.ConnectionRequestInitiated,
 		ManagedProjectID: in.ManagedProjectID,
 		ProviderConfigID: in.ProviderConfigID,
+		ReturnURI:        in.ReturnURI,
 		ExpiresAt:        time.Now().Add(in.TTL),
 	}
 	if in.Value != nil {
@@ -191,6 +205,9 @@ func (s *Service) ExpireRequests(ctx context.Context, now time.Time) (int64, err
 			return err
 		}
 		expired = rows
+		if _, err := model.Query[models.OAuthState]().Where("expires_at", "<=", now).Delete(ctx); err != nil {
+			return err
+		}
 
 		return nil
 	})

@@ -34,6 +34,11 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		t.Fatalf("oauth app: %v", err)
 	}
 
+	oauthState := &models.OAuthState{ID: "isolation-state", WorkspaceID: wsA.ID, Provider: "example", ConnectionName: "default", ConnectionRequestState: "isolation-state", ExpiresAt: time.Now().Add(time.Minute)}
+	if err := model.Create(ctx, oauthState); err != nil {
+		t.Fatalf("oauth state: %v", err)
+	}
+
 	if _, _, err := runtime.IssueRuntimeToken(ctx, wsA.ID, runtime.IssueRuntimeTokenInput{Name: "agent"}); err != nil {
 		t.Fatalf("runtime token: %v", err)
 	}
@@ -105,6 +110,9 @@ func TestWorkspaceScopedQueriesHideOtherWorkspaceData(t *testing.T) {
 		}},
 		{"OAuth App", func(id int64) (int, error) {
 			return model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(id)).Count(ctx)
+		}},
+		{"OAuth State", func(id int64) (int, error) {
+			return model.Query[models.OAuthState]().Scope(models.OAuthStateForWorkspace(id)).Count(ctx)
 		}},
 		{"Runtime Token", func(id int64) (int, error) {
 			return model.Query[models.RuntimeToken]().Scope(models.TokenForWorkspace(id)).Count(ctx)

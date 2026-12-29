@@ -36,6 +36,9 @@ type connectionTransition struct {
 	name        string
 	// credential is validated and, for a write, stored.
 	credential string
+	// authType sets the Connection auth type on create or rotate; empty keeps
+	// the existing type on rotate and defaults to api_key on create.
+	authType models.ConnectionAuthType
 	// identity is the credential's already-resolved provider identity. When
 	// set, apply writes it without querying the provider again, so a caller
 	// can validate before opening a transaction.
@@ -239,11 +242,15 @@ func (connectionTransitions) hosted(ctx context.Context, request *models.Connect
 
 // create inserts the Connection a completed request asked for.
 func (connectionTransitions) create(ctx context.Context, t connectionTransition, identity contract.CredentialIdentity) (*models.Connection, connectionChange, error) {
+	authType := t.authType
+	if authType == "" {
+		authType = models.AuthAPIKey
+	}
 	created := &models.Connection{
 		WorkspaceID: t.workspaceID,
 		Provider:    t.provider,
 		Name:        t.name,
-		AuthType:    models.AuthAPIKey,
+		AuthType:    authType,
 		Status:      models.ConnectionActive,
 		Revision:    1,
 	}
@@ -263,6 +270,10 @@ func (connectionTransitions) rotate(ctx context.Context, t connectionTransition,
 	change := resolveConnectionIdentity(connection, identity)
 	revision := connection.Revision + 1
 	values := db.Values{"revision": revision, "credentials": t.credential}
+	if t.authType != "" {
+		values["auth_type"] = t.authType
+		connection.AuthType = t.authType
+	}
 	for column, value := range change.values {
 		values[column] = value
 	}

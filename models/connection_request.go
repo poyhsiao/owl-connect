@@ -43,6 +43,7 @@ type ConnectionRequest struct {
 	Provider         string                      `json:"provider"`
 	Name             string                      `json:"name"`
 	Kind             ConnectionRequestKind       `json:"kind" db:"kind,default"`
+	AuthType         ConnectionAuthType          `json:"auth_type" db:"auth_type,default"`
 	State            string                      `json:"state"`
 	Status           ConnectionRequestStatus     `json:"status" db:"status,default"`
 	ConnectionID     *int64                      `json:"connection_id,omitempty"`

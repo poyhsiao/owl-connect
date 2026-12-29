@@ -20,6 +20,7 @@ const twitterRequiredAuthorizationScopes = "tweet.read, users.read, offline.acce
 type twitterCredential struct {
 	AppBearerToken  string `json:"appBearerToken"`
 	UserAccessToken string `json:"userAccessToken"`
+	AccessToken     string `json:"accessToken"`
 }
 
 // twitterExecutor implements the Twitter/X API actions. This file covers the
@@ -392,6 +393,11 @@ func (e *twitterExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	}
 }
 
+// QueryOAuthIdentity resolves the provider account of an OAuth2 credential.
+func (e *twitterExecutor) QueryOAuthIdentity(ctx context.Context, credential string) (string, error) {
+	return e.QueryIdentity(ctx, credential)
+}
+
 // QueryIdentity reads /users/me to prove the user access token works.
 func (e *twitterExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
 	parsed, err := readTwitterCredential(credential)
@@ -424,6 +430,9 @@ func readTwitterCredential(credentials string) (twitterCredential, error) {
 	var credential twitterCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return twitterCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential must be a JSON object.")
+	}
+	if credential.UserAccessToken == "" {
+		credential.UserAccessToken = credential.AccessToken
 	}
 	if strings.TrimSpace(credential.UserAccessToken) == "" && strings.TrimSpace(credential.AppBearerToken) == "" {
 		return twitterCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Twitter Connection credential needs userAccessToken or appBearerToken.")

@@ -22,10 +22,11 @@ import (
 )
 
 type requestForm struct {
-	Provider  string `json:"provider"`
-	Name      string `json:"name"`
-	Value     string `json:"value"`
-	ReturnURI string `json:"return_uri"`
+	Provider             string   `json:"provider"`
+	Name                 string   `json:"name"`
+	Value                string   `json:"value"`
+	ReturnURI            string   `json:"return_uri"`
+	AuthorizationOptions []string `json:"authorization_options"`
 }
 
 func (f *requestForm) Rules() validation.Rules {
@@ -33,6 +34,7 @@ func (f *requestForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
 		rule.Field(&f.ReturnURI, rule.Max(2048)),
+		rule.Field(&f.AuthorizationOptions, rule.Max(50), rule.Each(rule.Max(500))),
 	)
 }
 
@@ -114,6 +116,33 @@ func StoreRequest(r *web.Request) *web.Response {
 		return web.Redirect(hosted.AuthorizationURL)
 	}
 
+	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && provider.OAuth2 != nil {
+		input := connectionsvc.StartOAuthInput{
+			WorkspaceID: workspaceID,
+			Provider:    form.Provider,
+			Name:        form.Name,
+		}
+		if form.ReturnURI != "" {
+			input.ReturnURI = &form.ReturnURI
+		}
+		if form.AuthorizationOptions != nil {
+			options := []string{}
+			for _, raw := range form.AuthorizationOptions {
+				for _, part := range strings.Split(raw, ",") {
+					if option := strings.TrimSpace(part); option != "" {
+						options = append(options, option)
+					}
+				}
+			}
+			input.AuthorizationOptions = options
+		}
+		start, err := services.From(r).Connections.StartOAuthAuthorization(r, input)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.Redirect(start.AuthorizationURL)
+	}
+
 	if form.Value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
@@ -155,6 +184,34 @@ func SaasComplete(r *web.Request) *web.Response {
 			target = path
 		}
 	}
+
+	return web.Redirect(target)
+}
+
+// OAuthCallback is the public local OAuth2 completion endpoint. The state is
+// the only handle the browser carries back; it is single-use and carries the
+// Workspace. Failures after a state is consumed redirect to the Console with a
+// readable message.
+func OAuthCallback(r *web.Request) *web.Response {
+	query := r.URL.Query()
+	result, err := services.From(r).Connections.CompleteOAuthCallback(r, query.Get("state"), query)
+	target := "/console/connections"
+	if result != nil && result.ReturnURI != "" {
+		if path, ok := localReturnPath(result.ReturnURI); ok {
+			target = path
+		}
+	}
+	if err != nil {
+		var runtimeError *contract.RuntimeError
+		if result == nil || !errors.As(err, &runtimeError) || runtimeError.Code == contract.ErrInvalidOAuthState.Code {
+			return web.Fail(err)
+		}
+		inertia.Flash(r, "error", runtimeError.Message)
+		return web.Redirect(target)
+	}
+
+	message := "Connected " + result.Connection.Provider + " (" + result.Connection.Name + ")."
+	inertia.Flash(r, "status", message)
 
 	return web.Redirect(target)
 }

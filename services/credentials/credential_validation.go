@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"app/models"
 	"app/services/contract"
 )
 
@@ -41,6 +42,18 @@ func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, cre
 	if !ok {
 		return contract.CredentialIdentity{}, nil
 	}
+	if oauth2Credential(credential) {
+		querier, ok := definition.Executor.(contract.OAuthIdentityQuerier)
+		if !ok {
+			return contract.CredentialIdentity{}, nil
+		}
+		accountID, err := querier.QueryOAuthIdentity(ctx, credential)
+		if err != nil {
+			return contract.CredentialIdentity{}, err
+		}
+
+		return contract.CredentialIdentity{AccountID: accountID, Queried: true}, nil
+	}
 	querier, ok := definition.Executor.(contract.IdentityQuerier)
 	if !ok {
 		return contract.CredentialIdentity{}, nil
@@ -51,6 +64,15 @@ func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, cre
 	}
 
 	return contract.CredentialIdentity{AccountID: accountID, Queried: true}, nil
+}
+
+// oauth2Credential reports whether credentials is an OAuth2 Connection
+// credential rather than an api_key or custom_credential payload.
+func oauth2Credential(credential string) bool {
+	var header struct {
+		AuthType string `json:"authType"`
+	}
+	return json.Unmarshal([]byte(credential), &header) == nil && header.AuthType == string(models.AuthOAuth2)
 }
 
 // maxExactFloat64Integer is the largest integer a float64 represents exactly.

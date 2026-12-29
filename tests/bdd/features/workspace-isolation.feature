@@ -22,6 +22,7 @@ Feature: Workspace 資料隔離
       | resource                 |
       | Connection-rs            |
       | OAuth-App-rs             |
+      | OAuth-State-rs           |
       | Runtime-Token-rs         |
       | Run-rs                   |
       | Runtime-Policy-rs        |
