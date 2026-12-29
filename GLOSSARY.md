@@ -27,6 +27,7 @@
 - **Provider Account（供應者帳號）**：Connection 背後的遠端帳號身分，儲存在 `connections.provider_account_id`，只在 Provider 的身分查詢能取得時寫入（ADR-0012）。LeadIQ 的公開 `Account` 型別只提供方案資訊，因此其 local Connection 的 `provider_account_id` 永遠為 NULL，只驗證憑證。
 - **託管連接來源（Hosted Connection Source）**：由外部託管服務代持 OAuth 憑證的連接來源。Connection 的 source 可為 self-hosted（Workspace 自持憑證）或 saas（由 managed_project 代持，本機只存遠端參照）；未設定 managed_project 時維持 self-hosted。
 - **Managed Project（託管專案）**：遠端 SaaS 的專案身分，用來代持 saas Connection 的 OAuth 憑證。不是 Workspace，也不是安全隔離邊界。
+- **OAuth App（OAuth 應用程式）**：Workspace 自備的 Provider OAuth client 設定，包含 client ID、client secret（密文儲存且不回顯）、requested scopes、可選的 redirect URI 覆寫與 Provider 宣告的額外 client 欄位；每個 (Workspace, Provider) 一筆，由 Console 的 OAuth apps 頁管理。OAuth App 與託管的 OAuth Source 並存，刪除 OAuth App 不刪除既有 Connection。
 - **OAuth Source（OAuth 來源）**：Provider service 對應到 managed_project 與 provider 設定的對照，與 OAuth App 並存。
 - **Instance Identity（實例身分）**：本部署在 SaaS 端的識別資料，屬部署層級（deployment-level），不歸屬任何 Workspace，也不得出現在任何 Workspace 範圍的查詢結果中（ADR-0012）。
 - **Connection Request（連接請求）**：一筆待處理的 Connection 建立/更新請求，分 local 與 saas 兩種 kind；SaaS 請求攜帶 `managed_project_id`、`provider_config_id`、租約（lease）與輪詢時間。歸屬 Workspace。

@@ -15,7 +15,7 @@
 | 0007 | Phase 0 端到端驗收 7 步 | `mvp-acceptance.feature`（並引用各功能 Feature） | 端到端測試 |
 | 0008 | Console 頁面、S3 相容、Trigger 三操作、MCP 雙 transport、通知/Mailpit | `console-i18n.feature`、`triggers-files-mcp.feature`、`registration-approval.feature` | 功能測試 |
 | 0009 | 綠地不遷移、舊 token 不相容、Phase 0 客戶端範圍、語系/時區 | `legacy-and-clients.feature`、`console-i18n.feature` | 功能測試 + 文件檢查 |
-| （整合規格） | _reference 整合：connection 生命週期、runtime scope、run 稽核、proxy/files、trigger 訂閱、marketplace、SaaS 託管、mail | `connection-lifecycle.feature`、`runtime-access.feature`、`run-audit.feature`、`proxy-files.feature`、`trigger-subscriptions.feature`、`marketplace.feature`、`saas-hosting.feature`、`misc-services.feature` | 功能測試 + 隔離測試（對應 spec/SPEC-integration.md 的 module id） |
+| （整合規格） | _reference 整合：connection 生命週期、runtime scope、run 稽核、proxy/files、trigger 訂閱、marketplace、SaaS 託管、mail | `connection-lifecycle.feature`、`local-oauth.feature`、`runtime-access.feature`、`run-audit.feature`、`proxy-files.feature`、`trigger-subscriptions.feature`、`marketplace.feature`、`saas-hosting.feature`、`misc-services.feature` | 功能測試 + 隔離測試（對應 spec/SPEC-integration.md 的 module id） |
 
 ## 兩個層次（誠實標示）
 

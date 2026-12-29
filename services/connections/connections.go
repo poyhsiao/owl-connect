@@ -29,11 +29,19 @@ var (
 type Service struct {
 	// Validator verifies a credential before it is stored or rotated.
 	Validator contract.CredentialValidator
+	// Providers resolves provider metadata for local OAuth flows.
+	Providers ProviderLookup
 }
 
-// NewConnectionService returns a Service using validator.
-func NewConnectionService(validator contract.CredentialValidator) *Service {
-	return &Service{Validator: validator}
+// NewConnectionService returns a Service using validator and, when supplied,
+// the provider catalog for local OAuth flows.
+func NewConnectionService(validator contract.CredentialValidator, providers ...ProviderLookup) *Service {
+	service := &Service{Validator: validator}
+	if len(providers) > 0 {
+		service.Providers = providers[0]
+	}
+
+	return service
 }
 
 // validateCredential runs the configured validator. The error is returned
