@@ -339,6 +339,8 @@ func (s *Service) executeReconcile(
 				"reconcileAt":  reconcileMillis(trigger),
 			}, nil
 		}
+		// TriggerDeleted is only set after remote cleanup returns "ready", so
+		// reactivation with a fresh nonce/secret cannot orphan a remote webhook.
 		if trigger.Status == models.TriggerDeleted && active {
 			nonce := randomToken(16)
 			secret := randomToken(32)
@@ -430,6 +432,8 @@ func (s *Service) executeReconcile(
 			outcome = value
 		}
 	}
+	// Reconcile executors return "ready" or an error; cleanup failures leave
+	// TriggerDeleting in place for maintenance to retry.
 	if !active && outcome == "ready" {
 		trigger.Status = models.TriggerDeleted
 		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
@@ -628,6 +632,8 @@ func (s *Service) executeReceive(
 			return s.saveSubscription(ctx, trigger, owner, now)
 		},
 	}
+	// Provider signatures are verified by the source "receive" action before
+	// the Connector forwards the normalized event with a Runtime Token.
 	base.Operation = models.TriggerReceive
 	base.State = state
 	base.Input = map[string]any{

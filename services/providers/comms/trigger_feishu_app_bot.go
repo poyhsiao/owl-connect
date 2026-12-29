@@ -142,8 +142,22 @@ func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerS
 	if !providers.TriggerSameSecret(token, providers.TriggerSourceSecretString(source, "verificationToken")) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Feishu verification token.")
 	}
-	if value["type"] == "url_verification" {
-		challenge, _ := value["challenge"].(string)
+	// Feishu v1.0 sends top-level type/challenge; v2.0 sends
+	// header.event_type="url_verification" with event.challenge.
+	verificationType := stringValue(value["type"])
+	challengeValue := value["challenge"]
+	if header != nil {
+		if nested := nestedString(header, "event_type"); nested != "" {
+			verificationType = nested
+		}
+	}
+	if verificationType == "url_verification" {
+		if eventBody, ok := value["event"].(map[string]any); ok {
+			if nested, exists := eventBody["challenge"]; exists {
+				challengeValue = nested
+			}
+		}
+		challenge, _ := challengeValue.(string)
 		if challenge == "" || len(challenge) > 1024 {
 			return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid challenge.")
 		}
@@ -284,6 +298,8 @@ func (s *feishuAppBotSource) Resources(_ contract.TriggerSourceConfiguration, co
 	if kind != feishuResourceKind(eventTypes) {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "The selected events do not support this resource subscription.")
 	}
+	// Paths follow Feishu Drive v1 / Calendar v4 / Approval v4 docs:
+	// delete_subscribe, get_subscribe, and /events/unsubscription are official endpoints.
 	escaped := url.PathEscape(id)
 	switch kind {
 	case "document":

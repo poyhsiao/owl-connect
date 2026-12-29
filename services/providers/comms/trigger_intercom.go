@@ -125,6 +125,8 @@ func (s *intercomApplicationSource) Receive(_ context.Context, source contract.T
 		return empty(state)
 	}
 	topic, _ := payload["topic"].(string)
+	// conversation.user.* topics only carry customer messages; admin replies
+	// are delivered under conversation.admin.* topics and are not subscribed.
 	if !providers.TriggerContainsString(intercomEvents, topic) {
 		return empty(source.State)
 	}

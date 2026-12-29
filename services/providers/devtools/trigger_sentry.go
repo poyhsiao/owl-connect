@@ -193,6 +193,8 @@ func (s *sentryApplicationSource) Matches(config map[string]any, event contract.
 	if eventBody == nil {
 		return false
 	}
+	// Sentry issue alert payloads carry data.event.project as the project ID,
+	// which matches the numeric strings in config.projectIds.
 	if projectIDs := sentryStringListValue(config["projectIds"]); len(projectIDs) > 0 {
 		project := ""
 		if value, ok := eventBody["project"].(float64); ok {

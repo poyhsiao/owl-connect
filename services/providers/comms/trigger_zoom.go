@@ -56,6 +56,8 @@ func (s *zoomApplicationSource) VerifyIdentity(ctx context.Context, source contr
 	if err != nil {
 		return contract.TriggerSourceConfiguration{}, err
 	}
+	// accountId binds the OAuth connection identity; /users/me's account_id is
+	// stored as zoomAccountId and matched against recorded webhook payloads.
 	if identity == nil || identity["accountId"] != source.Config["accountId"] {
 		return contract.TriggerSourceConfiguration{}, contract.Errorf(contract.ErrInvalidInput, "Zoom did not return the connected user and account identity.")
 	}

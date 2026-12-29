@@ -123,6 +123,7 @@ func (s *firefliesAccountSource) Receive(ctx context.Context, source contract.Tr
 	if meetingID == "" || len(meetingID) > 256 || !timestampOK || timestamp < 0 {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Incomplete Fireflies event.")
 	}
+	// Fireflies Webhooks V2 defines reprocessed_at as an epoch-millisecond number.
 	var processedAt int64
 	if value, ok := payload["reprocessed_at"]; ok && value != nil {
 		parsed, ok := providers.TriggerInt64(value)

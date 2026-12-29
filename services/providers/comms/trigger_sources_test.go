@@ -122,6 +122,29 @@ func TestFeishuSourceChallengeAndEvent(t *testing.T) {
 		t.Fatalf("challenge response = %+v", challengeResponse)
 	}
 
+	v2ChallengePlain := []byte(`{"schema":"2.0","header":{"event_type":"url_verification","token":"verify"},"event":{"challenge":"hello-v2"}}`)
+	v2ChallengeBody := []byte(`{"encrypt":"` + feishuEncrypt(t, "encrypt", v2ChallengePlain) + `"}`)
+	v2ChallengeResult, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		TriggerID: "feishu_app_bot.on_event",
+		Operation: models.TriggerSource,
+		Input: map[string]any{
+			"action":    "receive",
+			"source":    source,
+			"headers":   map[string]any{},
+			"rawBody":   base64.StdEncoding.EncodeToString(v2ChallengeBody),
+			"consumers": []any{},
+		},
+		ProviderAccountID: "cli_verified",
+		Now:               now,
+	})
+	if err != nil {
+		t.Fatalf("v2 challenge: %v", err)
+	}
+	v2ChallengeResponse := v2ChallengeResult.(map[string]any)["response"].(contract.TriggerSourceResponse)
+	if v2ChallengeResponse.Status != 200 || !strings.Contains(v2ChallengeResponse.Body, `"challenge":"hello-v2"`) {
+		t.Fatalf("v2 challenge response = %+v", v2ChallengeResponse)
+	}
+
 	eventPlain := []byte(`{"schema":"2.0","header":{"event_id":"evt-1","event_type":"im.message.receive_v1","app_id":"cli_verified","tenant_key":"tenant","token":"verify","create_time":"1700000000000"},"event":{"message":{"message_id":"om_1","chat_id":"oc_1","type":"text"}}}`)
 	eventBody := []byte(`{"encrypt":"` + feishuEncrypt(t, "encrypt", eventPlain) + `"}`)
 	timestamp := strconv.FormatInt(now.Unix(), 10)
