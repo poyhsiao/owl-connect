@@ -75,3 +75,31 @@ func TestRuntimeTriggerScopeLayers(t *testing.T) {
 		t.Fatalf("err = %v, want workspace block to win over the token grant", err)
 	}
 }
+
+func TestDecisionsExposeTokenGrantEvidence(t *testing.T) {
+	scope := newScope(&models.RuntimePolicy{}, &models.RuntimeToken{})
+
+	for _, decision := range []contract.PolicyDecision{scope.DecideProxy("example"), scope.DecideTrigger("example.event")} {
+		if decision.Allowed || decision.Code != "proxy_not_allowed" && decision.Code != "trigger_not_allowed" {
+			t.Fatalf("decision = %+v, want token grant denial", decision)
+		}
+		foundTokenCheck := false
+		for _, check := range decision.Checks {
+			if check.Source == "runtime token" && check.Outcome == "allow_miss" {
+				foundTokenCheck = true
+			}
+		}
+		if !foundTokenCheck {
+			t.Fatalf("decision checks = %+v, want runtime token allow_miss", decision.Checks)
+		}
+	}
+
+	scope.token.allowedProxies = []string{"example"}
+	scope.token.allowedTriggers = []string{"example.*"}
+	if d := scope.DecideProxy("example"); !d.Allowed {
+		t.Fatalf("DecideProxy = %+v, want allowed", d)
+	}
+	if d := scope.DecideTrigger("example.event"); !d.Allowed {
+		t.Fatalf("DecideTrigger = %+v, want allowed", d)
+	}
+}

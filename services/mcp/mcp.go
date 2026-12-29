@@ -28,17 +28,15 @@ type ToolSummary struct {
 	Description string `json:"description"`
 }
 
-var toolSummaries = []ToolSummary{
-	{Name: "list_apps", Title: "List Apps", Description: "List ready providers and their policy-allowed connections."},
-	{Name: "list_connections", Title: "List Connections", Description: "List policy-allowed connections in the token's workspace."},
-	{Name: "search_actions", Title: "Search Actions", Description: "Search catalog actions with policy capability and input summary."},
-	{Name: "get_action_guide", Title: "Get Action Guide", Description: "Describe one action, its schemas, policy and markdown guide."},
-	{Name: "execute_action", Title: "Execute Action", Description: "Execute one catalog action in the token's workspace."},
-}
-
 // ToolSummaries returns the MCP tool discovery list in stable order.
 func ToolSummaries() []ToolSummary {
-	return append([]ToolSummary(nil), toolSummaries...)
+	return []ToolSummary{
+		{Name: "list_apps", Title: "List Apps", Description: "List ready providers and their policy-allowed connections."},
+		{Name: "list_connections", Title: "List Connections", Description: "List policy-allowed connections in the token's workspace."},
+		{Name: "search_actions", Title: "Search Actions", Description: "Search catalog actions with policy capability and input summary."},
+		{Name: "get_action_guide", Title: "Get Action Guide", Description: "Describe one action, its schemas, policy and markdown guide."},
+		{Name: "execute_action", Title: "Execute Action", Description: "Execute one catalog action in the token's workspace."},
+	}
 }
 
 type listAppsInput struct {
@@ -70,19 +68,19 @@ type ExecuteActionInput struct {
 
 type mcpNoInput struct{}
 
-// MCPAppSummary is one ready provider listed by list_apps.
-type MCPAppSummary struct {
+// AppSummary is one ready provider listed by list_apps.
+type AppSummary struct {
 	Service               string                      `json:"service"`
 	DisplayName           string                      `json:"displayName"`
 	Categories            []string                    `json:"categories,omitempty"`
 	AuthTypes             []models.ConnectionAuthType `json:"authTypes,omitempty"`
 	ActionCount           int                         `json:"actionCount"`
 	ExecutableActionCount int                         `json:"executableActionCount"`
-	Connection            *MCPConnectionSummary       `json:"connection,omitempty"`
+	Connection            *ConnectionSummary          `json:"connection,omitempty"`
 }
 
-// MCPConnectionSummary is a credential-free connection view.
-type MCPConnectionSummary struct {
+// ConnectionSummary is a credential-free connection view.
+type ConnectionSummary struct {
 	ID             string                    `json:"id"`
 	Service        string                    `json:"service"`
 	ConnectionName string                    `json:"connectionName"`
@@ -103,8 +101,8 @@ type mcpInputField struct {
 	Description string `json:"description,omitempty"`
 }
 
-// MCPActionSearchResult is one action returned by search_actions.
-type MCPActionSearchResult struct {
+// ActionSearchResult is one action returned by search_actions.
+type ActionSearchResult struct {
 	ID            string `json:"id"`
 	Service       string `json:"service"`
 	Name          string `json:"name"`
@@ -136,13 +134,14 @@ type ExecuteActionOutput struct {
 // NewMCPServer builds the five reference-aligned MCP tools for one token.
 // A nil token still yields a server, but every tool call fails closed.
 func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.RuntimeToken) *sdkmcp.Server {
+	summaries := ToolSummaries()
 	s := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "owl-connect", Version: mcpImplementationVersion}, &sdkmcp.ServerOptions{SchemaCache: mcpSchemaCache})
 
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "list_apps",
 		Title:       "List Apps",
-		Description: toolSummaries[0].Description,
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listAppsInput) (*sdkmcp.CallToolResult, []MCPAppSummary, error) {
+		Description: summaries[0].Description,
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listAppsInput) (*sdkmcp.CallToolResult, []AppSummary, error) {
 		if token == nil {
 			return nil, nil, mcpTokenError()
 		}
@@ -155,7 +154,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 			return nil, nil, err
 		}
 		allowed := allowedConnections(connections, scope)
-		byService := make(map[string]*MCPConnectionSummary)
+		byService := make(map[string]*ConnectionSummary)
 		for _, c := range allowed {
 			if c.Status != models.ConnectionActive {
 				continue
@@ -167,7 +166,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		}
 
 		query := strings.ToLower(strings.TrimSpace(in.Query))
-		out := make([]MCPAppSummary, 0)
+		out := make([]AppSummary, 0)
 		for _, p := range cat.Providers() {
 			if p.Executor == nil {
 				continue
@@ -175,7 +174,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 			if query != "" && !appMatches(p, query) {
 				continue
 			}
-			app := MCPAppSummary{
+			app := AppSummary{
 				Service:     p.Service,
 				DisplayName: p.DisplayName,
 				Categories:  p.Categories,
@@ -197,8 +196,8 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "list_connections",
 		Title:       "List Connections",
-		Description: toolSummaries[1].Description,
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listConnectionsInput) (*sdkmcp.CallToolResult, []MCPConnectionSummary, error) {
+		Description: summaries[1].Description,
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listConnectionsInput) (*sdkmcp.CallToolResult, []ConnectionSummary, error) {
 		if token == nil {
 			return nil, nil, mcpTokenError()
 		}
@@ -210,7 +209,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		if err != nil {
 			return nil, nil, err
 		}
-		out := make([]MCPConnectionSummary, 0)
+		out := make([]ConnectionSummary, 0)
 		for _, c := range allowedConnections(connections, scope) {
 			if in.Service != "" && c.Provider != in.Service {
 				continue
@@ -224,8 +223,8 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "search_actions",
 		Title:       "Search Actions",
-		Description: toolSummaries[2].Description,
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in searchActionsInput) (*sdkmcp.CallToolResult, []MCPActionSearchResult, error) {
+		Description: summaries[2].Description,
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in searchActionsInput) (*sdkmcp.CallToolResult, []ActionSearchResult, error) {
 		if token == nil {
 			return nil, nil, mcpTokenError()
 		}
@@ -246,13 +245,13 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 			Limit:   limit,
 		})
 
-		out := make([]MCPActionSearchResult, 0, len(found))
+		out := make([]ActionSearchResult, 0, len(found))
 		for _, item := range found {
 			action, provider, ok := cat.Action(item.ID)
 			if !ok {
 				continue
 			}
-			result := MCPActionSearchResult{
+			result := ActionSearchResult{
 				ID:            action.ID,
 				Service:       action.Service,
 				Name:          action.Name,
@@ -272,7 +271,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "get_action_guide",
 		Title:       "Get Action Guide",
-		Description: toolSummaries[3].Description,
+		Description: summaries[3].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in getActionGuideInput) (*sdkmcp.CallToolResult, ActionGuideOutput, error) {
 		if token == nil {
 			return nil, ActionGuideOutput{}, mcpTokenError()
@@ -306,7 +305,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	sdkmcp.AddTool(s, &sdkmcp.Tool{
 		Name:        "execute_action",
 		Title:       "Execute Action",
-		Description: toolSummaries[4].Description,
+		Description: summaries[4].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in ExecuteActionInput) (*sdkmcp.CallToolResult, ExecuteActionOutput, error) {
 		if token == nil {
 			return nil, ExecuteActionOutput{}, mcpTokenError()
@@ -376,8 +375,8 @@ func allowedConnections(rows []models.Connection, scope *runtime.Scope) []models
 	return out
 }
 
-func connectionSummary(c models.Connection) MCPConnectionSummary {
-	return MCPConnectionSummary{
+func connectionSummary(c models.Connection) ConnectionSummary {
+	return ConnectionSummary{
 		ID:             strconv.FormatInt(c.ID, 10),
 		Service:        c.Provider,
 		ConnectionName: c.Name,

@@ -53,6 +53,12 @@ func TestRuntimePolicyAndTokenGrantWritesRequireSessionPermission(t *testing.T) 
 	client.ActingAs(user).PostJSON(policyURL, map[string]any{"blockedActions": []string{}}).AssertStatus(200)
 	client.ActingAs(user).PostJSON(grantsURL, map[string]any{"allowedActions": []string{"example.*"}}).AssertStatus(200)
 	client.WithToken(plain).PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{"ok": true}}).AssertStatus(200)
+
+	// Token-level blockedActions can be edited and denies even an allowed action.
+	client.ActingAs(user).PostJSON(grantsURL, map[string]any{
+		"allowedActions": []string{"example.*"}, "blockedActions": []string{"example.echo"},
+	}).AssertStatus(200)
+	client.WithToken(plain).PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}}).AssertStatus(403)
 }
 
 func tokenID(t *testing.T, client *laraveltest.Client, plain string) int64 {

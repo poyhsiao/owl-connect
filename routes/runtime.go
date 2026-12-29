@@ -35,6 +35,8 @@ func Runtime(route *routing.Router, _ *config.Config) {
 		route.Get("/connections/by-id/{appId}", runtime.GetConnectionByID)
 		route.Post("/connections/{service}/connect/api-key", runtime.ConnectAPIKey)
 		route.Post("/connections/{service}/connect/custom-credential", runtime.ConnectCustomCredential)
+		route.Post("/connections/by-id/{appId}/connect/api-key", runtime.ConnectAPIKeyByID)
+		route.Post("/connections/by-id/{appId}/connect/custom-credential", runtime.ConnectCustomCredentialByID)
 		route.Get("/connection-requests/{connectionRequestId}", runtime.GetConnectionRequest)
 		route.Post("/proxy/{service}", runtime.Proxy)
 		route.Post("/triggers/{triggerId}/subscribe", triggers.Subscribe)

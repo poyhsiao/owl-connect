@@ -133,6 +133,14 @@ func TestRuntimeRunLogAPIFilterPaginationDetailAndIsolation(t *testing.T) {
 	auth.GetJSON("/api/runs/" + strconv.FormatInt(foreignRuns[0].ID, 10)).AssertStatus(404)
 	auth.GetJSON("/api/runs/999999").AssertStatus(404)
 
+	// A proxy denial records structured token-grant evidence instead of allowed:true.
+	auth.PostJSON("/v1/proxy/example", map[string]any{"endpoint": "/", "method": "GET"}).AssertStatus(403)
+	deniedProxy := auth.GetJSON("/api/runs?ok=false&service=example")
+	deniedProxy.AssertStatus(200)
+	if !strings.Contains(deniedProxy.Body, "proxy_not_allowed") || !strings.Contains(deniedProxy.Body, `"allowed":false`) {
+		t.Fatalf("denied proxy runs = %s, want proxy_not_allowed evidence", deniedProxy.Body)
+	}
+
 	auth.GetJSON("/api/runs?limit=0").AssertStatus(400)
 	auth.GetJSON("/api/runs?limit=101").AssertStatus(400)
 	auth.GetJSON("/api/runs?caller=invalid").AssertStatus(400)

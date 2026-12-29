@@ -136,7 +136,62 @@ func ConnectAPIKey(r *web.Request) *web.Response {
 	}
 	values["apiKey"] = body.APIKey
 
-	return connectWithCredential(r, token.WorkspaceID, p, models.AuthAPIKey, values)
+	return connectWithCredential(r, token.WorkspaceID, p, models.AuthAPIKey, values, nil)
+}
+
+// ConnectAPIKeyByID handles POST /v1/connections/by-id/{appId}/connect/api-key.
+func ConnectAPIKeyByID(r *web.Request) *web.Response {
+	return connectByID(r, models.AuthAPIKey)
+}
+
+// ConnectCustomCredentialByID handles POST /v1/connections/by-id/{appId}/connect/custom-credential.
+func ConnectCustomCredentialByID(r *web.Request) *web.Response {
+	return connectByID(r, models.AuthCustomCredential)
+}
+
+func queryConnectionByNameOrID(r *web.Request, id string) (*models.Connection, error) {
+	token := r.User[models.RuntimeToken]()
+	q := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(token.WorkspaceID))
+	if numeric, err := strconv.ParseInt(id, 10, 64); err == nil {
+		c, err := q.WhereEq("id", numeric).First(r)
+		return &c, err
+	}
+	c, err := q.WhereEq("provider_account_id", id).First(r)
+
+	return &c, err
+}
+
+func connectByID(r *web.Request, authType models.ConnectionAuthType) *web.Response {
+	token := r.User[models.RuntimeToken]()
+	target, err := queryConnectionByNameOrID(r, r.PathValue("appId"))
+	if err != nil {
+		return failRuntime(contract.ErrConnectionNotFound)
+	}
+	if target.AuthType != authType || target.Source == models.ConnectionSourceSaas || target.Status == models.ConnectionRetired {
+		return failRuntime(invalidInput("Connection does not support this authentication mode."))
+	}
+	p, ok := services.From(r).Catalog.Provider(target.Provider)
+	if !ok || !slicesContains(p.AuthTypes, authType) {
+		return failRuntime(invalidInput("Provider does not support this authentication mode."))
+	}
+	if authType == models.AuthAPIKey {
+		body, err := r.JSON[apiKeyConnectInput]()
+		if err != nil || strings.TrimSpace(body.APIKey) == "" {
+			return failRuntime(invalidInput("apiKey is required."))
+		}
+		values := body.Extra
+		if values == nil {
+			values = map[string]any{}
+		}
+		values["apiKey"] = body.APIKey
+		return connectWithCredential(r, token.WorkspaceID, p, authType, values, target)
+	}
+	body, err := r.JSON[customCredentialConnectInput]()
+	if err != nil || len(body.Values) == 0 {
+		return failRuntime(invalidInput("values is required."))
+	}
+
+	return connectWithCredential(r, token.WorkspaceID, p, authType, body.Values, target)
 }
 
 type customCredentialConnectInput struct {
@@ -158,16 +213,19 @@ func ConnectCustomCredential(r *web.Request) *web.Response {
 		return failRuntime(invalidInput("values is required."))
 	}
 
-	return connectWithCredential(r, token.WorkspaceID, p, models.AuthCustomCredential, body.Values)
+	return connectWithCredential(r, token.WorkspaceID, p, models.AuthCustomCredential, body.Values, nil)
 }
 
-func connectWithCredential(r *web.Request, workspaceID int64, provider *contract.Provider, authType models.ConnectionAuthType, values map[string]any) *web.Response {
+func connectWithCredential(r *web.Request, workspaceID int64, provider *contract.Provider, authType models.ConnectionAuthType, values map[string]any, target *models.Connection) *web.Response {
 	credential, err := json.Marshal(values)
 	if err != nil {
 		return failRuntime(invalidInput("Invalid credential values."))
 	}
 	value := string(credential)
 	name := "conn-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+	if target != nil {
+		name = target.Name
+	}
 	connsvc := services.From(r).Connections
 	request, err := connsvc.StartRequest(r, connectionsvc.RequestInput{
 		WorkspaceID: workspaceID,

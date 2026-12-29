@@ -76,12 +76,12 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 		}
 		in.IdempotencyKey = key
 	}
-	if err := validateInputDepth(in.Input, 0); err != nil {
-		return ExecuteActionResult{}, err
-	}
-
 	reqHash := ""
 	if in.IdempotencyKey != "" {
+		// Input depth is guarded while canonicalizing the idempotency fingerprint.
+		if err := validateInputDepth(in.Input, 0); err != nil {
+			return ExecuteActionResult{}, err
+		}
 		reqHash = requestHash(in, token.ID)
 		if rec, found, err := claimIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, reqHash); err != nil {
 			return ExecuteActionResult{}, err
@@ -99,7 +99,9 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	started := time.Now()
 	outcome, runErr := rt.dispatchAction(ctx, token, in)
 	outcome.WorkspaceID = wsID
-	outcome.RuntimeTokenID = &token.ID
+	if token.ID > 0 {
+		outcome.RuntimeTokenID = &token.ID
+	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())

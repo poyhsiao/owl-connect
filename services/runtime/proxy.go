@@ -50,7 +50,9 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	started := time.Now()
 	result, outcome, runErr := rt.dispatchProxy(ctx, token, in)
 	outcome.WorkspaceID = token.WorkspaceID
-	outcome.RuntimeTokenID = &token.ID
+	if token.ID > 0 {
+		outcome.RuntimeTokenID = &token.ID
+	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())

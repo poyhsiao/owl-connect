@@ -111,6 +111,21 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 		t.Fatalf("foreign jwt apps = %s, leaked workspace data", foreign.Body)
 	}
 
+	// A JWT execution is audited like any other run (no foreign key error from ID=0).
+	client.WithToken(token).PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{"via": "jwt"}}).AssertStatus(200)
+	runs := client.WithToken(token).GetJSON("/api/runs")
+	runs.AssertStatus(200)
+	if !strings.Contains(runs.Body, `"actionId":"example.echo"`) {
+		t.Fatalf("jwt runs = %s, want audited run", runs.Body)
+	}
+
+	jwtTools := client.WithToken(token).GetJSON("/mcp/tools")
+	jwtTools.AssertStatus(200)
+	mcpStatus, mcpBody := mcpPost(t, client, "/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_actions","arguments":{"query":"echo"}}}`, token)
+	if mcpStatus != http.StatusOK || !strings.Contains(mcpBody, "example.echo") {
+		t.Fatalf("jwt mcp status = %d, body = %s", mcpStatus, mcpBody)
+	}
+
 	// Wrong signature, issuer, audience, expiry, or missing workspace claim is rejected.
 	tampered := token[:len(token)-2] + "AA"
 	client.WithToken(tampered).GetJSON("/v1/apps").AssertStatus(401)

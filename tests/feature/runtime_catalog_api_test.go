@@ -10,6 +10,8 @@ import (
 	"app/tests"
 )
 
+// BDD runtime-api-surface.feature scenarios 1-10
+
 func TestRuntimeCatalogActionDetailAndSearch(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
@@ -35,6 +37,11 @@ func TestRuntimeCatalogActionDetailAndSearch(t *testing.T) {
 		t.Fatalf("detail missing inputSchema: %s", detail.Body)
 	}
 	auth.GetJSON("/v1/actions/notready.action").AssertStatus(404)
+	apiDetail := auth.GetJSON("/api/actions/trello.add_card_attachment_url")
+	apiDetail.AssertStatus(200)
+	if !strings.Contains(apiDetail.Body, `"id":"trello.add_card_attachment_url"`) || !strings.Contains(apiDetail.Body, `"providerPermissions":[]`) {
+		t.Fatalf("api action detail = %s", apiDetail.Body)
+	}
 
 	search := auth.GetJSON("/v1/actions/search?q=card_attachment_url&limit=5")
 	search.AssertStatus(200)

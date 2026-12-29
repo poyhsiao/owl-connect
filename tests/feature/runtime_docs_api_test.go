@@ -35,15 +35,22 @@ func TestRuntimeOpenAPIDocsAndAgentMarkdown(t *testing.T) {
 
 	scoped := auth.GetJSON("/openapi.json?actionId=trello.add_card_attachment_url")
 	scoped.AssertStatus(200)
-	if !strings.Contains(scoped.Body, "trello.add_card_attachment_url") {
-		t.Fatalf("scoped openapi = %s, want action id", scoped.Body)
+	var scopedDoc map[string]any
+	if err := json.Unmarshal([]byte(scoped.Body), &scopedDoc); err != nil {
+		t.Fatalf("decode scoped openapi: %v", err)
+	}
+	actionPath, ok := scopedDoc["paths"].(map[string]any)["/v1/actions/trello.add_card_attachment_url"].(map[string]any)
+	if !ok || actionPath["post"] == nil {
+		t.Fatalf("scoped openapi path is not an OpenAPI Path Item: %s", scoped.Body)
 	}
 	auth.GetJSON("/openapi.json?actionId=missing.action").AssertStatus(404)
 
 	docs := auth.Get("/docs")
 	docs.AssertStatus(200)
-	if !strings.Contains(docs.Body, "/openapi.json") || !strings.Contains(strings.ToLower(docs.Body), "<!doctype html") {
-		t.Fatalf("docs = %s", docs.Body)
+	for _, part := range []string{"<!doctype html", "/openapi.json", "/v1/actions/search", "Search actions"} {
+		if !strings.Contains(docs.Body, part) {
+			t.Fatalf("docs missing %q: %s", part, docs.Body)
+		}
 	}
 
 	guide := auth.Get("/api/actions/trello.add_card_attachment_url/agent.md")

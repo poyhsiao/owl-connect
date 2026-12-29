@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"app/models"
 )
 
 // JWT/JWKS deployment configuration. All three values must be set together;
@@ -30,7 +32,44 @@ const (
 	EnvRuntimeJWTAudience = "OWL_RUNTIME_JWT_AUDIENCE"
 )
 
+// Bot Framework SDKs allow clock skew; runtime JWTs use zero tolerance.
 const jwtClockTolerance = 5 * time.Minute
+
+// AuthenticateBearer accepts either a stored workspace Runtime Token or a
+// verified JWT carrying a positive workspace_id claim. JWT principals have
+// ID=0 and no grants, so deployment/workspace policy still constrains them.
+func AuthenticateBearer(ctx context.Context, plaintext string, verifier *JWTVerifier) (*models.RuntimeToken, error) {
+	token, err := AuthenticateRuntimeToken(ctx, plaintext)
+	if err == nil && token != nil {
+		return token, nil
+	}
+	if verifier != nil {
+		if claims, verifyErr := verifier.Verify(ctx, plaintext); verifyErr == nil {
+			if wsID, ok := jwtWorkspaceID(claims["workspace_id"]); ok {
+				return &models.RuntimeToken{WorkspaceID: wsID}, nil
+			}
+		}
+	}
+
+	return token, err
+}
+
+func jwtWorkspaceID(raw any) (int64, bool) {
+	switch v := raw.(type) {
+	case float64:
+		return int64(v), v > 0 && v == float64(int64(v))
+	case json.Number:
+		n, err := v.Int64()
+		return n, err == nil && n > 0
+	case int64:
+		return v, v > 0
+	case string:
+		n, err := strconv.ParseInt(v, 10, 64)
+		return n, err == nil && n > 0
+	default:
+		return 0, false
+	}
+}
 
 // JWTVerifier verifies RS256/ES256 JWTs against a remote JWKS document.
 type JWTVerifier struct {
@@ -89,56 +128,80 @@ func isLoopbackHost(host string) bool {
 	return host == "localhost" || host == "::1" || strings.HasPrefix(host, "127.")
 }
 
+type jwtHeader struct {
+	Alg string `json:"alg"`
+	Kid string `json:"kid"`
+}
+
+type jwtParts struct {
+	header    jwtHeader
+	claims    map[string]any
+	digest    [32]byte
+	signature []byte
+}
+
+func decodeJWTParts(token string) (jwtParts, error) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return jwtParts{}, errors.New("malformed JWT")
+	}
+	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return jwtParts{}, errors.New("malformed JWT header")
+	}
+	var header jwtHeader
+	if err := json.Unmarshal(headerBytes, &header); err != nil {
+		return jwtParts{}, errors.New("malformed JWT header")
+	}
+	if header.Alg != "RS256" && header.Alg != "ES256" {
+		return jwtParts{}, errors.New("unsupported JWT algorithm")
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return jwtParts{}, errors.New("malformed JWT payload")
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
+		return jwtParts{}, errors.New("malformed JWT payload")
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil {
+		return jwtParts{}, errors.New("malformed JWT signature")
+	}
+
+	return jwtParts{
+		header:    header,
+		claims:    claims,
+		digest:    sha256.Sum256([]byte(parts[0] + "." + parts[1])),
+		signature: sig,
+	}, nil
+}
+
 // Verify checks the signature, issuer, audience, algorithm and time claims of
 // one JWT, returning its verified claims.
 func (v *JWTVerifier) Verify(ctx context.Context, token string) (map[string]any, error) {
 	if v == nil {
 		return nil, errors.New("JWT verification is not configured")
 	}
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("malformed JWT")
-	}
-	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return nil, errors.New("malformed JWT header")
-	}
-	var header struct {
-		Alg string `json:"alg"`
-		Kid string `json:"kid"`
-	}
-	if err := json.Unmarshal(headerBytes, &header); err != nil {
-		return nil, errors.New("malformed JWT header")
-	}
-	if header.Kid == "" || (header.Alg != "RS256" && header.Alg != "ES256") {
-		return nil, errors.New("unsupported JWT algorithm or missing kid")
-	}
-	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, errors.New("malformed JWT payload")
-	}
-	var claims map[string]any
-	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
-		return nil, errors.New("malformed JWT payload")
-	}
-	if err := v.validateClaims(claims, time.Now()); err != nil {
-		return nil, err
-	}
-
-	key, err := v.key(ctx, header.Kid)
+	parsed, err := decodeJWTParts(token)
 	if err != nil {
 		return nil, err
 	}
-	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil {
-		return nil, errors.New("malformed JWT signature")
+	if parsed.header.Kid == "" {
+		return nil, errors.New("missing JWT key id")
 	}
-	if !verifySignature(key, header.Alg, digest[:], sig) {
+	if err := v.validateClaims(parsed.claims, time.Now()); err != nil {
+		return nil, err
+	}
+	key, err := v.key(ctx, parsed.header.Kid)
+	if err != nil {
+		return nil, err
+	}
+	if !verifySignature(key, parsed.header.Alg, parsed.digest[:], parsed.signature) {
 		return nil, errors.New("invalid JWT signature")
 	}
 
-	return claims, nil
+	return parsed.claims, nil
 }
 
 func (v *JWTVerifier) validateClaims(claims map[string]any, now time.Time) error {
@@ -152,12 +215,12 @@ func (v *JWTVerifier) validateClaims(claims map[string]any, now time.Time) error
 	if !ok {
 		return errors.New("JWT is missing exp")
 	}
-	if !now.Before(time.Unix(int64(exp), 0).Add(jwtClockTolerance)) {
+	if !now.Before(time.Unix(int64(exp), 0)) {
 		return errors.New("JWT expired")
 	}
 	if raw, exists := claims["nbf"]; exists {
 		nbf, ok := numericClaim(raw)
-		if !ok || now.Add(jwtClockTolerance).Before(time.Unix(int64(nbf), 0)) {
+		if !ok || now.Before(time.Unix(int64(nbf), 0)) {
 			return errors.New("JWT not yet valid")
 		}
 	}
@@ -213,11 +276,28 @@ func (v *JWTVerifier) key(ctx context.Context, kid string) (any, error) {
 }
 
 func (v *JWTVerifier) refresh(ctx context.Context, kid string) (any, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.jwksURI, nil)
+	keys, err := fetchJWKS(ctx, v.client, v.jwksURI)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := v.client.Do(req)
+	v.mu.Lock()
+	v.keys, v.until = keys, time.Now().Add(time.Hour)
+	v.mu.Unlock()
+	key, ok := keys[kid]
+	if !ok {
+		return nil, errors.New("unknown JWT key id")
+	}
+
+	return key, nil
+}
+
+// fetchJWKSEntries reads the raw key entries of a JWKS document.
+func fetchJWKSEntries(ctx context.Context, client *http.Client, uri string) ([]map[string]any, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("fetch JWKS: %w", err)
 	}
@@ -231,8 +311,18 @@ func (v *JWTVerifier) refresh(ctx context.Context, kid string) (any, error) {
 	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&doc); err != nil {
 		return nil, fmt.Errorf("decode JWKS: %w", err)
 	}
-	keys := make(map[string]any, len(doc.Keys))
-	for _, raw := range doc.Keys {
+
+	return doc.Keys, nil
+}
+
+// fetchJWKS reads a JWKS document and returns parsed public keys by kid.
+func fetchJWKS(ctx context.Context, client *http.Client, uri string) (map[string]any, error) {
+	entries, err := fetchJWKSEntries(ctx, client, uri)
+	if err != nil {
+		return nil, err
+	}
+	keys := make(map[string]any, len(entries))
+	for _, raw := range entries {
 		id, _ := raw["kid"].(string)
 		if id == "" {
 			continue
@@ -243,15 +333,8 @@ func (v *JWTVerifier) refresh(ctx context.Context, kid string) (any, error) {
 		}
 		keys[id] = key
 	}
-	v.mu.Lock()
-	v.keys, v.until = keys, time.Now().Add(time.Hour)
-	v.mu.Unlock()
-	key, ok := keys[kid]
-	if !ok {
-		return nil, errors.New("unknown JWT key id")
-	}
 
-	return key, nil
+	return keys, nil
 }
 
 func parseJWK(raw map[string]any) (any, error) {
@@ -311,48 +394,16 @@ func verifySignature(key any, alg string, digest, sig []byte) bool {
 	}
 }
 
-// ParseJWKPublicKey parses a JWK into a Go public key for callers that verify
-// provider-signed tokens (e.g. Bot Framework activities).
-func ParseJWKPublicKey(raw map[string]any) (any, error) {
-	return parseJWK(raw)
-}
-
 // VerifyJWTSignature verifies a JWT with a caller-supplied public key, without
 // rechecking issuer or audience.
 func VerifyJWTSignature(token string, key any) (map[string]any, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("malformed JWT")
-	}
-	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	parsed, err := decodeJWTParts(token)
 	if err != nil {
-		return nil, errors.New("malformed JWT header")
+		return nil, err
 	}
-	var header struct {
-		Alg string `json:"alg"`
-	}
-	if err := json.Unmarshal(headerBytes, &header); err != nil {
-		return nil, errors.New("malformed JWT header")
-	}
-	if header.Alg != "RS256" && header.Alg != "ES256" {
-		return nil, errors.New("unsupported JWT algorithm")
-	}
-	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, errors.New("malformed JWT payload")
-	}
-	var claims map[string]any
-	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
-		return nil, errors.New("malformed JWT payload")
-	}
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil {
-		return nil, errors.New("malformed JWT signature")
-	}
-	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-	if !verifySignature(key, header.Alg, digest[:], sig) {
+	if !verifySignature(key, parsed.header.Alg, parsed.digest[:], parsed.signature) {
 		return nil, errors.New("invalid JWT signature")
 	}
 
-	return claims, nil
+	return parsed.claims, nil
 }

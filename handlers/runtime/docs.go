@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"fmt"
+	"html"
 	"net/http"
 	"strings"
 
@@ -14,6 +16,15 @@ import (
 // OpenAPI serves GET /openapi.json: an OpenAPI 3.1 description of this
 // deployment's runtime API surface, narrowed to one action with ?actionId=.
 func OpenAPI(r *web.Request) *web.Response {
+	doc, err := openAPIDoc(r)
+	if err != nil {
+		return failRuntime(err)
+	}
+
+	return web.JSON(doc)
+}
+
+func openAPIDoc(r *web.Request) (map[string]any, error) {
 	svc := services.From(r)
 	paths := map[string]any{
 		"/v1/providers":                                 map[string]any{"get": operation("List providers", "providers")},
@@ -32,7 +43,7 @@ func OpenAPI(r *web.Request) *web.Response {
 		"/api/actions/{actionId}/agent.md":              map[string]any{"get": operation("Get action agent guide", "docs")},
 		"/api/runs":                                     map[string]any{"get": operation("List runs", "runs")},
 		"/api/runs/{id}":                                map[string]any{"get": operation("Get run", "runs")},
-		"/api/runtime-policy":                           map[string]any{"get": operation("Get runtime policy", "policy"), "put": operation("Update runtime policy", "policy")},
+		"/api/runtime-policy":                           map[string]any{"get": operation("Get runtime policy", "policy")},
 		"/mcp/tools":                                    map[string]any{"get": operation("List MCP tools", "mcp")},
 	}
 
@@ -40,9 +51,9 @@ func OpenAPI(r *web.Request) *web.Response {
 	if actionID != "" {
 		action, provider, ok := svc.Catalog.Action(actionID)
 		if !ok {
-			return failRuntime(contract.ErrActionNotFound)
+			return nil, contract.ErrActionNotFound
 		}
-		paths["/v1/actions/"+action.ID] = actionOperation(action, provider)
+		paths["/v1/actions/"+action.ID] = map[string]any{"post": actionOperation(action, provider)}
 		delete(paths, "/v1/actions/{actionId}")
 	} else {
 		paths["/v1/actions/{actionId}"] = map[string]any{
@@ -66,7 +77,7 @@ func OpenAPI(r *web.Request) *web.Response {
 		"paths":    paths,
 	}
 
-	return web.JSON(doc)
+	return doc, nil
 }
 
 func operation(summary, tag string) map[string]any {
@@ -105,27 +116,32 @@ func actionOperation(action contract.ActionDefinition, provider *contract.Provid
 	return op
 }
 
-// Docs serves GET /docs: a standalone HTML reference for /openapi.json.
-func Docs(*web.Request) *web.Response {
-	const page = `<!doctype html>
+// Docs serves GET /docs: a standalone HTML reference rendered from the
+// OpenAPI document (no client-side fetch, so it works offline).
+func Docs(r *web.Request) *web.Response {
+	doc, err := openAPIDoc(r)
+	if err != nil {
+		return failRuntime(err)
+	}
+	var rows strings.Builder
+	paths, _ := doc["paths"].(map[string]any)
+	for path, methods := range paths {
+		ops, _ := methods.(map[string]any)
+		for method, raw := range ops {
+			op, _ := raw.(map[string]any)
+			summary, _ := op["summary"].(string)
+			fmt.Fprintf(&rows, "<tr><td><code>%s</code></td><td><code>%s</code></td><td>%s</td></tr>",
+				html.EscapeString(strings.ToUpper(method)), html.EscapeString(path), html.EscapeString(summary))
+		}
+	}
+	page := `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Owl Connect API Reference</title>
 <style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:960px;line-height:1.5;color:#1b1f24}
-code,pre{background:#f4f6f8;border-radius:4px}pre{padding:1rem;overflow:auto}table{border-collapse:collapse;width:100%}
+code{background:#f4f6f8;border-radius:4px;padding:.1rem .3rem}table{border-collapse:collapse;width:100%}
 th,td{border:1px solid #d8dee4;padding:.5rem;text-align:left}th{background:#f4f6f8}</style></head>
 <body><h1>Owl Connect API Reference</h1>
 <p>OpenAPI document: <a href="/openapi.json">/openapi.json</a>. Authenticate with <code>Authorization: Bearer &lt;runtime-token&gt;</code>.</p>
-<div id="paths">Loading…</div>
-<script>fetch('/openapi.json',{headers:{Accept:'application/json'}}).then(r=>r.json()).then(doc=>{
-  const root=document.getElementById('paths'); root.innerHTML='';
-  for(const [path,methods] of Object.entries(doc.paths||{})){
-    for(const [method,op] of Object.entries(methods)){
-      const row=document.createElement('div');
-      const code=document.createElement('code'); code.textContent=method.toUpperCase()+' '+path;
-      const p=document.createElement('p'); p.textContent=op.summary||'';
-      row.append(code,p); root.append(row);
-    }
-  }
-}).catch(()=>{document.getElementById('paths').textContent='Unauthorized: provide a runtime token.'});</script>
+<table><thead><tr><th>Method</th><th>Path</th><th>Summary</th></tr></thead><tbody>` + rows.String() + `</tbody></table>
 </body></html>`
 	resp := web.Text(page)
 	resp.Header.Set("Content-Type", "text/html; charset=utf-8")

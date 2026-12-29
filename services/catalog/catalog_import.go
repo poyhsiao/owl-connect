@@ -169,7 +169,7 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 			Description:         action.Description,
 			OperationType:       action.OperationType,
 			RequiredScopes:      action.RequiredScopes,
-			ProviderPermissions: action.ProviderPermissions,
+			ProviderPermissions: permissions,
 			InputSchema:         action.InputSchema,
 			OutputSchema:        action.OutputSchema,
 			FollowUpActions:     action.FollowUpActions,

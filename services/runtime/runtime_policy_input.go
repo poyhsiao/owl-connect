@@ -14,9 +14,8 @@ import (
 )
 
 const (
-	maxPolicyRules      = 128
-	maxPolicyRuleBytes  = 256
-	connectionNameRules = `^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`
+	maxPolicyRules     = 128
+	maxPolicyRuleBytes = 256
 )
 
 // PolicyInput is one complete replacement of a workspace policy or a token's
@@ -28,13 +27,13 @@ type PolicyInput struct {
 	BlockedProxies     []string `json:"blockedProxies"`
 	AllowedTriggers    []string `json:"allowedTriggers"`
 	BlockedTriggers    []string `json:"blockedTriggers"`
-	AllowedConnections []string `json:"allowedConnections"`
 	BlockedConnections []string `json:"blockedConnections"`
 }
 
 // TokenGrantInput is the editable subset of a runtime token's policy grants.
 type TokenGrantInput struct {
 	AllowedActions     []string `json:"allowedActions"`
+	BlockedActions     []string `json:"blockedActions"`
 	AllowedProxies     []string `json:"allowedProxies"`
 	AllowedTriggers    []string `json:"allowedTriggers"`
 	AllowedConnections []string `json:"allowedConnections"`
@@ -49,7 +48,7 @@ func ValidatePolicyInput(in PolicyInput) error {
 		{"action", in.AllowedActions}, {"action", in.BlockedActions},
 		{"proxy", in.AllowedProxies}, {"proxy", in.BlockedProxies},
 		{"trigger", in.AllowedTriggers}, {"trigger", in.BlockedTriggers},
-		{"connection", in.AllowedConnections}, {"connection", in.BlockedConnections},
+		{"connection", in.BlockedConnections},
 	} {
 		if err := ValidatePolicyRules(list.kind, list.rules); err != nil {
 			return err
@@ -63,9 +62,10 @@ func ValidatePolicyInput(in PolicyInput) error {
 func ValidateTokenGrantInput(in TokenGrantInput) error {
 	return ValidatePolicyInput(PolicyInput{
 		AllowedActions:     in.AllowedActions,
+		BlockedActions:     in.BlockedActions,
 		AllowedProxies:     in.AllowedProxies,
 		AllowedTriggers:    in.AllowedTriggers,
-		AllowedConnections: in.AllowedConnections,
+		BlockedConnections: in.AllowedConnections,
 	})
 }
 
@@ -109,8 +109,11 @@ func validateRuleShape(kind, rule string) error {
 			return invalidPolicyInput("action rules must be *, <service>.* or <service>.<name>")
 		}
 	case "proxy", "trigger":
+		if rule == "*" || (strings.HasSuffix(rule, ".*") && !strings.Contains(strings.TrimSuffix(rule, ".*"), "*")) {
+			return nil
+		}
 		if strings.Contains(rule, "*") {
-			return invalidPolicyInput(kind + " rules cannot contain wildcards")
+			return invalidPolicyInput(kind + " rules only allow * or <service>.* wildcards")
 		}
 	case "connection":
 		if rule != "*" && !validConnectionName(rule) {
@@ -199,6 +202,7 @@ func UpdateTokenGrants(ctx context.Context, workspaceID, tokenID int64, in Token
 	}
 	if err := model.Update(ctx, &token, db.Values{
 		"allowed_actions":     db.NewJSON(nonNil(in.AllowedActions)),
+		"blocked_actions":     db.NewJSON(nonNil(in.BlockedActions)),
 		"allowed_proxies":     db.NewJSON(nonNil(in.AllowedProxies)),
 		"allowed_triggers":    db.NewJSON(nonNil(in.AllowedTriggers)),
 		"allowed_connections": db.NewJSON(nonNil(in.AllowedConnections)),
@@ -206,6 +210,7 @@ func UpdateTokenGrants(ctx context.Context, workspaceID, tokenID int64, in Token
 		return nil, err
 	}
 	token.AllowedActions.V = nonNil(in.AllowedActions)
+	token.BlockedActions.V = nonNil(in.BlockedActions)
 	token.AllowedProxies.V = nonNil(in.AllowedProxies)
 	token.AllowedTriggers.V = nonNil(in.AllowedTriggers)
 	token.AllowedConnections.V = nonNil(in.AllowedConnections)

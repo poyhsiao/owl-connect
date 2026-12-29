@@ -44,4 +44,5 @@ var All = []db.Migration{
 	{Name: "2026_12_29_000004_add_flow_secret_to_oauth_states", Run: addFlowSecretToOAuthStates},
 	{Name: "2026_12_30_000000_extend_triggers_for_subscriptions", Run: extendTriggersForSubscriptions},
 	{Name: "2026_12_30_000001_add_policy_to_runs", Run: addPolicyToRuns},
+	{Name: "2026_12_30_000002_add_blocked_actions_to_runtime_tokens", Run: addBlockedActionsToRuntimeTokens},
 }

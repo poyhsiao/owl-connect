@@ -80,9 +80,18 @@ func TestRuntimeTeamsBotEventVerification(t *testing.T) {
 	client := tests.New(t)
 
 	body := `{"serviceUrl":"https://smba.trafficmanager.net/amer/","channelId":"msteams"}`
-	postEvent(t, client, "/v1/providers/microsoft_teams_bot/events/verify", body, "verify-token", nil).AssertStatus(409)
+	postEvent(t, client, "/v1/providers/microsoft_teams_bot/events/verify", body, "verify-token", nil).AssertStatus(400)
 
 	ws := client.Create(factories.Workspace)
+	otherWS := client.Create(factories.Workspace)
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = otherWS.ID
+		c.Provider = "microsoft_teams_bot"
+		c.Name = "default"
+		c.AuthType = models.AuthCustomCredential
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"appId":"foreign-bot-app"}`)
+	})
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
 		c.Provider = "microsoft_teams_bot"
@@ -105,6 +114,7 @@ func TestRuntimeTeamsBotEventVerification(t *testing.T) {
 	}
 	token := jwks.sign(t, claims)
 	resp := postEvent(t, client, "/v1/providers/microsoft_teams_bot/events/verify", body, "verify-token", map[string]string{
+		"x-oo-workspace-id":            strconv.FormatInt(ws.ID, 10),
 		"x-botframework-authorization": "Bearer " + token,
 	})
 	resp.AssertStatus(200)
@@ -119,6 +129,18 @@ func TestRuntimeTeamsBotEventVerification(t *testing.T) {
 		"exp":        time.Now().Add(time.Hour).Unix(),
 	}
 	postEvent(t, client, "/v1/providers/microsoft_teams_bot/events/verify", body, "verify-token", map[string]string{
+		"x-oo-workspace-id":            strconv.FormatInt(ws.ID, 10),
 		"x-botframework-authorization": "Bearer " + jwks.sign(t, wrongAud),
+	}).AssertStatus(403)
+
+	// A token for a bot owned by another Workspace cannot verify under ws.
+	foreignAud := map[string]any{
+		"iss": "https://api.botframework.com", "aud": "foreign-bot-app",
+		"serviceurl": "https://smba.trafficmanager.net/amer/",
+		"exp":        time.Now().Add(time.Hour).Unix(),
+	}
+	postEvent(t, client, "/v1/providers/microsoft_teams_bot/events/verify", body, "verify-token", map[string]string{
+		"x-oo-workspace-id":            strconv.FormatInt(ws.ID, 10),
+		"x-botframework-authorization": "Bearer " + jwks.sign(t, foreignAud),
 	}).AssertStatus(403)
 }

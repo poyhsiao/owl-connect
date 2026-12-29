@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -187,28 +186,14 @@ func (k *BotFrameworkKeys) key(ctx context.Context, kid string) (botFrameworkKey
 	}
 	k.mu.Unlock()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, k.JWKSURI, nil)
+	entries, err := fetchJWKSEntries(ctx, k.client, k.JWKSURI)
 	if err != nil {
 		return botFrameworkKey{}, eventFailure("event_verification_unavailable", http.StatusBadGateway, "Bot Framework signing keys are unavailable.")
 	}
-	resp, err := k.client.Do(req)
-	if err != nil {
-		return botFrameworkKey{}, eventFailure("event_verification_unavailable", http.StatusBadGateway, "Bot Framework signing keys are unavailable.")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return botFrameworkKey{}, eventFailure("event_verification_unavailable", http.StatusBadGateway, "Bot Framework signing keys are unavailable.")
-	}
-	var doc struct {
-		Keys []map[string]any `json:"keys"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&doc); err != nil {
-		return botFrameworkKey{}, eventFailure("event_verification_unavailable", http.StatusBadGateway, "Bot Framework signing keys are unavailable.")
-	}
-	keys := make(map[string]botFrameworkKey, len(doc.Keys))
-	for _, raw := range doc.Keys {
+	keys := make(map[string]botFrameworkKey, len(entries))
+	for _, raw := range entries {
 		id, _ := raw["kid"].(string)
-		pub, err := ParseJWKPublicKey(raw)
+		pub, err := parseJWK(raw)
 		if id == "" || err != nil {
 			continue
 		}
@@ -244,29 +229,18 @@ func VerifyTeamsEvent(ctx context.Context, authorization string, rawBody []byte,
 		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
 	}
 	token := fields[1]
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
+	parsed, err := decodeJWTParts(token)
+	if err != nil || parsed.header.Alg != "RS256" || parsed.header.Kid == "" {
 		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
 	}
-	headerBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
-	}
-	var header struct {
-		Alg string `json:"alg"`
-		Kid string `json:"kid"`
-	}
-	if err := json.Unmarshal(headerBytes, &header); err != nil || header.Alg != "RS256" || header.Kid == "" {
-		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
-	}
-	key, err := keys.key(ctx, header.Kid)
+	key, err := keys.key(ctx, parsed.header.Kid)
 	if err != nil {
 		return nil, err
 	}
-	claims, err := VerifyJWTSignature(token, key.public)
-	if err != nil {
+	if !verifySignature(key.public, parsed.header.Alg, parsed.digest[:], parsed.signature) {
 		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
 	}
+	claims := parsed.claims
 	if claims["iss"] != keys.Issuer {
 		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
 	}
@@ -324,9 +298,10 @@ func channelOrNull(channel string) any {
 }
 
 // TeamsBotAppIDs returns the distinct app ids configured on active local
-// custom_credential connections for microsoft_teams_bot.
-func TeamsBotAppIDs(ctx context.Context) ([]string, error) {
+// custom_credential connections for microsoft_teams_bot in one Workspace.
+func TeamsBotAppIDs(ctx context.Context, workspaceID int64) ([]string, error) {
 	rows, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspaceID)).
 		WhereEq("provider", "microsoft_teams_bot").
 		WhereEq("status", models.ConnectionActive).
 		WhereEq("auth_type", models.AuthCustomCredential).
@@ -352,9 +327,10 @@ func TeamsBotAppIDs(ctx context.Context) ([]string, error) {
 }
 
 // VerifyTeamsEventForConfiguredBots verifies an activity against every
-// configured Teams bot app id, accepting the one whose audience matches.
-func VerifyTeamsEventForConfiguredBots(ctx context.Context, authorization string, rawBody []byte, keys *BotFrameworkKeys, now time.Time) (map[string]any, error) {
-	appIDs, err := TeamsBotAppIDs(ctx)
+// configured Teams bot app id in one Workspace, accepting the one whose
+// audience matches.
+func VerifyTeamsEventForConfiguredBots(ctx context.Context, workspaceID int64, authorization string, rawBody []byte, keys *BotFrameworkKeys, now time.Time) (map[string]any, error) {
+	appIDs, err := TeamsBotAppIDs(ctx, workspaceID)
 	if err != nil {
 		return nil, err
 	}

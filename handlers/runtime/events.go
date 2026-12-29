@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,13 +82,20 @@ func VerifyTeamsEvent(r *web.Request) *web.Response {
 	if denied := authorizeEventVerification(r); denied != nil {
 		return denied
 	}
+	workspaceID, err := strconv.ParseInt(strings.TrimSpace(r.Header.Get("x-oo-workspace-id")), 10, 64)
+	if err != nil || workspaceID <= 0 {
+		return failRuntime(&runtimesvc.EventVerificationError{
+			Code: "invalid_input", Status: http.StatusBadRequest,
+			Message: "A valid x-oo-workspace-id header is required.",
+		})
+	}
 	body, denied := readEventBody(r)
 	if denied != nil {
 		return denied
 	}
 	keys := runtimesvc.NewBotFrameworkKeys(os.Getenv(runtimesvc.EnvBotFrameworkIssuer), os.Getenv(runtimesvc.EnvBotFrameworkKeysURI))
 	result, err := runtimesvc.VerifyTeamsEventForConfiguredBots(
-		r, r.Header.Get("x-botframework-authorization"), body, keys, time.Now(),
+		r, workspaceID, r.Header.Get("x-botframework-authorization"), body, keys, time.Now(),
 	)
 	if err != nil {
 		return failRuntime(err)

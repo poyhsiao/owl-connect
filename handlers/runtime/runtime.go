@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -29,47 +28,17 @@ func Guard() web.Middleware {
 	}
 
 	return auth.Via(func(r *web.Request) (*models.RuntimeToken, error) {
-		plain := r.BearerToken()
-		token, err := runtimesvc.AuthenticateRuntimeToken(r, plain)
-		if err == nil && token != nil {
-			return token, nil
-		}
-		if verifier != nil {
-			if claims, verifyErr := verifier.Verify(r, plain); verifyErr == nil {
-				wsID, ok := jwtWorkspaceID(claims["workspace_id"])
-				if ok {
-					return &models.RuntimeToken{WorkspaceID: wsID}, nil
-				}
-			}
-		}
-
-		return nil, err
+		return runtimesvc.AuthenticateBearer(r, r.BearerToken(), verifier)
 	})
 }
 
-func jwtWorkspaceID(raw any) (int64, bool) {
-	switch v := raw.(type) {
-	case float64:
-		return int64(v), v > 0 && v == float64(int64(v))
-	case json.Number:
-		n, err := v.Int64()
-		return n, err == nil && n > 0
-	case int64:
-		return v, v > 0
-	case string:
-		n, err := strconv.ParseInt(v, 10, 64)
-		return n, err == nil && n > 0
-	default:
-		return 0, false
-	}
-}
-
-type executeRequest struct {
-	Connection     string         `json:"connection"`
-	ConnectionName string         `json:"connectionName"`
-	Alias          string         `json:"alias"`
-	ConnectionID   string         `json:"connectionId"`
-	Input          map[string]any `json:"input"`
+// connectionRef carries the connection identity fields accepted by action and
+// proxy requests.
+type connectionRef struct {
+	Connection     string `json:"connection"`
+	ConnectionName string `json:"connectionName"`
+	Alias          string `json:"alias"`
+	ConnectionID   string `json:"connectionId"`
 }
 
 func firstNonEmpty(values ...string) string {
@@ -81,15 +50,18 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// connectionNameFromRequest follows the reference precedence: body name or
-// alias, then connector-alias header, then query name or alias.
-func connectionNameFromRequest(r *web.Request, bodyName, alias string) string {
-	for _, candidate := range []string{bodyName, alias, r.Header.Get("x-oo-connector-alias"), r.URL.Query().Get("connectionName"), r.URL.Query().Get("alias")} {
-		if candidate = strings.TrimSpace(candidate); candidate != "" {
-			return candidate
-		}
-	}
-	return ""
+// resolve follows the reference precedence: body name or alias, then
+// connector-alias header, then query name or alias; connection id comes from
+// x-oo-connector-app-id or body.connectionId.
+func (c connectionRef) resolve(r *web.Request) (name, id string) {
+	return firstNonEmpty(c.Connection, c.ConnectionName, c.Alias,
+			r.Header.Get("x-oo-connector-alias"), r.URL.Query().Get("connectionName"), r.URL.Query().Get("alias")),
+		firstNonEmpty(r.Header.Get("x-oo-connector-app-id"), c.ConnectionID)
+}
+
+type executeRequest struct {
+	connectionRef
+	Input map[string]any `json:"input"`
 }
 
 // ExecuteAction handles POST /v1/actions/{actionId}.
@@ -100,11 +72,12 @@ func ExecuteAction(r *web.Request) *web.Response {
 	if err != nil && r.ContentLength > 0 {
 		return web.Fail(err)
 	}
+	name, id := body.connectionRef.resolve(r)
 
 	result, err := services.From(r).Runtime.ExecuteAction(r, token, runtimesvc.ExecuteActionInput{
 		ActionID:       r.PathValue("actionId"),
-		ConnectionName: connectionNameFromRequest(r, firstNonEmpty(body.Connection, body.ConnectionName), body.Alias),
-		ConnectionID:   firstNonEmpty(r.Header.Get("x-oo-connector-app-id"), body.ConnectionID),
+		ConnectionName: name,
+		ConnectionID:   id,
 		Input:          body.Input,
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
 	})
@@ -231,19 +204,13 @@ func SearchActions(r *web.Request) *web.Response {
 		q = strings.TrimSpace(query.Get("query"))
 	}
 	if q == "" || len(q) > 256 {
-		return failRuntime(&contract.RuntimeError{
-			Code: "invalid_input", Status: http.StatusBadRequest,
-			Message: "q must be a non-empty string of at most 256 characters.",
-		})
+		return failRuntime(invalidInput("q must be a non-empty string of at most 256 characters."))
 	}
 	limit := 10
 	if raw := query.Get("limit"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 || parsed > 50 {
-			return failRuntime(&contract.RuntimeError{
-				Code: "invalid_input", Status: http.StatusBadRequest,
-				Message: "limit must be an integer between 1 and 50.",
-			})
+			return failRuntime(invalidInput("limit must be an integer between 1 and 50."))
 		}
 		limit = parsed
 	}

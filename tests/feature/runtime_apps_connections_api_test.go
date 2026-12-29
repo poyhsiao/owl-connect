@@ -176,4 +176,30 @@ func TestRuntimeConnectionsAndConnectionRequestsAPI(t *testing.T) {
 	}
 	auth.GetJSON("/v1/connection-requests/" + foreignRequest.State).AssertStatus(404)
 	auth.GetJSON("/v1/connection-requests/missing-state").AssertStatus(404)
+
+	// Custom credential connection creation and reconnect by stable app id.
+	createdCustom := auth.PostJSON("/v1/connections/trello/connect/custom-credential", map[string]any{
+		"values": map[string]string{"apiKey": "k1", "apiToken": "t1"},
+	})
+	createdCustom.AssertStatus(200)
+	if strings.Contains(createdCustom.Body, "k1") || !strings.Contains(createdCustom.Body, `"service":"trello"`) {
+		t.Fatalf("custom credential connect = %s", createdCustom.Body)
+	}
+	var custom map[string]any
+	if err := json.Unmarshal([]byte(createdCustom.Body), &custom); err != nil {
+		t.Fatalf("decode custom: %v", err)
+	}
+	reconnect := auth.PostJSON("/v1/connections/by-id/"+custom["id"].(string)+"/connect/custom-credential", map[string]any{
+		"values": map[string]string{"apiKey": "k2", "apiToken": "t2"},
+	})
+	if reconnect.Status != 200 {
+		detail := auth.GetJSON("/v1/connections/by-id/" + custom["id"].(string))
+		t.Fatalf("reconnect = %s, target = %s", reconnect.Body, detail.Body)
+	}
+	if !strings.Contains(reconnect.Body, `"alias":"`+custom["alias"].(string)+`"`) {
+		t.Fatalf("reconnect = %s, want same connection name", reconnect.Body)
+	}
+	auth.PostJSON("/v1/connections/by-id/"+strconv.FormatInt(foreign.ID, 10)+"/connect/api-key", map[string]any{
+		"apiKey": "foreign",
+	}).AssertStatus(404)
 }

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -28,21 +29,21 @@ func SSE() http.Handler {
 
 func serverFor(r *http.Request) *sdkmcp.Server {
 	svc := services.From(r.Context())
+	verifier, err := runtimesvc.RuntimeJWTVerifier()
+	if err != nil {
+		slog.Error("runtime JWT verifier configuration is invalid", "error", err)
+	}
 	var token *models.RuntimeToken
 	if plain := tokenFromRequest(r); plain != "" {
-		token, _ = runtimesvc.AuthenticateRuntimeToken(r.Context(), plain)
+		token, _ = runtimesvc.AuthenticateBearer(r.Context(), plain, verifier)
 	}
 
 	return mcpsvc.NewMCPServer(svc.Runtime, svc.Catalog, token)
 }
 
-// Tools handles GET /mcp/tools: the public discovery list of MCP tools.
+// Tools handles GET /mcp/tools: the discovery list of MCP tools.
 func Tools(r *web.Request) *web.Response {
-	plain := tokenFromRequest(r.Request)
-	if plain == "" {
-		return web.Abort(http.StatusUnauthorized)
-	}
-	if _, err := runtimesvc.AuthenticateRuntimeToken(r, plain); err != nil {
+	if r.User[models.RuntimeToken]() == nil {
 		return web.Abort(http.StatusUnauthorized)
 	}
 

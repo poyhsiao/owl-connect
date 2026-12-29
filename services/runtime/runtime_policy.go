@@ -91,6 +91,7 @@ func newScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *Scope {
 		token: scopeLayer{
 			source:             "runtime token",
 			allowedActions:     token.AllowedActions.V,
+			blockedActions:     token.BlockedActions.V,
 			allowedProxies:     token.AllowedProxies.V,
 			allowedTriggers:    token.AllowedTriggers.V,
 			allowedConnections: token.AllowedConnections.V,
@@ -178,14 +179,14 @@ func (s *Scope) DecideAction(id string) contract.PolicyDecision {
 
 // DecideProxy evaluates proxy access to a service with evidence.
 func (s *Scope) DecideProxy(service string) contract.PolicyDecision {
-	return s.decide("Proxy", service, s.policyLayers(),
+	return s.decide("Proxy", service, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedProxies },
 		func(l scopeLayer) []string { return l.blockedProxies }, true)
 }
 
 // DecideTrigger evaluates trigger management access with evidence.
 func (s *Scope) DecideTrigger(id string) contract.PolicyDecision {
-	return s.decide("Trigger", id, s.policyLayers(),
+	return s.decide("Trigger", id, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedTriggers },
 		func(l scopeLayer) []string { return l.blockedTriggers }, true)
 }

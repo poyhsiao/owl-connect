@@ -35,7 +35,6 @@ type AuthSetup struct {
 	Label         string                    `json:"label,omitempty"`
 	Description   string                    `json:"description,omitempty"`
 	Fields        []AuthField               `json:"fields,omitempty"`
-	ExtraFields   []AuthField               `json:"extraFields,omitempty"`
 	ClientFields  []AuthField               `json:"clientFields,omitempty"`
 	ClientSetup   *OAuthClientSetup         `json:"clientSetup,omitempty"`
 	Scopes        []string                  `json:"scopes,omitempty"`
