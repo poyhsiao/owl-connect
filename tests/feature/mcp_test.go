@@ -30,7 +30,7 @@ func mcpPost(t *testing.T, client *laraveltest.Client, path, body, token string)
 	return res.Status, res.Body
 }
 
-func TestMCPToolsListAndDescribeAction(t *testing.T) {
+func TestMCPToolsListAndGetActionGuide(t *testing.T) {
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)
@@ -43,15 +43,15 @@ func TestMCPToolsListAndDescribeAction(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("tools/list status = %d, body = %s", status, body)
 	}
-	for _, name := range []string{"list_actions", "describe_action", "execute_action"} {
+	for _, name := range []string{"list_apps", "list_connections", "search_actions", "get_action_guide", "execute_action"} {
 		if !strings.Contains(body, name) {
 			t.Fatalf("tools/list body = %s, want %s", body, name)
 		}
 	}
 
-	status, body = mcpPost(t, client, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"describe_action","arguments":{"actionId":"example.echo"}}}`, plain)
+	status, body = mcpPost(t, client, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_action_guide","arguments":{"actionId":"example.echo"}}}`, plain)
 	if status != http.StatusOK || !strings.Contains(body, "example.echo") {
-		t.Fatalf("describe_action status = %d, body = %s", status, body)
+		t.Fatalf("get_action_guide status = %d, body = %s", status, body)
 	}
 }
 

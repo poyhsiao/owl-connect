@@ -105,6 +105,56 @@ func TestImportedCatalogCarriesOAuth2Definitions(t *testing.T) {
 	}
 }
 
+func TestImportedCatalogPreservesSetupAndActionMetadata(t *testing.T) {
+	providers, err := catalog.ImportedCatalogProviders()
+	if err != nil {
+		t.Fatalf("ImportedCatalogProviders() error = %v", err)
+	}
+	byService := make(map[string]*contract.Provider, len(providers))
+	for _, p := range providers {
+		byService[p.Service] = p
+	}
+
+	trello := byService["trello"]
+	if !slices.Equal(trello.Categories, []string{"Productivity"}) || trello.HomepageURL != "https://trello.com" {
+		t.Fatalf("trello categories/homepage = %v / %q", trello.Categories, trello.HomepageURL)
+	}
+	if len(trello.Auth) != 1 || trello.Auth[0].Type != models.AuthCustomCredential || len(trello.Auth[0].Fields) != 2 {
+		t.Fatalf("trello auth = %+v", trello.Auth)
+	}
+
+	tiktok := byService["tiktok_business"]
+	foundDefault := false
+	for _, auth := range tiktok.Auth {
+		for _, field := range auth.ClientFields {
+			if field.Key == "permissionScopeGuide" && field.DefaultValue != "" {
+				foundDefault = true
+			}
+		}
+	}
+	if !foundDefault {
+		t.Fatalf("tiktok_business setup clientFields lost defaultValue: %+v", tiktok.Auth)
+	}
+
+	foundPermissions, foundFollowUp, foundAsync := false, false, false
+	for _, p := range providers {
+		for _, a := range p.Actions {
+			if a.ProviderPermissions != nil {
+				foundPermissions = true
+			}
+			if len(a.FollowUpActions) > 0 {
+				foundFollowUp = true
+			}
+			if a.AsyncLifecycle != nil {
+				foundAsync = true
+			}
+		}
+	}
+	if !foundPermissions || !foundFollowUp || !foundAsync {
+		t.Fatalf("providerPermissions = %v, followUpActions = %v, asyncLifecycle = %v; all must be preserved", foundPermissions, foundFollowUp, foundAsync)
+	}
+}
+
 func TestImportedCatalogCarriesTriggerDefinitionsAndPermissions(t *testing.T) {
 	providers, err := catalog.ImportedCatalogProviders()
 	if err != nil {

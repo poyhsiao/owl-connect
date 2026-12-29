@@ -23,6 +23,7 @@ type FileTransit interface {
 type ProxyInput struct {
 	Service        string
 	ConnectionName string
+	ConnectionID   string
 	Endpoint       string
 	Method         string
 	Query          map[string][]string
@@ -49,7 +50,9 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	started := time.Now()
 	result, outcome, runErr := rt.dispatchProxy(ctx, token, in)
 	outcome.WorkspaceID = token.WorkspaceID
-	outcome.RuntimeTokenID = &token.ID
+	if token.ID > 0 {
+		outcome.RuntimeTokenID = &token.ID
+	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
@@ -80,10 +83,12 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 	if err := scope.CheckProxy(provider.Service); err != nil {
+		decision := scope.DecideProxy(provider.Service)
+		out.Policy = &decision
 		return ProxyResult{}, out, err
 	}
 
-	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName)
+	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
 	if err != nil {
 		return ProxyResult{}, out, err
 	}

@@ -17,11 +17,13 @@ func ExampleProvider() *contract.Provider {
 		DisplayName: "範例 Provider",
 		Description: "Phase 0 示範 provider，無需憑證。",
 		AuthTypes:   []models.ConnectionAuthType{models.AuthNoAuth},
+		Auth:        []contract.AuthSetup{{Type: models.AuthNoAuth}},
 		Actions: []contract.ActionDefinition{{
-			ID:          "example.echo",
-			Service:     "example",
-			Name:        "echo",
-			Description: "Echo the input back.",
+			ID:                  "example.echo",
+			Service:             "example",
+			Name:                "echo",
+			Description:         "Echo the input back.",
+			ProviderPermissions: []string{},
 		}},
 		Triggers: []contract.TriggerDefinition{{
 			ID:          "example.event",

@@ -161,6 +161,7 @@ func (s *Service) CompleteRequest(ctx context.Context, workspaceID int64, state 
 			workspaceID: workspaceID,
 			provider:    request.Provider,
 			name:        request.Name,
+			authType:    request.AuthType,
 			credential:  credential,
 			identity:    &identity,
 		}

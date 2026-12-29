@@ -17,6 +17,7 @@ type RuntimeToken struct {
 	TokenHash          string            `json:"-"`
 	TokenPrefix        string            `json:"token_prefix"`
 	AllowedActions     db.JSON[[]string] `json:"allowed_actions,omitempty"`
+	BlockedActions     db.JSON[[]string] `json:"blocked_actions,omitempty"`
 	AllowedProxies     db.JSON[[]string] `json:"allowed_proxies,omitempty"`
 	AllowedTriggers    db.JSON[[]string] `json:"allowed_triggers,omitempty"`
 	AllowedConnections db.JSON[[]string] `json:"allowed_connections,omitempty"`

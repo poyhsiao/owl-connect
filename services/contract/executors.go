@@ -14,7 +14,11 @@ type Provider struct {
 	Service            string                      `json:"service"`
 	DisplayName        string                      `json:"displayName"`
 	Description        string                      `json:"description,omitempty"`
+	Categories         []string                    `json:"categories,omitempty"`
 	AuthTypes          []models.ConnectionAuthType `json:"authTypes"`
+	Auth               []AuthSetup                 `json:"auth,omitempty"`
+	HomepageURL        string                      `json:"homepageUrl,omitempty"`
+	IconURL            string                      `json:"iconUrl,omitempty"`
 	OAuth2             *OAuth2AuthDefinition       `json:"oauth2,omitempty"`
 	Actions            []ActionDefinition          `json:"actions,omitempty"`
 	Triggers           []TriggerDefinition         `json:"triggers,omitempty"`
@@ -24,16 +28,52 @@ type Provider struct {
 	Proxy              ProxyExecutor               `json:"-"`
 }
 
+// AuthSetup describes one credential mode accepted by a provider, without
+// protocol details or stored credentials.
+type AuthSetup struct {
+	Type          models.ConnectionAuthType `json:"type"`
+	Label         string                    `json:"label,omitempty"`
+	Description   string                    `json:"description,omitempty"`
+	Fields        []AuthField               `json:"fields,omitempty"`
+	ClientFields  []AuthField               `json:"clientFields,omitempty"`
+	ClientSetup   *OAuthClientSetup         `json:"clientSetup,omitempty"`
+	Scopes        []string                  `json:"scopes,omitempty"`
+	OptionalScope []string                  `json:"optionalScopes,omitempty"`
+}
+
+// AuthField describes one form input of an auth mode.
+type AuthField struct {
+	Key          string `json:"key"`
+	Label        string `json:"label,omitempty"`
+	InputType    string `json:"inputType,omitempty"`
+	Required     bool   `json:"required,omitempty"`
+	Secret       bool   `json:"secret,omitempty"`
+	Placeholder  string `json:"placeholder,omitempty"`
+	Description  string `json:"description,omitempty"`
+	Location     string `json:"location,omitempty"`
+	DefaultValue string `json:"defaultValue,omitempty"`
+}
+
 // ActionDefinition describes one executable action of a provider.
 type ActionDefinition struct {
-	ID             string         `json:"id"`
-	Service        string         `json:"service"`
-	Name           string         `json:"name"`
-	Description    string         `json:"description,omitempty"`
-	OperationType  string         `json:"operationType,omitempty"`
-	RequiredScopes []string       `json:"requiredScopes,omitempty"`
-	InputSchema    map[string]any `json:"inputSchema,omitempty"`
-	OutputSchema   map[string]any `json:"outputSchema,omitempty"`
+	ID                  string          `json:"id"`
+	Service             string          `json:"service"`
+	Name                string          `json:"name"`
+	Description         string          `json:"description,omitempty"`
+	OperationType       string          `json:"operationType,omitempty"`
+	RequiredScopes      []string        `json:"requiredScopes,omitempty"`
+	ProviderPermissions []string        `json:"providerPermissions"`
+	InputSchema         map[string]any  `json:"inputSchema,omitempty"`
+	OutputSchema        map[string]any  `json:"outputSchema,omitempty"`
+	FollowUpActions     []string        `json:"followUpActions,omitempty"`
+	AsyncLifecycle      *AsyncLifecycle `json:"asyncLifecycle,omitempty"`
+}
+
+// AsyncLifecycle links the start and status actions of an async provider flow.
+type AsyncLifecycle struct {
+	StartActionID  string `json:"startActionId"`
+	StatusActionID string `json:"statusActionId"`
+	CancelActionID string `json:"cancelActionId,omitempty"`
 }
 
 // TriggerDefinition describes one trigger exposed by a provider.

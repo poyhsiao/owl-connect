@@ -67,18 +67,18 @@ func mcpSession(t *testing.T) *sdkmcp.ClientSession {
 	return session
 }
 
-// The stdio transport answers JSON-RPC requests for list_actions and
+// The stdio transport answers JSON-RPC requests for search_actions and
 // execute_action.
 func TestMCPStdioTransportListsAndExecutesActions(t *testing.T) {
 	session := mcpSession(t)
 	ctx := context.Background()
 
-	list, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "list_actions", Arguments: map[string]any{}})
+	list, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: "search_actions", Arguments: map[string]any{"query": "echo"}})
 	if err != nil {
-		t.Fatalf("list_actions: %v", err)
+		t.Fatalf("search_actions: %v", err)
 	}
 	if list.IsError || !toolContentContains(list, "example.echo") {
-		t.Fatalf("list_actions = %+v, want example.echo", list)
+		t.Fatalf("search_actions = %+v, want example.echo", list)
 	}
 
 	execute, err := session.CallTool(ctx, &sdkmcp.CallToolParams{

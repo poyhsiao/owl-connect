@@ -131,7 +131,7 @@
 | Trigger 事件來源與生命週期 | 只有 `example_provider.go` 有 `TriggerExecutor`；`services/catalog/catalog_import.go` 丟掉 trigger config schema 與 `triggerPermissions`；只有通用 `X-Owl-Signature` HMAC；缺 `/v1/providers/:service/trigger-permissions`、`/api/trigger-subscriptions*` | #288（ADR-0008 Q24） |
 | action input JSON-Schema 驗證 | `services/runtime/runtime.go` 的 `dispatchAction` 直接傳 input；`jsonschema-go` 在 `go.mod` 但 production 未使用 | #292 |
 | egress 防護未集中 | `DoProviderCall` 預設 `http.DefaultClient`；只有 3 個 provider 檔案使用 `ProviderPolicyClient`；mail dial 無篩選 | #291 |
-| Runtime API 缺口 | search、`GET /v1/actions/{id}`、provider setup、`/v1/apps*`、`/v1/connections*`、OpenAPI/docs/agent.md、MCP 5 tools、事件驗證端點、Runtime JWT、policy 寫入 API、run log API、idempotency 驗證、connection alias | #289 |
+| Runtime API 缺口 | 已由 #289 補齊；其行為差異見 §6.5 | #289（已實作） |
 
 本機 OAuth2（#287）已由 #293（#294–#300）補齊：OAuth App 管理、授權流程、refresh/reauth、revocation 與 56 個 oauth2-only providers 恢復 ready（ready 1680 / pending 0 / blocked 0）。
 
@@ -145,8 +145,24 @@
 
 - 缺：policy editor + tester、token scopes/connection grants 編輯、runs 篩選/分頁/detail、providers 搜尋/詳情/憑證欄位表單、oauth-app 設定表單、actions 詳情/範例/debug runner、overview 趨勢圖、client onboarding（`/console/resources` 目前是檔案清單）、theme、完整 i18n（en/zh-TW 骨架）。
 - 刻意縮減：marketplace 頁（ADR-0010/gap-inventory §3）、六語系（ADR-0011）、SaaS 設定頁（ADR-0010）。
-- catalog import 丟掉 `auth`、`categories`、homepage/icon、`providerPermissions`、`followUpActions`、`asyncLifecycle`（provider setup 與表單的前置；#289）。
+- catalog import 已保留 `auth`、`categories`、homepage/icon、`providerPermissions`、`followUpActions`、`asyncLifecycle`（#289）；Console 表單仍待實作。
 
 ### 6.4 明確不適用（非欠帳）
 
 Cloudflare Workers/D1/KV/R2、Helm/K8s、Fly.io、SQLite、Node headless SDK/npm 套件、本機 filesystem transit、MCP OAuth/consent（ADR-0008 明說不移植）。
+
+### 6.5 #289 Runtime API 與 `_reference` 的行為差異
+
+依 ADR-0004（wire shape 以 Laravel for Go 重定義）與 ADR-0006（Workspace 隔離），已實作端點與 `_reference` 的差異如下；所有端點皆有 HTTP feature test 或 MCP 測試，跨 Workspace 查詢皆走 model scope。
+
+| 項目 | 已實作 | 與 `_reference` 的差異 |
+|---|---|---|
+| Catalog / search / setup | `GET /v1/providers`（`q`、`service`）、`/v1/providers/{service}`、`/v1/providers/{service}/setup`、`/v1/actions`、`/v1/actions/search`（`/api/actions/search` 同源）、`/v1/actions/{actionId}`、`/api/actions/{actionId}` | 回傳裸 JSON（無 `{success,message,data,meta}` envelope）；搜尋為詞項加權子字串比對，非 minisearch 模糊/_stopwords/synonyms；`GET /v1/providers/{service}/setup` 以 Runtime Token 驗證，OAuth client 狀態取自 Workspace OAuth App，不做 SaaS source 覆寫 |
+| Apps / connections / requests | `GET /v1/apps`、`/v1/apps/authenticated`、`/v1/apps/services/{service}`、`/v1/connections`、`/v1/connections/by-id/{appId}`、`POST /v1/connections/{service}/connect/api-key`、`/connect/custom-credential`、`GET /v1/connection-requests/{id}` | `id` 為本機數值 ID 字串，`connectionRequestId` 為 opaque state；`x-oo-connector-app-id` 支援數值 ID 或 `provider_account_id`；狀態 `error` 在本模型中無對應值（回空集合）；另支援 `/v1/connections/by-id/{appId}/connect/{api-key,custom-credential}` 重連；OAuth `POST /v1/connections/{service}/connect` 仍走 Console session 流程（API 缺 OAuth flow secret 的 Cookie 綁定，不提供半套回呼） |
+| 文件 / OpenAPI | `GET /openapi.json?actionId=`、`GET /docs`、`GET /api/actions/{actionId}/agent.md` | OpenAPI 3.1 由已遷移 catalog 即時生成（非 81 KB 靜態文件）；`/docs` 為離線可用的自有 HTML 參照頁（非 Scalar CDN）；`agent.md` 由 `catalog.RenderActionMarkdown` 與 MCP 共用 |
+| MCP | 5 個 tool：`list_apps`、`list_connections`、`search_actions`、`get_action_guide`、`execute_action`；`GET /mcp/tools`；policy-aware capability | 移除舊 `list_actions`/`describe_action`；`search_actions` 回傳每列 `capability.policy` 決策證據而非刪除列；JSON-RPC error 訊息含具體 denial code |
+| 事件驗證 | `POST /v1/providers/slackbot/events/verify`、`POST /v1/providers/microsoft_teams_bot/events/verify` | 專用 Token 為 `OWL_RUNTIME_EVENT_VERIFY_TOKEN`；Slack App ID / Signing Secret 由 `OWL_RUNTIME_SLACK_APP_ID`、`OWL_RUNTIME_SLACK_SIGNING_SECRET` 提供（非 OAuth client config extras）；Teams bot appId 由本機 `microsoft_teams_bot` custom_credential 連線取得，Teams 端點另要求 `x-oo-workspace-id` 以將連線查詢限制在單一 Workspace（ADR-0006）；簽章金鑰來源可用 `OWL_RUNTIME_BOTFRAMEWORK_KEYS_URI` 覆寫以利測試；Bot Framework 容許 5 分鐘時鐘誤差 |
+| Runtime JWT | `OWL_RUNTIME_JWKS_URI`、`OWL_RUNTIME_JWT_ISSUER`、`OWL_RUNTIME_JWT_AUDIENCE`（三項齊全才啟用；RS256/ES256、kid、iss、aud、exp、nbf） | 環境變數前綴為 `OWL_RUNTIME_*`（非 `OOMOL_CONNECT_*`）；JWT 必須帶正整數 `workspace_id` claim 作為隔離邊界；合成 token 無 grant，採 deny-by-default，須由 Workspace/Deployment allowlist 明確允許 action 與 connection；`/v1`、`/api`、`/mcp`、`/mcp/tools` 共用同一驗證；`exp`/`nbf` 不設時鐘寬限 |
+| Policy / grants / evidence | `POST /workspaces/{workspace}/policy`、`POST /workspaces/{workspace}/tokens/{token}/grants`（session + `tokens.manage`）；`GET /api/runtime-policy`（唯讀） | Runtime Token 不可寫 policy/grants；政策寫入路由為 Workspace session API（非 `/api/runtime-policy` PUT）；執行期錯誤仍回 `policy_denied` 以維持 BDD，structured decision（`action_not_allowed`、`action_blocked`、`proxy_not_allowed` 等 + `checks`）出現在 MCP capability、guides 與 `/api/runs[].policy`；Workspace policy 另支援 `allowedConnections` 供合成 JWT 政策允許；token grants 可編輯 `blockedActions`；action 規則允許多段 ID（如 `googledrive.files.get`）；proxy/trigger 規則接受 `*` 與 `<service>.*`；規則白空格/重複以 422 拒絕（reference 會修剪/去重） |
+| Run log | `GET /api/runs`（`limit` 1..100、`cursor`、`service`、`actionId`、`caller`、`ok`）、`GET /api/runs/{id}` | keyset cursor 為 base64url(`RFC3339Nano|id`)；`policy` 為 JSONB 欄位；`errorCode` 由去識別化 `error_message` 前綴還原 |
+| Idempotency / 連線別名 | Idempotency-Key 非空白且 ≤255 bytes、input 深度 ≤50、指紋含 `connectionId`；body `connectionName`/`alias`/`connectionId`，header `x-oo-connector-alias`、`x-oo-connector-app-id`，query `connectionName`/`alias` | input 深度檢查僅在附 Idempotency-Key 的正規化路徑執行（閾值低於框架 64 層限制，確保自有 `invalid_input` 錯誤可觸發）；`x-oo-connector-app-id` 不存在時不回退 default；alias 與 app id 衝突回 400 `invalid_input` |
