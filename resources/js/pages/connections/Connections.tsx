@@ -136,7 +136,7 @@ export default function Connections() {
                     Credential <input name="value" placeholder="leave empty for OAuth2" />
                 </label>{' '}
                 <label>
-                    Authorization options <input name="authorization_options[]" placeholder="comma-separated" />
+                    Authorization options <input name="authorization_options" placeholder="comma-separated" />
                 </label>{' '}
                 <button type="submit">Start request</button>
             </Form>

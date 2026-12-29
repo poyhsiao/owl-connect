@@ -314,7 +314,7 @@ export default function Console({
                                             ? provider.requestedScopes
                                             : (auth.scopes ?? []);
                                     return (
-                                        <li key={provider.service} className="py-4">
+                                        <li key={`${workspace?.id ?? 'none'}:${provider.service}`} className="py-4">
                                             <div className="flex flex-wrap items-start justify-between gap-2">
                                                 <div>
                                                     <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">

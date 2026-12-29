@@ -373,6 +373,12 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 			return err
 		}
 
+		refreshed, err := model.Find[models.Connection](ctx, connection.ID)
+		if err != nil {
+			return err
+		}
+		connection = refreshed
+
 		return nil
 	})
 	if err != nil {

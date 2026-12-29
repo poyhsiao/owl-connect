@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -209,6 +211,67 @@ func TestRetireOAuth2WithoutTokenAndAPIKeyUnchanged(t *testing.T) {
 	}
 	if calls := len(fake.recorded()); calls != 0 {
 		t.Fatalf("revocation endpoint calls = %d, want 0", calls)
+	}
+}
+
+// BDD local-oauth.feature scenario 33: retiring an OAuth2 Connection revokes
+// the latest stored credential even when it changed while retirement started.
+func TestRetireOAuth2ConnectionRevokesLatestCredential(t *testing.T) {
+	client, ws, connection, _ := newOAuthRevocationFixture(t, "googledrive", "drive-client", "drive-secret", oauthGoogleCredential("drive-access", "drive-refresh"))
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		w.WriteHeader(http.StatusOK)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	ctx := client.Context()
+	refreshed := oauthGoogleCredential("new-access", "new-refresh")
+	cfg := config.From(ctx)
+	encrypter, err := crypt.New(cfg.App.Key, cfg.App.Cipher, cfg.App.PreviousKeys...)
+	if err != nil {
+		t.Fatalf("encrypter: %v", err)
+	}
+	encrypted, err := crypt.NewEncrypted(refreshed).Encrypt(encrypter)
+	if err != nil {
+		t.Fatalf("encrypt refreshed credential: %v", err)
+	}
+	if _, err := db.Exec(ctx, `
+		create function test_rotate_credentials_before_retire() returns trigger as $fn$
+		begin
+			new.credentials := '`+strings.ReplaceAll(encrypted, "'", "''")+`';
+			new.revision := old.revision + 1;
+			return new;
+		end;
+		$fn$ language plpgsql`); err != nil {
+		t.Fatalf("create trigger function: %v", err)
+	}
+	if _, err := db.Exec(ctx, `
+		create trigger test_rotate_credentials_before_retire
+		before update on connections
+		for each row
+		when (old.status is distinct from 'retired' and new.status = 'retired')
+		execute function test_rotate_credentials_before_retire()`); err != nil {
+		t.Fatalf("create trigger: %v", err)
+	}
+
+	retirement, err := services.From(ctx).Connections.RetireConnection(ctx, ws.ID, connection.ID, 0, "retire after refresh")
+	if err != nil {
+		t.Fatalf("retire: %v", err)
+	}
+	if retirement.RevocationOutcome == nil || *retirement.RevocationOutcome != "done" {
+		t.Fatalf("revocation outcome = %v, want done", retirement.RevocationOutcome)
+	}
+	requests := fake.recorded()
+	if len(requests) != 1 {
+		t.Fatalf("revocation requests = %d, want 1", len(requests))
+	}
+	form, err := url.ParseQuery(string(requests[0].Body))
+	if err != nil {
+		t.Fatalf("parse revocation form: %v", err)
+	}
+	if form.Get("token") != "new-refresh" {
+		t.Fatalf("revoked token = %q, want the latest refresh token", form.Get("token"))
 	}
 }
 

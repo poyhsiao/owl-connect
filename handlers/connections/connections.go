@@ -22,11 +22,11 @@ import (
 )
 
 type requestForm struct {
-	Provider             string   `json:"provider"`
-	Name                 string   `json:"name"`
-	Value                string   `json:"value"`
-	ReturnURI            string   `json:"return_uri"`
-	AuthorizationOptions []string `json:"authorization_options"`
+	Provider             string `json:"provider"`
+	Name                 string `json:"name"`
+	Value                string `json:"value"`
+	ReturnURI            string `json:"return_uri"`
+	AuthorizationOptions string `json:"authorization_options"`
 }
 
 func (f *requestForm) Rules() validation.Rules {
@@ -34,7 +34,7 @@ func (f *requestForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
 		rule.Field(&f.ReturnURI, rule.Max(2048)),
-		rule.Field(&f.AuthorizationOptions, rule.Max(50), rule.Each(rule.Max(500))),
+		rule.Field(&f.AuthorizationOptions, rule.Max(50*500)),
 	)
 }
 
@@ -125,21 +125,20 @@ func StoreRequest(r *web.Request) *web.Response {
 		if form.ReturnURI != "" {
 			input.ReturnURI = &form.ReturnURI
 		}
-		if form.AuthorizationOptions != nil {
-			options := []string{}
-			for _, raw := range form.AuthorizationOptions {
-				for _, part := range strings.Split(raw, ",") {
-					if option := strings.TrimSpace(part); option != "" {
-						options = append(options, option)
-					}
-				}
+		options := []string{}
+		for _, part := range strings.Split(form.AuthorizationOptions, ",") {
+			if option := strings.TrimSpace(part); option != "" {
+				options = append(options, option)
 			}
+		}
+		if len(options) > 0 {
 			input.AuthorizationOptions = options
 		}
 		start, err := services.From(r).Connections.StartOAuthAuthorization(r, input)
 		if err != nil {
 			return web.Fail(connectionFlowError(err))
 		}
+		rememberOAuthFlowSecret(r, start.State, start.FlowSecret)
 		return web.Redirect(start.AuthorizationURL)
 	}
 
@@ -194,7 +193,12 @@ func SaasComplete(r *web.Request) *web.Response {
 // readable message.
 func OAuthCallback(r *web.Request) *web.Response {
 	query := r.URL.Query()
-	result, err := services.From(r).Connections.CompleteOAuthCallback(r, query.Get("state"), query)
+	state := query.Get("state")
+	flowSecret := ""
+	if state != "" && len(state) <= 64 {
+		flowSecret = takeOAuthFlowSecret(r, state)
+	}
+	result, err := services.From(r).Connections.CompleteOAuthCallback(r, state, flowSecret, query)
 	target := "/console/connections"
 	if result != nil && result.ReturnURI != "" {
 		if path, ok := localReturnPath(result.ReturnURI); ok {
@@ -214,6 +218,33 @@ func OAuthCallback(r *web.Request) *web.Response {
 	inertia.Flash(r, "status", message)
 
 	return web.Redirect(target)
+}
+
+const oauthFlowSecretsSessionKey = "oauth_flow_secrets"
+
+func rememberOAuthFlowSecret(r *web.Request, state, secret string) {
+	secrets, _ := r.Session().Value[map[string]string](oauthFlowSecretsSessionKey)
+	if secrets == nil {
+		secrets = map[string]string{}
+	}
+	secrets[state] = secret
+	r.Session().Put(oauthFlowSecretsSessionKey, secrets)
+}
+
+func takeOAuthFlowSecret(r *web.Request, state string) string {
+	secrets, _ := r.Session().Value[map[string]string](oauthFlowSecretsSessionKey)
+	if len(secrets) == 0 {
+		return ""
+	}
+	secret := secrets[state]
+	delete(secrets, state)
+	if len(secrets) == 0 {
+		r.Session().Forget(oauthFlowSecretsSessionKey)
+	} else {
+		r.Session().Put(oauthFlowSecretsSessionKey, secrets)
+	}
+
+	return secret
 }
 
 // localReturnPath accepts only a path on this site, never another origin or a

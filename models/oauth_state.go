@@ -17,6 +17,7 @@ type OAuthState struct {
 	Provider               string                   `json:"provider"`
 	ConnectionName         string                   `json:"connection_name"`
 	OAuthAppID             int64                    `json:"oauth_app_id" db:"oauth_app_id"`
+	FlowSecretHash         string                   `json:"-" db:"flow_secret_hash"`
 	PKCEVerifier           *crypt.Encrypted[string] `json:"-" db:"pkce_verifier"`
 	RedirectURI            string                   `json:"redirect_uri"`
 	RequestedScopes        db.JSON[[]string]        `json:"requested_scopes,omitempty"`

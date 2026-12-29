@@ -217,3 +217,15 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     Then fake token endpoint 交換授權碼並建立 active oauth2 Connection
     And Runtime 以存取 token 呼叫 provider API 並回傳非敏感結果
     And token 與 client secret 不出現在回應或 Run 稽核
+
+  Scenario: OAuth2 callback 只接受啟動授權的同一個瀏覽器
+    Given 甲的瀏覽器已啟動一筆 OAuth2 授權
+    When 另一個沒有啟動該授權的瀏覽器以相同 state 呼叫 /oauth/callback
+    Then 系統回傳 invalid_oauth_state 且不交換 token、不建立 Connection
+    And 原瀏覽器仍可用該 state 完成授權
+
+  Scenario: QuickBooks OAuth App 的 environment 決定 API host
+    Given QuickBooks OAuth App 設定了 environment=production 或 sandbox（未設定時預設 production）
+    When Runtime 執行 QuickBooks action
+    Then production 憑證送往 production API host，sandbox 憑證送往 sandbox API host
+    And 不支援的 environment 值被拒絕且不發出 provider 請求

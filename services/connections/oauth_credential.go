@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -333,6 +334,18 @@ func enrichOAuthCredential(raw string, app *models.OAuthApp, auth *contract.OAut
 	}
 	payload["clientId"] = app.ClientID
 	payload["clientSecret"] = app.SecretValue()
+	for _, field := range auth.ClientConfigFields {
+		if field.Secret || strings.TrimSpace(field.Key) == "" {
+			continue
+		}
+		value := strings.TrimSpace(app.ExtraFields.V[field.Key])
+		if value == "" {
+			value = strings.TrimSpace(field.DefaultValue)
+		}
+		if value != "" {
+			payload[field.Key] = value
+		}
+	}
 	if tokenURL, err := resolveOAuthEndpointURL(auth.TokenURL, app); err == nil {
 		payload["tokenUrl"] = tokenURL
 	}

@@ -172,6 +172,29 @@ func TestOAuthAppManagementLifecycle(t *testing.T) {
 	}
 }
 
+// BDD credential-security.feature scenario 8: validation failures never flash
+// OAuth client secrets into the session.
+func TestOAuthAppValidationDoesNotFlashSecrets(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ws := client.Create(factories.Workspace)
+	owner := oauthAppMember(t, client, ws.ID, allPermissions(t, client)...)
+	browser := client.ActingAs(owner)
+
+	const clientSecret = "flash-guard-client-secret"
+	const extraSecret = "flash-guard-extra-secret"
+	browser.From("/console/oauth-apps").Post("/console/oauth-apps", url.Values{
+		"provider":              {"twitter"},
+		"client_id":             {"flash-guard-client"},
+		"client_secret":         {clientSecret},
+		"extra[appBearerToken]": {extraSecret},
+		"requested_scopes[]":    {strings.Repeat("x", 501)},
+	}).AssertRedirectBack().
+		AssertSessionMissingInput("client_secret").
+		AssertSessionMissingInput("extra.appBearerToken").
+		AssertSessionHasInput("client_id", "flash-guard-client")
+}
+
 // BDD local-oauth.feature scenario 5: provider-declared extra client fields are
 // stored; secret-flagged fields never appear in plaintext.
 func TestOAuthAppStoresDeclaredClientConfigFields(t *testing.T) {

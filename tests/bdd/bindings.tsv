@@ -9,3 +9,4 @@ provider-batch-migration.feature	批次順序 no_auth → api_key → custom_cre
 runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check (ADR-0006): additive /v1 changes are an interface contract
 runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
 connection-lifecycle.feature	Console 顯示 reauth_required	design check: the status column renders the stored status; no frontend test harness
+workspace-isolation.feature	切換 Workspace 後 OAuth App 表單不保留前一個 Workspace 的輸入	design check: provider form remounts by workspace key; no frontend browser test harness

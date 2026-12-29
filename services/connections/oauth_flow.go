@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -38,6 +39,7 @@ type StartOAuthInput struct {
 type OAuthAuthorizationStart struct {
 	AuthorizationURL string
 	State            string
+	FlowSecret       string
 	Request          *models.ConnectionRequest
 }
 
@@ -90,6 +92,10 @@ func (s *Service) StartOAuthAuthorization(ctx context.Context, input StartOAuthI
 		}
 	}
 
+	flowSecret, err := generateOAuthFlowSecret()
+	if err != nil {
+		return nil, err
+	}
 	state := uuid.NewString()
 	authorizationURL, err := buildOAuthAuthorizationURL(auth, app, state, redirectURI, pkceVerifier, scopes)
 	if err != nil {
@@ -123,6 +129,7 @@ func (s *Service) StartOAuthAuthorization(ctx context.Context, input StartOAuthI
 			Provider:               provider.Service,
 			ConnectionName:         connectionName,
 			OAuthAppID:             app.ID,
+			FlowSecretHash:         hashOAuthFlowSecret(flowSecret),
 			RedirectURI:            redirectURI,
 			RequestedScopes:        db.JSON[[]string]{V: scopes},
 			ConnectionRequestState: state,
@@ -138,17 +145,17 @@ func (s *Service) StartOAuthAuthorization(ctx context.Context, input StartOAuthI
 		return nil, err
 	}
 
-	return &OAuthAuthorizationStart{AuthorizationURL: authorizationURL, State: state, Request: request}, nil
+	return &OAuthAuthorizationStart{AuthorizationURL: authorizationURL, State: state, FlowSecret: flowSecret, Request: request}, nil
 }
 
 // CompleteOAuthCallback consumes the single-use state, exchanges the code,
 // validates the credential and creates or rotates the Connection.
-func (s *Service) CompleteOAuthCallback(ctx context.Context, state string, query url.Values) (*OAuthCallbackResult, error) {
+func (s *Service) CompleteOAuthCallback(ctx context.Context, state, flowSecret string, query url.Values) (*OAuthCallbackResult, error) {
 	state = strings.TrimSpace(state)
 	if state == "" || len(state) > 64 {
 		return nil, contract.Errorf(contract.ErrInvalidOAuthState, "OAuth state is missing or expired.")
 	}
-	oauthState, err := takeOAuthState(ctx, state, time.Now())
+	oauthState, err := takeOAuthState(ctx, state, flowSecret, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -367,12 +374,14 @@ func (s *Service) oauthRetirementGeneration(ctx context.Context, workspaceID int
 	return row.Generation, nil
 }
 
-func takeOAuthState(ctx context.Context, state string, now time.Time) (*models.OAuthState, error) {
+func takeOAuthState(ctx context.Context, state, flowSecret string, now time.Time) (*models.OAuthState, error) {
 	var oauthState models.OAuthState
-	// The opaque state is the capability; an atomic DELETE RETURNING makes
-	// single-use consumption race-free before the Workspace is known.
+	// The opaque state plus the browser-bound flow secret are the capability; an
+	// atomic DELETE RETURNING makes single-use consumption race-free and a wrong
+	// secret leaves the state available to the initiating browser.
 	err := db.From(ctx).SelectOneInto(ctx, &oauthState,
-		`delete from oauth_states where state = ? and expires_at > ? returning *`, state, now)
+		`delete from oauth_states where state = ? and flow_secret_hash = ? and expires_at > ? returning *`,
+		state, hashOAuthFlowSecret(flowSecret), now)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil, contract.Errorf(contract.ErrInvalidOAuthState, "OAuth state is missing or expired.")
@@ -592,6 +601,21 @@ func generateOAuthPKCEVerifier() (string, error) {
 	}
 
 	return base64.RawURLEncoding.EncodeToString(random), nil
+}
+
+func generateOAuthFlowSecret() (string, error) {
+	random := make([]byte, 32)
+	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+
+	return base64.RawURLEncoding.EncodeToString(random), nil
+}
+
+func hashOAuthFlowSecret(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+
+	return hex.EncodeToString(sum[:])
 }
 
 func oauthPKCEChallenge(verifier string) string {

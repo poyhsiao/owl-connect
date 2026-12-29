@@ -11,7 +11,10 @@ import (
 	"app/services/providers"
 )
 
-const quickbooksAPIBaseURL = "https://quickbooks.api.intuit.com/v3/company"
+const (
+	quickbooksProductionAPIBaseURL = "https://quickbooks.api.intuit.com/v3/company"
+	quickbooksSandboxAPIBaseURL    = "https://sandbox-quickbooks.api.intuit.com/v3/company"
+)
 
 type QuickBooksRoute struct {
 	Method        string
@@ -887,13 +890,19 @@ var quickbooksRoutes = map[string]QuickBooksRoute{
 }
 
 type QuickBooksExecutor struct {
-	client   *http.Client
-	baseURL  string
-	tokenURL string
+	client        *http.Client
+	productionURL string
+	sandboxURL    string
+	tokenURL      string
 }
 
 func NewQuickBooksExecutor() *QuickBooksExecutor {
-	return &QuickBooksExecutor{client: http.DefaultClient, baseURL: quickbooksAPIBaseURL, tokenURL: "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"}
+	return &QuickBooksExecutor{
+		client:        http.DefaultClient,
+		productionURL: quickbooksProductionAPIBaseURL,
+		sandboxURL:    quickbooksSandboxAPIBaseURL,
+		tokenURL:      "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+	}
 }
 
 func (e *QuickBooksExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -902,6 +911,10 @@ func (e *QuickBooksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
 	credential, err := providers.ReadOAuth2Credential(req.Credentials, "QuickBooks Online")
+	if err != nil {
+		return nil, err
+	}
+	baseURL, err := quickbooksBaseURL(credential, e.productionURL, e.sandboxURL)
 	if err != nil {
 		return nil, err
 	}
@@ -987,7 +1000,7 @@ func (e *QuickBooksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 			}
 		}
 	}
-	target := strings.TrimRight(e.baseURL, "/") + path
+	target := strings.TrimRight(baseURL, "/") + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
@@ -1072,6 +1085,27 @@ func quickbooksBuildBody(input map[string]any, route QuickBooksRoute) (any, erro
 		return nil, nil
 	}
 	return payload, nil
+}
+
+func quickbooksBaseURL(credential providers.OAuth2Credential, productionURL, sandboxURL string) (string, error) {
+	environment := "production"
+	if raw, ok := credential.Extra["environment"]; ok && raw != nil {
+		value, ok := raw.(string)
+		if !ok {
+			return "", contract.Errorf(contract.ErrCredentialInvalid, "The QuickBooks Online Connection environment must be production or sandbox.")
+		}
+		if trimmed := strings.ToLower(strings.TrimSpace(value)); trimmed != "" {
+			environment = trimmed
+		}
+	}
+	switch environment {
+	case "production":
+		return productionURL, nil
+	case "sandbox":
+		return sandboxURL, nil
+	default:
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The QuickBooks Online Connection environment must be production or sandbox.")
+	}
 }
 
 func quickbooksRequireField(input map[string]any, name string) error {

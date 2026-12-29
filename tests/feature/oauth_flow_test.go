@@ -93,8 +93,8 @@ func startOAuthConnectionRequest(t *testing.T, browser *laraveltest.Client, prov
 	if returnURI != "" {
 		form.Set("return_uri", returnURI)
 	}
-	for _, option := range options {
-		form.Add("authorization_options[]", option)
+	if len(options) > 0 {
+		form.Set("authorization_options", strings.Join(options, ","))
 	}
 	response := browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", form)
 	response.AssertFound()
@@ -152,6 +152,9 @@ func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 	}
 	if oauthState.RedirectURI != oauthTestCallbackURL || oauthState.PKCEVerifierValue() == "" {
 		t.Fatalf("oauth state redirect/verifier = %q/%q", oauthState.RedirectURI, oauthState.PKCEVerifierValue())
+	}
+	if len(oauthState.FlowSecretHash) != 64 {
+		t.Fatalf("oauth state flow secret hash = %q, want sha256 hex", oauthState.FlowSecretHash)
 	}
 	rawVerifier, err := db.From(client.Context()).SelectOne[string](client.Context(), "SELECT pkce_verifier FROM oauth_states WHERE state = ?", state)
 	if err != nil {
@@ -263,6 +266,50 @@ func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 	// The callback is public: an unknown state is rejected, never redirected to login.
 	guest := client.WithoutRedirects().Get("/oauth/callback?state=unknown")
 	guest.AssertStatus(http.StatusBadRequest)
+}
+
+// BDD local-oauth.feature scenario 36: an OAuth callback is rejected unless it
+// comes from the browser session that started the authorization.
+func TestOAuthCallbackRequiresInitiatingBrowser(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = io.WriteString(w, `{"access_token":"airtable-access-token","refresh_token":"airtable-refresh-token","token_type":"Bearer","expires_in":3600}`)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	_, state := startOAuthConnectionRequest(t, browser, "airtable", "default", "")
+
+	attacker := client.NewBrowser().WithoutRedirects()
+	attacker.Get("/oauth/callback?code=attacker-code&state=" + url.QueryEscape(state)).AssertStatus(http.StatusBadRequest)
+	if requests := fake.recorded(); len(requests) != 0 {
+		t.Fatalf("unexpected token requests from the wrong browser: %v", requests)
+	}
+	if _, err := oauthStateByState(t, client, state); err != nil {
+		t.Fatalf("state was consumed by the wrong browser: %v", err)
+	}
+	count, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(ws.ID)).Count(client.Context())
+	if err != nil || count != 0 {
+		t.Fatalf("connections after rejected callback = %d, err=%v", count, err)
+	}
+
+	browser.Get("/oauth/callback?code=airtable-code&state="+url.QueryEscape(state)).
+		AssertFlash("status", "Connected airtable (default).")
+	if requests := fake.recorded(); len(requests) != 1 {
+		t.Fatalf("token requests after legitimate callback = %d, want 1", len(requests))
+	}
+	connection, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("provider", "airtable").
+		WhereEq("name", "default").
+		First(client.Context())
+	if err != nil || connection.Status != models.ConnectionActive {
+		t.Fatalf("connection after legitimate callback = %+v err=%v", connection, err)
+	}
 }
 
 // BDD local-oauth.feature scenario 34: a mixed-auth provider can still create
@@ -417,9 +464,23 @@ func TestOAuthAuthorizationOptions(t *testing.T) {
 		t.Fatalf("github default scope = %q, want read:user repo", got)
 	}
 
+	blank := browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", url.Values{
+		"provider":              {"github"},
+		"name":                  {"blank"},
+		"authorization_options": {""},
+	})
+	blank.AssertFound()
+	blankRedirect, err := url.Parse(blank.Header.Get("Location"))
+	if err != nil {
+		t.Fatalf("parse blank option authorization URL: %v", err)
+	}
+	if got := blankRedirect.Query().Get("scope"); got != "read:user repo" {
+		t.Fatalf("github blank option scope = %q, want read:user repo (location %s)", got, blankRedirect)
+	}
+
 	bad := browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", url.Values{
-		"provider":                {"github"},
-		"authorization_options[]": {"not-a-scope"},
+		"provider":              {"github"},
+		"authorization_options": {"not-a-scope"},
 	})
 	bad.AssertStatus(http.StatusUnprocessableEntity)
 }
