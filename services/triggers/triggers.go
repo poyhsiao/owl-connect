@@ -30,7 +30,7 @@ const (
 
 // Trigger wire errors (ADR-0006).
 var (
-	ErrTriggerNotFound         = &contract.RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrTriggerNotFound         = contract.ErrTriggerNotFound
 	ErrWebhookSignatureInvalid = &contract.RuntimeError{Code: "webhook_signature_invalid", Status: 401}
 	ErrPayloadTooLarge         = &contract.RuntimeError{Code: "payload_too_large", Status: 413}
 )
@@ -189,12 +189,29 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 		}
 		name = conn.Name
 	}
+	var providerAccountID string
+	var authType models.ConnectionAuthType
+	var connectionID, connectionRevision int64
+	if conn != nil {
+		if conn.ProviderAccountID != nil {
+			providerAccountID = *conn.ProviderAccountID
+		}
+		authType = conn.AuthType
+		connectionID = conn.ID
+		connectionRevision = conn.Revision
+	}
 	out, err := provider.TriggerExecutor.Execute(ctx, contract.TriggerExecuteRequest{
-		TriggerID:      def.ID,
-		Operation:      op,
-		Input:          input,
-		Credentials:    credentials,
-		ConnectionName: name,
+		TriggerID:          def.ID,
+		Operation:          op,
+		Input:              input,
+		Credentials:        credentials,
+		ConnectionName:     name,
+		ProviderAccountID:  providerAccountID,
+		AuthType:           authType,
+		ConnectionID:       connectionID,
+		ConnectionRevision: connectionRevision,
+		WorkspaceID:        trigger.WorkspaceID,
+		Now:                time.Now(),
 	})
 	return out, conn, err
 }
@@ -296,9 +313,6 @@ func triggerAllows(def contract.TriggerDefinition, op models.TriggerOperation) b
 		if candidate == op {
 			return true
 		}
-	}
-	if def.Type == "integration" && (op == models.TriggerSource || op == models.TriggerResource) {
-		return true
 	}
 	return false
 }

@@ -74,6 +74,7 @@ func TestFeishuSourceChallengeAndEvent(t *testing.T) {
 		t.Fatalf("missing projection: %+v", source.State)
 	}
 
+	source.Secrets = map[string]any{"verificationToken": "verify", "encryptKey": "encrypt"}
 	source.State["verifiedAt"] = now.UnixMilli()
 	prepared, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
 		TriggerID: "feishu_app_bot.on_event",
@@ -215,6 +216,7 @@ func TestSlackSourceChallengeAndEvent(t *testing.T) {
 		t.Fatalf("initialize: %v", err)
 	}
 	source := initialized.(map[string]any)["source"].(contract.TriggerSourceConfiguration)
+	source.Secrets = map[string]any{"signingSecret": "secret"}
 	timestamp := strconv.FormatInt(now.Unix(), 10)
 
 	challengeBody := []byte(`{"type":"url_verification","challenge":"abc"}`)
@@ -264,6 +266,23 @@ func TestSlackSourceChallengeAndEvent(t *testing.T) {
 	if err != nil || bad.(map[string]any)["response"].(contract.TriggerSourceResponse).Status != 401 {
 		t.Fatalf("bad signature = %+v, err=%v", bad, err)
 	}
+
+	duplicateHeaders, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		TriggerID: "slackbot.on_event", Operation: models.TriggerSource,
+		Input: map[string]any{
+			"action": "receive", "source": source,
+			"headers": map[string]any{
+				"X-Slack-Request-Timestamp": timestamp,
+				"x-slack-request-timestamp": timestamp,
+				"x-slack-signature":         slackSign("secret", timestamp, eventBody),
+			},
+			"rawBody": base64.StdEncoding.EncodeToString(eventBody),
+		},
+		ProviderAccountID: "U123", Now: now,
+	})
+	if err == nil {
+		t.Fatalf("duplicate headers = %+v, want invalid_input", duplicateHeaders)
+	}
 }
 
 func TestZoomSourceValidationAndRecordingEvent(t *testing.T) {
@@ -297,6 +316,7 @@ func TestZoomSourceValidationAndRecordingEvent(t *testing.T) {
 		t.Fatalf("initialize: %v", err)
 	}
 	source := initialized.(map[string]any)["source"].(contract.TriggerSourceConfiguration)
+	source.Secrets = map[string]any{"signingSecret": "secret"}
 	source.Config["zoomAccountId"] = "zacc"
 	source.Config["userId"] = "user"
 	timestamp := strconv.FormatInt(now.Unix(), 10)
@@ -364,6 +384,7 @@ func TestIntercomSourceSignatureAndEvent(t *testing.T) {
 		t.Fatalf("initialize: %v", err)
 	}
 	source := initialized.(map[string]any)["source"].(contract.TriggerSourceConfiguration)
+	source.Secrets = map[string]any{"signingSecret": "secret"}
 	sign := func(body []byte) string {
 		mac := hmac.New(sha1.New, []byte("secret"))
 		mac.Write(body)

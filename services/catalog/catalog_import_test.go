@@ -164,3 +164,29 @@ func TestImportedCatalogCarriesTriggerDefinitionsAndPermissions(t *testing.T) {
 		t.Fatalf("slack operations = %v", slack.Triggers[0].Operations)
 	}
 }
+
+func TestDefaultCatalogExposesSevenTriggerSources(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	want := []string{
+		"feishu_app_bot.on_event",
+		"slackbot.on_event",
+		"zoom.on_recording_ready",
+		"intercom.on_conversation_event",
+		"sentry.on_issue_alert",
+		"fireflies.on_meeting_ready",
+		"jira.on_issue_event",
+	}
+	for _, id := range want {
+		def, provider, ok := cat.Trigger(id)
+		if !ok {
+			t.Errorf("DefaultCatalog is missing trigger %s", id)
+			continue
+		}
+		if provider.TriggerExecutor == nil || def.Service != provider.Service {
+			t.Errorf("trigger %s has no executor (provider %s)", id, provider.Service)
+		}
+		if !slices.Contains(def.Operations, models.TriggerSource) {
+			t.Errorf("trigger %s operations = %v, want source", id, def.Operations)
+		}
+	}
+}

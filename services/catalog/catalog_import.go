@@ -193,6 +193,9 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 		} else {
 			operations = importedTriggerOperations(trigger.Type)
 		}
+		if trigger.Type == "integration" {
+			operations = appendIntegrationSourceOperations(operations)
+		}
 		key := trigger.Key
 		if key == "" {
 			key = id
@@ -221,7 +224,7 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 
 	permissions := make([]contract.TriggerPermission, 0, len(raw.TriggerPermissions))
 	for _, permission := range raw.TriggerPermissions {
-		permission.RequiredScopes = append([]string(nil), permission.ProviderPermissions...)
+		permission.RequiredScopes = append([]string{}, permission.ProviderPermissions...)
 		permissions = append(permissions, permission)
 	}
 
@@ -278,6 +281,22 @@ func importedAuthType(value string) (models.ConnectionAuthType, error) {
 	}
 }
 
+func appendIntegrationSourceOperations(operations []models.TriggerOperation) []models.TriggerOperation {
+	for _, op := range []models.TriggerOperation{models.TriggerSource, models.TriggerResource} {
+		found := false
+		for _, existing := range operations {
+			if existing == op {
+				found = true
+				break
+			}
+		}
+		if !found {
+			operations = append(operations, op)
+		}
+	}
+	return operations
+}
+
 // importedTriggerOperations derives the operation list for triggers whose
 // upstream definition omits it (poll vs event-source integrations).
 func importedTriggerOperations(kind string) []models.TriggerOperation {
@@ -285,7 +304,13 @@ func importedTriggerOperations(kind string) []models.TriggerOperation {
 	case "poll":
 		return []models.TriggerOperation{models.TriggerOptions, models.TriggerRead}
 	case "integration":
-		return []models.TriggerOperation{models.TriggerOptions, models.TriggerReconcile, models.TriggerReceive}
+		return []models.TriggerOperation{
+			models.TriggerOptions,
+			models.TriggerReconcile,
+			models.TriggerReceive,
+			models.TriggerSource,
+			models.TriggerResource,
+		}
 	default:
 		return []models.TriggerOperation{
 			models.TriggerOptions,

@@ -58,3 +58,32 @@ func itoa(value int) string {
 	}
 	return string(digits)
 }
+
+func TestResolveTriggerConfigValidatesSchemaAndRejectsUnknownFields(t *testing.T) {
+	inputs := []map[string]any{
+		{
+			"handle":     "channelId",
+			"jsonSchema": map[string]any{"type": "string", "pattern": "^[CDG][A-Z0-9]{2,31}$"},
+			"nullable":   false,
+		},
+		{
+			"handle":     "limit",
+			"jsonSchema": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
+			"nullable":   false,
+			"value":      float64(15),
+		},
+	}
+	resolved, err := resolveTriggerConfig(inputs, map[string]any{"channelId": "C123"}, false)
+	if err != nil {
+		t.Fatalf("resolve default: %v", err)
+	}
+	if resolved["channelId"] != "C123" || resolved["limit"] != float64(15) {
+		t.Fatalf("resolved = %+v", resolved)
+	}
+	if _, err := resolveTriggerConfig(inputs, map[string]any{"channelId": "bad id"}, false); err == nil {
+		t.Fatal("expected invalid channelId pattern to be rejected")
+	}
+	if _, err := resolveTriggerConfig(inputs, map[string]any{"channelId": "C123", "unknown": true}, false); err == nil {
+		t.Fatal("expected unknown field to be rejected")
+	}
+}

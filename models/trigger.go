@@ -19,6 +19,15 @@ const (
 	TriggerSource    TriggerOperation = "source"
 )
 
+// TriggerMode distinguishes user subscriptions from shared resource sets.
+type TriggerMode string
+
+const (
+	TriggerModeWebhook     TriggerMode = "webhook"
+	TriggerModeResource    TriggerMode = "resource"
+	TriggerModeResourceSet TriggerMode = "resource-set"
+)
+
 type TriggerStatus string
 
 const (
@@ -39,7 +48,7 @@ type Trigger struct {
 	Provider           string                   `json:"provider"`
 	TriggerID          string                   `json:"trigger_id"`
 	Operation          TriggerOperation         `json:"operation"`
-	Mode               string                   `json:"mode,omitempty"`
+	Mode               TriggerMode              `json:"mode,omitempty"`
 	RequestKey         *string                  `json:"request_key,omitempty"`
 	EndpointURL        *string                  `json:"endpoint_url,omitempty"`
 	CallbackNonce      *string                  `json:"-"`
@@ -64,8 +73,8 @@ func (t *Trigger) SetCallbackSecret(plain string) {
 	t.CallbackSecret = &enc
 }
 
-// CallbackSecretJSON returns the decrypted callback secret, or "" when unset.
-func (t *Trigger) CallbackSecretJSON() string {
+// DecryptedCallbackSecret returns the decrypted callback secret, or "" when unset.
+func (t *Trigger) DecryptedCallbackSecret() string {
 	if t == nil || t.CallbackSecret == nil {
 		return ""
 	}

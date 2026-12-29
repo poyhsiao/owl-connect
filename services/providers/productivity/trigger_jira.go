@@ -124,15 +124,15 @@ func (s *jiraProjectSource) View(source contract.TriggerSourceConfiguration, now
 		lastError = value
 	}
 	return map[string]any{
-		"appId":                       stringConfig(source.Config, "cloudId"),
-		"projectId":                   stringConfig(source.Config, "projectId"),
-		"projectKey":                  stringConfig(source.Config, "projectKey"),
+		"appId":                       providers.TriggerConfigString(source.Config, "cloudId"),
+		"projectId":                   providers.TriggerConfigString(source.Config, "projectId"),
+		"projectKey":                  providers.TriggerConfigString(source.Config, "projectKey"),
 		"subscriptionStatus":          status,
 		"lastError":                   lastError,
 		"manageSubscriptions":         true,
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
-		"verifiedAt":                  jiraVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
@@ -244,23 +244,6 @@ func jiraEventListContains(value any, target string) bool {
 	return false
 }
 
-func stringConfig(config map[string]any, key string) string {
-	value, _ := config[key].(string)
-	return value
-}
-
-func jiraVerifiedAt(state map[string]any) any {
-	value, ok := state["verifiedAt"]
-	if !ok {
-		return nil
-	}
-	millis, ok := providers.TriggerInt64(value)
-	if !ok {
-		return nil
-	}
-	return time.UnixMilli(millis).UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
 // JiraTriggerExecutor handles jira.on_issue_event operations.
 type JiraTriggerExecutor struct {
 	client  *http.Client
@@ -291,6 +274,8 @@ func (e *JiraTriggerExecutor) Execute(ctx context.Context, req contract.TriggerE
 	return e.trigger.Execute(ctx, req)
 }
 
+func (e *JiraTriggerExecutor) ReconcilesResources() bool { return true }
+
 type jiraTriggerConnection struct {
 	token        string
 	tokenType    string
@@ -309,7 +294,7 @@ func (e *JiraTriggerExecutor) connection(req contract.TriggerExecuteRequest) (ji
 		}
 	}
 	if req.AuthType != "" && req.AuthType != "oauth2" {
-		return jiraTriggerConnection{}, &contract.RuntimeError{Code: "trigger_connection_error", Status: 409, Message: "Jira Cloud OAuth and the matching application client secret are required. Reconnect with webhook permissions."}
+		return jiraTriggerConnection{}, contract.Errorf(contract.ErrTriggerConnectionError, "Jira Cloud OAuth and the matching application client secret are required. Reconnect with webhook permissions.")
 	}
 	token, tokenType, values, err := providers.ProviderOAuthCredential(req.Credentials, "Jira")
 	if err != nil {
@@ -322,7 +307,7 @@ func (e *JiraTriggerExecutor) connection(req contract.TriggerExecuteRequest) (ji
 		clientSecret = values["clientSecret"]
 	}
 	if cloudID == "" || clientSecret == "" {
-		return jiraTriggerConnection{}, &contract.RuntimeError{Code: "trigger_connection_error", Status: 409, Message: "Jira Cloud OAuth and the matching application client secret are required. Reconnect with webhook permissions."}
+		return jiraTriggerConnection{}, contract.Errorf(contract.ErrTriggerConnectionError, "Jira Cloud OAuth and the matching application client secret are required. Reconnect with webhook permissions.")
 	}
 	base := strings.TrimRight(e.baseURL, "/")
 	if e.baseURL == jiraAPIBaseURL {
@@ -386,7 +371,7 @@ func (e *JiraTriggerExecutor) sourceReceive(ctx context.Context, req contract.Tr
 			return nil, err
 		}
 		if cloudID, _ := config["cloudId"].(string); cloudID != "" && cloudID != conn.cloudID {
-			return nil, &contract.RuntimeError{Code: "trigger_connection_error", Status: 409, Message: "The Jira connection belongs to another site."}
+			return nil, contract.Errorf(contract.ErrTriggerConnectionError, "The Jira connection belongs to another site.")
 		}
 		authorization := headers["authorization"]
 		if !strings.HasPrefix(authorization, "Bearer ") {
@@ -521,7 +506,7 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 				return nil, err
 			}
 		} else if saved["creating"] == true {
-			return nil, &contract.RuntimeError{Code: "trigger_subscription_uncertain", Status: 409, Message: "Jira registration is still uncertain. Confirm the remote webhook before cleanup."}
+			return nil, contract.Errorf(contract.ErrTriggerSubscriptionUncertain, "Jira registration is still uncertain. Confirm the remote webhook before cleanup.")
 		}
 		if err := save(map[string]any{}); err != nil {
 			return nil, err
@@ -530,10 +515,10 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 	}
 	if hook.id == 0 {
 		if saved["creating"] == true {
-			return nil, &contract.RuntimeError{Code: "trigger_subscription_uncertain", Status: 409, Message: "Jira registration is uncertain and no matching webhook is visible. Retry after checking Jira; do not create another source."}
+			return nil, contract.Errorf(contract.ErrTriggerSubscriptionUncertain, "Jira registration is uncertain and no matching webhook is visible. Retry after checking Jira; do not create another source.")
 		}
 		if len(all) >= 5 {
-			return nil, &contract.RuntimeError{Code: "trigger_quota_exceeded", Status: 409, Message: "Jira OAuth webhook quota reached: five subscriptions per application, user and site. Remove an unused subscription, then retry."}
+			return nil, contract.Errorf(contract.ErrTriggerQuotaExceeded, "Jira OAuth webhook quota reached: five subscriptions per application, user and site. Remove an unused subscription, then retry.")
 		}
 		if err := save(map[string]any{"creating": true}); err != nil {
 			return nil, err
@@ -553,18 +538,15 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 				_ = save(map[string]any{})
 			}
 			message := "Jira webhook registration failed. Check OAuth scopes, callback domain and webhook quota."
-			if status == 429 || status >= 500 {
-				return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: message}
-			}
-			return nil, contract.Errorf(contract.ErrInvalidInput, "%s", message)
+			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, message), conn.token, conn.clientSecret)
 		}
 		var body map[string]any
 		if err := json.Unmarshal(raw, &body); err != nil {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira registration returned no confirmed webhook ID."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jira registration returned no confirmed webhook ID.")
 		}
 		results, ok := body["webhookRegistrationResult"].([]any)
 		if !ok || len(results) != 1 {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira registration returned no confirmed webhook ID."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jira registration returned no confirmed webhook ID.")
 		}
 		created, _ := results[0].(map[string]any)
 		if errors, ok := created["errors"].([]any); ok && len(errors) > 0 {
@@ -579,7 +561,7 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 		}
 		createdID, ok := providers.TriggerInt64(created["createdWebhookId"])
 		if !ok || createdID <= 0 {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira registration returned no confirmed webhook ID."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jira registration returned no confirmed webhook ID.")
 		}
 		if err := save(map[string]any{"creating": true, "webhookId": createdID}); err != nil {
 			return nil, err
@@ -593,7 +575,7 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 			return nil, err
 		}
 		if hook.id != createdID {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "The newly registered Jira webhook is not yet visible."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "The newly registered Jira webhook is not yet visible.")
 		}
 	}
 	if hook.jqlFilter != "project = "+projectID || !sameStrings(hook.events, jiraTriggerEvents) {
@@ -613,7 +595,7 @@ func (e *JiraTriggerExecutor) reconcile(ctx context.Context, req contract.Trigge
 			return nil, err
 		}
 		if hook.id != previous || hook.expiresAt-7*jiraDay.Milliseconds() <= nowMillis {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira did not confirm the renewed webhook expiration."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jira did not confirm the renewed webhook expiration.")
 		}
 	}
 	if err := save(map[string]any{"webhookId": hook.id, "expiresAt": hook.expiresAt, "checkedAt": nowMillis}); err != nil {
@@ -642,21 +624,21 @@ func (e *JiraTriggerExecutor) listWebhooks(ctx context.Context, conn jiraTrigger
 			return nil, err
 		}
 		if status < 200 || status >= 300 {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira webhook list failed."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Jira webhook list failed.")
 		}
 		var page map[string]any
 		if err := json.Unmarshal(raw, &page); err != nil {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Invalid Jira webhook page."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Invalid Jira webhook page.")
 		}
 		values, valuesOK := page["values"].([]any)
 		isLast, lastOK := page["isLast"].(bool)
 		if !valuesOK || !lastOK {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Invalid Jira webhook page."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Invalid Jira webhook page.")
 		}
 		for _, item := range values {
 			record, ok := item.(map[string]any)
 			if !ok {
-				return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Invalid Jira webhook record."}
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Invalid Jira webhook record.")
 			}
 			id, idOK := providers.TriggerInt64(record["id"])
 			itemURL, _ := record["url"].(string)
@@ -665,7 +647,7 @@ func (e *JiraTriggerExecutor) listWebhooks(ctx context.Context, conn jiraTrigger
 			expiration, _ := record["expirationDate"].(string)
 			expiresAt, parseErr := time.Parse(time.RFC3339Nano, expiration)
 			if !idOK || id <= 0 || itemURL == "" || jql == "" || !eventsOK || parseErr != nil {
-				return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Invalid Jira webhook record."}
+				return nil, contract.Errorf(contract.ErrProviderRequest, "Invalid Jira webhook record.")
 			}
 			items = append(items, jiraWebhook{id: id, url: itemURL, jqlFilter: jql, events: events, expiresAt: expiresAt.UnixMilli()})
 		}
@@ -673,33 +655,21 @@ func (e *JiraTriggerExecutor) listWebhooks(ctx context.Context, conn jiraTrigger
 			return items, nil
 		}
 		if len(values) == 0 {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Invalid Jira webhook pagination."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Invalid Jira webhook pagination.")
 		}
 		startAt += len(values)
 	}
 }
 
 func (e *JiraTriggerExecutor) deleteWebhook(ctx context.Context, conn jiraTriggerConnection, id int64) error {
-	_, status, err := e.jiraCall(ctx, conn, http.MethodDelete, "/webhook", nil, map[string]any{"webhookIds": []any{id}})
-	if err != nil {
-		return err
-	}
-	if status == 404 || (status >= 200 && status < 300) {
-		return nil
-	}
-	if status >= 400 && status < 500 && status != 429 {
-		return contract.Errorf(contract.ErrInvalidInput, "Webhook DELETE request failed (HTTP %d). Check resource access and webhook permissions.", status)
-	}
-	return &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Webhook DELETE request failed."}
+	_, _, err := e.jiraCall(ctx, conn, http.MethodDelete, "/webhook", nil, map[string]any{"webhookIds": []any{id}})
+	return err
 }
 
 func (e *JiraTriggerExecutor) getJSON(ctx context.Context, conn jiraTriggerConnection, path string) (map[string]any, error) {
-	raw, status, err := e.jiraCall(ctx, conn, http.MethodGet, path, nil, nil)
+	raw, _, err := e.jiraCall(ctx, conn, http.MethodGet, path, nil, nil)
 	if err != nil {
 		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, contract.Errorf(contract.ErrInvalidInput, "Jira request failed (HTTP %d). Check OAuth scopes and project access.", status)
 	}
 	var object map[string]any
 	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
@@ -719,10 +689,11 @@ func (e *JiraTriggerExecutor) jiraCall(ctx context.Context, conn jiraTriggerConn
 	if method == http.MethodDelete && status == 404 {
 		return raw, status, nil
 	}
-	if status >= 400 && status < 500 && status != 429 {
-		return raw, status, contract.Errorf(contract.ErrInvalidInput, "Jira webhook request failed (HTTP %d). Check OAuth scopes, callback domain and webhook quota.", status)
+	message := providers.ProviderJSONErrorMessage(raw, "message", "error", "detail", "title")
+	if message == "" {
+		message = "Jira webhook request failed. Check OAuth scopes, callback domain and webhook quota."
 	}
-	return raw, status, &contract.RuntimeError{Code: "provider_error", Status: http.StatusBadGateway, Message: "Jira webhook request failed."}
+	return raw, status, providers.ProviderRedactAll(providers.ProviderStatusError(status, message), conn.token, conn.clientSecret)
 }
 
 func (e *JiraTriggerExecutor) jiraCallRaw(ctx context.Context, conn jiraTriggerConnection, method, path string, query url.Values, body any) ([]byte, int, error) {

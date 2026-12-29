@@ -83,7 +83,7 @@ func (s *firefliesAccountSource) View(source contract.TriggerSourceConfiguration
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
 		"signingSecretConfigured":     true,
-		"verifiedAt":                  firefliesVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
@@ -98,7 +98,7 @@ func (s *firefliesAccountSource) Ready(source contract.TriggerSourceConfiguratio
 
 func (s *firefliesAccountSource) Receive(ctx context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, hooks contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
 	signature := headers["x-hub-signature"]
-	if !strings.HasPrefix(signature, "sha256=") || !providers.TriggerVerifyHMAC(body, signature[7:], sourceSecretString(source, "signingSecret"), false) {
+	if !strings.HasPrefix(signature, "sha256=") || !providers.TriggerVerifyHMAC(body, signature[7:], providers.TriggerSourceSecretString(source, "signingSecret"), false) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Fireflies signature.")
 	}
 	var payload map[string]any
@@ -115,7 +115,7 @@ func (s *firefliesAccountSource) Receive(ctx context.Context, source contract.Tr
 			State:    source.State,
 		}, nil
 	}
-	if !containsString(firefliesSourceEvents, event) {
+	if !providers.TriggerContainsString(firefliesSourceEvents, event) {
 		return empty()
 	}
 	meetingID, _ := payload["meeting_id"].(string)
@@ -183,7 +183,7 @@ func (s *firefliesAccountSource) Receive(ctx context.Context, source contract.Tr
 
 func (s *firefliesAccountSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	list, ok := providers.TriggerStringList(config["eventTypes"])
-	return ok && containsString(list, event.Type)
+	return ok && providers.TriggerContainsString(list, event.Type)
 }
 
 func (s *firefliesAccountSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
@@ -196,7 +196,7 @@ func firefliesEventTypes(input map[string]any) ([]string, error) {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Invalid event source configuration.")
 	}
 	for _, value := range values {
-		if !containsString(firefliesSourceEvents, value) {
+		if !providers.TriggerContainsString(firefliesSourceEvents, value) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Unsupported Fireflies event.")
 		}
 	}
@@ -289,7 +289,7 @@ func (e *FirefliesTriggerExecutor) sourceIdentity(ctx context.Context, req contr
 			if denied {
 				return map[string]any{"accountId": accountID, "meetingId": meeting, "accessible": false}, nil
 			}
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: 502, Message: "Fireflies could not verify meeting access."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Fireflies could not verify meeting access.")
 		}
 		data, ok := response["data"].(map[string]any)
 		if !ok {
@@ -301,34 +301,8 @@ func (e *FirefliesTriggerExecutor) sourceIdentity(ctx context.Context, req contr
 		}
 		record, ok := transcript.(map[string]any)
 		if !ok || record["id"] != meeting {
-			return nil, &contract.RuntimeError{Code: "provider_error", Status: 502, Message: "Fireflies returned a different meeting."}
+			return nil, contract.Errorf(contract.ErrProviderRequest, "Fireflies returned a different meeting.")
 		}
 		return map[string]any{"accountId": accountID, "meetingId": meeting, "accessible": true}, nil
 	}
-}
-
-func sourceSecretString(source contract.TriggerSourceConfiguration, key string) string {
-	value, _ := source.Secrets[key].(string)
-	return value
-}
-
-func firefliesVerifiedAt(state map[string]any) any {
-	value, ok := state["verifiedAt"]
-	if !ok {
-		return nil
-	}
-	millis, ok := providers.TriggerInt64(value)
-	if !ok {
-		return nil
-	}
-	return time.UnixMilli(millis).UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
-func containsString(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }

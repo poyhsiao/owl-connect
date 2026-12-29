@@ -100,7 +100,7 @@ func (s *sentryApplicationSource) Update(source contract.TriggerSourceConfigurat
 		signingSecret = value
 	}
 	state := source.State
-	if signingSecret != sourceSecret(source, "signingSecret") {
+	if signingSecret != providers.TriggerSourceSecretString(source, "signingSecret") {
 		state = map[string]any{}
 	}
 	return contract.TriggerSourceConfiguration{
@@ -114,27 +114,27 @@ func (s *sentryApplicationSource) Update(source contract.TriggerSourceConfigurat
 
 func (s *sentryApplicationSource) View(source contract.TriggerSourceConfiguration, _ time.Time) map[string]any {
 	view := map[string]any{
-		"appId":                       configString(source.Config, "appId"),
-		"installationId":              configString(source.Config, "installationId"),
-		"organizationId":              configString(source.Config, "organizationId"),
+		"appId":                       providers.TriggerConfigString(source.Config, "appId"),
+		"installationId":              providers.TriggerConfigString(source.Config, "installationId"),
+		"organizationId":              providers.TriggerConfigString(source.Config, "organizationId"),
 		"manageSubscriptions":         false,
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
 		"signingSecretConfigured":     true,
-		"verifiedAt":                  sourceVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 	return view
 }
 
 func (s *sentryApplicationSource) Ready(source contract.TriggerSourceConfiguration, _ time.Time) bool {
 	_, ok := source.State["verifiedAt"]
-	return ok && sourceNumber(source.State["verifiedAt"])
+	return ok && providers.TriggerSourceNumber(source.State["verifiedAt"])
 }
 
 func (s *sentryApplicationSource) Receive(_ context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, _ contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
 	signature := headers["sentry-hook-signature"]
 	if !sentrySignaturePattern.MatchString(signature) ||
-		!providers.TriggerVerifyHMAC(body, signature, sourceSecret(source, "signingSecret"), false) {
+		!providers.TriggerVerifyHMAC(body, signature, providers.TriggerSourceSecretString(source, "signingSecret"), false) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Sentry signature.")
 	}
 	var payload map[string]any
@@ -185,7 +185,7 @@ func (s *sentryApplicationSource) Receive(_ context.Context, source contract.Tri
 }
 
 func (s *sentryApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
-	if !containsStringValue(config["eventTypes"], event.Type) {
+	if !sentryContainsStringValue(config["eventTypes"], event.Type) {
 		return false
 	}
 	body, _ := event.Payload["body"].(map[string]any)
@@ -193,21 +193,21 @@ func (s *sentryApplicationSource) Matches(config map[string]any, event contract.
 	if eventBody == nil {
 		return false
 	}
-	if projectIDs := stringListValue(config["projectIds"]); len(projectIDs) > 0 {
+	if projectIDs := sentryStringListValue(config["projectIds"]); len(projectIDs) > 0 {
 		project := ""
 		if value, ok := eventBody["project"].(float64); ok {
 			project = formatNumber(value)
 		} else if value, ok := eventBody["project"].(string); ok {
 			project = value
 		}
-		if !containsString(projectIDs, project) {
+		if !providers.TriggerContainsString(projectIDs, project) {
 			return false
 		}
 	}
-	ruleNames := stringListValue(config["ruleNames"])
+	ruleNames := sentryStringListValue(config["ruleNames"])
 	if len(ruleNames) > 0 {
 		ruleName, _ := body["triggered_rule"].(string)
-		if !containsString(ruleNames, ruleName) {
+		if !providers.TriggerContainsString(ruleNames, ruleName) {
 			return false
 		}
 	}
@@ -359,45 +359,12 @@ func nextSentryCursor(link string) string {
 	return ""
 }
 
-func sourceSecret(source contract.TriggerSourceConfiguration, key string) string {
-	value, _ := source.Secrets[key].(string)
-	return value
-}
-
-func configString(config map[string]any, key string) string {
-	value, _ := config[key].(string)
-	return value
-}
-
-func sourceVerifiedAt(state map[string]any) any {
-	value, ok := state["verifiedAt"]
-	if !ok || !sourceNumber(value) {
-		return nil
-	}
-	millis, _ := providers.TriggerInt64(value)
-	return time.UnixMilli(millis).UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
-func sourceNumber(value any) bool {
-	_, ok := providers.TriggerInt64(value)
-	return ok
-}
-
-func containsString(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
-}
-
-func containsStringValue(value any, target string) bool {
+func sentryContainsStringValue(value any, target string) bool {
 	list, ok := providers.TriggerStringList(value)
-	return ok && containsString(list, target)
+	return ok && providers.TriggerContainsString(list, target)
 }
 
-func stringListValue(value any) []string {
+func sentryStringListValue(value any) []string {
 	list, ok := providers.TriggerStringList(value)
 	if !ok {
 		return nil

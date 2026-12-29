@@ -64,12 +64,12 @@ func (s *intercomApplicationSource) Update(source contract.TriggerSourceConfigur
 	if err != nil {
 		return contract.TriggerSourceConfiguration{}, err
 	}
-	signingSecret := sourceSecretsString(source, "signingSecret")
+	signingSecret := providers.TriggerSourceSecretString(source, "signingSecret")
 	if value, ok := input["signingSecret"].(string); ok && value != "" {
 		signingSecret = value
 	}
 	state := source.State
-	if signingSecret != sourceSecretsString(source, "signingSecret") {
+	if signingSecret != providers.TriggerSourceSecretString(source, "signingSecret") {
 		state = map[string]any{}
 	}
 	return contract.TriggerSourceConfiguration{
@@ -83,19 +83,19 @@ func (s *intercomApplicationSource) Update(source contract.TriggerSourceConfigur
 
 func (s *intercomApplicationSource) View(source contract.TriggerSourceConfiguration, _ time.Time) map[string]any {
 	return map[string]any{
-		"appId":                       configString(source.Config, "appId"),
-		"workspaceId":                 configString(source.Config, "workspaceId"),
+		"appId":                       providers.TriggerConfigString(source.Config, "appId"),
+		"workspaceId":                 providers.TriggerConfigString(source.Config, "workspaceId"),
 		"manageSubscriptions":         false,
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
 		"signingSecretConfigured":     true,
-		"verifiedAt":                  sourceVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
 func (s *intercomApplicationSource) Ready(source contract.TriggerSourceConfiguration, _ time.Time) bool {
 	_, ok := source.State["verifiedAt"]
-	return ok && sourceNumber(source.State["verifiedAt"])
+	return ok && providers.TriggerSourceNumber(source.State["verifiedAt"])
 }
 
 func (s *intercomApplicationSource) Receive(_ context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, _ contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
@@ -103,7 +103,7 @@ func (s *intercomApplicationSource) Receive(_ context.Context, source contract.T
 	if !intercomSignaturePattern.MatchString(signature) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Intercom signature.")
 	}
-	if !providers.TriggerVerifyHMAC(body, signature[5:], sourceSecretsString(source, "signingSecret"), true) {
+	if !providers.TriggerVerifyHMAC(body, signature[5:], providers.TriggerSourceSecretString(source, "signingSecret"), true) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Intercom signature.")
 	}
 	var payload map[string]any
@@ -125,7 +125,7 @@ func (s *intercomApplicationSource) Receive(_ context.Context, source contract.T
 		return empty(state)
 	}
 	topic, _ := payload["topic"].(string)
-	if !containsString(intercomEvents, topic) {
+	if !providers.TriggerContainsString(intercomEvents, topic) {
 		return empty(source.State)
 	}
 	id, _ := payload["id"].(string)
@@ -151,7 +151,7 @@ func (s *intercomApplicationSource) Receive(_ context.Context, source contract.T
 }
 
 func (s *intercomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
-	return containsString(sourceStringList(config["eventTypes"]), event.Type)
+	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
 }
 
 func (s *intercomApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
@@ -164,7 +164,7 @@ func intercomEventTypes(input map[string]any) ([]string, error) {
 		return nil, err
 	}
 	for _, value := range values {
-		if !containsString(intercomEvents, value) {
+		if !providers.TriggerContainsString(intercomEvents, value) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Unsupported Intercom event type.")
 		}
 	}

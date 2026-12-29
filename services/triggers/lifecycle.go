@@ -2,6 +2,8 @@ package triggers
 
 import (
 	"context"
+	"encoding/json"
+	"net/url"
 	"time"
 
 	"go.laravel.com/db"
@@ -28,7 +30,7 @@ func (s *Service) ListSubscriptions(ctx context.Context, token *models.RuntimeTo
 		if trigger.TokenID != nil && *trigger.TokenID != token.ID {
 			continue
 		}
-		if trigger.Mode == "resource-set" {
+		if trigger.Mode == models.TriggerModeResourceSet {
 			continue
 		}
 		out = append(out, map[string]any{
@@ -53,7 +55,7 @@ func (s *Service) CancelSubscription(ctx context.Context, token *models.RuntimeT
 	if err != nil {
 		return err
 	}
-	if trigger.Mode == "resource-set" {
+	if trigger.Mode == models.TriggerModeResourceSet {
 		return contract.Errorf(contract.ErrInvalidInput, "Cancel the owning resource subscriptions.")
 	}
 	if trigger.Status == models.TriggerDeleted || trigger.Status == models.TriggerAbandoned {
@@ -86,16 +88,25 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 	if err != nil {
 		return err
 	}
-	if trigger.Mode == "resource-set" {
+	if trigger.Mode == models.TriggerModeResourceSet {
 		return contract.Errorf(contract.ErrInvalidInput, "Abandon the owning resource subscriptions.")
 	}
 	if trigger.Status == models.TriggerDeleted || trigger.Status == models.TriggerAbandoned {
 		return nil
 	}
-	if trigger.Mode == "resource" {
+	now := time.Now()
+	owner := randomToken(16)
+	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
+	}
+	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	if trigger.Mode == models.TriggerModeResource {
 		if _, provider, ok := s.Catalog.Trigger(trigger.TriggerID); ok && provider.Service == trigger.Provider {
 			if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
-				now := time.Now()
 				base := contract.TriggerExecuteRequest{
 					TriggerID:         trigger.TriggerID,
 					Operation:         models.TriggerResource,
@@ -109,8 +120,8 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 			}
 		}
 	}
-	_, err = model.Query[models.Trigger]().WhereEq("id", trigger.ID).Update(ctx, db.Values{"status": models.TriggerAbandoned})
-	return err
+	trigger.Status = models.TriggerAbandoned
+	return s.saveSubscription(ctx, trigger, owner, now)
 }
 
 func (s *Service) ownedSubscription(ctx context.Context, token *models.RuntimeToken, id int64) (*models.Trigger, error) {
@@ -145,6 +156,12 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 	}
 	credentials := ""
 	providerAccountID := ""
+	if conn == nil {
+		return contract.Errorf(ErrTriggerConnectionError, "The subscription's original provider account is unavailable.")
+	}
+	if trigger.ProviderAccountID != nil && (conn.ProviderAccountID == nil || *conn.ProviderAccountID != *trigger.ProviderAccountID) {
+		return contract.Errorf(ErrTriggerConnectionError, "The subscription's original provider account is unavailable.")
+	}
 	if conn != nil {
 		providerAccountID = derefString(conn.ProviderAccountID)
 		credentials = conn.CredentialJSON()
@@ -170,7 +187,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		WorkspaceID:        trigger.WorkspaceID,
 		Now:                now,
 	}
-	if trigger.Mode == "resource" {
+	if trigger.Mode == models.TriggerModeResource {
 		if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
 			if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, now, false); err != nil {
 				return err
@@ -183,6 +200,12 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		Checkpoint:   parseCheckpoint(trigger),
 		Subscription: cloneMap(trigger.Subscription.V),
 		SaveCheckpoint: func(value any) error {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			text := string(encoded)
+			trigger.Checkpoint = &text
 			return s.saveSubscription(ctx, trigger, owner, now)
 		},
 		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
@@ -192,10 +215,21 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		},
 	}
 	active := false
+	callbackURL := derefString(trigger.EndpointURL)
+	if trigger.CallbackNonce != nil && callbackURL != "" {
+		if parsed, parseErr := url.Parse(callbackURL); parseErr == nil {
+			query := parsed.Query()
+			query.Set("connector_subscription", *trigger.CallbackNonce)
+			parsed.RawQuery = query.Encode()
+			callbackURL = parsed.String()
+		}
+	}
 	input := map[string]any{
 		"config":         nonNilMap(trigger.Config.V),
 		"requestKey":     derefString(trigger.RequestKey),
-		"endpointUrl":    derefString(trigger.EndpointURL),
+		"endpointUrl":    callbackURL,
+		"callbackSecret": trigger.DecryptedCallbackSecret(),
+		"idempotencyKey": derefString(trigger.CallbackNonce),
 		"active":         active,
 		"subscriptionId": trigger.ID,
 	}
@@ -213,7 +247,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		Now:                now,
 		State:              state,
 	}
-	if trigger.Mode == "resource" || trigger.Operation == models.TriggerResource {
+	if trigger.Mode == models.TriggerModeResource || trigger.Operation == models.TriggerResource {
 		request.Operation = models.TriggerResource
 	}
 	out, err := provider.TriggerExecutor.Execute(ctx, request)
@@ -238,6 +272,7 @@ func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limi
 	// single-workspace scope; each row keeps its own Workspace for cleanup.
 	query := model.Query[models.Trigger]().
 		WhereIn("status", []string{string(models.TriggerActive), string(models.TriggerDeleting)}).
+		WhereNe("mode", string(models.TriggerModeResourceSet)).
 		When(onlyID != 0, func(q *model.Builder[models.Trigger]) *model.Builder[models.Trigger] {
 			return q.WhereEq("id", onlyID)
 		}).
@@ -259,9 +294,6 @@ func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limi
 	for i := range rows {
 		trigger := &rows[i]
 		if onlyID != 0 && trigger.ID != onlyID {
-			continue
-		}
-		if trigger.Mode == "resource-set" {
 			continue
 		}
 		if err := s.maintainOne(ctx, trigger, now); err != nil {
@@ -299,8 +331,8 @@ func (s *Service) subscriptionStillAllowed(ctx context.Context, trigger *models.
 		return false
 	}
 	token, err := model.Query[models.RuntimeToken]().
-		WhereEq("id", *trigger.TokenID).
-		WhereEq("workspace_id", trigger.WorkspaceID).First(ctx)
+		Scope(models.TokenForWorkspace(trigger.WorkspaceID)).
+		WhereEq("id", *trigger.TokenID).First(ctx)
 	if err != nil {
 		return false
 	}

@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -70,15 +69,15 @@ func (s *feishuAppBotSource) Update(source contract.TriggerSourceConfiguration, 
 	if err != nil {
 		return contract.TriggerSourceConfiguration{}, err
 	}
-	verificationToken := sourceSecretsString(source, "verificationToken")
+	verificationToken := providers.TriggerSourceSecretString(source, "verificationToken")
 	if value, ok := input["verificationToken"].(string); ok {
 		verificationToken = value
 	}
-	encryptKey := sourceSecretsString(source, "encryptKey")
+	encryptKey := providers.TriggerSourceSecretString(source, "encryptKey")
 	if value, ok := input["encryptKey"].(string); ok {
 		encryptKey = value
 	}
-	changed := verificationToken != sourceSecretsString(source, "verificationToken") || encryptKey != sourceSecretsString(source, "encryptKey")
+	changed := verificationToken != providers.TriggerSourceSecretString(source, "verificationToken") || encryptKey != providers.TriggerSourceSecretString(source, "encryptKey")
 	state := source.State
 	if changed {
 		state = map[string]any{}
@@ -99,13 +98,13 @@ func (s *feishuAppBotSource) View(source contract.TriggerSourceConfiguration, _ 
 		"manageSubscriptions":         manage,
 		"verificationTokenConfigured": true,
 		"encryptKeyConfigured":        true,
-		"verifiedAt":                  sourceVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
 func (s *feishuAppBotSource) Ready(source contract.TriggerSourceConfiguration, _ time.Time) bool {
 	_, ok := source.State["verifiedAt"]
-	return ok && sourceNumber(source.State["verifiedAt"])
+	return ok && providers.TriggerSourceNumber(source.State["verifiedAt"])
 }
 
 func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, _ contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
@@ -124,7 +123,7 @@ func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerS
 	if err != nil || len(raw) < 32 || len(raw)%16 != 0 {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid encrypted Feishu envelope.")
 	}
-	plain, err := decryptFeishu(raw, sourceSecretsString(source, "encryptKey"))
+	plain, err := decryptFeishu(raw, providers.TriggerSourceSecretString(source, "encryptKey"))
 	if err != nil {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid encrypted Feishu envelope.")
 	}
@@ -140,7 +139,7 @@ func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerS
 		}
 	}
 	token, _ := tokenValue.(string)
-	if !providers.TriggerSameSecret(token, sourceSecretsString(source, "verificationToken")) {
+	if !providers.TriggerSameSecret(token, providers.TriggerSourceSecretString(source, "verificationToken")) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Feishu verification token.")
 	}
 	if value["type"] == "url_verification" {
@@ -164,7 +163,7 @@ func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerS
 		nonce == "" || len(nonce) > 256 {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Feishu request identity.")
 	}
-	signed := append([]byte(timestamp+nonce+sourceSecretsString(source, "encryptKey")), body...)
+	signed := append([]byte(timestamp+nonce+providers.TriggerSourceSecretString(source, "encryptKey")), body...)
 	digest := sha256.Sum256(signed)
 	if !providers.TriggerSameSecret(signature, hex.EncodeToString(digest[:])) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Feishu signature.")
@@ -230,7 +229,7 @@ func (s *feishuAppBotSource) Receive(_ context.Context, source contract.TriggerS
 
 func (s *feishuAppBotSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	eventTypes := sourceStringList(config["eventTypes"])
-	if !containsString(eventTypes, event.Type) {
+	if !providers.TriggerContainsString(eventTypes, event.Type) {
 		return false
 	}
 	body := event.Payload["body"]
@@ -243,7 +242,7 @@ func (s *feishuAppBotSource) Matches(config map[string]any, event contract.Trigg
 		if chatID == "" {
 			chatID, _ = bodyMap["chat_id"].(string)
 		}
-		if !containsString(chatIDs, chatID) {
+		if !providers.TriggerContainsString(chatIDs, chatID) {
 			return false
 		}
 	}
@@ -288,7 +287,7 @@ func (s *feishuAppBotSource) Resources(_ contract.TriggerSourceConfiguration, co
 	escaped := url.PathEscape(id)
 	switch kind {
 	case "document":
-		if !containsString([]string{"doc", "docx", "sheet", "bitable", "file", "folder", "slides"}, documentType) {
+		if !providers.TriggerContainsString([]string{"doc", "docx", "sheet", "bitable", "file", "folder", "slides"}, documentType) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "A supported document type is required.")
 		}
 		out := make([]contract.TriggerResourceSubscription, 0, len(eventTypes))
@@ -394,7 +393,6 @@ func NewFeishuAppBotTriggerExecutor() *FeishuAppBotTriggerExecutor {
 		Service:   "feishu_app_bot",
 		TriggerID: "feishu_app_bot.on_event",
 		Source:    source,
-		Resource:  executor.resource,
 		ValidateReceive: func(payload map[string]any) error {
 			if event, _ := payload["event"].(string); event == "" {
 				return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
@@ -438,40 +436,8 @@ func (e *FeishuAppBotTriggerExecutor) ExecuteResourceCall(ctx context.Context, r
 	return e.feishuCall(ctx, cred, call)
 }
 
-func (e *FeishuAppBotTriggerExecutor) resource(ctx context.Context, req contract.TriggerExecuteRequest, state *contract.TriggerState) (any, error) {
-	config, _ := providers.TriggerMap(req.Input["config"])
-	active := true
-	if value, ok := req.Input["active"].(bool); ok {
-		active = value
-	}
-	subscriptions, err := newFeishuAppBotSource().Resources(contract.TriggerSourceConfiguration{}, config, "")
-	if err != nil {
-		return nil, err
-	}
-	cred, err := readFeishuAppBotCredential(req.Credentials)
-	if err != nil {
-		return nil, err
-	}
-	keys := make([]string, 0, len(subscriptions))
-	for _, subscription := range subscriptions {
-		call := subscription.Subscribe
-		if !active {
-			call = subscription.Unsubscribe
-		}
-		if _, err := e.feishuCall(ctx, cred, call); err != nil {
-			return nil, err
-		}
-		keys = append(keys, subscription.Key)
-	}
-	if state != nil && state.SaveSubscription != nil {
-		if err := state.SaveSubscription(map[string]any{"subscriptions": keys, "active": active}, req.Now); err != nil {
-			return nil, err
-		}
-	}
-	return map[string]any{"outcome": "ready", "subscriptions": keys}, nil
-}
-
 func (e *FeishuAppBotTriggerExecutor) feishuCall(ctx context.Context, cred feishuAppBotCredential, call contract.TriggerResourceCall) (map[string]any, error) {
+	secrets := []string{cred.appSecret}
 	raw, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
 		Method:  http.MethodPost,
 		URL:     e.origin + "/auth/v3/tenant_access_token/internal",
@@ -479,15 +445,26 @@ func (e *FeishuAppBotTriggerExecutor) feishuCall(ctx context.Context, cred feish
 		Body:    map[string]any{"app_id": cred.appID, "app_secret": cred.appSecret},
 	})
 	if err != nil {
-		return nil, providers.ProviderRedactAll(err, cred.appSecret)
+		return nil, providers.ProviderRedactAll(err, secrets...)
 	}
-	var token struct {
-		Code              int    `json:"code"`
-		TenantAccessToken string `json:"tenant_access_token"`
+	var tokenEnvelope map[string]any
+	if err := json.Unmarshal(raw, &tokenEnvelope); err != nil {
+		if status < 200 || status >= 300 {
+			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, "Feishu App Bot token request failed."), secrets...)
+		}
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Feishu App Bot returned an invalid token response."), secrets...)
 	}
-	if json.Unmarshal(raw, &token) != nil || token.TenantAccessToken == "" {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Feishu App Bot token request failed with HTTP %d.", status)
+	if status < 200 || status >= 300 {
+		return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, providers.ProviderErrorMessage(tokenEnvelope)), secrets...)
 	}
+	if code, ok := providers.ProviderInteger(tokenEnvelope["code"]); ok && code != 0 {
+		return nil, providers.ProviderRedactAll(providers.ProviderStatusError(http.StatusBadGateway, providers.ProviderErrorMessage(tokenEnvelope)), secrets...)
+	}
+	token, _ := tokenEnvelope["tenant_access_token"].(string)
+	if token == "" {
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Feishu App Bot token is missing."), secrets...)
+	}
+	secrets = append(secrets, token)
 	target := e.origin + call.Endpoint
 	if len(call.Query) > 0 {
 		query := url.Values{}
@@ -496,33 +473,27 @@ func (e *FeishuAppBotTriggerExecutor) feishuCall(ctx context.Context, cred feish
 		}
 		target += "?" + query.Encode()
 	}
-	var bodyReader *bytes.Reader
-	if call.Body != nil {
-		encoded, _ := json.Marshal(call.Body)
-		bodyReader = bytes.NewReader(encoded)
-	} else {
-		bodyReader = bytes.NewReader(nil)
-	}
-	request, err := http.NewRequestWithContext(ctx, call.Method, target, bodyReader)
+	raw, status, err = providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
+		Method:  call.Method,
+		URL:     target,
+		Headers: map[string]string{"accept": "application/json", "authorization": "Bearer " + token, "content-type": "application/json; charset=utf-8", "user-agent": providers.ProviderUserAgent},
+		Body:    call.Body,
+	})
 	if err != nil {
-		return nil, contract.Errorf(contract.ErrInvalidInput, "The Feishu resource request URL is invalid.")
+		return nil, providers.ProviderRedactAll(err, secrets...)
 	}
-	request.Header.Set("accept", "application/json")
-	request.Header.Set("content-type", "application/json; charset=utf-8")
-	request.Header.Set("authorization", "Bearer "+token.TenantAccessToken)
-	request.Header.Set("user-agent", providers.ProviderUserAgent)
-	response, err := e.client.Do(request)
-	if err != nil {
-		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Feishu resource request failed."), cred.appSecret, token.TenantAccessToken)
-	}
-	defer response.Body.Close()
 	var envelope map[string]any
-	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Feishu returned an invalid response.")
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		if status < 200 || status >= 300 {
+			return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, "Feishu resource subscription failed."), secrets...)
+		}
+		return nil, providers.ProviderRedactAll(contract.Errorf(contract.ErrProviderRequest, "Feishu returned an invalid response."), secrets...)
 	}
-	code, _ := envelope["code"].(float64)
-	if response.StatusCode < 200 || response.StatusCode >= 300 || code != 0 {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Feishu rejected the resource subscription (HTTP %d).", response.StatusCode)
+	if status < 200 || status >= 300 {
+		return nil, providers.ProviderRedactAll(providers.ProviderStatusError(status, providers.ProviderErrorMessage(envelope)), secrets...)
+	}
+	if code, ok := providers.ProviderInteger(envelope["code"]); ok && code != 0 {
+		return nil, providers.ProviderRedactAll(providers.ProviderStatusError(http.StatusBadGateway, providers.ProviderErrorMessage(envelope)), secrets...)
 	}
 	return envelope, nil
 }
@@ -540,25 +511,6 @@ func sourceEventTypes(input map[string]any) ([]string, error) {
 		seen[value] = true
 	}
 	return values, nil
-}
-
-func sourceSecretsString(source contract.TriggerSourceConfiguration, key string) string {
-	text, _ := source.Secrets[key].(string)
-	return text
-}
-
-func sourceVerifiedAt(state map[string]any) any {
-	value, ok := state["verifiedAt"]
-	if !ok || !sourceNumber(value) {
-		return nil
-	}
-	millis, _ := providers.TriggerInt64(value)
-	return time.UnixMilli(millis).UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
-func sourceNumber(value any) bool {
-	_, ok := providers.TriggerInt64(value)
-	return ok
 }
 
 func sourceStringList(value any) []string {
@@ -591,15 +543,6 @@ func firstString(values ...string) string {
 	return ""
 }
 
-func containsString(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
-}
-
 func validTenDigitTimestamp(value string) bool {
 	if len(value) != 10 {
 		return false
@@ -624,11 +567,6 @@ func absMillis(value int64) int64 {
 	if value < 0 {
 		return -value
 	}
-	return value
-}
-
-func configString(config map[string]any, key string) string {
-	value, _ := config[key].(string)
 	return value
 }
 

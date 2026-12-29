@@ -87,12 +87,12 @@ func (s *zoomApplicationSource) Update(source contract.TriggerSourceConfiguratio
 	if err != nil {
 		return contract.TriggerSourceConfiguration{}, err
 	}
-	signingSecret := sourceSecretsString(source, "signingSecret")
+	signingSecret := providers.TriggerSourceSecretString(source, "signingSecret")
 	if value, ok := input["signingSecret"].(string); ok && value != "" {
 		signingSecret = value
 	}
 	state := source.State
-	if signingSecret != sourceSecretsString(source, "signingSecret") {
+	if signingSecret != providers.TriggerSourceSecretString(source, "signingSecret") {
 		state = map[string]any{}
 	}
 	return contract.TriggerSourceConfiguration{
@@ -106,18 +106,18 @@ func (s *zoomApplicationSource) Update(source contract.TriggerSourceConfiguratio
 
 func (s *zoomApplicationSource) View(source contract.TriggerSourceConfiguration, _ time.Time) map[string]any {
 	return map[string]any{
-		"appId":                       configString(source.Config, "appId"),
+		"appId":                       providers.TriggerConfigString(source.Config, "appId"),
 		"manageSubscriptions":         false,
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
 		"signingSecretConfigured":     true,
-		"verifiedAt":                  sourceVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
 func (s *zoomApplicationSource) Ready(source contract.TriggerSourceConfiguration, _ time.Time) bool {
 	_, ok := source.State["verifiedAt"]
-	return ok && sourceNumber(source.State["verifiedAt"])
+	return ok && providers.TriggerSourceNumber(source.State["verifiedAt"])
 }
 
 func (s *zoomApplicationSource) Receive(_ context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, _ contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
@@ -126,7 +126,7 @@ func (s *zoomApplicationSource) Receive(_ context.Context, source contract.Trigg
 	if !validTenDigitTimestamp(timestamp) || absMillis(now.UnixMilli()-timestampMillis(timestamp)) > 300_000 || len(signature) < 3 || signature[:3] != "v0=" {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Zoom signature or timestamp.")
 	}
-	if !verifySlackHMAC(body, timestamp, signature, sourceSecretsString(source, "signingSecret")) || len(signature) != 3+64 {
+	if !verifySlackHMAC(body, timestamp, signature, providers.TriggerSourceSecretString(source, "signingSecret")) || len(signature) != 3+64 {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Zoom signature.")
 	}
 	var payload map[string]any
@@ -142,7 +142,7 @@ func (s *zoomApplicationSource) Receive(_ context.Context, source contract.Trigg
 		if plainToken == "" || len(plainToken) > 1024 {
 			return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Zoom challenge.")
 		}
-		mac := hmac.New(sha256.New, []byte(sourceSecretsString(source, "signingSecret")))
+		mac := hmac.New(sha256.New, []byte(providers.TriggerSourceSecretString(source, "signingSecret")))
 		mac.Write([]byte(plainToken))
 		encoded, _ := json.Marshal(map[string]any{"plainToken": plainToken, "encryptedToken": hex.EncodeToString(mac.Sum(nil))})
 		state := providers.TriggerCloneMap(source.State)
@@ -196,7 +196,7 @@ func (s *zoomApplicationSource) Receive(_ context.Context, source contract.Trigg
 }
 
 func (s *zoomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
-	return containsString(sourceStringList(config["eventTypes"]), event.Type)
+	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
 }
 
 func (s *zoomApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {

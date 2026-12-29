@@ -64,12 +64,12 @@ func (s *slackApplicationSource) Update(source contract.TriggerSourceConfigurati
 	if err != nil {
 		return contract.TriggerSourceConfiguration{}, err
 	}
-	signingSecret := sourceSecretsString(source, "signingSecret")
+	signingSecret := providers.TriggerSourceSecretString(source, "signingSecret")
 	if value, ok := input["signingSecret"].(string); ok && value != "" {
 		signingSecret = value
 	}
 	state := source.State
-	if signingSecret != sourceSecretsString(source, "signingSecret") {
+	if signingSecret != providers.TriggerSourceSecretString(source, "signingSecret") {
 		state = map[string]any{}
 	}
 	return contract.TriggerSourceConfiguration{
@@ -83,19 +83,19 @@ func (s *slackApplicationSource) Update(source contract.TriggerSourceConfigurati
 
 func (s *slackApplicationSource) View(source contract.TriggerSourceConfiguration, _ time.Time) map[string]any {
 	return map[string]any{
-		"appId":                       configString(source.Config, "appId"),
-		"workspaceId":                 configString(source.Config, "workspaceId"),
+		"appId":                       providers.TriggerConfigString(source.Config, "appId"),
+		"workspaceId":                 providers.TriggerConfigString(source.Config, "workspaceId"),
 		"manageSubscriptions":         false,
 		"verificationTokenConfigured": false,
 		"encryptKeyConfigured":        false,
 		"signingSecretConfigured":     true,
-		"verifiedAt":                  sourceVerifiedAt(source.State),
+		"verifiedAt":                  providers.TriggerSourceVerifiedAt(source.State),
 	}
 }
 
 func (s *slackApplicationSource) Ready(source contract.TriggerSourceConfiguration, _ time.Time) bool {
 	_, ok := source.State["verifiedAt"]
-	return ok && sourceNumber(source.State["verifiedAt"])
+	return ok && providers.TriggerSourceNumber(source.State["verifiedAt"])
 }
 
 func (s *slackApplicationSource) Receive(_ context.Context, source contract.TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, _ contract.TriggerSourceHooks) (contract.TriggerSourceReceiveResult, error) {
@@ -104,7 +104,7 @@ func (s *slackApplicationSource) Receive(_ context.Context, source contract.Trig
 	if !validTenDigitTimestamp(timestamp) || absMillis(now.UnixMilli()-timestampMillis(timestamp)) > 300_000 {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Slack signature or timestamp.")
 	}
-	if !slackSignaturePattern.MatchString(signature) || !verifySlackHMAC(body, timestamp, signature, sourceSecretsString(source, "signingSecret")) {
+	if !slackSignaturePattern.MatchString(signature) || !verifySlackHMAC(body, timestamp, signature, providers.TriggerSourceSecretString(source, "signingSecret")) {
 		return contract.TriggerSourceReceiveResult{}, contract.TriggerSourceReject("Invalid Slack signature or timestamp.")
 	}
 	var payload map[string]any
@@ -130,9 +130,9 @@ func (s *slackApplicationSource) Receive(_ context.Context, source contract.Trig
 			State:    source.State,
 		}, nil
 	}
-	appID := configString(source.Config, "appId")
-	workspaceID := configString(source.Config, "workspaceId")
-	accountID := configString(source.Config, "accountId")
+	appID := providers.TriggerConfigString(source.Config, "appId")
+	workspaceID := providers.TriggerConfigString(source.Config, "workspaceId")
+	accountID := providers.TriggerConfigString(source.Config, "accountId")
 	if payload["type"] != "event_callback" || payload["api_app_id"] != appID || payload["team_id"] != workspaceID {
 		return ignored()
 	}
@@ -198,7 +198,7 @@ func (s *slackApplicationSource) Receive(_ context.Context, source contract.Trig
 }
 
 func (s *slackApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
-	if !containsString(sourceStringList(config["eventTypes"]), event.Type) {
+	if !providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type) {
 		return false
 	}
 	channels := sourceStringList(config["channelIds"])
@@ -206,7 +206,7 @@ func (s *slackApplicationSource) Matches(config map[string]any, event contract.T
 		return true
 	}
 	channel, _ := event.Payload["channel"].(string)
-	return containsString(channels, channel)
+	return providers.TriggerContainsString(channels, channel)
 }
 
 func (s *slackApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
@@ -219,7 +219,7 @@ func slackEventTypes(input map[string]any) ([]string, error) {
 		return nil, err
 	}
 	for _, value := range values {
-		if !containsString(slackEvents, value) {
+		if !providers.TriggerContainsString(slackEvents, value) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Unsupported Slack event type.")
 		}
 	}

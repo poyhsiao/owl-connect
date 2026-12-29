@@ -22,12 +22,6 @@ func TriggerMap(value any) (map[string]any, bool) {
 	return object, ok && object != nil
 }
 
-// TriggerStringValue reads a string value.
-func TriggerStringValue(value any) (string, bool) {
-	text, ok := value.(string)
-	return text, ok
-}
-
 // TriggerStringList reads an array of strings.
 func TriggerStringList(value any) ([]string, bool) {
 	items, ok := value.([]any)
@@ -57,18 +51,16 @@ func TriggerStringMap(value any) (map[string]string, bool) {
 	out := make(map[string]string, len(object))
 	for key, item := range object {
 		text, ok := item.(string)
-		if !ok {
+		if !ok || len(text) > 8192 {
 			return nil, false
 		}
-		out[strings.ToLower(key)] = text
+		name := strings.ToLower(key)
+		if _, duplicate := out[name]; duplicate {
+			return nil, false
+		}
+		out[name] = text
 	}
 	return out, true
-}
-
-// TriggerBool reads a boolean value.
-func TriggerBool(value any) (bool, bool) {
-	b, ok := value.(bool)
-	return b, ok
 }
 
 // TriggerInt64 reads an integer JSON number.
@@ -135,13 +127,6 @@ func TriggerVerifyHMAC(body []byte, signature, secret string, useSHA1 bool) bool
 // TriggerSameSecret compares two secrets in constant time.
 func TriggerSameSecret(a, b string) bool {
 	return len(a) == len(b) && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
-}
-
-// TriggerHMACHex returns the lowercase hex HMAC digest.
-func TriggerHMACHex(body []byte, secret string) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
-	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // TriggerVerifyJWT verifies an HS256 JWT and requires an unexpired exp claim.
@@ -238,8 +223,12 @@ func readTriggerSourceRequest(request map[string]any) (triggerSourceRequest, err
 		}
 		parsed.EndpointURL = text
 	}
-	if headers, ok := request["headers"]; ok {
-		parsed.Headers, _ = TriggerStringMap(headers)
+	if headers, ok := request["headers"]; ok && headers != nil {
+		parsedHeaders, valid := TriggerStringMap(headers)
+		if !valid {
+			return parsed, contract.Errorf(contract.ErrInvalidInput, "Invalid event source headers.")
+		}
+		parsed.Headers = parsedHeaders
 	}
 	if rawBody, ok := request["rawBody"].(string); ok {
 		parsed.RawBody = rawBody
@@ -271,12 +260,13 @@ func readTriggerSourceConfiguration(value any) (contract.TriggerSourceConfigurat
 	if !ok {
 		return contract.TriggerSourceConfiguration{}, contract.Errorf(contract.ErrInvalidInput, "Invalid event source configuration.")
 	}
-	config, ok := TriggerMap(object["config"])
-	if !ok {
-		return contract.TriggerSourceConfiguration{}, contract.Errorf(contract.ErrInvalidInput, "Invalid event source configuration.")
-	}
-	if object["config"] == nil {
-		config = map[string]any{}
+	config := map[string]any{}
+	if rawConfig := object["config"]; rawConfig != nil {
+		var ok bool
+		config, ok = TriggerMap(rawConfig)
+		if !ok {
+			return contract.TriggerSourceConfiguration{}, contract.Errorf(contract.ErrInvalidInput, "Invalid event source configuration.")
+		}
 	}
 	secrets, ok := TriggerMap(object["secrets"])
 	if !ok {
@@ -302,6 +292,8 @@ func projectTriggerSource(def contract.TriggerSource, source contract.TriggerSou
 		"ready": def.Ready(source, now),
 	}
 	source.State = state
+	// Secrets are accepted on input but never returned to callers.
+	source.Secrets = nil
 	return source
 }
 
@@ -349,7 +341,7 @@ func ExecuteTriggerSourceOperation(
 			expected = account
 		}
 		if accountID != expected {
-			return nil, &contract.RuntimeError{Code: "trigger_connection_error", Status: 409, Message: "The source Connection requires reauthorization."}
+			return nil, contract.Errorf(contract.ErrTriggerConnectionError, "The source Connection requires reauthorization.")
 		}
 		source := parsed.Source
 		if verifier, ok := def.(contract.TriggerSourceIdentityVerifier); ok && hooks.Identity != nil {
@@ -365,7 +357,7 @@ func ExecuteTriggerSourceOperation(
 		if !ok {
 			if list, ok := TriggerStringList(parsed.Config["eventTypes"]); ok {
 				for _, event := range list {
-					if !containsString(source.EventTypes, event) {
+					if !TriggerContainsString(source.EventTypes, event) {
 						return nil, contract.Errorf(contract.ErrInvalidInput, "Configure the requested events on the event source first.")
 					}
 				}
@@ -375,7 +367,7 @@ func ExecuteTriggerSourceOperation(
 		} else {
 			for _, item := range requested {
 				event, _ := item.(string)
-				if event == "" || !containsString(source.EventTypes, event) {
+				if event == "" || !TriggerContainsString(source.EventTypes, event) {
 					return nil, contract.Errorf(contract.ErrInvalidInput, "Configure the requested events on the event source first.")
 				}
 			}
@@ -446,11 +438,40 @@ func ExecuteTriggerSourceOperation(
 	}
 }
 
-func containsString(values []string, target string) bool {
+// TriggerContainsString reports whether values contains target.
+func TriggerContainsString(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {
 			return true
 		}
 	}
 	return false
+}
+
+// TriggerConfigString reads a string field from a source config map.
+func TriggerConfigString(config map[string]any, key string) string {
+	value, _ := config[key].(string)
+	return value
+}
+
+// TriggerSourceSecretString reads a source secret string.
+func TriggerSourceSecretString(source contract.TriggerSourceConfiguration, key string) string {
+	value, _ := source.Secrets[key].(string)
+	return value
+}
+
+// TriggerSourceNumber reports whether value is a JSON integer number.
+func TriggerSourceNumber(value any) bool {
+	_, ok := TriggerInt64(value)
+	return ok
+}
+
+// TriggerSourceVerifiedAt formats a source state verifiedAt timestamp.
+func TriggerSourceVerifiedAt(state map[string]any) any {
+	value, ok := state["verifiedAt"]
+	if !ok || !TriggerSourceNumber(value) {
+		return nil
+	}
+	millis, _ := TriggerInt64(value)
+	return time.UnixMilli(millis).UTC().Format("2006-01-02T15:04:05.000Z")
 }

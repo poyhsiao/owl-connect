@@ -22,33 +22,33 @@ import (
 // OperationRequest is one /v1/providers/{service}/triggers/{triggerId}/execute
 // call. It mirrors the reference trigger operation request shape.
 type OperationRequest struct {
-	Operation          string
-	Config             map[string]any
-	Field              string
-	Checkpoint         any
-	Request            map[string]any
-	RequestKey         string
-	EndpointURL        string
-	Active             *bool
-	SubscriptionID     string
-	Method             string
-	Headers            map[string]string
-	Query              map[string]string
-	RawBody            string
-	Admit              bool
-	Current            bool
-	EventSourceID      string
-	Payload            map[string]any
-	Connection         string
-	ConnectionID       int64
-	ConnectionRevision int64
+	Operation      string
+	Config         map[string]any
+	Field          string
+	Checkpoint     any
+	Request        map[string]any
+	RequestKey     string
+	EndpointURL    string
+	Active         *bool
+	SubscriptionID string
+	Method         string
+	Headers        map[string]string
+	Query          map[string]string
+	RawBody        string
+	Admit          bool
+	Current        bool
+	EventSourceID  string
+	Payload        map[string]any
+	Connection     string
+	ConnectionID   int64
 }
+
+var errLeaseExpired = &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription lease expired"}
 
 // Trigger lifecycle errors (ADR-0006 wire vocabulary).
 var (
-	ErrTriggerAbandoned             = &contract.RuntimeError{Code: "trigger_abandoned", Status: 409}
-	ErrTriggerSubscriptionUncertain = &contract.RuntimeError{Code: "trigger_subscription_uncertain", Status: 409}
-	ErrTriggerConnectionError       = &contract.RuntimeError{Code: "trigger_connection_error", Status: 409}
+	ErrTriggerAbandoned       = contract.ErrTriggerAbandoned
+	ErrTriggerConnectionError = contract.ErrTriggerConnectionError
 )
 
 // ExecuteOperation runs one provider trigger operation under a Runtime Token.
@@ -76,6 +76,9 @@ func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeTok
 	case models.TriggerSource, models.TriggerOptions, models.TriggerRead, models.TriggerReconcile, models.TriggerReceive, models.TriggerResource:
 	default:
 		return nil, &contract.RuntimeError{Code: "invalid_input", Status: 422, Message: "Invalid Trigger operation input."}
+	}
+	if err := validateOperationRequest(req); err != nil {
+		return nil, err
 	}
 	conn, credentials, err := s.resolveOperationConnection(ctx, token, scope, provider, req)
 	if err != nil {
@@ -115,10 +118,20 @@ func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeTok
 		base.Input = req.Request
 		out, runErr = provider.TriggerExecutor.Execute(ctx, base)
 	case models.TriggerOptions:
-		base.Input = map[string]any{"config": nonNilMap(req.Config), "field": req.Field}
+		resolved, resolveErr := resolveTriggerConfig(def.ConfigInputs, nonNilMap(req.Config), true)
+		if resolveErr != nil {
+			runErr = resolveErr
+			break
+		}
+		base.Input = map[string]any{"config": resolved, "field": req.Field}
 		out, runErr = provider.TriggerExecutor.Execute(ctx, base)
 	case models.TriggerRead:
-		base.Input = map[string]any{"config": nonNilMap(req.Config), "checkpoint": req.Checkpoint}
+		resolved, resolveErr := resolveTriggerConfig(def.ConfigInputs, nonNilMap(req.Config), false)
+		if resolveErr != nil {
+			runErr = resolveErr
+			break
+		}
+		base.Input = map[string]any{"config": resolved, "checkpoint": req.Checkpoint}
 		out, runErr = provider.TriggerExecutor.Execute(ctx, base)
 		if runErr == nil {
 			out, runErr = limitPollOutput(out)
@@ -153,6 +166,26 @@ func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeTok
 	return out, nil
 }
 
+func validateOperationRequest(req OperationRequest) error {
+	if len(req.RequestKey) > 512 || len(req.EndpointURL) > 4096 {
+		return contract.Errorf(contract.ErrInvalidInput, "Invalid Trigger operation input.")
+	}
+	if len(req.SubscriptionID) > 128 || len(req.RawBody) > 90000 {
+		return contract.Errorf(contract.ErrInvalidInput, "Invalid Trigger operation input.")
+	}
+	for _, value := range req.Headers {
+		if len(value) > 8192 {
+			return contract.Errorf(contract.ErrInvalidInput, "Invalid Trigger operation input.")
+		}
+	}
+	return nil
+}
+
+func supportsOperation(provider *contract.Provider, op models.TriggerOperation) bool {
+	capable, ok := provider.TriggerExecutor.(contract.TriggerOperationSupport)
+	return !ok || capable.SupportsTriggerOperation(op)
+}
+
 func operationAuditInput(op models.TriggerOperation, req OperationRequest) map[string]any {
 	input := map[string]any{"operation": string(op)}
 	switch op {
@@ -169,7 +202,9 @@ func operationAuditInput(op models.TriggerOperation, req OperationRequest) map[s
 			input["endpointUrl"] = req.EndpointURL
 		}
 	case models.TriggerSource:
-		input["request"] = req.Request
+		if action, ok := req.Request["action"].(string); ok {
+			input["action"] = action
+		}
 	}
 	return input
 }
@@ -246,6 +281,9 @@ func (s *Service) executeReconcile(
 		return nil, contract.Errorf(contract.ErrInvalidInput, "requestKey is required.")
 	}
 	now := base.Now
+	if !supportsOperation(provider, models.TriggerReconcile) {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "This Trigger has no remote webhook.")
+	}
 	trigger, err := s.findSubscription(ctx, token, provider.Service, base.TriggerID, conn.ID, req.RequestKey)
 	if err != nil && !isNotFound(err) {
 		return nil, err
@@ -259,9 +297,9 @@ func (s *Service) executeReconcile(
 				"reconcileAt":  now.Add(time.Minute).UnixMilli(),
 			}, nil
 		}
-		mode := "webhook"
-		if isResourceMode(provider.Service, base.TriggerID) {
-			mode = "resource"
+		mode := models.TriggerModeWebhook
+		if isResourceMode(provider) {
+			mode = models.TriggerModeResource
 		}
 		requestKey := req.RequestKey
 		endpoint := endpointURL
@@ -290,26 +328,39 @@ func (s *Service) executeReconcile(
 			return nil, err
 		}
 	} else {
-		if trigger.Status == models.TriggerAbandoned && active {
+		if trigger.Status == models.TriggerAbandoned {
 			return nil, contract.Errorf(ErrTriggerAbandoned, "Create a new request key after abandoning cleanup.")
 		}
 		if trigger.Status == models.TriggerDeleted && !active {
 			return map[string]any{
 				"outcome":      "ready",
-				"checkpoint":   checkpointValue(trigger),
+				"checkpoint":   parseCheckpoint(trigger),
 				"subscription": map[string]any{"id": trigger.ID},
 				"reconcileAt":  reconcileMillis(trigger),
 			}, nil
 		}
-		if !sameJSON(trigger.Config.V, config) || derefString(trigger.EndpointURL) != endpointURL {
-			return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription request key is already bound to another configuration")
-		}
 		if trigger.Status == models.TriggerDeleted && active {
+			nonce := randomToken(16)
+			secret := randomToken(32)
 			trigger.Status = models.TriggerActive
+			trigger.Config = db.JSON[map[string]any]{V: config}
+			trigger.EndpointURL = &endpointURL
+			trigger.CallbackNonce = &nonce
+			trigger.SetCallbackSecret(secret)
 			trigger.Subscription = db.JSON[map[string]any]{V: map[string]any{}}
+			trigger.Checkpoint = nil
 			trigger.ReconcileAt = &now
-			if err := model.Update(ctx, trigger, db.Values{"status": trigger.Status, "subscription": trigger.Subscription, "reconcile_at": now}); err != nil {
+			_, err := model.Query[models.Trigger]().WhereEq("id", trigger.ID).Update(ctx, db.Values{
+				"status": trigger.Status, "config": trigger.Config, "endpoint_url": trigger.EndpointURL,
+				"callback_nonce": trigger.CallbackNonce, "callback_secret": trigger.CallbackSecret,
+				"subscription": trigger.Subscription, "checkpoint": nil, "reconcile_at": now,
+			})
+			if err != nil {
 				return nil, err
+			}
+		} else {
+			if !sameJSON(trigger.Config.V, config) || derefString(trigger.EndpointURL) != endpointURL {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription request key is already bound to another configuration")
 			}
 		}
 		if active && trigger.Status == models.TriggerDeleting {
@@ -352,11 +403,22 @@ func (s *Service) executeReconcile(
 	}
 	base.Operation = models.TriggerReconcile
 	base.State = state
+	callbackURL := endpointURL
+	if trigger.CallbackNonce != nil {
+		if parsed, parseErr := url.Parse(endpointURL); parseErr == nil {
+			query := parsed.Query()
+			query.Set("connector_subscription", *trigger.CallbackNonce)
+			parsed.RawQuery = query.Encode()
+			callbackURL = parsed.String()
+		}
+	}
 	base.Input = map[string]any{
-		"config":      config,
-		"requestKey":  req.RequestKey,
-		"endpointUrl": endpointURL,
-		"active":      active,
+		"config":         config,
+		"requestKey":     req.RequestKey,
+		"endpointUrl":    callbackURL,
+		"callbackSecret": trigger.DecryptedCallbackSecret(),
+		"idempotencyKey": derefString(trigger.CallbackNonce),
+		"active":         active,
 	}
 	out, err := provider.TriggerExecutor.Execute(ctx, base)
 	if err != nil {
@@ -376,7 +438,7 @@ func (s *Service) executeReconcile(
 	}
 	return map[string]any{
 		"outcome":      outcome,
-		"checkpoint":   checkpointValue(trigger),
+		"checkpoint":   parseCheckpoint(trigger),
 		"subscription": map[string]any{"id": trigger.ID},
 		"reconcileAt":  reconcileMillis(trigger),
 	}, nil
@@ -394,6 +456,9 @@ func (s *Service) executeResource(
 		return s.executeSharedResource(ctx, token, provider, conn, base, req, resourceExecutor)
 	}
 	config := nonNilMap(req.Config)
+	if req.RequestKey == "" {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "requestKey is required.")
+	}
 	active := true
 	if req.Active != nil {
 		active = *req.Active
@@ -415,7 +480,7 @@ func (s *Service) executeResource(
 			Provider:           provider.Service,
 			TriggerID:          base.TriggerID,
 			Operation:          models.TriggerResource,
-			Mode:               "resource",
+			Mode:               models.TriggerModeResource,
 			RequestKey:         &requestKey,
 			Config:             db.JSON[map[string]any]{V: config},
 			Subscription:       db.JSON[map[string]any]{V: map[string]any{}},
@@ -427,6 +492,8 @@ func (s *Service) executeResource(
 		if err := model.Create(ctx, trigger); err != nil {
 			return nil, err
 		}
+	} else if trigger.Status == models.TriggerAbandoned {
+		return nil, contract.Errorf(ErrTriggerAbandoned, "Create a new request key after abandoning cleanup.")
 	}
 	owner := randomToken(16)
 	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
@@ -464,9 +531,10 @@ func (s *Service) executeResource(
 	base.Operation = models.TriggerResource
 	base.State = state
 	base.Input = map[string]any{
-		"config":     config,
-		"requestKey": req.RequestKey,
-		"active":     active,
+		"config":      config,
+		"requestKey":  req.RequestKey,
+		"endpointUrl": req.EndpointURL,
+		"active":      active,
 	}
 	out, err := provider.TriggerExecutor.Execute(ctx, base)
 	if err != nil {
@@ -486,7 +554,7 @@ func (s *Service) executeResource(
 	}
 	return map[string]any{
 		"outcome":      outcome,
-		"checkpoint":   checkpointValue(trigger),
+		"checkpoint":   parseCheckpoint(trigger),
 		"subscription": map[string]any{"id": trigger.ID},
 		"reconcileAt":  reconcileMillis(trigger),
 	}, nil
@@ -587,7 +655,7 @@ func (s *Service) executeReceive(
 func receiveResult(trigger *models.Trigger, result any) map[string]any {
 	return map[string]any{
 		"result":       result,
-		"checkpoint":   checkpointValue(trigger),
+		"checkpoint":   parseCheckpoint(trigger),
 		"subscription": map[string]any{"id": trigger.ID},
 		"reconcileAt":  reconcileMillis(trigger),
 	}
@@ -637,8 +705,14 @@ func (s *Service) findSubscriptionByID(ctx context.Context, token *models.Runtim
 	return &trigger, nil
 }
 
-func isResourceMode(provider, triggerID string) bool {
-	return provider == "jira" || (provider == "feishu_app_bot" && triggerID == "feishu_app_bot.on_event")
+func isResourceMode(provider *contract.Provider) bool {
+	if _, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
+		return true
+	}
+	if reconciler, ok := provider.TriggerExecutor.(contract.TriggerResourceReconciler); ok {
+		return reconciler.ReconcilesResources()
+	}
+	return false
 }
 
 func (s *Service) saveSubscription(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) error {
@@ -659,7 +733,7 @@ func (s *Service) saveSubscription(ctx context.Context, trigger *models.Trigger,
 		return err
 	}
 	if updated == 0 {
-		return contract.Errorf(contract.ErrInvalidInput, "Trigger subscription lease expired")
+		return errLeaseExpired
 	}
 	return nil
 }
@@ -678,17 +752,6 @@ func (s *Service) ClaimSubscription(ctx context.Context, id int64, owner string,
 	return updated > 0, nil
 }
 
-// SaveSubscription persists a leased subscription record.
-func (s *Service) SaveSubscription(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) (bool, error) {
-	if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-		if strings.Contains(err.Error(), "lease expired") {
-			return false, nil
-		}
-		return false, err
-	}
-	return true, nil
-}
-
 // ReleaseSubscription releases a held lease when it still belongs to owner.
 func (s *Service) ReleaseSubscription(ctx context.Context, id int64, owner string) error {
 	_, err := model.Query[models.Trigger]().
@@ -701,7 +764,7 @@ func (s *Service) ReleaseSubscription(ctx context.Context, id int64, owner strin
 func randomToken(bytes int) string {
 	raw := make([]byte, bytes)
 	if _, err := rand.Read(raw); err != nil {
-		return base64.RawURLEncoding.EncodeToString([]byte(time.Now().String()))
+		panic("triggers: crypto/rand failed")
 	}
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
@@ -743,10 +806,6 @@ func parseCheckpoint(trigger *models.Trigger) any {
 		return nil
 	}
 	return value
-}
-
-func checkpointValue(trigger *models.Trigger) any {
-	return parseCheckpoint(trigger)
 }
 
 func reconcileMillis(trigger *models.Trigger) int64 {

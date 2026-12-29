@@ -59,6 +59,7 @@ func TestFirefliesSourceSignatureAndMeetingAccess(t *testing.T) {
 		t.Fatalf("initialize: %v", err)
 	}
 	source := initialized.(map[string]any)["source"].(contract.TriggerSourceConfiguration)
+	source.Secrets = map[string]any{"signingSecret": "secret"}
 	source.State["verifiedAt"] = now.UnixMilli()
 
 	body := []byte(`{"event":"meeting.transcribed","meeting_id":"m1","timestamp":1700000000}`)

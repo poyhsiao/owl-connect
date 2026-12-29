@@ -3,6 +3,17 @@ package contract
 import (
 	"context"
 	"time"
+
+	"app/models"
+)
+
+// Trigger runtime error codes shared by the service and provider executors.
+var (
+	ErrTriggerNotFound              = &RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrTriggerAbandoned             = &RuntimeError{Code: "trigger_abandoned", Status: 409}
+	ErrTriggerConnectionError       = &RuntimeError{Code: "trigger_connection_error", Status: 409}
+	ErrTriggerSubscriptionUncertain = &RuntimeError{Code: "trigger_subscription_uncertain", Status: 409}
+	ErrTriggerQuotaExceeded         = &RuntimeError{Code: "trigger_quota_exceeded", Status: 409}
 )
 
 // TriggerSourceConfiguration is the persisted configuration of a shared
@@ -12,8 +23,9 @@ type TriggerSourceConfiguration struct {
 	Identity   string         `json:"identity"`
 	EventTypes []string       `json:"eventTypes"`
 	Config     map[string]any `json:"config"`
-	Secrets    map[string]any `json:"secrets"`
-	State      map[string]any `json:"state"`
+	// Secrets is accepted on input and never returned in API responses.
+	Secrets map[string]any `json:"secrets,omitempty"`
+	State   map[string]any `json:"state"`
 }
 
 // TriggerEventOrdering identifies a per-stream version so reprocessed events
@@ -105,6 +117,17 @@ type TriggerSource interface {
 type TriggerResourceExecutor interface {
 	ResourceSubscriptions(config map[string]any) ([]TriggerResourceSubscription, error)
 	ExecuteResourceCall(ctx context.Context, req TriggerExecuteRequest, call TriggerResourceCall) (map[string]any, error)
+}
+
+// TriggerOperationSupport reports whether an executor implements an operation.
+type TriggerOperationSupport interface {
+	SupportsTriggerOperation(op models.TriggerOperation) bool
+}
+
+// TriggerResourceReconciler marks a trigger executor whose resource
+// subscriptions are reconciled through the managed webhook path.
+type TriggerResourceReconciler interface {
+	ReconcilesResources() bool
 }
 
 // TriggerSourceRejection is returned by a source receive when the request

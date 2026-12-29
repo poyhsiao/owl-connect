@@ -25,6 +25,25 @@ type TriggerExecutor struct {
 	ValidateReceive func(map[string]any) error
 }
 
+// SupportsTriggerOperation reports whether the executor implements op.
+func (e *TriggerExecutor) SupportsTriggerOperation(op models.TriggerOperation) bool {
+	switch op {
+	case models.TriggerSource:
+		return e.Source != nil
+	case models.TriggerOptions:
+		return e.Options != nil
+	case models.TriggerRead:
+		return e.Read != nil
+	case models.TriggerReconcile:
+		return e.Reconcile != nil
+	case models.TriggerReceive:
+		return e.Receive != nil || e.Source != nil
+	case models.TriggerResource:
+		return e.Resource != nil
+	}
+	return false
+}
+
 // Execute dispatches one trigger operation to the configured handler.
 func (e *TriggerExecutor) Execute(ctx context.Context, req contract.TriggerExecuteRequest) (any, error) {
 	if e.TriggerID != "" && req.TriggerID != "" && e.TriggerID != req.TriggerID {
@@ -91,11 +110,10 @@ func sourceRequestInput(input map[string]any) map[string]any {
 
 func (e *TriggerExecutor) sharedSourceReceive(req contract.TriggerExecuteRequest) (any, error) {
 	config, _ := TriggerMap(req.Input["config"])
-	if eventSourceID, _ := req.Input["eventSourceId"].(string); eventSourceID != "" {
-		configured, _ := config["sourceId"].(string)
-		if eventSourceID != configured {
-			return map[string]any{"outcome": "respond", "status": 404, "body": "", "contentType": "text/plain"}, nil
-		}
+	eventSourceID, _ := req.Input["eventSourceId"].(string)
+	configured, _ := config["sourceId"].(string)
+	if configured != "" && eventSourceID != configured {
+		return map[string]any{"outcome": "respond", "status": 404, "body": "", "contentType": "text/plain"}, nil
 	}
 	payload, ok := TriggerMap(req.Input["payload"])
 	if !ok {

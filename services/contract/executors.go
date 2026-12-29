@@ -72,19 +72,19 @@ type TriggerExecutor interface {
 
 // TriggerExecuteRequest is the input handed to a provider trigger executor.
 type TriggerExecuteRequest struct {
-	TriggerID         string
-	Operation         models.TriggerOperation
-	Input             map[string]any
-	Credentials       string
-	ConnectionName    string
-	ProviderAccountID string
-	AuthType          models.ConnectionAuthType
-	ConnectionID      int64
+	TriggerID          string
+	Operation          models.TriggerOperation
+	Input              map[string]any
+	Credentials        string
+	ConnectionName     string
+	ProviderAccountID  string
+	AuthType           models.ConnectionAuthType
+	ConnectionID       int64
 	ConnectionRevision int64
-	WorkspaceID       int64
-	RuntimeTokenID    int64
-	Now               time.Time
-	State             *TriggerState
+	WorkspaceID        int64
+	RuntimeTokenID     int64
+	Now                time.Time
+	State              *TriggerState
 }
 
 // TriggerState lets a provider executor persist checkpoint and remote

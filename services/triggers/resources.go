@@ -46,7 +46,7 @@ func (s *Service) executeSharedResource(
 			Provider:           provider.Service,
 			TriggerID:          base.TriggerID,
 			Operation:          models.TriggerResource,
-			Mode:               "resource",
+			Mode:               models.TriggerModeResource,
 			RequestKey:         &requestKey,
 			Config:             db.JSON[map[string]any]{V: config},
 			Subscription:       db.JSON[map[string]any]{V: map[string]any{}},
@@ -59,13 +59,13 @@ func (s *Service) executeSharedResource(
 			return nil, err
 		}
 	} else {
-		if consumer.Status == models.TriggerAbandoned && active {
+		if consumer.Status == models.TriggerAbandoned {
 			return nil, contract.Errorf(ErrTriggerAbandoned, "Create a new request key after abandoning cleanup.")
 		}
 		if consumer.Status == models.TriggerDeleted && !active {
 			return map[string]any{
 				"outcome":      "ready",
-				"checkpoint":   checkpointValue(consumer),
+				"checkpoint":   parseCheckpoint(consumer),
 				"subscription": map[string]any{"id": consumer.ID},
 				"reconcileAt":  reconcileMillis(consumer),
 			}, nil
@@ -118,7 +118,7 @@ func (s *Service) executeSharedResource(
 	}
 	return map[string]any{
 		"outcome":      "ready",
-		"checkpoint":   checkpointValue(consumer),
+		"checkpoint":   parseCheckpoint(consumer),
 		"subscription": map[string]any{"id": consumer.ID},
 		"reconcileAt":  reconcileMillis(consumer),
 	}, nil
@@ -147,7 +147,7 @@ func (s *Service) applySharedResource(
 			Provider:           provider.Service,
 			TriggerID:          consumer.TriggerID,
 			Operation:          models.TriggerResource,
-			Mode:               "resource-set",
+			Mode:               models.TriggerModeResourceSet,
 			RequestKey:         &key,
 			Config:             db.JSON[map[string]any]{V: nonNilMap(subscription.Config)},
 			Subscription:       db.JSON[map[string]any]{V: map[string]any{"members": []any{}, "ready": false, "attempted": false}},
@@ -169,6 +169,10 @@ func (s *Service) applySharedResource(
 		return &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
 	}
 	defer func() { _ = s.ReleaseSubscription(ctx, shared.ID, owner) }()
+	if shared.Status == models.TriggerAbandoned && active {
+		shared.Status = models.TriggerActive
+		shared.Subscription = db.JSON[map[string]any]{V: map[string]any{"members": []any{}, "ready": false, "attempted": true}}
+	}
 	members := resourceMembers(shared.Subscription.V["members"])
 	consumerID := strconv.FormatInt(consumer.ID, 10)
 	members = toggleMember(members, consumerID, active)

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -88,6 +89,9 @@ func TestProviderTriggerExecuteRequiresGrantAndConnection(t *testing.T) {
 	resp.AssertStatus(200)
 	if !strings.Contains(resp.Body, `"identity":"cli_verified"`) || !strings.Contains(resp.Body, `"projection"`) {
 		t.Fatalf("body = %s", resp.Body)
+	}
+	if strings.Contains(resp.Body, `"secrets"`) || strings.Contains(resp.Body, `"verificationToken":"verify"`) || strings.Contains(resp.Body, `"encryptKey":"encrypt"`) {
+		t.Fatalf("source response leaked secrets: %s", resp.Body)
 	}
 
 	_, deniedToken := triggerToken(t, client, ws, []string{})
@@ -198,11 +202,18 @@ func TestTriggerSubscriptionLifecycleListCancelAbandonAndMaintenance(t *testing.
 		t.Fatalf("subscription rows = %+v err=%v", rows, err)
 	}
 	sub := rows[0]
-	if sub.Status != models.TriggerActive || sub.Mode != "resource" || sub.RequestKey == nil || *sub.RequestKey != "key-1" {
+	if sub.Status != models.TriggerActive || sub.Mode != models.TriggerModeResource || sub.RequestKey == nil || *sub.RequestKey != "key-1" {
 		t.Fatalf("subscription = %+v", sub)
 	}
-	if sub.CallbackSecret == nil || sub.CallbackSecretJSON() == "" || sub.CallbackSecretJSON() == *sub.CallbackNonce {
+	if sub.CallbackSecret == nil || sub.DecryptedCallbackSecret() == "" || sub.DecryptedCallbackSecret() == *sub.CallbackNonce {
 		t.Fatalf("callback secret not stored: %+v", sub)
+	}
+	var cipher string
+	if err := db.From(client.Context()).SelectOneInto(client.Context(), &cipher, "SELECT callback_secret FROM triggers WHERE id = ?", sub.ID); err != nil {
+		t.Fatalf("raw callback secret select: %v", err)
+	}
+	if cipher == "" || strings.Contains(cipher, sub.DecryptedCallbackSecret()) {
+		t.Fatal("callback_secret must be ciphertext at rest")
 	}
 	switch webhookID := sub.Subscription.V["webhookId"].(type) {
 	case float64:
@@ -224,6 +235,9 @@ func TestTriggerSubscriptionLifecycleListCancelAbandonAndMaintenance(t *testing.
 	fake.mu.Lock()
 	if len(fake.hooks) != 1 {
 		t.Fatalf("remote hooks = %+v", fake.hooks)
+	}
+	if sub.CallbackNonce == nil || !strings.Contains(fmt.Sprint(fake.hooks[0]["url"]), "connector_subscription="+*sub.CallbackNonce) {
+		t.Fatalf("remote hook url = %+v, want connector_subscription nonce", fake.hooks[0])
 	}
 	fake.mu.Unlock()
 
@@ -248,6 +262,13 @@ func TestTriggerSubscriptionLifecycleListCancelAbandonAndMaintenance(t *testing.
 	_, plainB := triggerToken(t, client, wsB, []string{"*"})
 	foreignCancel := client.WithToken(plainB).PostJSON(fmt.Sprintf("/api/trigger-subscriptions/%d/cancel", sub.ID), map[string]any{})
 	foreignCancel.AssertStatus(404)
+	foreignAbandon := client.WithToken(plainB).PostJSON(fmt.Sprintf("/api/trigger-subscriptions/%d/abandon", sub.ID), map[string]any{})
+	foreignAbandon.AssertStatus(404)
+	foreignList := client.WithToken(plainB).Get("/api/trigger-subscriptions")
+	foreignList.AssertStatus(200)
+	if strings.Contains(foreignList.Body, `"requestKey":"key-1"`) {
+		t.Fatalf("foreign workspace saw subscription: %s", foreignList.Body)
+	}
 
 	// Lease claim is exclusive until released.
 	service := services.From(client.Context()).Triggers
@@ -365,7 +386,7 @@ func TestFeishuSharedResourceSubscriptionsCleanupAfterFinalConsumer(t *testing.T
 		t.Fatalf("after two consumers: subscribes=%d unsubscribes=%d", subscribes, unsubscribes)
 	}
 	mu.Unlock()
-	rows, err := model.Query[models.Trigger]().Scope(models.TriggerForWorkspace(ws.ID)).WhereEq("mode", "resource").Get(client.Context())
+	rows, err := model.Query[models.Trigger]().Scope(models.TriggerForWorkspace(ws.ID)).WhereEq("mode", string(models.TriggerModeResource)).Get(client.Context())
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("consumer rows = %+v err=%v", rows, err)
 	}
@@ -386,7 +407,7 @@ func TestFeishuSharedResourceSubscriptionsCleanupAfterFinalConsumer(t *testing.T
 		t.Fatalf("after final consumer: subscribes=%d unsubscribes=%d", subscribes, unsubscribes)
 	}
 	mu.Unlock()
-	shared, err := model.Query[models.Trigger]().Scope(models.TriggerForWorkspace(ws.ID)).WhereEq("mode", "resource-set").First(client.Context())
+	shared, err := model.Query[models.Trigger]().Scope(models.TriggerForWorkspace(ws.ID)).WhereEq("mode", string(models.TriggerModeResourceSet)).First(client.Context())
 	if err != nil {
 		t.Fatalf("shared resource row: %v", err)
 	}

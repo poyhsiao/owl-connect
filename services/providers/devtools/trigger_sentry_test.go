@@ -55,6 +55,7 @@ func TestSentrySourceVerifiesSignatureAndInstallation(t *testing.T) {
 		t.Fatalf("initialize: %v", err)
 	}
 	source := initialized.(map[string]any)["source"].(contract.TriggerSourceConfiguration)
+	source.Secrets = map[string]any{"signingSecret": "secret"}
 	source.State["verifiedAt"] = now.UnixMilli()
 	prepared, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
 		TriggerID: "sentry.on_issue_alert", Operation: models.TriggerSource,
