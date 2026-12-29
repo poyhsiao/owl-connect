@@ -204,3 +204,10 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     Then 系統以 token endpoint 的認證方式向 revocationUrl 送出 RFC 7009 表單
     And 退役紀錄的 revocation_outcome 記錄 done／failed／unsupported／skipped 並顯示於 Connections 頁
     And 撤銷失敗或逾時不阻擋退役
+
+  Scenario: oauth2-only provider 透過本機 OAuth2 流程建立連線並執行 action
+    Given 一個 auth 只有 oauth2 的已就緒 provider（例如 zoom）
+    When Workspace 成員完成 OAuth App 設定、授權回呼與 Runtime action 呼叫
+    Then fake token endpoint 交換授權碼並建立 active oauth2 Connection
+    And Runtime 以存取 token 呼叫 provider API 並回傳非敏感結果
+    And token 與 client secret 不出現在回應或 Run 稽核

@@ -17,7 +17,7 @@
 
 | Module id | 狀態 | 依據 |
 |---|---|---|
-| connection-lifecycle | 部分整合 | #19（PR #34）；本機 OAuth2 授權流程與 OAuth App 管理缺（#287） |
+| connection-lifecycle | 已整合 | #19（PR #34）；本機 OAuth2 授權流程與 OAuth App 管理已補齊（#293） |
 | runtime-access | 部分整合 | #20（PR #35）；Workspace policy 只能讀、無寫入路由；policy 拒絕無 decision evidence（#289） |
 | proxy-files | 部分整合 | #21（PR #36）；`source=saas` connection 沒有遠端路徑（ADR-0014/#290） |
 | trigger-subscriptions | 部分整合 | #22（PR #37）；只有 subscribe/execute/poll/generic webhook，沒有事件來源與訂閱生命週期（#288） |
@@ -30,7 +30,7 @@
 
 | Upstream migration | Module | 狀態 | 說明 |
 |---|---|---|---|
-| 0001_runtime | 既有 + connection-lifecycle | 部分整合 | connections / runtime_tokens / runs 已整合；`oauth_states` 與本機 OAuth 流程未實作（#287） |
+| 0001_runtime | 既有 + connection-lifecycle | 已整合 | connections / runtime_tokens / runs / `oauth_states` 與本機 OAuth2 流程已整合（#293） |
 | 0002_run_service | run-audit | 已整合 | Run 記錄 service 與 caller（#23） |
 | 0003_action_idempotency | run-audit | 已整合 | Idempotency-Key 重放（#23） |
 | 0004_action_run_audit | run-audit | 已整合 | 去識別化摘要與失敗紀錄（#23） |
@@ -54,7 +54,7 @@
 | Upstream 區域 | 狀態 | 說明 |
 |---|---|---|
 | `src/mail/imap-smtp` | 部分整合 | #27：IMAP/SMTP、STARTTLS；其餘 10 個 action 在 #29，真伺服器冒煙在 #31，web/deploy 介面在 #32。寄信附件依 `spec/mail-imap-decision.md` 延後；IMAP/SMTP 主機網路篩選缺（#291） |
-| `src/oauth`、`src/credential-resolver.ts` | 部分整合（僅 hosted） | hosted SaaS OAuth 已整合（ADR-0012）；本機 OAuth App 管理、授權流程、token refresh/revocation 缺（#287） |
+| `src/oauth`、`src/credential-resolver.ts` | 已整合 | hosted SaaS OAuth（ADR-0012）；本機 OAuth App 管理、授權流程、token refresh/reauth、revocation 已補齊（#293） |
 | `src/marketplace` | 部分整合 | #24 後端設定（allowlist + preference）；discovery/configure/remote execute 依 ADR-0014 延後（#290）；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
 | `src/saas` | 部分整合 | #25/#26 hosted OAuth 與 cleanup 已整合（ADR-0012）；遠端執行與 project 管理依 ADR-0014 延後（#290） |
 | `src/triggers` | 部分整合 | 只有 `services/triggers/triggers.go` 的 subscribe/execute/poll/generic webhook；事件來源與生命週期缺（#288） |
@@ -129,11 +129,11 @@
 | 缺口 | 證據 | 追蹤 |
 |---|---|---|
 | Trigger 事件來源與生命週期 | 只有 `example_provider.go` 有 `TriggerExecutor`；`services/catalog/catalog_import.go` 丟掉 trigger config schema 與 `triggerPermissions`；只有通用 `X-Owl-Signature` HMAC；缺 `/v1/providers/:service/trigger-permissions`、`/api/trigger-subscriptions*` | #288（ADR-0008 Q24） |
-| 本機 OAuth2 授權流程與 OAuth App 管理 | 無 `/oauth/callback`、state/PKCE、code exchange、refresh/revocation；`models/oauth_app.go` 無 CRUD；`oauth_apps.write` 未使用 | #287（ADR-0005/0007） |
 | action input JSON-Schema 驗證 | `services/runtime/runtime.go` 的 `dispatchAction` 直接傳 input；`jsonschema-go` 在 `go.mod` 但 production 未使用 | #292 |
 | egress 防護未集中 | `DoProviderCall` 預設 `http.DefaultClient`；只有 3 個 provider 檔案使用 `ProviderPolicyClient`；mail dial 無篩選 | #291 |
 | Runtime API 缺口 | search、`GET /v1/actions/{id}`、provider setup、`/v1/apps*`、`/v1/connections*`、OpenAPI/docs/agent.md、MCP 5 tools、事件驗證端點、Runtime JWT、policy 寫入 API、run log API、idempotency 驗證、connection alias | #289 |
-| oauth2-only providers 就緒狀態 | 56 個列 ready 但無本機授權流程 → 依 ADR-0015 降回 pending（ready 1624 / pending 56） | ADR-0015 |
+
+本機 OAuth2（#287）已由 #293（#294–#300）補齊：OAuth App 管理、授權流程、refresh/reauth、revocation 與 56 個 oauth2-only providers 恢復 ready（ready 1680 / pending 0 / blocked 0）。
 
 ### 6.2 明確延後（ADR-0014）
 

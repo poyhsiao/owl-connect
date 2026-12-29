@@ -149,7 +149,7 @@ func (e *ZoomExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 		if err != nil {
 			return nil, err
 		}
-		path = strings.ReplaceAll(path, "{"+segment+"}", value)
+		path = strings.ReplaceAll(path, segment, value)
 	}
 	query := url.Values{}
 	for key, value := range route.FixedQuery {
