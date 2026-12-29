@@ -40,4 +40,5 @@ var All = []db.Migration{
 	{Name: "2026_12_29_000000_add_client_config_to_oauth_apps", Run: addClientConfigToOAuthApps},
 	{Name: "2026_12_29_000001_add_auth_type_to_connection_requests", Run: addAuthTypeToConnectionRequests},
 	{Name: "2026_12_29_000002_create_oauth_states_table", Run: createOauthStatesTable},
+	{Name: "2026_12_29_000003_add_revocation_outcome_to_connection_retirements", Run: addRevocationOutcomeToConnectionRetirements},
 }

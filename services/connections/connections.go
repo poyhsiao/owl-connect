@@ -379,6 +379,13 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 		return nil, err
 	}
 
+	if outcome := s.oauthRevocationOutcome(ctx, &connection); outcome != "" {
+		if _, err := model.Query[models.ConnectionRetirement]().WhereEq("id", retirement.ID).
+			Update(ctx, db.Values{"revocation_outcome": outcome}); err == nil {
+			retirement.RevocationOutcome = &outcome
+		}
+	}
+
 	return retirement, nil
 }
 

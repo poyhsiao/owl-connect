@@ -197,3 +197,10 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     When 使用者重新完成 OAuth2 授權
     Then Connection status 回到 active 且 revision 遞增
     And 憑證更新為新的 access／refresh token
+
+  Scenario: 退役 OAuth2 Connection 時盡力向 provider 撤銷 token
+    Given 一筆 oauth2 Connection 且 provider 宣告 revocationUrl
+    When Workspace 成員退役該 Connection
+    Then 系統以 token endpoint 的認證方式向 revocationUrl 送出 RFC 7009 表單
+    And 退役紀錄的 revocation_outcome 記錄 done／failed／unsupported／skipped 並顯示於 Connections 頁
+    And 撤銷失敗或逾時不阻擋退役

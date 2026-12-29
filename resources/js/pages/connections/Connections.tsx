@@ -28,6 +28,7 @@ type Retirement = {
     generation: number;
     reason: string | null;
     retired_by: number | null;
+    revocation_outcome?: string | null;
 };
 
 type PageProps = {
@@ -149,6 +150,7 @@ export default function Connections() {
                     {retirements.map((r) => (
                         <li key={r.id}>
                             {r.provider}/{r.name} · generation {r.generation}
+                            {r.revocation_outcome ? ` · revocation ${r.revocation_outcome}` : ''}
                             {r.reason ? ` · ${r.reason}` : ''}
                         </li>
                     ))}

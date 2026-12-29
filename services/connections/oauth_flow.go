@@ -522,11 +522,15 @@ func setMappedFieldValues(values url.Values, field *contract.OAuthFieldName, fal
 }
 
 func resolveOAuthEndpointURL(raw string, app *models.OAuthApp) (string, error) {
+	var extra map[string]string
+	if app != nil {
+		extra = app.ExtraFields.V
+	}
 	var missing string
 	resolved := oauthEndpointField.ReplaceAllStringFunc(raw, func(match string) string {
 		groups := oauthEndpointField.FindStringSubmatch(match)
 		key := groups[2]
-		value := strings.TrimSpace(app.ExtraFields.V[key])
+		value := strings.TrimSpace(extra[key])
 		if value == "" {
 			missing = key
 			return match
