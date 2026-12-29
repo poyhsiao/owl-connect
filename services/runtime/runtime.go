@@ -23,7 +23,9 @@ import (
 )
 
 const (
-	maxActionInputDepth   = 100
+	// The HTTP body parser rejects JSON deeper than 64 levels, so guard below it
+	// to keep the runtime's own depth error reachable on idempotent requests.
+	maxActionInputDepth   = 50
 	maxIdempotencyKeySize = 255
 )
 
@@ -317,7 +319,7 @@ func validateInputDepth(value any, depth int) error {
 	if depth > maxActionInputDepth {
 		return &contract.RuntimeError{
 			Code: "invalid_input", Status: http.StatusBadRequest,
-			Message: "Input exceeds the maximum nesting depth of 100.",
+			Message: "Input exceeds the maximum nesting depth of 50.",
 		}
 	}
 	switch typed := value.(type) {

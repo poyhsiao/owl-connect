@@ -37,7 +37,8 @@ const jwtClockTolerance = 5 * time.Minute
 
 // AuthenticateBearer accepts either a stored workspace Runtime Token or a
 // verified JWT carrying a positive workspace_id claim. JWT principals have
-// ID=0 and no grants, so deployment/workspace policy still constrains them.
+// ID=0 and no grants, so deployment/workspace policy must explicitly allow
+// their actions and connections.
 func AuthenticateBearer(ctx context.Context, plaintext string, verifier *JWTVerifier) (*models.RuntimeToken, error) {
 	token, err := AuthenticateRuntimeToken(ctx, plaintext)
 	if err == nil && token != nil {
@@ -360,14 +361,17 @@ func parseJWK(raw map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		exponent := 0
+		if len(e) == 0 || len(e) > 4 || e[0] == 0 {
+			return nil, errors.New("invalid RSA exponent")
+		}
+		var exponent uint32
 		for _, b := range e {
-			exponent = exponent<<8 | int(b)
+			exponent = exponent<<8 | uint32(b)
 		}
 		if exponent < 2 {
 			return nil, errors.New("invalid RSA exponent")
 		}
-		return &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: exponent}, nil
+		return &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(exponent)}, nil
 	case "EC":
 		if raw["crv"] != "P-256" {
 			return nil, errors.New("unsupported EC curve")

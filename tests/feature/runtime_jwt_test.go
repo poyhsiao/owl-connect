@@ -80,10 +80,16 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	t.Setenv(runtime.EnvRuntimeJWKSURI, server.URL)
 	t.Setenv(runtime.EnvRuntimeJWTIssuer, "https://issuer.test")
 	t.Setenv(runtime.EnvRuntimeJWTAudience, "owl-runtime")
+	t.Setenv(runtime.EnvRuntimeAllowedActions, "example.echo")
 
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
 	other := client.Create(factories.Workspace)
+	if _, err := runtime.UpdateWorkspacePolicy(client.Context(), ws.ID, runtime.PolicyInput{
+		AllowedConnections: []string{"default"},
+	}); err != nil {
+		t.Fatalf("workspace policy: %v", err)
+	}
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
 		c.Provider = "example"
@@ -143,6 +149,43 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	if _, err := runtime.NewJWTVerifier(server.URL, "https://issuer.test", ""); err == nil {
 		t.Fatal("partial JWKS configuration must be rejected")
 	}
+}
+
+// BDD runtime-access.feature scenarios 10
+func TestRuntimeJWTRequiresExplicitPolicyAllowlist(t *testing.T) {
+	jwks := newTestJWKS(t)
+	server := httptest.NewServer(jwks.handler())
+	t.Cleanup(server.Close)
+	t.Setenv(runtime.EnvRuntimeJWKSURI, server.URL)
+	t.Setenv(runtime.EnvRuntimeJWTIssuer, "https://issuer.test")
+	t.Setenv(runtime.EnvRuntimeJWTAudience, "owl-runtime")
+
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+	token := jwks.sign(t, map[string]any{
+		"iss": "https://issuer.test", "aud": "owl-runtime",
+		"exp": time.Now().Add(time.Hour).Unix(), "workspace_id": ws.ID,
+	})
+
+	denied := client.WithToken(token).PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
+	denied.AssertStatus(403)
+	if !strings.Contains(denied.Body, "policy_denied") {
+		t.Fatalf("jwt without allowlist = %s, want policy_denied", denied.Body)
+	}
+	if _, err := runtime.UpdateWorkspacePolicy(client.Context(), ws.ID, runtime.PolicyInput{
+		AllowedActions:     []string{"example.echo"},
+		AllowedConnections: []string{"default"},
+	}); err != nil {
+		t.Fatalf("workspace policy: %v", err)
+	}
+	client.WithToken(token).PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}}).AssertStatus(200)
 }
 
 // BDD runtime-access.feature scenarios 9

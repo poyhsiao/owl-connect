@@ -120,3 +120,43 @@ func TestDecisionsExposeTokenGrantEvidence(t *testing.T) {
 		t.Fatalf("DecideTrigger = %+v, want allowed", d)
 	}
 }
+
+func TestRuntimeSyntheticJWTScopeRequiresExplicitAllowlist(t *testing.T) {
+	scope := newScope(&models.RuntimePolicy{}, &models.RuntimeToken{})
+	scope.synthetic = true
+
+	if err := scope.CheckAction("example.echo"); !policyDenied(err) {
+		t.Fatalf("CheckAction = %v, want policy_denied without an explicit allowlist", err)
+	}
+	if err := scope.CheckConnection("default"); !policyDenied(err) {
+		t.Fatalf("CheckConnection = %v, want policy_denied without an explicit allowlist", err)
+	}
+	if d := scope.DecideConnection("default"); d.Allowed || d.Code != "connection_not_allowed" {
+		t.Fatalf("DecideConnection = %+v, want connection_not_allowed", d)
+	}
+
+	scope.workspace.allowedActions = []string{"example.*"}
+	scope.workspace.allowedConnections = []string{"default"}
+	if err := scope.CheckAction("example.echo"); err != nil {
+		t.Fatalf("CheckAction = %v, want explicitly allowed action", err)
+	}
+	if err := scope.CheckConnection("default"); err != nil {
+		t.Fatalf("CheckConnection = %v, want explicitly allowed connection", err)
+	}
+	if err := scope.CheckAction("other.action"); !policyDenied(err) {
+		t.Fatalf("CheckAction = %v, want policy_denied for an unlisted action", err)
+	}
+}
+
+func TestValidatePolicyRulesAcceptsMultiSegmentActions(t *testing.T) {
+	for _, rule := range []string{"*", "example.*", "googledrive.files.*", "googledrive.files.get", "googledrive.about.get"} {
+		if err := ValidatePolicyRules("action", []string{rule}); err != nil {
+			t.Fatalf("ValidatePolicyRules(%q) = %v, want valid", rule, err)
+		}
+	}
+	for _, rule := range []string{"example", "googledrive..get", "googledrive.*.get", "*.*"} {
+		if err := ValidatePolicyRules("action", []string{rule}); err == nil {
+			t.Fatalf("ValidatePolicyRules(%q) = nil, want invalid", rule)
+		}
+	}
+}

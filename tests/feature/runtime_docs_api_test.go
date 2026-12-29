@@ -80,6 +80,12 @@ func TestRuntimeOpenAPIDocsAndAgentMarkdown(t *testing.T) {
 	if !ok || actionPath["post"] == nil {
 		t.Fatalf("scoped openapi path is not an OpenAPI Path Item: %s", scoped.Body)
 	}
+	post := actionPath["post"].(map[string]any)
+	requestSchema := post["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+	props, ok := requestSchema["properties"].(map[string]any)
+	if !ok || props["input"] == nil || props["connectionName"] == nil {
+		t.Fatalf("execution request schema = %v, want wrapper with input and connectionName", requestSchema)
+	}
 	auth.GetJSON("/openapi.json?actionId=missing.action").AssertStatus(404)
 
 	docs := auth.Get("/docs")
@@ -88,6 +94,9 @@ func TestRuntimeOpenAPIDocsAndAgentMarkdown(t *testing.T) {
 		if !strings.Contains(docs.Body, part) {
 			t.Fatalf("docs missing %q: %s", part, docs.Body)
 		}
+	}
+	if strings.Contains(docs.Body, "<code>PARAMETERS</code>") {
+		t.Fatalf("docs rendered path metadata as a method row")
 	}
 
 	guide := auth.Get("/api/actions/trello.add_card_attachment_url/agent.md")

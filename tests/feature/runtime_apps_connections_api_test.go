@@ -243,3 +243,83 @@ func TestRuntimeConnectionsAndConnectionRequestsAPI(t *testing.T) {
 		"apiKey": "foreign",
 	}).AssertStatus(404)
 }
+
+func TestRuntimeConnectionsEndpointsEnforceConnectionScope(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
+		Name:               "agent",
+		AllowedConnections: []string{"allowed"},
+	})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	allowed := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "abuseipdb"
+		c.Name = "allowed"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"original"}`)
+	})
+	blocked := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "abuseipdb"
+		c.Name = "blocked"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"secret"}`)
+	})
+	blockedRequest := &models.ConnectionRequest{
+		WorkspaceID: ws.ID, Provider: "abuseipdb", Name: "blocked",
+		Kind: models.ConnectionRequestLocal, AuthType: models.AuthAPIKey,
+		State: "req-blocked", Status: models.ConnectionRequestInitiated,
+		ExpiresAt: time.Now().Add(time.Hour),
+	}
+	if err := model.Create(client.Context(), blockedRequest); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	auth := client.WithToken(plain)
+	list := auth.GetJSON("/v1/connections")
+	list.AssertStatus(200)
+	if !strings.Contains(list.Body, `"alias":"allowed"`) || strings.Contains(list.Body, "blocked") {
+		t.Fatalf("connections = %s, want allowed only", list.Body)
+	}
+	detail := auth.GetJSON("/v1/connections/by-id/" + strconv.FormatInt(blocked.ID, 10))
+	detail.AssertStatus(403)
+	if !strings.Contains(detail.Body, "policy_denied") {
+		t.Fatalf("by-id = %s, want policy_denied", detail.Body)
+	}
+	request := auth.GetJSON("/v1/connection-requests/req-blocked")
+	request.AssertStatus(403)
+	if !strings.Contains(request.Body, "policy_denied") {
+		t.Fatalf("connection request = %s, want policy_denied", request.Body)
+	}
+
+	connect := auth.PostJSON("/v1/connections/abuseipdb/connect/api-key", map[string]any{"apiKey": "new-key"})
+	connect.AssertStatus(403)
+	if !strings.Contains(connect.Body, "policy_denied") {
+		t.Fatalf("connect = %s, want policy_denied", connect.Body)
+	}
+	custom := auth.PostJSON("/v1/connections/trello/connect/custom-credential", map[string]any{
+		"values": map[string]string{"apiKey": "k1", "apiToken": "t1"},
+	})
+	custom.AssertStatus(403)
+
+	// Rotating an in-scope connection by id still works.
+	rotated := auth.PostJSON("/v1/connections/by-id/"+strconv.FormatInt(allowed.ID, 10)+"/connect/api-key", map[string]any{
+		"apiKey": "rotated",
+	})
+	rotated.AssertStatus(200)
+	stored, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("id", blocked.ID).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("reload blocked: %v", err)
+	}
+	if !strings.Contains(stored.CredentialJSON(), "secret") {
+		t.Fatalf("out-of-scope credentials changed")
+	}
+}

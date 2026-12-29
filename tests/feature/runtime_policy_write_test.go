@@ -39,6 +39,10 @@ func TestRuntimePolicyAndTokenGrantWritesRequireSessionPermission(t *testing.T) 
 	// Session permission can write policy; invalid rules are rejected.
 	client.ActingAs(user).PostJSON(policyURL, map[string]any{"blockedActions": []string{"bad rule"}}).AssertStatus(422)
 	client.ActingAs(user).PostJSON(policyURL, map[string]any{"blockedActions": []string{"example.*"}}).AssertStatus(200)
+	client.ActingAs(user).PostJSON(policyURL, map[string]any{
+		"blockedActions": []string{"example.*"},
+		"allowedActions": []string{"googledrive.files.*", "googledrive.files.get"},
+	}).AssertStatus(200)
 
 	read := client.WithToken(plain).GetJSON("/api/runtime-policy")
 	read.AssertStatus(200)

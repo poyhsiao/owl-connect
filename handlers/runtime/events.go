@@ -37,8 +37,11 @@ func authorizeEventVerification(r *web.Request) *web.Response {
 }
 
 func readEventBody(r *web.Request) ([]byte, *web.Response) {
-	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 64<<10+1))
-	if err != nil || len(body) > 64<<10 {
+	// io.LimitReader avoids http.MaxBytesReader's ResponseWriter dependency:
+	// passing a nil writer panics once the limit is exceeded.
+	const limit = 64 << 10
+	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err != nil || len(body) > limit {
 		return nil, failRuntime(&runtimesvc.EventVerificationError{
 			Code: "webhook_request_too_large", Status: http.StatusRequestEntityTooLarge,
 			Message: "Event request body exceeds 64 KiB.",

@@ -28,6 +28,10 @@ func ListConnections(r *web.Request) *web.Response {
 		})
 	}
 
+	scope, err := runtimeScope(r)
+	if err != nil {
+		return failRuntime(err)
+	}
 	rows, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
 		OrderBy("id").
@@ -38,6 +42,9 @@ func ListConnections(r *web.Request) *web.Response {
 	svc := services.From(r)
 	apps := make([]connectedApp, 0, len(rows))
 	for _, c := range rows {
+		if c.AuthType != models.AuthNoAuth && scope.CheckConnection(c.Name) != nil {
+			continue
+		}
 		if filter != "" && c.Status != models.ConnectionStatus(filter) && !(filter == "disconnected" && (c.Status == models.ConnectionDisabled || c.Status == models.ConnectionRetired)) {
 			continue
 		}
@@ -63,6 +70,15 @@ func GetConnectionByID(r *web.Request) *web.Response {
 	if err != nil {
 		return failRuntime(contract.ErrConnectionNotFound)
 	}
+	if c.AuthType != models.AuthNoAuth {
+		scope, err := runtimeScope(r)
+		if err != nil {
+			return failRuntime(err)
+		}
+		if err := scope.CheckConnection(c.Name); err != nil {
+			return failRuntime(err)
+		}
+	}
 	p, _ := services.From(r).Catalog.Provider(c.Provider)
 
 	return web.JSON(publicApp(c, p))
@@ -85,6 +101,21 @@ func GetConnectionRequest(r *web.Request) *web.Response {
 			Code: "connection_request_not_found", Status: http.StatusNotFound,
 			Message: "Connection request not found.",
 		})
+	}
+	scope, err := runtimeScope(r)
+	if err != nil {
+		return failRuntime(err)
+	}
+	targetName, authType := req.Name, models.AuthAPIKey
+	if req.ConnectionID != nil {
+		if conn, lookupErr := queryConnectionByNameOrID(r, strconv.FormatInt(*req.ConnectionID, 10)); lookupErr == nil {
+			targetName, authType = conn.Name, conn.AuthType
+		}
+	}
+	if authType != models.AuthNoAuth {
+		if err := scope.CheckConnection(targetName); err != nil {
+			return failRuntime(err)
+		}
 	}
 	if req.IsExpired() && req.Status == models.ConnectionRequestInitiated {
 		req.Status = models.ConnectionRequestExpired
@@ -232,6 +263,15 @@ func connectWithCredential(r *web.Request, workspaceID int64, provider *contract
 	name := "conn-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
 	if target != nil {
 		name = target.Name
+	}
+	// Check the generated name as well: without it, a token with an
+	// allowedConnections allowlist could create credentials for any provider.
+	scope, err := runtimeScope(r)
+	if err != nil {
+		return failRuntime(err)
+	}
+	if err := scope.CheckConnection(name); err != nil {
+		return failRuntime(err)
 	}
 	connsvc := services.From(r).Connections
 	request, err := connsvc.StartRequest(r, connectionsvc.RequestInput{

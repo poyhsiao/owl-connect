@@ -44,6 +44,7 @@ type Scope struct {
 	deployment scopeLayer
 	workspace  scopeLayer
 	token      scopeLayer
+	synthetic  bool
 }
 
 func envRules(name string) []string {
@@ -69,6 +70,7 @@ func ScopeFor(ctx context.Context, token *models.RuntimeToken) (*Scope, error) {
 
 func newScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *Scope {
 	return &Scope{
+		synthetic: token.ID == 0,
 		deployment: scopeLayer{
 			source:          "deployment policy",
 			allowedActions:  envRules(EnvRuntimeAllowedActions),
@@ -86,6 +88,7 @@ func newScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *Scope {
 			blockedProxies:     policy.BlockedProxies.V,
 			allowedTriggers:    policy.AllowedTriggers.V,
 			blockedTriggers:    policy.BlockedTriggers.V,
+			allowedConnections: policy.AllowedConnections.V,
 			blockedConnections: policy.BlockedConnections.V,
 		},
 		token: scopeLayer{
@@ -108,13 +111,11 @@ func (s *Scope) policyLayers() []scopeLayer {
 }
 
 func (s *Scope) CheckAction(id string) error {
-	for _, l := range s.allLayers() {
-		if matchesRule(l.blockedActions, id) {
-			return contract.Errorf(contract.ErrPolicyDenied, "Action %s is blocked by %s.", id, l.source)
-		}
-		if !allowedPass(l.allowedActions, id) {
-			return contract.Errorf(contract.ErrPolicyDenied, "Action %s is not allowed by %s.", id, l.source)
-		}
+	d := s.decidePolicy("Action", id, id, s.allLayers(),
+		func(l scopeLayer) []string { return l.allowedActions },
+		func(l scopeLayer) []string { return l.blockedActions }, false, matchesRule)
+	if !d.Allowed {
+		return contract.Errorf(contract.ErrPolicyDenied, "%s", d.Message)
 	}
 
 	return nil
@@ -157,13 +158,11 @@ func (s *Scope) CheckTrigger(id string) error {
 }
 
 func (s *Scope) CheckConnection(name string) error {
-	for _, l := range s.allLayers() {
-		if matchesRule(l.blockedConnections, name) {
-			return contract.Errorf(contract.ErrPolicyDenied, "Connection %q is blocked by %s.", name, l.source)
-		}
-		if !allowedPass(l.allowedConnections, name) {
-			return contract.Errorf(contract.ErrPolicyDenied, "Connection %q is not allowed by %s.", name, l.source)
-		}
+	d := s.decidePolicy("Connection", fmt.Sprintf("%q", name), name, s.allLayers(),
+		func(l scopeLayer) []string { return l.allowedConnections },
+		func(l scopeLayer) []string { return l.blockedConnections }, false, matchesRule)
+	if !d.Allowed {
+		return contract.Errorf(contract.ErrPolicyDenied, "%s", d.Message)
 	}
 
 	return nil
@@ -172,48 +171,61 @@ func (s *Scope) CheckConnection(name string) error {
 // DecideAction evaluates an action id with layer-by-layer evidence and a
 // specific denial code for discovery, guides and run audit.
 func (s *Scope) DecideAction(id string) contract.PolicyDecision {
-	return s.decide("Action", id, s.allLayers(),
+	return s.decidePolicy("Action", id, id, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedActions },
 		func(l scopeLayer) []string { return l.blockedActions }, false, matchesRule)
 }
 
 // DecideProxy evaluates proxy access to a service with evidence.
 func (s *Scope) DecideProxy(service string) contract.PolicyDecision {
-	return s.decide("Proxy", service, s.allLayers(),
+	return s.decidePolicy("Proxy", service, service, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedProxies },
 		func(l scopeLayer) []string { return l.blockedProxies }, true, matchesProxyRule)
 }
 
 // DecideTrigger evaluates trigger management access with evidence.
 func (s *Scope) DecideTrigger(id string) contract.PolicyDecision {
-	return s.decide("Trigger", id, s.allLayers(),
+	return s.decidePolicy("Trigger", id, id, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedTriggers },
 		func(l scopeLayer) []string { return l.blockedTriggers }, true, matchesRule)
 }
 
 // DecideConnection evaluates connection name access with evidence.
 func (s *Scope) DecideConnection(name string) contract.PolicyDecision {
-	return s.decide("Connection", name, s.allLayers(),
+	return s.decidePolicy("Connection", name, name, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedConnections },
 		func(l scopeLayer) []string { return l.blockedConnections }, false, matchesRule)
 }
 
-func (s *Scope) decide(kind, subject string, layers []scopeLayer, allowed, blocked func(scopeLayer) []string, requireTokenGrant bool, match func([]string, string) bool) contract.PolicyDecision {
+// decidePolicy evaluates every layer in order. Synthetic JWT principals have
+// no token grants, so deployment/workspace policy must explicitly allow the
+// subject instead of defaulting to permit when no allowlist is configured.
+func (s *Scope) decidePolicy(kind, label, subject string, layers []scopeLayer, allowed, blocked func(scopeLayer) []string, requireTokenGrant bool, match func([]string, string) bool) contract.PolicyDecision {
 	checks := make([]contract.PolicyCheck, 0, len(layers))
+	allowedByPolicy := false
 	for _, l := range layers {
 		if rule, ok := firstMatch(blocked(l), subject, match); ok {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "block_match", Rule: rule})
-			return deniedDecision(strings.ToLower(kind)+"_blocked", fmt.Sprintf("%s %s is blocked by %s.", kind, subject, l.source), checks)
+			return deniedDecision(strings.ToLower(kind)+"_blocked", fmt.Sprintf("%s %s is blocked by %s.", kind, label, l.source), checks)
 		}
 		rules := allowed(l)
 		if rule, ok := firstMatch(rules, subject, match); ok {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_match", Rule: rule})
+			if l.source != s.token.source {
+				allowedByPolicy = true
+			}
 		} else {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_miss"})
+			if s.synthetic && !requireTokenGrant && l.source != s.token.source {
+				continue
+			}
 			if len(rules) > 0 || (requireTokenGrant && l.source == s.token.source) {
-				return deniedDecision(strings.ToLower(kind)+"_not_allowed", fmt.Sprintf("%s %s is not allowed by %s.", kind, subject, l.source), checks)
+				return deniedDecision(strings.ToLower(kind)+"_not_allowed", fmt.Sprintf("%s %s is not allowed by %s.", kind, label, l.source), checks)
 			}
 		}
+	}
+	if s.synthetic && !requireTokenGrant && !allowedByPolicy {
+		return deniedDecision(strings.ToLower(kind)+"_not_allowed", fmt.Sprintf("%s %s is not allowed by deployment or workspace policy.", kind, label), checks)
 	}
 
 	return contract.PolicyDecision{Allowed: true, Checks: checks}

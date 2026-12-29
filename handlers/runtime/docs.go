@@ -145,7 +145,7 @@ func actionOperation(action contract.ActionDefinition, provider *contract.Provid
 		"required": true,
 		"content": map[string]any{
 			"application/json": map[string]any{
-				"schema": schemaOrEmpty(action.InputSchema),
+				"schema": executionRequestSchema(action),
 			},
 		},
 	}
@@ -163,6 +163,21 @@ func actionOperation(action contract.ActionDefinition, provider *contract.Provid
 	return op
 }
 
+// executionRequestSchema describes the POST /v1/actions/{actionId} wrapper,
+// which carries the action's input alongside optional connection selectors.
+func executionRequestSchema(action contract.ActionDefinition) map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"input":          schemaOrEmpty(action.InputSchema),
+			"connection":     map[string]any{"type": "string"},
+			"connectionName": map[string]any{"type": "string"},
+			"alias":          map[string]any{"type": "string"},
+			"connectionId":   map[string]any{"type": "string"},
+		},
+	}
+}
+
 // Docs serves GET /docs: a standalone HTML reference rendered from the
 // OpenAPI document (no client-side fetch, so it works offline).
 func Docs(r *web.Request) *web.Response {
@@ -175,6 +190,9 @@ func Docs(r *web.Request) *web.Response {
 	for path, methods := range paths {
 		ops, _ := methods.(map[string]any)
 		for method, raw := range ops {
+			if method == "parameters" {
+				continue
+			}
 			op, _ := raw.(map[string]any)
 			summary, _ := op["summary"].(string)
 			fmt.Fprintf(&rows, "<tr><td><code>%s</code></td><td><code>%s</code></td><td>%s</td></tr>",

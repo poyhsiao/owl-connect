@@ -144,3 +144,18 @@ func TestRuntimeTeamsBotEventVerification(t *testing.T) {
 		"x-botframework-authorization": "Bearer " + jwks.sign(t, foreignAud),
 	}).AssertStatus(403)
 }
+
+func TestRuntimeEventVerificationRejectsOversizedBody(t *testing.T) {
+	t.Setenv(runtime.EnvEventVerifyToken, "verify-token")
+	t.Setenv(runtime.EnvSlackAppID, "A123")
+	t.Setenv(runtime.EnvSlackSigningSecret, "signing-secret")
+	client := tests.New(t)
+
+	body := strings.Repeat("a", (64<<10)+1)
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	resp := postEvent(t, client, "/v1/providers/slackbot/events/verify", body, "verify-token", map[string]string{
+		"x-slack-request-timestamp": timestamp,
+		"x-slack-signature":         slackSignature("signing-secret", timestamp, body),
+	})
+	resp.AssertStatus(413)
+}

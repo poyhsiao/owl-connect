@@ -19,6 +19,7 @@ type RuntimePolicy struct {
 	BlockedProxies     db.JSON[[]string] `json:"blocked_proxies,omitempty"`
 	AllowedTriggers    db.JSON[[]string] `json:"allowed_triggers,omitempty"`
 	BlockedTriggers    db.JSON[[]string] `json:"blocked_triggers,omitempty"`
+	AllowedConnections db.JSON[[]string] `json:"allowed_connections,omitempty"`
 	BlockedConnections db.JSON[[]string] `json:"blocked_connections,omitempty"`
 	CreatedAt          time.Time         `json:"created_at"`
 	UpdatedAt          time.Time         `json:"updated_at"`

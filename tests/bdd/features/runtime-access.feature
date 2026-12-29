@@ -60,3 +60,9 @@ Feature: Runtime Token 範圍與 Runtime Policy 疊層
     Given Agent 以未過期的 Runtime JWT 開啟 MCP 工作階段
     When JWT 過期後 Agent 呼叫工具
     Then 系統拒絕且不建立 Run
+
+  Scenario: 合成 JWT 主體須有明確的 Workspace/Deployment allowlist
+    Given Agent 以未過期的 Runtime JWT 存取尚未設定 allowlist 的 Workspace
+    When Agent 執行 action 或選用 Connection
+    Then 系統回傳 policy_denied
+    And Workspace Policy 明確允許該 action 與 Connection 後才可執行

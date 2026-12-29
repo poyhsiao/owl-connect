@@ -66,15 +66,15 @@ func TestRuntimeIdempotencyValidationDepthAndFingerprint(t *testing.T) {
 		PostJSON("/v1/actions/example.echo", map[string]any{})
 	withOtherID.AssertStatus(409)
 
-	// Input depth guard: 101 nested objects must be rejected before execution.
+	// Input depth guard: nested input must be rejected before execution.
 	deep := map[string]any{"leaf": true}
-	for range 101 {
+	for range 55 {
 		deep = map[string]any{"nested": deep}
 	}
 	tooDeep := auth.WithHeader("Idempotency-Key", "idem-deep").PostJSON("/v1/actions/example.echo", map[string]any{"input": deep})
 	tooDeep.AssertStatus(400)
-	if !strings.Contains(tooDeep.Body, "nested") {
-		t.Fatalf("deep input = %s, want nested depth rejection", tooDeep.Body)
+	if !strings.Contains(tooDeep.Body, "invalid_input") || !strings.Contains(tooDeep.Body, "maximum nesting depth") {
+		t.Fatalf("deep input = %s, want invalid_input maximum nesting depth rejection", tooDeep.Body)
 	}
 }
 

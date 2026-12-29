@@ -27,6 +27,7 @@ type PolicyInput struct {
 	BlockedProxies     []string `json:"blockedProxies"`
 	AllowedTriggers    []string `json:"allowedTriggers"`
 	BlockedTriggers    []string `json:"blockedTriggers"`
+	AllowedConnections []string `json:"allowedConnections"`
 	BlockedConnections []string `json:"blockedConnections"`
 }
 
@@ -48,7 +49,7 @@ func ValidatePolicyInput(in PolicyInput) error {
 		{"action", in.AllowedActions}, {"action", in.BlockedActions},
 		{"proxy", in.AllowedProxies}, {"proxy", in.BlockedProxies},
 		{"trigger", in.AllowedTriggers}, {"trigger", in.BlockedTriggers},
-		{"connection", in.BlockedConnections},
+		{"connection", in.AllowedConnections}, {"connection", in.BlockedConnections},
 	} {
 		if err := ValidatePolicyRules(list.kind, list.rules); err != nil {
 			return err
@@ -103,10 +104,13 @@ func validateRuleShape(kind, rule string) error {
 			return nil
 		}
 		parts := strings.Split(rule, ".")
-		if len(parts) != 2 || parts[0] == "" || parts[1] == "" ||
-			strings.ContainsAny(parts[0], "*") ||
-			(parts[1] != "*" && strings.Contains(parts[1], "*")) {
-			return invalidPolicyInput("action rules must be *, <service>.* or <service>.<name>")
+		if len(parts) < 2 {
+			return invalidPolicyInput("action rules must be * or dot-separated segments with * only as the final segment")
+		}
+		for i, part := range parts {
+			if part == "" || (strings.Contains(part, "*") && !(i == len(parts)-1 && part == "*")) {
+				return invalidPolicyInput("action rules must be * or dot-separated segments with * only as the final segment")
+			}
 		}
 	case "proxy", "trigger":
 		if rule == "*" || (strings.HasSuffix(rule, ".*") && !strings.Contains(strings.TrimSuffix(rule, ".*"), "*")) {
@@ -158,6 +162,7 @@ func UpdateWorkspacePolicy(ctx context.Context, workspaceID int64, in PolicyInpu
 		"blocked_proxies":     db.NewJSON(nonNil(in.BlockedProxies)),
 		"allowed_triggers":    db.NewJSON(nonNil(in.AllowedTriggers)),
 		"blocked_triggers":    db.NewJSON(nonNil(in.BlockedTriggers)),
+		"allowed_connections": db.NewJSON(nonNil(in.AllowedConnections)),
 		"blocked_connections": db.NewJSON(nonNil(in.BlockedConnections)),
 	}
 	var saved *models.RuntimePolicy
@@ -178,6 +183,7 @@ func UpdateWorkspacePolicy(ctx context.Context, workspaceID int64, in PolicyInpu
 				BlockedProxies:     db.NewJSON(nonNil(in.BlockedProxies)),
 				AllowedTriggers:    db.NewJSON(nonNil(in.AllowedTriggers)),
 				BlockedTriggers:    db.NewJSON(nonNil(in.BlockedTriggers)),
+				AllowedConnections: db.NewJSON(nonNil(in.AllowedConnections)),
 				BlockedConnections: db.NewJSON(nonNil(in.BlockedConnections)),
 			}
 			if err := model.Create(ctx, created); err != nil {
