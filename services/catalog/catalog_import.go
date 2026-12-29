@@ -43,6 +43,7 @@ type importedCatalogProvider struct {
 	Description string                   `json:"description"`
 	Categories  []string                 `json:"categories"`
 	AuthTypes   []string                 `json:"authTypes"`
+	Auth        []json.RawMessage        `json:"auth"`
 	Actions     []importedCatalogAction  `json:"actions"`
 	Triggers    []importedCatalogTrigger `json:"triggers"`
 }
@@ -123,6 +124,11 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 		authTypes = append(authTypes, converted)
 	}
 
+	oauth2, err := importedOAuth2Definition(raw.Auth)
+	if err != nil {
+		return nil, err
+	}
+
 	actions := make([]contract.ActionDefinition, 0, len(raw.Actions))
 	actionIDs := make(map[string]bool, len(raw.Actions))
 	for _, action := range raw.Actions {
@@ -184,9 +190,42 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 		DisplayName: raw.DisplayName,
 		Description: raw.Description,
 		AuthTypes:   authTypes,
+		OAuth2:      oauth2,
 		Actions:     actions,
 		Triggers:    triggers,
 	}, nil
+}
+
+// importedOAuth2Definition parses the oauth2 entry of a provider's auth list.
+// Other auth definitions are outside the catalog contract for now and ignored.
+func importedOAuth2Definition(raw []json.RawMessage) (*contract.OAuth2AuthDefinition, error) {
+	var definition *contract.OAuth2AuthDefinition
+	for _, entry := range raw {
+		var header struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal(entry, &header); err != nil {
+			return nil, fmt.Errorf("decode auth definition: %w", err)
+		}
+		if header.Type != string(models.AuthOAuth2) {
+			continue
+		}
+		if definition != nil {
+			return nil, fmt.Errorf("duplicate oauth2 auth definition")
+		}
+		var parsed contract.OAuth2AuthDefinition
+		if err := json.Unmarshal(entry, &parsed); err != nil {
+			return nil, fmt.Errorf("decode oauth2 auth definition: %w", err)
+		}
+		if strings.TrimSpace(parsed.AuthorizationURL) == "" ||
+			strings.TrimSpace(parsed.TokenURL) == "" ||
+			strings.TrimSpace(parsed.TokenEndpointAuthMethod) == "" {
+			return nil, fmt.Errorf("oauth2 auth definition requires authorizationUrl, tokenUrl and tokenEndpointAuthMethod")
+		}
+		definition = &parsed
+	}
+
+	return definition, nil
 }
 
 func importedAuthType(value string) (models.ConnectionAuthType, error) {

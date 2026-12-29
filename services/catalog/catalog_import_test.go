@@ -1,0 +1,106 @@
+package catalog_test
+
+import (
+	"slices"
+	"testing"
+
+	"app/models"
+	"app/services/catalog"
+	"app/services/contract"
+)
+
+func TestImportedCatalogCarriesOAuth2Definitions(t *testing.T) {
+	providers, err := catalog.ImportedCatalogProviders()
+	if err != nil {
+		t.Fatalf("ImportedCatalogProviders() error = %v", err)
+	}
+
+	byService := make(map[string]*contract.Provider, len(providers))
+	oauth2Count := 0
+	for _, provider := range providers {
+		byService[provider.Service] = provider
+		if !slices.Contains(provider.AuthTypes, models.AuthOAuth2) {
+			if provider.OAuth2 != nil {
+				t.Errorf("%s declares an oauth2 definition without the oauth2 auth type", provider.Service)
+			}
+			continue
+		}
+		oauth2Count++
+		if provider.OAuth2 == nil {
+			t.Errorf("%s is missing its oauth2 auth definition", provider.Service)
+			continue
+		}
+		if provider.OAuth2.AuthorizationURL == "" || provider.OAuth2.TokenURL == "" {
+			t.Errorf("%s oauth2 definition lacks an endpoint: %+v", provider.Service, *provider.OAuth2)
+		}
+		if provider.OAuth2.Scopes == nil {
+			t.Errorf("%s oauth2 definition lost its scopes list", provider.Service)
+		}
+		switch provider.OAuth2.TokenEndpointAuthMethod {
+		case "client_secret_basic", "client_secret_post", "none":
+		default:
+			t.Errorf("%s tokenEndpointAuthMethod = %q", provider.Service, provider.OAuth2.TokenEndpointAuthMethod)
+		}
+	}
+	if oauth2Count != 117 {
+		t.Errorf("oauth2 provider count = %d, want 117", oauth2Count)
+	}
+
+	zoom := byService["zoom"].OAuth2
+	if zoom.AuthorizationURL != "https://zoom.us/oauth/authorize" ||
+		zoom.TokenURL != "https://zoom.us/oauth/token" ||
+		zoom.RefreshTokenURL != "https://zoom.us/oauth/token" ||
+		zoom.TokenEndpointAuthMethod != "client_secret_basic" {
+		t.Errorf("zoom oauth2 endpoints = %+v", zoom)
+	}
+	if !slices.Equal(zoom.OptionalScopes, []string{"cloud_recording:read:recording", "cloud_recording:read:recording:admin"}) {
+		t.Errorf("zoom optionalScopes = %v", zoom.OptionalScopes)
+	}
+
+	github := byService["github"].OAuth2
+	if len(github.AuthorizationOptions) != 5 {
+		t.Fatalf("github authorizationOptions count = %d, want 5", len(github.AuthorizationOptions))
+	}
+	if !github.AuthorizationOptions[0].Required || github.AuthorizationOptions[0].ID != "read:user" {
+		t.Errorf("github first authorization option = %+v", github.AuthorizationOptions[0])
+	}
+	if workflow := github.AuthorizationOptions[3]; workflow.ID != "workflow" || !slices.Equal(workflow.Requires, []string{"repo"}) {
+		t.Errorf("github workflow option = %+v", workflow)
+	}
+
+	tiktok := byService["tiktok_business"].OAuth2
+	if tiktok.TokenRequestFormat != "json" {
+		t.Errorf("tiktok tokenRequestFormat = %q", tiktok.TokenRequestFormat)
+	}
+	if tiktok.TokenResponseEnvelope == nil || tiktok.TokenResponseEnvelope.DataField != "data" ||
+		tiktok.TokenResponseEnvelope.SuccessCode == nil || *tiktok.TokenResponseEnvelope.SuccessCode != 0 {
+		t.Errorf("tiktok tokenResponseEnvelope = %+v", tiktok.TokenResponseEnvelope)
+	}
+	if tiktok.AuthorizationRequestFields == nil || tiktok.AuthorizationRequestFields.ResponseType == nil || !tiktok.AuthorizationRequestFields.ResponseType.Disabled {
+		t.Errorf("tiktok authorizationRequestFields = %+v", tiktok.AuthorizationRequestFields)
+	}
+	if name, ok := tiktok.AuthorizationRequestFields.ClientID.Resolve("client_id"); !ok || name != "app_id" {
+		t.Errorf("tiktok client id parameter = %q, %v; want app_id", name, ok)
+	}
+	if tiktok.TokenRequestFields == nil || tiktok.TokenRequestFields.AuthorizationCode == nil ||
+		tiktok.TokenRequestFields.AuthorizationCode.GrantType == nil || !tiktok.TokenRequestFields.AuthorizationCode.GrantType.Disabled {
+		t.Errorf("tiktok tokenRequestFields = %+v", tiktok.TokenRequestFields)
+	}
+	if len(tiktok.ClientConfigFields) != 1 || tiktok.ClientConfigFields[0].Key != "permissionScopeGuide" || tiktok.ClientConfigFields[0].DefaultValue == "" {
+		t.Errorf("tiktok clientConfigFields = %+v", tiktok.ClientConfigFields)
+	}
+
+	indeed := byService["indeed"].OAuth2
+	if indeed.PKCE == nil || indeed.PKCE.Method != "S256" {
+		t.Errorf("indeed pkce = %+v", indeed.PKCE)
+	}
+	if !slices.Equal(indeed.TokenRequestCallbackParameters, []string{"employer"}) {
+		t.Errorf("indeed tokenRequestCallbackParameters = %v", indeed.TokenRequestCallbackParameters)
+	}
+	if indeed.AuthorizationParams["prompt"] != "select_employer" {
+		t.Errorf("indeed authorizationParams = %+v", indeed.AuthorizationParams)
+	}
+	if indeed.ClientSetup == nil || indeed.ClientSetup.DocsURL == "" || len(indeed.ClientSetup.Steps) != 3 {
+		t.Errorf("indeed clientSetup = %+v", indeed.ClientSetup)
+	}
+}
