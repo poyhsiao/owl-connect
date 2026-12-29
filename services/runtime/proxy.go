@@ -126,6 +126,17 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	if contentType == "" && len(in.Body) > 0 {
 		contentType = "application/json"
 	}
+	credentials := conn.CredentialJSON()
+	if rt.Credentials != nil {
+		resolved, resolvedCredentials, err := rt.Credentials.ResolveCredential(ctx, conn, provider)
+		if err != nil {
+			return ProxyResult{}, out, err
+		}
+		conn = resolved
+		credentials = resolvedCredentials
+		out.Connection = conn
+	}
+
 	resp, err := provider.Proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     provider.Service,
 		Method:      method,
@@ -134,7 +145,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		Headers:     in.Headers,
 		Body:        in.Body,
 		ContentType: contentType,
-		Credentials: conn.CredentialJSON(),
+		Credentials: credentials,
 		File:        file,
 	})
 	if err != nil {

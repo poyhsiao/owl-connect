@@ -43,13 +43,13 @@ func New(env *config.Env, app *laravel.App) Services {
 	runRecorder := runs.NewRunRecorder(runs.NewRetentionPruner(retention), connectionsService)
 
 	return Services{
-		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder),
+		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder, connectionsService),
 		Catalog:     cat,
 		Files:       fileService,
 		Connections: connectionsService,
 		Saas:        saas.NewSaasService(),
 		Runs:        retention,
-		Triggers:    triggers.NewTriggerService(cat, runRecorder),
+		Triggers:    triggers.NewTriggerService(cat, runRecorder, connectionsService),
 	}
 }
 

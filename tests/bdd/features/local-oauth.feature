@@ -140,3 +140,60 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     When callback 以該 state 抵達
     Then 系統回傳 invalid_oauth_state 且不建立 Connection
     And 過期清理工作移除該 oauth_state
+
+  Scenario: Runtime 呼叫時自動 refresh 過期的 OAuth2 access token
+    Given 一筆 oauth2 Connection 的 access token 距到期 60 秒內且具備 refresh token
+    When Runtime Token 呼叫該 Connection 的 Action
+    Then 系統以 provider 定義的 refresh_token 協定向 refreshTokenUrl 或 tokenUrl 更新 token
+    And 新 token 以密文寫回 Connection、revision 遞增，並以新 access token 完成 Action
+    And access／refresh token 與 client secret 不出現在 Run summary、log 或回應
+
+  Scenario: 同一連線並發呼叫只觸發一次 refresh
+    Given 一筆過期的 oauth2 Connection 同時被兩個 Runtime 呼叫使用
+    When 兩個呼叫同時解析該 credential
+    Then 只有一個 refresh 請求送往 provider
+    And 兩個呼叫皆以更新後的 access token 成功完成
+
+  Scenario: refresh 回傳 invalid_grant 標記 reauth_required
+    Given 一筆過期的 oauth2 Connection
+    When provider token endpoint 回傳 400／401 的 invalid_grant
+    Then Connection status 變為 reauth_required 且 revision 不變
+    And 呼叫回傳 oauth_reauth_required wire error
+    And 後續呼叫不再嘗試 refresh 而直接回傳 oauth_reauth_required
+
+  Scenario: 過期且沒有 refresh token 回傳 oauth_token_expired
+    Given 一筆 access token 已過期的 oauth2 Connection 且沒有 refresh token
+    When Runtime Token 呼叫其 Action
+    Then 呼叫回傳 oauth_token_expired
+    And 不呼叫 provider token endpoint
+
+  Scenario: 缺少 OAuth App 時 refresh 回傳 oauth_client_config_required
+    Given 一筆過期的 oauth2 Connection 但其 OAuth App 已刪除
+    When Runtime Token 呼叫其 Action
+    Then 呼叫回傳 oauth_client_config_required
+    And Connection 維持 active
+
+  Scenario: refresh 暫時性失敗維持 active 並回傳 oauth_token_refresh_failed
+    Given 一筆過期的 oauth2 Connection
+    When provider token endpoint 暫時失敗
+    Then 呼叫回傳 oauth_token_refresh_failed
+    And Connection 維持 active、revision 與憑證不變
+
+  Scenario: refresh 以 revision-safe 重試寫回最新 revision
+    Given 一筆過期的 oauth2 Connection 在 refresh 進行中發生並行變更
+    When refresh 成功
+    Then 系統重讀最新 revision 合併新 token 後寫回
+    And 並行變更的其他欄位不被覆蓋
+    And 成功 refresh 清除先前標記的 reauth_required
+
+  Scenario: refresh 不覆蓋同時完成的新授權
+    Given 一筆過期的 oauth2 Connection 在 refresh 進行中完成新的 OAuth2 授權
+    When 舊的 refresh 回應返回
+    Then 系統偵測授權已變更且不覆蓋新的憑證與 revision
+    And 呼叫回傳 oauth_token_refresh_failed 讓呼叫端重試
+
+  Scenario: 對 reauth_required Connection 重新授權後恢復 active
+    Given 一筆 status 為 reauth_required 的 oauth2 Connection
+    When 使用者重新完成 OAuth2 授權
+    Then Connection status 回到 active 且 revision 遞增
+    And 憑證更新為新的 access／refresh token

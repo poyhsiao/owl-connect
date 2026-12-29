@@ -36,6 +36,7 @@ type OAuth2Credential struct {
 	RefreshToken         string            `json:"refreshToken,omitempty"`
 	TokenType            string            `json:"tokenType"`
 	ExpiresAt            string            `json:"expiresAt,omitempty"`
+	ExpiresIn            int64             `json:"expiresIn,omitempty"`
 	Scopes               []string          `json:"scopes,omitempty"`
 	OAuthAuthorizationID string            `json:"oauthAuthorizationId"`
 	OAuthAppID           int64             `json:"oauthAppId"`
@@ -48,6 +49,7 @@ type OAuthTokenResult struct {
 	RefreshToken string
 	TokenType    string
 	ExpiresAt    *time.Time
+	ExpiresIn    int64
 	Scopes       []string
 }
 
@@ -288,6 +290,7 @@ func parseOAuthTokenResponse(ctx context.Context, auth *contract.OAuth2AuthDefin
 	if lifetime, ok := parseExpiresIn(payload["expires_in"]); ok {
 		expiresAt := date.Now(ctx).Add(lifetime)
 		result.ExpiresAt = &expiresAt
+		result.ExpiresIn = int64(lifetime / time.Second)
 	}
 
 	return result, nil

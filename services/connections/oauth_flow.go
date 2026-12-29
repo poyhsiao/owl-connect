@@ -232,6 +232,7 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state string, query
 	}
 	if tokenResult.ExpiresAt != nil {
 		credential.ExpiresAt = tokenResult.ExpiresAt.UTC().Format(time.RFC3339)
+		credential.ExpiresIn = tokenResult.ExpiresIn
 	}
 	if len(callbackParams) > 0 {
 		credential.RefreshParameters = callbackParams

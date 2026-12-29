@@ -3,6 +3,7 @@ package connections
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +32,9 @@ type Service struct {
 	Validator contract.CredentialValidator
 	// Providers resolves provider metadata for local OAuth flows.
 	Providers ProviderLookup
+
+	oauthRefreshMu sync.Mutex
+	oauthRefreshes map[oauthRefreshKey]*oauthRefreshCall
 }
 
 // NewConnectionService returns a Service using validator and, when supplied,
