@@ -43,3 +43,24 @@ func TestVerifyJWTSignatureAcceptsJWTFormatES256(t *testing.T) {
 		t.Fatalf("claims = %v, want sub agent", got)
 	}
 }
+
+func TestParseJWKRejectsInvalidRSAExponent(t *testing.T) {
+	n := base64.RawURLEncoding.EncodeToString([]byte{1, 0, 1})
+	for name, e := range map[string]string{
+		"too long":     base64.RawURLEncoding.EncodeToString(make([]byte, 16)),
+		"leading zero": base64.RawURLEncoding.EncodeToString([]byte{0, 1, 0, 1}),
+		"exponent one": base64.RawURLEncoding.EncodeToString([]byte{1}),
+		"empty":        "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseJWK(map[string]any{"kty": "RSA", "n": n, "e": e}); err == nil {
+				t.Fatalf("parseJWK accepted invalid exponent %q", e)
+			}
+		})
+	}
+	if key, err := parseJWK(map[string]any{
+		"kty": "RSA", "n": n, "e": base64.RawURLEncoding.EncodeToString([]byte{1, 0, 1}),
+	}); err != nil || key.(*rsa.PublicKey).E != 65537 {
+		t.Fatalf("parseJWK = %v, %v, want exponent 65537", key, err)
+	}
+}
