@@ -254,7 +254,10 @@ func alwaysBlockedProviderIP(ip net.IP) bool {
 }
 
 // ProviderPolicyClient copies client with a redirect policy that applies
-// CheckProviderTarget to every redirect destination.
+// CheckProviderTarget to every redirect destination. Redirects must stay on
+// the configured origin and must not downgrade HTTPS to HTTP, so credentials
+// attached to the request cannot be forwarded to another host or sent in
+// clear text.
 func ProviderPolicyClient(client *http.Client, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
 	if client == nil {
 		client = http.DefaultClient
@@ -270,11 +273,44 @@ func ProviderPolicyClient(client *http.Client, allowPrivateNetwork bool, resolve
 				return err
 			}
 		}
+		if len(via) > 0 {
+			if !sameOrigin(via[0].URL, req.URL) {
+				return errors.New("provider redirect left the configured origin")
+			}
+			if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
+				return errors.New("provider redirect downgraded HTTPS to HTTP")
+			}
+		}
+		if req.URL.Scheme != "https" && !(allowPrivateNetwork && req.URL.Scheme == "http") {
+			return errors.New("provider redirect must use HTTPS")
+		}
 
 		return CheckProviderTarget(req.URL.Hostname(), allowPrivateNetwork, resolve...)
 	}
 
 	return &policy
+}
+
+func sameOrigin(a, b *url.URL) bool {
+	if !strings.EqualFold(a.Scheme, b.Scheme) || !strings.EqualFold(a.Hostname(), b.Hostname()) {
+		return false
+	}
+
+	return originPort(a) == originPort(b)
+}
+
+func originPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	default:
+		return ""
+	}
 }
 
 func ProxyTargetError(err error) error {

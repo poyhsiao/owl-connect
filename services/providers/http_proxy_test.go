@@ -54,3 +54,40 @@ func TestProxyRedirectPolicyRechecksTarget(t *testing.T) {
 		t.Fatalf("redirect to public = %v, want allowed", err)
 	}
 }
+
+func TestProviderPolicyClientRedirectPolicy(t *testing.T) {
+	cases := []struct {
+		name         string
+		allowPrivate bool
+		resolvedIP   string
+		from         string
+		to           string
+		wantBlocked  bool
+	}{
+		{"cross-origin", true, "93.184.216.34", "https://seq.example.com/api/signals", "https://evil.example.com/api/signals", true},
+		{"cross-origin private", true, "10.0.0.5", "http://10.0.0.5/api/signals", "http://10.0.0.6/api/signals", true},
+		{"downgrade without opt-in", false, "93.184.216.34", "https://seq.example.com/api/signals", "http://seq.example.com/api/signals", true},
+		{"downgrade with opt-in", true, "93.184.216.34", "https://seq.example.com/api/signals", "http://seq.example.com/api/signals", true},
+		{"same-origin https", false, "93.184.216.34", "https://seq.example.com/api/signals", "https://seq.example.com/api/signals/", false},
+		{"same-origin private http", true, "10.0.0.5", "http://10.0.0.5/api/signals", "http://10.0.0.5/api/signals/", false},
+		{"same-origin loopback always blocked", true, "127.0.0.1", "http://127.0.0.1/api/signals", "http://127.0.0.1/api/signals/", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			resolve := func(string) ([]net.IP, error) {
+				return []net.IP{net.ParseIP(tc.resolvedIP)}, nil
+			}
+			client := ProviderPolicyClient(&http.Client{}, tc.allowPrivate, resolve)
+			via := httptest.NewRequest(http.MethodGet, tc.from, nil)
+			req := httptest.NewRequest(http.MethodGet, tc.to, nil)
+			err := client.CheckRedirect(req, []*http.Request{via})
+			if tc.wantBlocked && err == nil {
+				t.Fatal("redirect allowed, want blocked")
+			}
+			if !tc.wantBlocked && err != nil {
+				t.Fatalf("redirect blocked: %v", err)
+			}
+		})
+	}
+}

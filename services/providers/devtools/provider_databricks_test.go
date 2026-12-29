@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -315,5 +317,29 @@ func TestDatabricksValidationAndErrors(t *testing.T) {
 	}
 	if gotBody["cluster_id"] != "c1" {
 		t.Errorf("cluster_id override = %#v", gotBody)
+	}
+}
+
+func TestDatabricksRedirectDoesNotForwardCredential(t *testing.T) {
+	t.Parallel()
+
+	var leaked atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			leaked.Add(1)
+		}
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	t.Cleanup(target.Close)
+
+	executor := newDatabricksTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+databricksCurrentUserPath, http.StatusFound)
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "databricks.get_current_user", Credentials: databricksTestCreds(executor.baseURL),
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if leaked.Load() != 0 {
+		t.Fatal("redirect forwarded the Authorization header to another origin")
 	}
 }

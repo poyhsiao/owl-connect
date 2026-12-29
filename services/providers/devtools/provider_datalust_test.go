@@ -6,8 +6,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"app/services/contract"
@@ -353,5 +355,29 @@ func TestDatalustNonObjectTemplates(t *testing.T) {
 			Credentials: datalustTestCreds(executor.serverURL),
 		})
 		providertest.AssertRuntimeCode(t, err, "provider_error")
+	}
+}
+
+func TestDatalustRedirectDoesNotForwardAPIKey(t *testing.T) {
+	t.Parallel()
+
+	var leaked atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(datalustAPIKeyHeader) != "" {
+			leaked.Add(1)
+		}
+		_, _ = io.WriteString(w, `[]`)
+	}))
+	t.Cleanup(target.Close)
+
+	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/api/signals", http.StatusFound)
+	})
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),
+	})
+	providertest.AssertRuntimeCode(t, err, "provider_error")
+	if leaked.Load() != 0 {
+		t.Fatal("redirect forwarded the API key to another origin")
 	}
 }
