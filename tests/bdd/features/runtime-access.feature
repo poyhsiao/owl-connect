@@ -38,3 +38,25 @@ Feature: Runtime Token 範圍與 Runtime Policy 疊層
     When 甲 Owner 開啟 access 頁
     Then 頁面顯示 Workspace Policy 與各 Token 的允許範圍
     And 不顯示其他 Workspace 的 Policy 或 Token
+
+  Scenario: 受限 Token 只能重連 allowedConnections 內的 Connection
+    Given 該 Token 僅允許 Connection「甲-甲」
+    When Agent 以 by-id 端點重連「甲-乙」的憑證
+    Then 系統回傳 policy_denied
+    And 「甲-乙」的憑證維持不變
+
+  Scenario: Proxy 封鎖規則 `<service>.*` 涵蓋服務本身
+    Given Workspace Policy 封鎖了 Proxy 規則 `<service>.*`
+    When Agent 以該 Token 呼叫該服務的 proxy 端點
+    Then 系統回傳 policy_denied
+
+  Scenario: 已開啟的 MCP 工作階段重新載入 Token 授權
+    Given Agent 已用該 Token 開啟 MCP 工作階段
+    When Owner 更新該 Token 的 blockedActions
+    Then 後續工具呼叫依最新授權拒絕
+    And 不建立成功的 Run
+
+  Scenario: JWT 過期後 MCP 工作階段拒絕工具呼叫
+    Given Agent 以未過期的 Runtime JWT 開啟 MCP 工作階段
+    When JWT 過期後 Agent 呼叫工具
+    Then 系統拒絕且不建立 Run

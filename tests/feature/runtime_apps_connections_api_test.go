@@ -96,6 +96,46 @@ func TestRuntimeAppsEndpointsArePolicyAwareAndIsolated(t *testing.T) {
 	client.GetJSON("/v1/apps").AssertStatus(401)
 }
 
+// BDD runtime-access.feature scenarios 6
+func TestRuntimeByIDConnectEnforcesConnectionScope(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
+		Name:               "agent",
+		AllowedConnections: []string{"allowed"},
+	})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	blocked := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "abuseipdb"
+		c.Name = "blocked"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"original"}`)
+	})
+
+	resp := client.WithToken(plain).PostJSON(
+		"/v1/connections/by-id/"+strconv.FormatInt(blocked.ID, 10)+"/connect/api-key",
+		map[string]any{"apiKey": "rotated"},
+	)
+	resp.AssertStatus(403)
+	if !strings.Contains(resp.Body, "policy_denied") {
+		t.Fatalf("reconnect = %s, want policy_denied", resp.Body)
+	}
+	stored, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("id", blocked.ID).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("reload connection: %v", err)
+	}
+	if strings.Contains(stored.CredentialJSON(), "rotated") {
+		t.Fatalf("credentials changed for an out-of-scope connection")
+	}
+}
+
 func TestRuntimeConnectionsAndConnectionRequestsAPI(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)

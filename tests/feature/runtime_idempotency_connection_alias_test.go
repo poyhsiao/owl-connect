@@ -71,8 +71,11 @@ func TestRuntimeIdempotencyValidationDepthAndFingerprint(t *testing.T) {
 	for range 101 {
 		deep = map[string]any{"nested": deep}
 	}
-	tooDeep := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": deep})
+	tooDeep := auth.WithHeader("Idempotency-Key", "idem-deep").PostJSON("/v1/actions/example.echo", map[string]any{"input": deep})
 	tooDeep.AssertStatus(400)
+	if !strings.Contains(tooDeep.Body, "nested") {
+		t.Fatalf("deep input = %s, want nested depth rejection", tooDeep.Body)
+	}
 }
 
 func TestRuntimeConnectionAliasAndConnectorAppID(t *testing.T) {

@@ -15,9 +15,12 @@ import (
 	"time"
 
 	"app/database/factories"
+	"app/handlers/mcp"
 	"app/models"
 	"app/services/runtime"
 	"app/tests"
+
+	"go.laravel.com/model"
 )
 
 type testJWKS struct {
@@ -139,5 +142,57 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	}
 	if _, err := runtime.NewJWTVerifier(server.URL, "https://issuer.test", ""); err == nil {
 		t.Fatal("partial JWKS configuration must be rejected")
+	}
+}
+
+// BDD runtime-access.feature scenarios 9
+func TestRuntimeJWTExpiresInsideMCPSSESession(t *testing.T) {
+	jwks := newTestJWKS(t)
+	server := httptest.NewServer(jwks.handler())
+	t.Cleanup(server.Close)
+	t.Setenv(runtime.EnvRuntimeJWKSURI, server.URL)
+	t.Setenv(runtime.EnvRuntimeJWTIssuer, "https://issuer.test")
+	t.Setenv(runtime.EnvRuntimeJWTAudience, "owl-runtime")
+
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+
+	expires := time.Now().Add(2 * time.Second)
+	token := jwks.sign(t, map[string]any{
+		"iss": "https://issuer.test", "aud": "owl-runtime",
+		"exp": expires.Unix(), "workspace_id": ws.ID,
+	})
+	handler := mcp.SSE()
+	recorder, cancel := connectSSE(t, client, handler, token)
+	defer cancel()
+	endpoint := sseEventEndpoint(t, recorder)
+	if status := postSSE(t, handler, endpoint, initializeRequest, token); status != http.StatusAccepted {
+		t.Fatalf("initialize POST status = %d, want 202", status)
+	}
+	waitForSSEEvent(t, recorder, "message")
+
+	time.Sleep(time.Until(expires.Add(100 * time.Millisecond)))
+
+	call := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"execute_action","arguments":{"actionId":"example.echo","input":{"hello":"world"}}}}`
+	if status := postSSE(t, handler, endpoint, call, token); status != http.StatusAccepted {
+		t.Fatalf("tools/call POST status = %d, want 202", status)
+	}
+	result, rpcError := waitForRPC(t, recorder, 2)
+	if !strings.Contains(string(result)+string(rpcError), "Runtime Token") {
+		t.Fatalf("tools/call result = %s error = %s, want Runtime Token rejection", result, rpcError)
+	}
+	runs, err := model.Query[models.Run]().WhereEq("workspace_id", ws.ID).Get(client.Context())
+	if err != nil {
+		t.Fatalf("runs: %v", err)
+	}
+	if len(runs) != 0 {
+		t.Fatalf("runs = %d, want none after JWT expiry", len(runs))
 	}
 }

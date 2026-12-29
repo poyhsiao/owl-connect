@@ -167,6 +167,13 @@ func connectByID(r *web.Request, authType models.ConnectionAuthType) *web.Respon
 	if err != nil {
 		return failRuntime(contract.ErrConnectionNotFound)
 	}
+	scope, err := runtimeScope(r)
+	if err != nil {
+		return failRuntime(err)
+	}
+	if err := scope.CheckConnection(target.Name); err != nil {
+		return failRuntime(err)
+	}
 	if target.AuthType != authType || target.Source == models.ConnectionSourceSaas || target.Status == models.ConnectionRetired {
 		return failRuntime(invalidInput("Connection does not support this authentication mode."))
 	}

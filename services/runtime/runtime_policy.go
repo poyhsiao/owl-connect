@@ -122,15 +122,15 @@ func (s *Scope) CheckAction(id string) error {
 
 func (s *Scope) CheckProxy(service string) error {
 	for _, l := range s.policyLayers() {
-		if matchesRule(l.blockedProxies, service) {
+		if matchesProxyRule(l.blockedProxies, service) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is blocked by %s.", service, l.source)
 		}
-		if !allowedPass(l.allowedProxies, service) {
+		if len(l.allowedProxies) > 0 && !matchesProxyRule(l.allowedProxies, service) {
 			return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is not allowed by %s.", service, l.source)
 		}
 	}
 	// A token without proxy grants cannot proxy anything (runtime-access BDD).
-	if len(s.token.allowedProxies) == 0 || !matchesRule(s.token.allowedProxies, service) {
+	if len(s.token.allowedProxies) == 0 || !matchesProxyRule(s.token.allowedProxies, service) {
 		return contract.Errorf(contract.ErrPolicyDenied, "Proxy to %s is not allowed for this token.", service)
 	}
 
@@ -174,39 +174,39 @@ func (s *Scope) CheckConnection(name string) error {
 func (s *Scope) DecideAction(id string) contract.PolicyDecision {
 	return s.decide("Action", id, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedActions },
-		func(l scopeLayer) []string { return l.blockedActions }, false)
+		func(l scopeLayer) []string { return l.blockedActions }, false, matchesRule)
 }
 
 // DecideProxy evaluates proxy access to a service with evidence.
 func (s *Scope) DecideProxy(service string) contract.PolicyDecision {
 	return s.decide("Proxy", service, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedProxies },
-		func(l scopeLayer) []string { return l.blockedProxies }, true)
+		func(l scopeLayer) []string { return l.blockedProxies }, true, matchesProxyRule)
 }
 
 // DecideTrigger evaluates trigger management access with evidence.
 func (s *Scope) DecideTrigger(id string) contract.PolicyDecision {
 	return s.decide("Trigger", id, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedTriggers },
-		func(l scopeLayer) []string { return l.blockedTriggers }, true)
+		func(l scopeLayer) []string { return l.blockedTriggers }, true, matchesRule)
 }
 
 // DecideConnection evaluates connection name access with evidence.
 func (s *Scope) DecideConnection(name string) contract.PolicyDecision {
 	return s.decide("Connection", name, s.allLayers(),
 		func(l scopeLayer) []string { return l.allowedConnections },
-		func(l scopeLayer) []string { return l.blockedConnections }, false)
+		func(l scopeLayer) []string { return l.blockedConnections }, false, matchesRule)
 }
 
-func (s *Scope) decide(kind, subject string, layers []scopeLayer, allowed, blocked func(scopeLayer) []string, requireTokenGrant bool) contract.PolicyDecision {
+func (s *Scope) decide(kind, subject string, layers []scopeLayer, allowed, blocked func(scopeLayer) []string, requireTokenGrant bool, match func([]string, string) bool) contract.PolicyDecision {
 	checks := make([]contract.PolicyCheck, 0, len(layers))
 	for _, l := range layers {
-		if rule, ok := firstMatch(blocked(l), subject); ok {
+		if rule, ok := firstMatch(blocked(l), subject, match); ok {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "block_match", Rule: rule})
 			return deniedDecision(strings.ToLower(kind)+"_blocked", fmt.Sprintf("%s %s is blocked by %s.", kind, subject, l.source), checks)
 		}
 		rules := allowed(l)
-		if rule, ok := firstMatch(rules, subject); ok {
+		if rule, ok := firstMatch(rules, subject, match); ok {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_match", Rule: rule})
 		} else {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_miss"})
@@ -223,9 +223,9 @@ func deniedDecision(code, message string, checks []contract.PolicyCheck) contrac
 	return contract.PolicyDecision{Code: code, Message: message, Checks: checks}
 }
 
-func firstMatch(rules []string, subject string) (string, bool) {
+func firstMatch(rules []string, subject string, match func([]string, string) bool) (string, bool) {
 	for _, r := range rules {
-		if matchesRule([]string{r}, subject) {
+		if match([]string{r}, subject) {
 			return strings.TrimSpace(r), true
 		}
 	}

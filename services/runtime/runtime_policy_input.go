@@ -151,10 +151,6 @@ func UpdateWorkspacePolicy(ctx context.Context, workspaceID int64, in PolicyInpu
 	if err := ValidatePolicyInput(in); err != nil {
 		return nil, err
 	}
-	policy, err := loadPolicy(ctx, workspaceID)
-	if err != nil {
-		return nil, err
-	}
 	values := db.Values{
 		"allowed_actions":     db.NewJSON(nonNil(in.AllowedActions)),
 		"blocked_actions":     db.NewJSON(nonNil(in.BlockedActions)),
@@ -164,28 +160,55 @@ func UpdateWorkspacePolicy(ctx context.Context, workspaceID int64, in PolicyInpu
 		"blocked_triggers":    db.NewJSON(nonNil(in.BlockedTriggers)),
 		"blocked_connections": db.NewJSON(nonNil(in.BlockedConnections)),
 	}
-	apply := func() {
-		policy.AllowedActions.V = nonNil(in.AllowedActions)
-		policy.BlockedActions.V = nonNil(in.BlockedActions)
-		policy.AllowedProxies.V = nonNil(in.AllowedProxies)
-		policy.BlockedProxies.V = nonNil(in.BlockedProxies)
-		policy.AllowedTriggers.V = nonNil(in.AllowedTriggers)
-		policy.BlockedTriggers.V = nonNil(in.BlockedTriggers)
-		policy.BlockedConnections.V = nonNil(in.BlockedConnections)
-	}
-	if policy.ID == 0 {
-		apply()
-		if err := model.Create(ctx, policy); err != nil {
-			return nil, err
+	var saved *models.RuntimePolicy
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		policy, err := model.Query[models.RuntimePolicy]().
+			Scope(models.RuntimePolicyForWorkspace(workspaceID)).
+			LockForUpdate().
+			First(ctx)
+		if err != nil {
+			if !db.IsNotFound(err) {
+				return err
+			}
+			created := &models.RuntimePolicy{
+				WorkspaceID:        workspaceID,
+				AllowedActions:     db.NewJSON(nonNil(in.AllowedActions)),
+				BlockedActions:     db.NewJSON(nonNil(in.BlockedActions)),
+				AllowedProxies:     db.NewJSON(nonNil(in.AllowedProxies)),
+				BlockedProxies:     db.NewJSON(nonNil(in.BlockedProxies)),
+				AllowedTriggers:    db.NewJSON(nonNil(in.AllowedTriggers)),
+				BlockedTriggers:    db.NewJSON(nonNil(in.BlockedTriggers)),
+				BlockedConnections: db.NewJSON(nonNil(in.BlockedConnections)),
+			}
+			if err := model.Create(ctx, created); err != nil {
+				return err
+			}
+			saved = created
+
+			return nil
 		}
-	} else {
-		if err := model.Update(ctx, policy, values); err != nil {
-			return nil, err
+		if _, err := model.Query[models.RuntimePolicy]().
+			Scope(models.RuntimePolicyForWorkspace(workspaceID)).
+			WhereEq("id", policy.ID).
+			Update(ctx, values); err != nil {
+			return err
 		}
-		apply()
+		updated, err := model.Query[models.RuntimePolicy]().
+			Scope(models.RuntimePolicyForWorkspace(workspaceID)).
+			WhereEq("id", policy.ID).
+			First(ctx)
+		if err != nil {
+			return err
+		}
+		saved = &updated
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	return policy, nil
+	return saved, nil
 }
 
 // UpdateTokenGrants replaces one runtime token's policy grant lists.
@@ -193,29 +216,45 @@ func UpdateTokenGrants(ctx context.Context, workspaceID, tokenID int64, in Token
 	if err := ValidateTokenGrantInput(in); err != nil {
 		return nil, err
 	}
-	token, err := model.Query[models.RuntimeToken]().
-		Scope(models.TokenForWorkspace(workspaceID)).
-		WhereEq("id", tokenID).
-		First(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := model.Update(ctx, &token, db.Values{
+	values := db.Values{
 		"allowed_actions":     db.NewJSON(nonNil(in.AllowedActions)),
 		"blocked_actions":     db.NewJSON(nonNil(in.BlockedActions)),
 		"allowed_proxies":     db.NewJSON(nonNil(in.AllowedProxies)),
 		"allowed_triggers":    db.NewJSON(nonNil(in.AllowedTriggers)),
 		"allowed_connections": db.NewJSON(nonNil(in.AllowedConnections)),
-	}); err != nil {
+	}
+	var saved *models.RuntimeToken
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		token, err := model.Query[models.RuntimeToken]().
+			Scope(models.TokenForWorkspace(workspaceID)).
+			WhereEq("id", tokenID).
+			LockForUpdate().
+			First(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := model.Query[models.RuntimeToken]().
+			Scope(models.TokenForWorkspace(workspaceID)).
+			WhereEq("id", token.ID).
+			Update(ctx, values); err != nil {
+			return err
+		}
+		updated, err := model.Query[models.RuntimeToken]().
+			Scope(models.TokenForWorkspace(workspaceID)).
+			WhereEq("id", token.ID).
+			First(ctx)
+		if err != nil {
+			return err
+		}
+		saved = &updated
+
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	token.AllowedActions.V = nonNil(in.AllowedActions)
-	token.BlockedActions.V = nonNil(in.BlockedActions)
-	token.AllowedProxies.V = nonNil(in.AllowedProxies)
-	token.AllowedTriggers.V = nonNil(in.AllowedTriggers)
-	token.AllowedConnections.V = nonNil(in.AllowedConnections)
 
-	return &token, nil
+	return saved, nil
 }
 
 func nonNil(values []string) []string {

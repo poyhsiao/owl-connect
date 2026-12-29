@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -142,14 +143,15 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		Title:       "List Apps",
 		Description: summaries[0].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listAppsInput) (*sdkmcp.CallToolResult, []AppSummary, error) {
-		if token == nil {
-			return nil, nil, mcpTokenError()
-		}
-		scope, err := runtime.ScopeFor(ctx, token)
+		tok, err := activeToken(ctx, token)
 		if err != nil {
 			return nil, nil, err
 		}
-		connections, err := workspaceConnections(ctx, token.WorkspaceID)
+		scope, err := runtime.ScopeFor(ctx, tok)
+		if err != nil {
+			return nil, nil, err
+		}
+		connections, err := workspaceConnections(ctx, tok.WorkspaceID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -198,14 +200,15 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		Title:       "List Connections",
 		Description: summaries[1].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in listConnectionsInput) (*sdkmcp.CallToolResult, []ConnectionSummary, error) {
-		if token == nil {
-			return nil, nil, mcpTokenError()
-		}
-		scope, err := runtime.ScopeFor(ctx, token)
+		tok, err := activeToken(ctx, token)
 		if err != nil {
 			return nil, nil, err
 		}
-		connections, err := workspaceConnections(ctx, token.WorkspaceID)
+		scope, err := runtime.ScopeFor(ctx, tok)
+		if err != nil {
+			return nil, nil, err
+		}
+		connections, err := workspaceConnections(ctx, tok.WorkspaceID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -225,10 +228,11 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		Title:       "Search Actions",
 		Description: summaries[2].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in searchActionsInput) (*sdkmcp.CallToolResult, []ActionSearchResult, error) {
-		if token == nil {
-			return nil, nil, mcpTokenError()
+		tok, err := activeToken(ctx, token)
+		if err != nil {
+			return nil, nil, err
 		}
-		scope, err := runtime.ScopeFor(ctx, token)
+		scope, err := runtime.ScopeFor(ctx, tok)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -273,14 +277,15 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		Title:       "Get Action Guide",
 		Description: summaries[3].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in getActionGuideInput) (*sdkmcp.CallToolResult, ActionGuideOutput, error) {
-		if token == nil {
-			return nil, ActionGuideOutput{}, mcpTokenError()
+		tok, err := activeToken(ctx, token)
+		if err != nil {
+			return nil, ActionGuideOutput{}, err
 		}
 		action, provider, ok := cat.Action(in.ActionID)
 		if !ok {
 			return nil, ActionGuideOutput{}, mcpError(contract.ErrActionNotFound)
 		}
-		scope, err := runtime.ScopeFor(ctx, token)
+		scope, err := runtime.ScopeFor(ctx, tok)
 		if err != nil {
 			return nil, ActionGuideOutput{}, err
 		}
@@ -307,10 +312,11 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 		Title:       "Execute Action",
 		Description: summaries[4].Description,
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in ExecuteActionInput) (*sdkmcp.CallToolResult, ExecuteActionOutput, error) {
-		if token == nil {
-			return nil, ExecuteActionOutput{}, mcpTokenError()
+		tok, err := activeToken(ctx, token)
+		if err != nil {
+			return nil, ExecuteActionOutput{}, err
 		}
-		scope, err := runtime.ScopeFor(ctx, token)
+		scope, err := runtime.ScopeFor(ctx, tok)
 		if err != nil {
 			return nil, ExecuteActionOutput{}, err
 		}
@@ -327,7 +333,7 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 			}
 		}
 
-		res, err := rt.ExecuteAction(ctx, token, runtime.ExecuteActionInput{
+		res, err := rt.ExecuteAction(ctx, tok, runtime.ExecuteActionInput{
 			ActionID:       in.ActionID,
 			ConnectionName: connection,
 			Input:          in.Input,
@@ -341,6 +347,36 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 	})
 
 	return s
+}
+
+// activeToken reloads a persisted token's current grants for every call so
+// long-lived MCP sessions observe revocation and policy edits. Synthetic JWT
+// principals (ID 0) carry their verified expiry instead of a stored row.
+func activeToken(ctx context.Context, token *models.RuntimeToken) (*models.RuntimeToken, error) {
+	if token == nil {
+		return nil, mcpTokenError()
+	}
+	if token.ID == 0 {
+		if token.IsExpired() {
+			return nil, mcpTokenError()
+		}
+		return token, nil
+	}
+	current, err := model.Query[models.RuntimeToken]().
+		Scope(models.TokenForWorkspace(token.WorkspaceID)).
+		WhereEq("id", token.ID).
+		First(ctx)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil, mcpTokenError()
+		}
+		return nil, err
+	}
+	if current.IsRevoked() || current.IsExpired() {
+		return nil, mcpTokenError()
+	}
+
+	return &current, nil
 }
 
 func mcpTokenError() error {

@@ -222,6 +222,12 @@ func matchesRule(rules []string, subject string) bool {
 	return false
 }
 
+// matchesProxyRule treats `service.*` as covering the bare service too,
+// because proxies are addressed by service name.
+func matchesProxyRule(rules []string, service string) bool {
+	return matchesRule(rules, service) || matchesRule(rules, service+".")
+}
+
 func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *Scope, service, name, connectionID string) (*models.Connection, error) {
 	q := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
@@ -333,8 +339,12 @@ func validateInputDepth(value any, depth int) error {
 }
 
 func requestHash(in ExecuteActionInput, tokenID int64) string {
+	identity := fmt.Sprintf("%s|%s|%d|", in.ActionID, in.ConnectionName, tokenID)
+	if in.ConnectionID != "" {
+		identity = fmt.Sprintf("%s|%s|%s|%d|", in.ActionID, in.ConnectionName, in.ConnectionID, tokenID)
+	}
 	h := sha256.New()
-	fmt.Fprintf(h, "%s|%s|%s|%d|", in.ActionID, in.ConnectionName, in.ConnectionID, tokenID)
+	h.Write([]byte(identity))
 	if b, err := json.Marshal(in.Input); err == nil {
 		h.Write(b)
 	}

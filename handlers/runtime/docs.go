@@ -57,9 +57,11 @@ func openAPIDoc(r *web.Request) (map[string]any, error) {
 		delete(paths, "/v1/actions/{actionId}")
 	} else {
 		paths["/v1/actions/{actionId}"] = map[string]any{
+			"get":  operation("Get action", "actions"),
 			"post": operation("Execute action", "actions"),
 		}
 	}
+	addPathParameters(paths)
 
 	doc := map[string]any{
 		"openapi": "3.1.0",
@@ -80,6 +82,51 @@ func openAPIDoc(r *web.Request) (map[string]any, error) {
 	return doc, nil
 }
 
+// addPathParameters declares every {variable} in a path as a required string
+// path parameter, as OpenAPI 3.1 requires.
+func addPathParameters(paths map[string]any) {
+	for path, raw := range paths {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		params := make([]any, 0)
+		for rest := path; ; {
+			start := strings.IndexByte(rest, '{')
+			if start < 0 {
+				break
+			}
+			rest = rest[start+1:]
+			end := strings.IndexByte(rest, '}')
+			if end < 0 {
+				break
+			}
+			name := rest[:end]
+			rest = rest[end+1:]
+			if name == "" {
+				continue
+			}
+			params = append(params, map[string]any{
+				"name":     name,
+				"in":       "path",
+				"required": true,
+				"schema":   map[string]any{"type": "string"},
+			})
+		}
+		if len(params) > 0 {
+			item["parameters"] = params
+		}
+	}
+}
+
+func schemaOrEmpty(schema map[string]any) map[string]any {
+	if len(schema) == 0 {
+		return map[string]any{}
+	}
+
+	return schema
+}
+
 func operation(summary, tag string) map[string]any {
 	return map[string]any{
 		"summary": summary,
@@ -98,14 +145,14 @@ func actionOperation(action contract.ActionDefinition, provider *contract.Provid
 		"required": true,
 		"content": map[string]any{
 			"application/json": map[string]any{
-				"schema": action.InputSchema,
+				"schema": schemaOrEmpty(action.InputSchema),
 			},
 		},
 	}
 	op["responses"].(map[string]any)["200"] = map[string]any{
 		"description": "Action output",
 		"content": map[string]any{
-			"application/json": map[string]any{"schema": action.OutputSchema},
+			"application/json": map[string]any{"schema": schemaOrEmpty(action.OutputSchema)},
 		},
 	}
 	if provider != nil {

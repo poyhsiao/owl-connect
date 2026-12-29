@@ -46,7 +46,12 @@ func AuthenticateBearer(ctx context.Context, plaintext string, verifier *JWTVeri
 	if verifier != nil {
 		if claims, verifyErr := verifier.Verify(ctx, plaintext); verifyErr == nil {
 			if wsID, ok := jwtWorkspaceID(claims["workspace_id"]); ok {
-				return &models.RuntimeToken{WorkspaceID: wsID}, nil
+				token := &models.RuntimeToken{WorkspaceID: wsID}
+				if exp, ok := numericClaim(claims["exp"]); ok {
+					expires := time.Unix(int64(exp), 0)
+					token.ExpiresAt = &expires
+				}
+				return token, nil
 			}
 		}
 	}
@@ -388,7 +393,12 @@ func verifySignature(key any, alg string, digest, sig []byte) bool {
 		return ok && rsa.VerifyPKCS1v15(pub, crypto.SHA256, digest, sig) == nil
 	case "ES256":
 		pub, ok := key.(*ecdsa.PublicKey)
-		return ok && ecdsa.VerifyASN1(pub, digest, sig)
+		if !ok || len(sig) != 64 {
+			return false
+		}
+		r := new(big.Int).SetBytes(sig[:32])
+		s := new(big.Int).SetBytes(sig[32:])
+		return ecdsa.Verify(pub, digest, r, s)
 	default:
 		return false
 	}

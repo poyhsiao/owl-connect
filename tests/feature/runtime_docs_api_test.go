@@ -32,6 +32,43 @@ func TestRuntimeOpenAPIDocsAndAgentMarkdown(t *testing.T) {
 	if !ok || paths["/v1/actions/{actionId}"] == nil || paths["/v1/actions/search"] == nil || paths["/v1/apps"] == nil || paths["/api/runs"] == nil {
 		t.Fatalf("openapi paths missing expected routes: %v", paths)
 	}
+	defaultActionPath, ok := paths["/v1/actions/{actionId}"].(map[string]any)
+	if !ok || defaultActionPath["get"] == nil || defaultActionPath["post"] == nil {
+		t.Fatalf("action path = %v, want GET and POST operations", defaultActionPath)
+	}
+	for path, raw := range paths {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("path %s is not an object: %v", path, raw)
+		}
+		params, _ := item["parameters"].([]any)
+		declared := make(map[string]bool, len(params))
+		for _, rawParam := range params {
+			param, _ := rawParam.(map[string]any)
+			if name, _ := param["name"].(string); name != "" {
+				if param["in"] != "path" || param["required"] != true {
+					t.Fatalf("path %s parameter %s = %v, want required path parameter", path, name, param)
+				}
+				declared[name] = true
+			}
+		}
+		for rest := path; ; {
+			start := strings.IndexByte(rest, '{')
+			if start < 0 {
+				break
+			}
+			rest = rest[start+1:]
+			end := strings.IndexByte(rest, '}')
+			if end < 0 {
+				break
+			}
+			name := rest[:end]
+			rest = rest[end+1:]
+			if !declared[name] {
+				t.Fatalf("path %s does not declare parameter %q", path, name)
+			}
+		}
+	}
 
 	scoped := auth.GetJSON("/openapi.json?actionId=trello.add_card_attachment_url")
 	scoped.AssertStatus(200)

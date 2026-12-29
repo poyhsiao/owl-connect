@@ -40,6 +40,23 @@ func TestRuntimeProxyScopeRequiresTokenGrant(t *testing.T) {
 	}
 }
 
+// BDD runtime-access.feature scenarios 7
+func TestRuntimeProxyWildcardRulesCoverBareService(t *testing.T) {
+	scope := newScope(&models.RuntimePolicy{}, &models.RuntimeToken{
+		AllowedProxies: db.NewJSON([]string{"example.*"}),
+	})
+	if err := scope.CheckProxy("example"); err != nil {
+		t.Fatalf("err = %v, want wildcard token grant to allow the bare service", err)
+	}
+	scope.workspace.blockedProxies = []string{"example.*"}
+	if err := scope.CheckProxy("example"); !policyDenied(err) {
+		t.Fatalf("err = %v, want wildcard workspace block to deny the bare service", err)
+	}
+	if d := scope.DecideProxy("example"); d.Allowed || d.Code != "proxy_blocked" {
+		t.Fatalf("DecideProxy = %+v, want proxy_blocked", d)
+	}
+}
+
 func TestRuntimeDeploymentLayerIsEvaluatedFirst(t *testing.T) {
 	t.Setenv(EnvRuntimeBlockedActions, "example.echo, secret.*")
 	scope := newScope(

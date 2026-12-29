@@ -178,9 +178,8 @@ func NewBotFrameworkKeys(issuer, keysURI string) *BotFrameworkKeys {
 func (k *BotFrameworkKeys) key(ctx context.Context, kid string) (botFrameworkKey, error) {
 	k.mu.Lock()
 	if k.keys != nil && time.Now().Before(k.until) {
-		key, ok := k.keys[kid]
-		k.mu.Unlock()
-		if ok {
+		if key, ok := k.keys[kid]; ok {
+			k.mu.Unlock()
 			return key, nil
 		}
 	}
