@@ -95,3 +95,48 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     Given 一筆 oauth_states 已過期
     When 過期清理工作執行
     Then 該 oauth_state 被移除
+
+  Scenario: provider 拒絕授權時 request 失敗且 Console 顯示可讀訊息
+    Given 甲已啟動一筆 OAuth2 授權
+    When provider 導回 callback 時帶 error=access_denied
+    Then Connection Request 標記 failed、error_code=access_denied、error_message 為可讀訊息
+    And Console 顯示錯誤訊息且不建立 Connection
+
+  Scenario: token 交換失敗記為 oauth_token_exchange_failed 且不建立 Connection
+    Given 甲已啟動一筆 OAuth2 授權
+    When provider token endpoint 拒絕交換
+    Then Connection Request 標記 failed、error_code=oauth_token_exchange_failed
+    And 錯誤訊息與 Console 內容不包含 client secret、code、token 或 verifier
+
+  Scenario: provider 未授予必要 scope 記為 scope_missing
+    Given provider 宣告 required 的 authorization option
+    When token response 未回報該 scope
+    Then Connection Request 標記 failed、error_code=scope_missing
+    And 不建立 Connection
+
+  Scenario: 未設定 OAuth App 就啟動授權被拒絕
+    When 甲成員在未設定 OAuth App 的 provider 啟動 OAuth 連線
+    Then 系統以 oauth_client_config_required 拒絕且不導向 provider
+    And 不建立 Connection Request 或 OAuth state
+
+  Scenario: OAuth 連線的 return URI 只接受本站 local path
+    When 甲成員以外部 URL 或 scheme-relative URL 作為 return_uri 啟動授權
+    Then 系統拒絕該 return_uri 且不建立 Connection Request 或 OAuth state
+
+  Scenario: 退役連線名稱不可被先前啟動的授權重建
+    Given 一筆 OAuth2 授權在連線名稱退役前啟動
+    When 該名稱的 retirement generation 已遞增後 callback 才抵達
+    Then callback 以 connection_retired 失敗且不建立 Connection
+    And Connection Request 標記 failed、error_code=connection_retired
+
+  Scenario: OAuth2 身分查詢拒絕時保留原 Connection
+    Given 甲的同名 OAuth2 Connection 為 revision 1 且具備憑證
+    When 重新授權的 provider 身分查詢拒絕新 token
+    Then Connection 的 revision、狀態、provider_account_id 與憑證維持不變
+    And 新的 Connection Request 標記 failed 且不建立新 Connection
+
+  Scenario: 過期的 OAuth state 在 callback 被拒絕並由排程清除
+    Given 一筆 oauth_state 已過期
+    When callback 以該 state 抵達
+    Then 系統回傳 invalid_oauth_state 且不建立 Connection
+    And 過期清理工作移除該 oauth_state

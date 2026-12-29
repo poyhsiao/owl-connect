@@ -3,6 +3,7 @@ package feature_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/contract"
 	"app/tests"
 )
 
@@ -110,8 +112,9 @@ func oauthStateByState(t *testing.T, client *laraveltest.Client, state string) (
 	return model.Query[models.OAuthState]().WhereEq("state", state).First(client.Context())
 }
 
-// BDD local-oauth.feature scenarios 8-10: start authorization redirect and the
-// callback exchange create a self-hosted OAuth2 Connection.
+// BDD local-oauth.feature scenarios 8-10
+// BDD connection-lifecycle.feature scenarios 16
+// Start authorization redirect and the callback exchange create a self-hosted OAuth2 Connection.
 func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 	client, ws, _, browser := oauthFlowFixture(t)
 	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
@@ -432,8 +435,8 @@ func TestOAuthIdentityQueryFillsProviderAccount(t *testing.T) {
 	}
 }
 
-// BDD local-oauth.feature scenario 15: expired OAuth states are removed by the
-// expire job.
+// BDD local-oauth.feature scenarios 15,23: expired OAuth states are rejected
+// by the callback and removed by the expire job.
 func TestExpireRequestsRemovesExpiredOAuthStates(t *testing.T) {
 	client, _, _, browser := oauthFlowFixture(t)
 	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
@@ -442,6 +445,7 @@ func TestExpireRequestsRemovesExpiredOAuthStates(t *testing.T) {
 	if _, err := db.Exec(client.Context(), "UPDATE oauth_states SET expires_at = ? WHERE state = ?", time.Now().Add(-time.Minute), state); err != nil {
 		t.Fatalf("expire state: %v", err)
 	}
+	client.WithoutRedirects().Get("/oauth/callback?code=code&state=" + url.QueryEscape(state)).AssertStatus(http.StatusBadRequest)
 	if _, err := services.From(client.Context()).Connections.ExpireRequests(client.Context(), time.Now()); err != nil {
 		t.Fatalf("expire requests: %v", err)
 	}
@@ -491,5 +495,286 @@ func TestOAuthPublicClientTokenRequest(t *testing.T) {
 	}
 	if !strings.Contains(connection.CredentialJSON(), "posthog-access") {
 		t.Fatalf("credential = %s", connection.CredentialJSON())
+	}
+}
+
+// BDD local-oauth.feature scenario 16: denying authorization fails the request
+// with a readable Console message and creates nothing.
+func TestOAuthAuthorizationDenied(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
+	_, state := startOAuthConnectionRequest(t, browser, "airtable", "default", "/console/connections")
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		t.Error("token endpoint was called after authorization denial")
+		http.Error(w, "unexpected", http.StatusInternalServerError)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	page := browser.Get("/oauth/callback?error=access_denied&state=" + url.QueryEscape(state))
+	page.AssertRedirect("/console/connections")
+	page.AssertFlash("error", "Authorization was denied.")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("state", state).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.Status != models.ConnectionRequestFailed || request.ErrorCode == nil || *request.ErrorCode != "access_denied" ||
+		request.ErrorMessage == nil || *request.ErrorMessage != "Authorization was denied." || request.Value != nil {
+		t.Fatalf("failed request = %+v", request)
+	}
+	count, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(ws.ID)).Count(client.Context())
+	if err != nil || count != 0 {
+		t.Fatalf("connections = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenarios 17
+// BDD credential-security.feature scenarios 7
+// A token exchange failure is recorded without leaking secrets.
+func TestOAuthTokenExchangeFailureRedactsSecrets(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	const secret = "airtable-client-secret"
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", secret, nil)
+	_, state := startOAuthConnectionRequest(t, browser, "airtable", "default", "/console/connections")
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"invalid_grant","error_description":"could not redeem `+secret+` and airtable-code"}`)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	page := browser.Get("/oauth/callback?code=airtable-code&state=" + url.QueryEscape(state))
+	page.AssertRedirect("/console/connections")
+	if strings.Contains(page.Body, secret) {
+		t.Fatal("client secret leaked into the callback response")
+	}
+	if !strings.Contains(page.Body, "[redacted]") {
+		t.Fatalf("flash message did not show the redacted provider error: %s", page.Body)
+	}
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("state", state).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.Status != models.ConnectionRequestFailed || request.ErrorCode == nil || *request.ErrorCode != "oauth_token_exchange_failed" {
+		t.Fatalf("failed request = %+v", request)
+	}
+	if request.ErrorMessage == nil || strings.Contains(*request.ErrorMessage, secret) {
+		t.Fatalf("request error_message = %v, want redacted", request.ErrorMessage)
+	}
+	count, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(ws.ID)).Count(client.Context())
+	if err != nil || count != 0 {
+		t.Fatalf("connections = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenario 18: a provider that omits a required scope
+// fails the request with scope_missing.
+func TestOAuthScopeMissingFailsRequest(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "github", "github-client", "github-secret", nil)
+	_, state := startOAuthConnectionRequest(t, browser, "github", "default", "", "repo")
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		_, _ = io.WriteString(w, `{"access_token":"github-access","token_type":"Bearer","scope":"repo"}`)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	page := browser.Get("/oauth/callback?code=github-code&state=" + url.QueryEscape(state))
+	page.AssertRedirect("/console/connections")
+	page.AssertFlash("error", "The provider did not grant required OAuth scopes.")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("state", state).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.Status != models.ConnectionRequestFailed || request.ErrorCode == nil || *request.ErrorCode != "scope_missing" {
+		t.Fatalf("failed request = %+v", request)
+	}
+	count, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(ws.ID)).Count(client.Context())
+	if err != nil || count != 0 {
+		t.Fatalf("connections = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenario 19: starting without an OAuth App fails
+// with oauth_client_config_required and does not redirect.
+func TestOAuthStartRequiresConfiguredApp(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	response := browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", url.Values{
+		"provider": {"github"},
+		"name":     {"default"},
+	})
+	response.AssertStatus(http.StatusUnprocessableEntity)
+	var runtimeError *contract.RuntimeError
+	if !errors.As(response.Cause, &runtimeError) || runtimeError.Code != "oauth_client_config_required" {
+		t.Fatalf("cause = %v, want oauth_client_config_required", response.Cause)
+	}
+	if count, err := model.Query[models.ConnectionRequest]().Scope(models.ConnectionRequestForWorkspace(ws.ID)).Count(client.Context()); err != nil || count != 0 {
+		t.Fatalf("requests = %d err=%v, want none", count, err)
+	}
+	if count, err := model.Query[models.OAuthState]().Scope(models.OAuthStateForWorkspace(ws.ID)).Count(client.Context()); err != nil || count != 0 {
+		t.Fatalf("oauth states = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenario 20: a return URI only accepts a local path.
+func TestOAuthStartRejectsExternalReturnURI(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
+
+	for _, returnURI := range []string{"https://evil.example/steal", "//evil.example/steal", "javascript:alert(1)"} {
+		browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", url.Values{
+			"provider":   {"airtable"},
+			"name":       {"default"},
+			"return_uri": {returnURI},
+		}).AssertInvalid("return_uri")
+	}
+	if count, err := model.Query[models.ConnectionRequest]().Scope(models.ConnectionRequestForWorkspace(ws.ID)).Count(client.Context()); err != nil || count != 0 {
+		t.Fatalf("requests = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenarios 21
+// BDD connection-lifecycle.feature scenarios 17
+// An authorization started before the connection name was retired cannot recreate it.
+func TestOAuthRetirementFenceBlocksStaleAuthorization(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
+	_, state := startOAuthConnectionRequest(t, browser, "airtable", "fenced", "")
+
+	// The name is retired after the authorization started: generation moves to 1
+	// while the state still holds generation 0.
+	if err := model.Create(client.Context(), &models.ConnectionRetirement{
+		WorkspaceID: ws.ID,
+		Provider:    "airtable",
+		Name:        "fenced",
+		Generation:  1,
+	}); err != nil {
+		t.Fatalf("create retirement: %v", err)
+	}
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		_, _ = io.WriteString(w, `{"access_token":"fenced-access","refresh_token":"fenced-refresh","token_type":"Bearer","expires_in":3600}`)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	page := browser.Get("/oauth/callback?code=fenced-code&state=" + url.QueryEscape(state))
+	page.AssertRedirect("/console/connections")
+	page.AssertFlash("error", "The connection was retired during authorization.")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("state", state).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.Status != models.ConnectionRequestFailed || request.ErrorCode == nil || *request.ErrorCode != "connection_retired" {
+		t.Fatalf("failed request = %+v", request)
+	}
+	count, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("name", "fenced").
+		Count(client.Context())
+	if err != nil || count != 0 {
+		t.Fatalf("fenced connections = %d err=%v, want none", count, err)
+	}
+}
+
+// BDD local-oauth.feature scenarios 22
+// BDD connection-lifecycle.feature scenarios 18
+// A rejected OAuth2 identity query leaves the previous Connection revision and credentials unchanged.
+func TestOAuthIdentityRejectionPreservesConnection(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "twitter", "twitter-client", "twitter-secret", nil)
+
+	var rejectIdentity bool
+	var fake *oauthFakeServer
+	fake = &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		switch r.URL.Path {
+		case "/2/oauth2/token":
+			_, _ = io.WriteString(w, `{"access_token":"twitter-access","refresh_token":"twitter-refresh","token_type":"Bearer","expires_in":3600}`)
+		case "/2/users/me":
+			fake.mu.Lock()
+			rejected := rejectIdentity
+			fake.mu.Unlock()
+			if rejected {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = io.WriteString(w, `{"title":"token rejected"}`)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":{"id":"4242","username":"alice"}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	_, firstState := startOAuthConnectionRequest(t, browser, "twitter", "default", "")
+	browser.Get("/oauth/callback?code=first&state=" + url.QueryEscape(firstState)).AssertRedirect("/console/connections")
+	before, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("provider", "twitter").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("initial connection: %v", err)
+	}
+	if before.Revision != 1 || before.ProviderAccountID == nil || *before.ProviderAccountID != "4242" {
+		t.Fatalf("initial connection = %+v", before)
+	}
+
+	fake.mu.Lock()
+	rejectIdentity = true
+	fake.mu.Unlock()
+
+	_, secondState := startOAuthConnectionRequest(t, browser, "twitter", "default", "")
+	page := browser.Get("/oauth/callback?code=second&state=" + url.QueryEscape(secondState))
+	page.AssertRedirect("/console/connections")
+	if !strings.Contains(page.Body, "token rejected") {
+		t.Fatalf("callback response lacks the identity rejection message: %s", page.Body)
+	}
+
+	after, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("provider", "twitter").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("reload connection: %v", err)
+	}
+	if after.Revision != before.Revision || after.Status != models.ConnectionActive ||
+		after.CredentialJSON() != before.CredentialJSON() ||
+		after.ProviderAccountID == nil || *after.ProviderAccountID != "4242" {
+		t.Fatalf("connection changed after rejection: before=%+v after=%+v", before, after)
+	}
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("state", secondState).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.Status != models.ConnectionRequestFailed || request.ErrorCode == nil || *request.ErrorCode != contract.ErrCredentialInvalid.Code {
+		t.Fatalf("failed request = %+v", request)
 	}
 }

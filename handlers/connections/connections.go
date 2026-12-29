@@ -138,7 +138,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 		start, err := services.From(r).Connections.StartOAuthAuthorization(r, input)
 		if err != nil {
-			return web.Fail(err)
+			return web.Fail(connectionFlowError(err))
 		}
 		return web.Redirect(start.AuthorizationURL)
 	}
@@ -204,7 +204,7 @@ func OAuthCallback(r *web.Request) *web.Response {
 	if err != nil {
 		var runtimeError *contract.RuntimeError
 		if result == nil || !errors.As(err, &runtimeError) || runtimeError.Code == contract.ErrInvalidOAuthState.Code {
-			return web.Fail(err)
+			return web.Fail(connectionFlowError(err))
 		}
 		inertia.Flash(r, "error", runtimeError.Message)
 		return web.Redirect(target)
@@ -302,6 +302,15 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	return web.Back()
+}
+
+func connectionFlowError(err error) error {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) {
+		return &web.Error{Status: runtimeError.Status, Message: runtimeError.Message, Err: runtimeError}
+	}
+
+	return err
 }
 
 func connectionError(err error) error {
