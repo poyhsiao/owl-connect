@@ -247,6 +247,7 @@ func TestTriggerWorkspacePolicyBlockedSubscription(t *testing.T) {
 	}
 }
 
+// BDD trigger-subscriptions.feature scenario 13
 func TestTriggerSubscriptionBelongsToSubscribingToken(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)

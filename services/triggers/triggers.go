@@ -208,6 +208,9 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	if trigger.Status != models.TriggerActive {
 		return nil
 	}
+	if trigger.Mode != "" || trigger.Operation == models.TriggerReceive || trigger.Operation == models.TriggerResource || trigger.Operation == models.TriggerSource {
+		return nil
+	}
 	op := trigger.Operation
 	if op != models.TriggerReconcile {
 		op = models.TriggerRead
@@ -215,6 +218,11 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	out, err := s.execute(ctx, &trigger, op, triggerInput(&trigger), models.CallerWeb, nil)
 	if err != nil {
 		return err
+	}
+	if bounded, err := limitPollOutput(out); err != nil {
+		return err
+	} else {
+		out = bounded
 	}
 	cursor, ok := checkpointFrom(out)
 	if !ok {
@@ -289,6 +297,9 @@ func triggerAllows(def contract.TriggerDefinition, op models.TriggerOperation) b
 			return true
 		}
 	}
+	if def.Type == "integration" && (op == models.TriggerSource || op == models.TriggerResource) {
+		return true
+	}
 	return false
 }
 
@@ -316,6 +327,7 @@ func checkpointFrom(out any) (string, bool) {
 		Events     []struct {
 			Cursor string `json:"cursor"`
 		} `json:"events"`
+		Checkpoint json.RawMessage `json:"checkpoint"`
 	}
 	if err := json.Unmarshal(b, &result); err != nil {
 		return "", false
@@ -328,7 +340,13 @@ func checkpointFrom(out any) (string, bool) {
 		}
 		return last, true
 	}
-	return result.NextCursor, result.NextCursor != ""
+	if result.NextCursor != "" {
+		return result.NextCursor, true
+	}
+	if len(result.Checkpoint) > 0 && string(result.Checkpoint) != "null" {
+		return string(result.Checkpoint), true
+	}
+	return "", false
 }
 
 func validWebhookSignature(body []byte, secret, signature string) bool {

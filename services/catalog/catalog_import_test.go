@@ -104,3 +104,63 @@ func TestImportedCatalogCarriesOAuth2Definitions(t *testing.T) {
 		t.Errorf("indeed clientSetup = %+v", indeed.ClientSetup)
 	}
 }
+
+func TestImportedCatalogCarriesTriggerDefinitionsAndPermissions(t *testing.T) {
+	providers, err := catalog.ImportedCatalogProviders()
+	if err != nil {
+		t.Fatalf("ImportedCatalogProviders() error = %v", err)
+	}
+	byService := make(map[string]*contract.Provider, len(providers))
+	for _, provider := range providers {
+		byService[provider.Service] = provider
+	}
+
+	slackbot := byService["slackbot"]
+	if slackbot == nil || len(slackbot.Triggers) != 1 {
+		t.Fatalf("slackbot triggers = %+v", slackbot)
+	}
+	trigger := slackbot.Triggers[0]
+	if trigger.ID != "slackbot.on_event" || trigger.Key != "slackbot.on_event" || trigger.Type != "integration" {
+		t.Fatalf("slackbot trigger = %+v", trigger)
+	}
+	if trigger.Provider != "slackbot" || trigger.DefinitionVersion != 2 || trigger.DisplayName == "" {
+		t.Fatalf("slackbot trigger metadata = %+v", trigger)
+	}
+	if len(trigger.ConfigInputs) != 3 || trigger.ConfigInputs[0]["handle"] != "sourceId" {
+		t.Fatalf("slackbot configInputs = %+v", trigger.ConfigInputs)
+	}
+	if len(trigger.Outputs) == 0 || trigger.Outputs[0]["handle"] != "event" {
+		t.Fatalf("slackbot outputs = %+v", trigger.Outputs)
+	}
+	if trigger.Endpoint == nil || trigger.Endpoint["successStatus"] != float64(200) {
+		t.Fatalf("slackbot endpoint = %+v", trigger.Endpoint)
+	}
+	if len(slackbot.TriggerPermissions) != 1 {
+		t.Fatalf("slackbot triggerPermissions = %+v", slackbot.TriggerPermissions)
+	}
+	permission := slackbot.TriggerPermissions[0]
+	if permission.ID != "slackbot.on_event" || len(permission.ProviderPermissions) != 2 ||
+		!slices.Equal(permission.RequiredScopes, permission.ProviderPermissions) || permission.Instructions == "" {
+		t.Fatalf("slackbot permission = %+v", permission)
+	}
+
+	zoom := byService["zoom"]
+	if zoom == nil || len(zoom.TriggerPermissions) != 1 || len(zoom.TriggerPermissions[0].ProviderScopeAlternatives) != 2 {
+		t.Fatalf("zoom triggerPermissions = %+v", zoom)
+	}
+
+	// Integration triggers without an explicit operations list still expose
+	// valid operations derived from their type.
+	if !slices.Contains(trigger.Operations, models.TriggerReconcile) || !slices.Contains(trigger.Operations, models.TriggerReceive) {
+		t.Fatalf("slackbot operations = %v", trigger.Operations)
+	}
+
+	// The polling Slack trigger keeps its own config schema.
+	slack := byService["slack"]
+	if slack == nil || len(slack.Triggers) != 1 || len(slack.Triggers[0].ConfigInputs) == 0 {
+		t.Fatalf("slack triggers = %+v", slack)
+	}
+	if !slices.Contains(slack.Triggers[0].Operations, models.TriggerRead) {
+		t.Fatalf("slack operations = %v", slack.Triggers[0].Operations)
+	}
+}

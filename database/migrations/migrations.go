@@ -42,4 +42,5 @@ var All = []db.Migration{
 	{Name: "2026_12_29_000002_create_oauth_states_table", Run: createOauthStatesTable},
 	{Name: "2026_12_29_000003_add_revocation_outcome_to_connection_retirements", Run: addRevocationOutcomeToConnectionRetirements},
 	{Name: "2026_12_29_000004_add_flow_secret_to_oauth_states", Run: addFlowSecretToOAuthStates},
+	{Name: "2026_12_30_000000_extend_triggers_for_subscriptions", Run: extendTriggersForSubscriptions},
 }

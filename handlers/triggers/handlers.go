@@ -121,3 +121,132 @@ func failTrigger(err error) *web.Response {
 
 	return resp
 }
+
+type operationBody struct {
+	Operation      string            `json:"operation"`
+	Config         map[string]any    `json:"config"`
+	Field          string            `json:"field"`
+	Checkpoint     any               `json:"checkpoint"`
+	Request        map[string]any    `json:"request"`
+	RequestKey     string            `json:"requestKey"`
+	EndpointURL    string            `json:"endpointUrl"`
+	Active         *bool             `json:"active"`
+	SubscriptionID any               `json:"subscriptionId"`
+	Method         string            `json:"method"`
+	Headers        map[string]string `json:"headers"`
+	Query          map[string]string `json:"query"`
+	RawBody        string            `json:"rawBody"`
+	Admit          *bool             `json:"admit"`
+	Current        *bool             `json:"current"`
+	EventSourceID  string            `json:"eventSourceId"`
+	Payload        map[string]any    `json:"payload"`
+	Connection     string            `json:"connection"`
+	ConnectionID   int64             `json:"connectionId"`
+}
+
+// ExecuteProviderTrigger handles POST
+// /v1/providers/{service}/triggers/{triggerId}/execute.
+func ExecuteProviderTrigger(r *web.Request) *web.Response {
+	token := r.User[models.RuntimeToken]()
+	body, err := r.JSON[operationBody]()
+	if err != nil {
+		return failTrigger(contract.Errorf(contract.ErrInvalidInput, "Invalid Trigger operation input."))
+	}
+	admit := true
+	if body.Admit != nil {
+		admit = *body.Admit
+	}
+	current := true
+	if body.Current != nil {
+		current = *body.Current
+	}
+	connection := body.Connection
+	if connection == "" {
+		connection = r.URL.Query().Get("connection")
+	}
+	if connection == "" {
+		connection = r.URL.Query().Get("alias")
+	}
+	connectionID := body.ConnectionID
+	if connectionID == 0 {
+		if raw := r.Header.Get("x-oo-connector-app-id"); raw != "" {
+			if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil {
+				connectionID = parsed
+			}
+		}
+	}
+	out, err := services.From(r).Triggers.ExecuteOperation(r, token, r.PathValue("service"), r.PathValue("triggerId"), triggersvc.OperationRequest{
+		Operation:      body.Operation,
+		Config:         body.Config,
+		Field:          body.Field,
+		Checkpoint:     body.Checkpoint,
+		Request:        body.Request,
+		RequestKey:     body.RequestKey,
+		EndpointURL:    body.EndpointURL,
+		Active:         body.Active,
+		SubscriptionID: subscriptionIDText(body.SubscriptionID),
+		Method:         body.Method,
+		Headers:        body.Headers,
+		Query:          body.Query,
+		RawBody:        body.RawBody,
+		Admit:          admit,
+		Current:        current,
+		EventSourceID:  body.EventSourceID,
+		Payload:        body.Payload,
+		Connection:     connection,
+		ConnectionID:   connectionID,
+	})
+	if err != nil {
+		return failTrigger(err)
+	}
+	return web.JSON(out)
+}
+
+func subscriptionIDText(value any) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return typed
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	default:
+		return ""
+	}
+}
+
+// ListSubscriptions handles GET /api/trigger-subscriptions.
+func ListSubscriptions(r *web.Request) *web.Response {
+	token := r.User[models.RuntimeToken]()
+	items, err := services.From(r).Triggers.ListSubscriptions(r, token)
+	if err != nil {
+		return failTrigger(err)
+	}
+	return web.JSON(items)
+}
+
+// CancelSubscription handles POST /api/trigger-subscriptions/{id}/cancel.
+func CancelSubscription(r *web.Request) *web.Response {
+	token := r.User[models.RuntimeToken]()
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return failTrigger(triggersvc.ErrTriggerNotFound)
+	}
+	if err := services.From(r).Triggers.CancelSubscription(r, token, id); err != nil {
+		return failTrigger(err)
+	}
+	return web.JSON(map[string]any{"ok": true})
+}
+
+// AbandonSubscription handles POST /api/trigger-subscriptions/{id}/abandon.
+func AbandonSubscription(r *web.Request) *web.Response {
+	token := r.User[models.RuntimeToken]()
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return failTrigger(triggersvc.ErrTriggerNotFound)
+	}
+	if err := services.From(r).Triggers.AbandonSubscription(r, token, id); err != nil {
+		return failTrigger(err)
+	}
+	return web.JSON(map[string]any{"ok": true})
+}

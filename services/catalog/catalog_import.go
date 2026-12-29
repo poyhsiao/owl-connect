@@ -30,22 +30,31 @@ type importedCatalogAction struct {
 }
 
 type importedCatalogTrigger struct {
-	ID          string   `json:"id"`
-	Service     string   `json:"service"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Operations  []string `json:"operations"`
+	ID                string           `json:"id"`
+	Service           string           `json:"service"`
+	Key               string           `json:"key"`
+	Provider          string           `json:"provider"`
+	Name              string           `json:"name"`
+	DisplayName       string           `json:"displayName"`
+	Description       string           `json:"description"`
+	Type              string           `json:"type"`
+	DefinitionVersion int              `json:"definitionVersion"`
+	Operations        []string         `json:"operations"`
+	ConfigInputs      []map[string]any `json:"configInputs"`
+	Outputs           []map[string]any `json:"outputs"`
+	Endpoint          map[string]any   `json:"endpoint"`
 }
 
 type importedCatalogProvider struct {
-	Service     string                   `json:"service"`
-	DisplayName string                   `json:"displayName"`
-	Description string                   `json:"description"`
-	Categories  []string                 `json:"categories"`
-	AuthTypes   []string                 `json:"authTypes"`
-	Auth        []json.RawMessage        `json:"auth"`
-	Actions     []importedCatalogAction  `json:"actions"`
-	Triggers    []importedCatalogTrigger `json:"triggers"`
+	Service            string                       `json:"service"`
+	DisplayName        string                       `json:"displayName"`
+	Description        string                       `json:"description"`
+	Categories         []string                     `json:"categories"`
+	AuthTypes          []string                     `json:"authTypes"`
+	Auth               []json.RawMessage            `json:"auth"`
+	Actions            []importedCatalogAction      `json:"actions"`
+	Triggers           []importedCatalogTrigger     `json:"triggers"`
+	TriggerPermissions []contract.TriggerPermission `json:"triggerPermissions"`
 }
 
 // ImportedProvider reads one embedded generated provider file and attaches a
@@ -157,42 +166,74 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 	triggerIDs := make(map[string]bool, len(raw.Triggers))
 	for _, trigger := range raw.Triggers {
 		expected := raw.Service + "." + trigger.Name
-		if trigger.ID == "" {
-			trigger.ID = expected
+		id := trigger.ID
+		if id == "" {
+			id = trigger.Key
 		}
-		if trigger.ID != expected {
-			return nil, fmt.Errorf("trigger id %s does not match %s", trigger.ID, expected)
+		if id == "" {
+			id = expected
 		}
-		if triggerIDs[trigger.ID] {
-			return nil, fmt.Errorf("duplicate trigger %s", trigger.ID)
+		if id != expected {
+			return nil, fmt.Errorf("trigger id %s does not match %s", id, expected)
 		}
-		triggerIDs[trigger.ID] = true
-		operations := make([]models.TriggerOperation, 0, len(trigger.Operations))
-		for _, name := range trigger.Operations {
-			operation, err := importedTriggerOperation(name)
-			if err != nil {
-				return nil, err
+		if triggerIDs[id] {
+			return nil, fmt.Errorf("duplicate trigger %s", id)
+		}
+		triggerIDs[id] = true
+		var operations []models.TriggerOperation
+		if len(trigger.Operations) > 0 {
+			operations = make([]models.TriggerOperation, 0, len(trigger.Operations))
+			for _, name := range trigger.Operations {
+				operation, err := importedTriggerOperation(name)
+				if err != nil {
+					return nil, err
+				}
+				operations = append(operations, operation)
 			}
-			operations = append(operations, operation)
+		} else {
+			operations = importedTriggerOperations(trigger.Type)
+		}
+		key := trigger.Key
+		if key == "" {
+			key = id
+		}
+		provider := trigger.Provider
+		if provider == "" {
+			provider = raw.Service
 		}
 		triggers = append(triggers, contract.TriggerDefinition{
-			ID:          trigger.ID,
-			Service:     raw.Service,
-			Name:        trigger.Name,
-			Description: trigger.Description,
-			Operations:  operations,
+			ID:                id,
+			Service:           raw.Service,
+			Key:               key,
+			Provider:          provider,
+			Name:              trigger.Name,
+			DisplayName:       trigger.DisplayName,
+			Description:       trigger.Description,
+			Type:              trigger.Type,
+			DefinitionVersion: trigger.DefinitionVersion,
+			Operations:        operations,
+			ConfigInputs:      trigger.ConfigInputs,
+			Outputs:           trigger.Outputs,
+			Endpoint:          trigger.Endpoint,
 		})
 	}
 	sort.Slice(triggers, func(i, j int) bool { return triggers[i].ID < triggers[j].ID })
 
+	permissions := make([]contract.TriggerPermission, 0, len(raw.TriggerPermissions))
+	for _, permission := range raw.TriggerPermissions {
+		permission.RequiredScopes = append([]string(nil), permission.ProviderPermissions...)
+		permissions = append(permissions, permission)
+	}
+
 	return &contract.Provider{
-		Service:     raw.Service,
-		DisplayName: raw.DisplayName,
-		Description: raw.Description,
-		AuthTypes:   authTypes,
-		OAuth2:      oauth2,
-		Actions:     actions,
-		Triggers:    triggers,
+		Service:            raw.Service,
+		DisplayName:        raw.DisplayName,
+		Description:        raw.Description,
+		AuthTypes:          authTypes,
+		OAuth2:             oauth2,
+		Actions:            actions,
+		Triggers:           triggers,
+		TriggerPermissions: permissions,
 	}, nil
 }
 
@@ -237,9 +278,29 @@ func importedAuthType(value string) (models.ConnectionAuthType, error) {
 	}
 }
 
+// importedTriggerOperations derives the operation list for triggers whose
+// upstream definition omits it (poll vs event-source integrations).
+func importedTriggerOperations(kind string) []models.TriggerOperation {
+	switch kind {
+	case "poll":
+		return []models.TriggerOperation{models.TriggerOptions, models.TriggerRead}
+	case "integration":
+		return []models.TriggerOperation{models.TriggerOptions, models.TriggerReconcile, models.TriggerReceive}
+	default:
+		return []models.TriggerOperation{
+			models.TriggerOptions,
+			models.TriggerRead,
+			models.TriggerReconcile,
+			models.TriggerReceive,
+			models.TriggerResource,
+			models.TriggerSource,
+		}
+	}
+}
+
 func importedTriggerOperation(value string) (models.TriggerOperation, error) {
 	switch models.TriggerOperation(value) {
-	case models.TriggerOptions, models.TriggerRead, models.TriggerReconcile, models.TriggerReceive, models.TriggerResource:
+	case models.TriggerOptions, models.TriggerRead, models.TriggerReconcile, models.TriggerReceive, models.TriggerResource, models.TriggerSource:
 		return models.TriggerOperation(value), nil
 	default:
 		return "", fmt.Errorf("unsupported trigger operation %s", value)

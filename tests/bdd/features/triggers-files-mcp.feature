@@ -45,3 +45,9 @@ Feature: Trigger、Webhook、檔案與 MCP 介面
     When Agent 以甲的 Runtime Token 呼叫 MCP 工具
     Then 系統以甲的 Workspace 執行並建立 Run 紀錄
     And 未授權的 Token 在任一 transport 都被拒絕
+
+  Scenario: Provider 事件來源以提供者原生簽章驗證
+    Given 外部系統以 Slack、Zoom、Intercom、Sentry 或 Feishu 的原生簽章格式送出事件
+    When 系統執行事件來源 receive
+    Then 系統驗證簽章並回傳正規化事件或 challenge
+    And 無效簽章被拒絕

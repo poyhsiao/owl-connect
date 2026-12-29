@@ -1,0 +1,60 @@
+package triggers
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestCheckpointFromCapsPollPageAtHundredEvents(t *testing.T) {
+	events := make([]any, 150)
+	for i := range events {
+		events[i] = map[string]any{"cursor": "cursor-" + itoa(i+1)}
+	}
+	out := map[string]any{"events": events, "nextCursor": "cursor-150"}
+	bounded, err := limitPollOutput(out)
+	if err != nil {
+		t.Fatalf("limitPollOutput: %v", err)
+	}
+	record := bounded.(map[string]any)
+	if len(record["events"].([]any)) != maxEventsPerPoll {
+		t.Fatalf("events = %d, want %d", len(record["events"].([]any)), maxEventsPerPoll)
+	}
+	if record["hasMore"] != true || record["nextCursor"] != "cursor-100" {
+		t.Fatalf("bounded = %+v", record)
+	}
+	cursor, ok := checkpointFrom(record)
+	if !ok || cursor != "cursor-100" {
+		t.Fatalf("checkpoint = %q ok=%v, want cursor-100", cursor, ok)
+	}
+}
+
+func TestCheckpointFromAcceptsJSONCheckpoint(t *testing.T) {
+	cursor, ok := checkpointFrom(map[string]any{"checkpoint": map[string]any{"historyId": "100"}, "events": []any{}})
+	if !ok || cursor != `{"historyId":"100"}` {
+		t.Fatalf("checkpoint = %q ok=%v", cursor, ok)
+	}
+}
+
+func TestLimitPollOutputRejectsOversizedDedupeAndCheckpoint(t *testing.T) {
+	if _, err := limitPollOutput(map[string]any{"dedupeKey": strings.Repeat("x", maximumDedupeKeyBytes+1)}); err == nil {
+		t.Fatal("expected oversized dedupe key to be rejected")
+	}
+	if _, err := limitPollOutput(map[string]any{"checkpoint": strings.Repeat("x", maximumCheckpointBytes)}); err == nil {
+		t.Fatal("expected oversized checkpoint to be rejected")
+	}
+	if _, err := limitPollOutput(map[string]any{"events": []any{map[string]any{"dedupeKey": ""}}}); err == nil {
+		t.Fatal("expected empty dedupe key to be rejected")
+	}
+}
+
+func itoa(value int) string {
+	if value == 0 {
+		return "0"
+	}
+	var digits []byte
+	for value > 0 {
+		digits = append([]byte{byte('0' + value%10)}, digits...)
+		value /= 10
+	}
+	return string(digits)
+}
