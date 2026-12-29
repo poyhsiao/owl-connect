@@ -329,15 +329,6 @@ func normalizeOAuthScopes(service string, auth *contract.OAuth2AuthDefinition, r
 	return scopes, nil
 }
 
-var forbiddenRedirectSchemes = map[string]bool{
-	"javascript": true,
-	"vbscript":   true,
-	"data":       true,
-	"file":       true,
-	"blob":       true,
-	"about":      true,
-}
-
 func normalizeOAuthRedirectURI(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -351,7 +342,8 @@ func normalizeOAuthRedirectURI(raw string) (string, error) {
 	if err != nil || parsed.Scheme == "" {
 		return "", invalid
 	}
-	if forbiddenRedirectSchemes[strings.ToLower(parsed.Scheme)] {
+	switch strings.ToLower(parsed.Scheme) {
+	case "javascript", "vbscript", "data", "file", "blob", "about":
 		return "", &OAuthAppFieldError{Field: "redirect_uri", Message: "The redirect URI scheme is not allowed."}
 	}
 	if strings.Contains(trimmed, "#") || parsed.User != nil {
@@ -371,6 +363,9 @@ func normalizeOAuthClientFields(auth *contract.OAuth2AuthDefinition, submitted, 
 		declared[field.Key] = true
 	}
 	for key, value := range submitted {
+		if len(value) > 4096 {
+			return nil, nil, &OAuthAppFieldError{Field: "extra." + key, Message: "The OAuth client field value is too long."}
+		}
 		if !declared[key] && strings.TrimSpace(value) != "" {
 			return nil, nil, &OAuthAppFieldError{Field: "extra." + key, Message: "Unknown OAuth client field: " + key + "."}
 		}

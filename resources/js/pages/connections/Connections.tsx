@@ -46,9 +46,8 @@ const cell = { borderBottom: '1px solid #eee', padding: '6px 8px', textAlign: 'l
 export default function Connections() {
     const page = usePage<PageProps>();
     const { workspace, connections, requests, retirements, requestState, errors } = page.props;
-    const flash = (page as unknown as { flash?: { status?: string; error?: string } }).flash;
-    const statusMessage = flash?.status ?? page.props.status;
-    const errorMessage = flash?.error;
+    const statusMessage = typeof page.flash?.status === 'string' ? page.flash.status : page.props.status;
+    const errorMessage = typeof page.flash?.error === 'string' ? page.flash.error : undefined;
 
     return (
         <main style={{ maxWidth: 860, margin: '40px auto', fontFamily: 'sans-serif' }}>

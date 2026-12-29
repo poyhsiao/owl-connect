@@ -205,6 +205,12 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     And 退役紀錄的 revocation_outcome 記錄 done／failed／unsupported／skipped 並顯示於 Connections 頁
     And 撤銷失敗或逾時不阻擋退役
 
+  Scenario: 混合 oauth2／api_key provider 仍可用 api_key 建立連線請求
+    Given 一個同時支援 oauth2 與 api_key 的 provider（例如 airtable）
+    When Workspace 成員在 Console 連線表單填入 credential value 並送出
+    Then 系統建立 auth_type=api_key 的 local Connection Request
+    And 不強制導向 OAuth2 授權頁
+
   Scenario: oauth2-only provider 透過本機 OAuth2 流程建立連線並執行 action
     Given 一個 auth 只有 oauth2 的已就緒 provider（例如 zoom）
     When Workspace 成員完成 OAuth App 設定、授權回呼與 Runtime action 呼叫

@@ -72,11 +72,11 @@ func (s *Service) StartOAuthAuthorization(ctx context.Context, input StartOAuthI
 		return nil, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App for %s first.", provider.Service)
 	}
 
-	fallbackScopes := append([]string{}, auth.Scopes...)
+	var configuredScopes []string
 	if len(app.Scopes.V) > 0 {
-		fallbackScopes = append([]string{}, app.Scopes.V...)
+		configuredScopes = append([]string{}, app.Scopes.V...)
 	}
-	scopes, err := resolveAuthorizationScopes(auth, input.AuthorizationOptions, fallbackScopes)
+	scopes, err := resolveAuthorizationScopes(auth, input.AuthorizationOptions, configuredScopes)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state string, query
 		if providerError == "access_denied" {
 			message = "Authorization was denied."
 		} else if description := strings.TrimSpace(query.Get("error_description")); description != "" {
-			message = description
+			message = redactOAuthSecrets(description, query.Get("code"), state)
 		}
 		s.failOAuthRequest(ctx, request, providerError, message)
 
@@ -369,6 +369,8 @@ func (s *Service) oauthRetirementGeneration(ctx context.Context, workspaceID int
 
 func takeOAuthState(ctx context.Context, state string, now time.Time) (*models.OAuthState, error) {
 	var oauthState models.OAuthState
+	// The opaque state is the capability; an atomic DELETE RETURNING makes
+	// single-use consumption race-free before the Workspace is known.
 	err := db.From(ctx).SelectOneInto(ctx, &oauthState,
 		`delete from oauth_states where state = ? and expires_at > ? returning *`, state, now)
 	if err != nil {
@@ -397,26 +399,41 @@ func normalizeConnectionName(value string) (string, error) {
 	return name, nil
 }
 
-func resolveAuthorizationScopes(auth *contract.OAuth2AuthDefinition, optionIDs []string, fallback []string) ([]string, error) {
-	if optionIDs == nil {
-		return fallback, nil
-	}
+func resolveAuthorizationScopes(auth *contract.OAuth2AuthDefinition, optionIDs []string, configured []string) ([]string, error) {
 	if len(auth.AuthorizationOptions) == 0 {
 		if len(optionIDs) > 0 {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "This provider does not declare authorization options.")
 		}
-		return fallback, nil
+		if configured != nil {
+			return configured, nil
+		}
+		return append([]string{}, auth.Scopes...), nil
 	}
 	byID := make(map[string]contract.OAuthAuthorizationOption, len(auth.AuthorizationOptions))
 	for _, option := range auth.AuthorizationOptions {
 		byID[option.ID] = option
 	}
 	selected := map[string]bool{}
-	for _, id := range optionIDs {
-		if _, ok := byID[id]; !ok {
-			return nil, contract.Errorf(contract.ErrInvalidInput, "Unknown OAuth authorization option: %s.", id)
+	switch {
+	case optionIDs != nil:
+		for _, id := range optionIDs {
+			if _, ok := byID[id]; !ok {
+				return nil, contract.Errorf(contract.ErrInvalidInput, "Unknown OAuth authorization option: %s.", id)
+			}
+			selected[id] = true
 		}
-		selected[id] = true
+	case configured != nil:
+		for _, scope := range configured {
+			if _, ok := byID[scope]; ok {
+				selected[scope] = true
+			}
+		}
+	default:
+		for _, option := range auth.AuthorizationOptions {
+			if option.Required || option.DefaultSelected {
+				selected[option.ID] = true
+			}
+		}
 	}
 	for _, option := range auth.AuthorizationOptions {
 		if option.Required {
@@ -434,10 +451,27 @@ func resolveAuthorizationScopes(auth *contract.OAuth2AuthDefinition, optionIDs [
 			}
 		}
 	}
-	scopes := make([]string, 0, len(selected))
+	scopes := make([]string, 0, len(selected)+len(configured))
 	for _, option := range auth.AuthorizationOptions {
 		if selected[option.ID] {
 			scopes = append(scopes, option.ID)
+		}
+	}
+	if optionIDs == nil && configured != nil {
+		for _, scope := range configured {
+			if _, isOption := byID[scope]; isOption {
+				continue
+			}
+			found := false
+			for _, existing := range scopes {
+				if existing == scope {
+					found = true
+					break
+				}
+			}
+			if !found {
+				scopes = append(scopes, scope)
+			}
 		}
 	}
 

@@ -80,9 +80,6 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.Co
 	if in.Kind == "" {
 		in.Kind = models.ConnectionRequestLocal
 	}
-	if in.Kind == "" {
-		in.Kind = models.ConnectionRequestLocal
-	}
 	if in.AuthType == "" {
 		in.AuthType = models.AuthAPIKey
 	}
@@ -209,6 +206,7 @@ func (s *Service) ExpireRequests(ctx context.Context, now time.Time) (int64, err
 			return err
 		}
 		expired = rows
+		// System-wide cleanup: expired states belong to every Workspace.
 		if _, err := model.Query[models.OAuthState]().Where("expires_at", "<=", now).Delete(ctx); err != nil {
 			return err
 		}
@@ -344,7 +342,9 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 			First(ctx)
 		switch {
 		case err == nil:
-			if _, err := model.Query[models.ConnectionRetirement]().WhereEq("id", row.ID).
+			if _, err := model.Query[models.ConnectionRetirement]().
+				Scope(models.ConnectionRetirementForWorkspace(workspaceID)).
+				WhereEq("id", row.ID).
 				Update(ctx, db.Values{
 					"generation":    row.Generation + 1,
 					"connection_id": connection.ID,
@@ -380,7 +380,9 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 	}
 
 	if outcome := s.oauthRevocationOutcome(ctx, &connection); outcome != "" {
-		if _, err := model.Query[models.ConnectionRetirement]().WhereEq("id", retirement.ID).
+		if _, err := model.Query[models.ConnectionRetirement]().
+			Scope(models.ConnectionRetirementForWorkspace(workspaceID)).
+			WhereEq("id", retirement.ID).
 			Update(ctx, db.Values{"revocation_outcome": outcome}); err == nil {
 			retirement.RevocationOutcome = &outcome
 		}

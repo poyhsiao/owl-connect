@@ -135,6 +135,10 @@ func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 		t.Fatalf("PKCE query = %v", query)
 	}
 
+	page := browser.Get("/console/connections")
+	if strings.Contains(page.Body, state) {
+		t.Fatal("connections page leaked the OAuth state capability")
+	}
 	oauthState, err := oauthStateByState(t, client, state)
 	if err != nil {
 		t.Fatalf("oauth state: %v", err)
@@ -200,8 +204,8 @@ func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 		form.Get("redirect_uri") != oauthTestCallbackURL || form.Get("code_verifier") != oauthState.PKCEVerifierValue() {
 		t.Fatalf("token form = %v", form)
 	}
-	if form.Has("client_secret") {
-		t.Fatal("client_secret_basic sent client_secret in the body")
+	if form.Has("client_secret") || form.Has("client_id") {
+		t.Fatal("client_secret_basic repeated client credentials in the body")
 	}
 
 	connection, err := model.Query[models.Connection]().
@@ -259,6 +263,31 @@ func TestOAuthAuthorizationCodeFlowCreatesConnection(t *testing.T) {
 	// The callback is public: an unknown state is rejected, never redirected to login.
 	guest := client.WithoutRedirects().Get("/oauth/callback?state=unknown")
 	guest.AssertStatus(http.StatusBadRequest)
+}
+
+// BDD local-oauth.feature scenario 34: a mixed-auth provider can still create
+// a local api_key Connection Request when a credential value is submitted.
+func TestMixedAuthProviderStillAcceptsAPIKeyRequest(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+
+	browser.WithoutRedirects().From("/console/connections").
+		Post("/console/connections/requests", url.Values{
+			"provider": {"airtable"},
+			"name":     {"legacy"},
+			"value":    {`{"apiKey":"legacy-key"}`},
+		}).
+		AssertRedirect("/console/connections")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("name", "legacy").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.AuthType != models.AuthAPIKey || request.Kind != models.ConnectionRequestLocal || request.Value == nil {
+		t.Fatalf("mixed-auth api_key request = %+v, want local api_key request with value", request)
+	}
 }
 
 // BDD local-oauth.feature scenario 11: reauthorizing the same name rotates the
@@ -381,6 +410,11 @@ func TestOAuthAuthorizationOptions(t *testing.T) {
 	redirect, _ := startOAuthConnectionRequest(t, browser, "github", "default", "", "workflow")
 	if got := redirect.Query().Get("scope"); got != "read:user repo workflow" {
 		t.Fatalf("github scope = %q, want read:user repo workflow", got)
+	}
+
+	defaults, _ := startOAuthConnectionRequest(t, browser, "github", "defaults", "")
+	if got := defaults.Query().Get("scope"); got != "read:user repo" {
+		t.Fatalf("github default scope = %q, want read:user repo", got)
 	}
 
 	bad := browser.WithoutRedirects().From("/console/connections").Post("/console/connections/requests", url.Values{
@@ -534,6 +568,33 @@ func TestOAuthAuthorizationDenied(t *testing.T) {
 	}
 }
 
+// BDD local-oauth.feature scenario 16: callback error descriptions redact
+// callback secrets before they are stored or flashed.
+func TestOAuthCallbackErrorDescriptionRedactsSecrets(t *testing.T) {
+	client, ws, _, browser := oauthFlowFixture(t)
+	configureOAuthAppForFlow(t, browser, "airtable", "airtable-client-id", "airtable-client-secret", nil)
+	_, state := startOAuthConnectionRequest(t, browser, "airtable", "default", "/console/connections")
+
+	description := "provider rejected " + state + " and callback-code"
+	page := browser.Get("/oauth/callback?error=server_error&code=callback-code&error_description=" +
+		url.QueryEscape(description) + "&state=" + url.QueryEscape(state))
+	page.AssertRedirect("/console/connections")
+	page.AssertFlash("error", "provider rejected [redacted] and [redacted]")
+
+	request, err := model.Query[models.ConnectionRequest]().
+		Scope(models.ConnectionRequestForWorkspace(ws.ID)).
+		WhereEq("provider", "airtable").
+		WhereEq("name", "default").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if request.ErrorMessage == nil || strings.Contains(*request.ErrorMessage, state) ||
+		strings.Contains(*request.ErrorMessage, "callback-code") {
+		t.Fatalf("failed request error_message = %v, want redacted", request.ErrorMessage)
+	}
+}
+
 // BDD local-oauth.feature scenarios 17
 // BDD credential-security.feature scenarios 7
 // A token exchange failure is recorded without leaking secrets.
@@ -622,6 +683,9 @@ func TestOAuthStartRequiresConfiguredApp(t *testing.T) {
 		"name":     {"default"},
 	})
 	response.AssertStatus(http.StatusUnprocessableEntity)
+	if got := response.Header.Get("X-Error-Code"); got != "oauth_client_config_required" {
+		t.Fatalf("X-Error-Code = %q, want oauth_client_config_required", got)
+	}
 	var runtimeError *contract.RuntimeError
 	if !errors.As(response.Cause, &runtimeError) || runtimeError.Code != "oauth_client_config_required" {
 		t.Fatalf("cause = %v, want oauth_client_config_required", response.Cause)

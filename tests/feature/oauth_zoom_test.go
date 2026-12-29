@@ -15,7 +15,7 @@ import (
 	"app/services/runtime"
 )
 
-// BDD local-oauth.feature scenario 34
+// BDD local-oauth.feature scenario 35
 // A formerly oauth2-only provider (Zoom) is authorized through the local OAuth
 // flow and its Runtime action succeeds with the resulting Connection.
 func TestOAuthZoomProviderConnectionAndAction(t *testing.T) {

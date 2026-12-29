@@ -116,7 +116,7 @@ func StoreRequest(r *web.Request) *web.Response {
 		return web.Redirect(hosted.AuthorizationURL)
 	}
 
-	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && provider.OAuth2 != nil {
+	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && provider.OAuth2 != nil && form.Value == "" {
 		input := connectionsvc.StartOAuthInput{
 			WorkspaceID: workspaceID,
 			Provider:    form.Provider,
@@ -307,7 +307,12 @@ func Destroy(r *web.Request) *web.Response {
 func connectionFlowError(err error) error {
 	var runtimeError *contract.RuntimeError
 	if errors.As(err, &runtimeError) {
-		return &web.Error{Status: runtimeError.Status, Message: runtimeError.Message, Err: runtimeError}
+		return &web.Error{
+			Status:  runtimeError.Status,
+			Message: runtimeError.Message,
+			Header:  http.Header{"X-Error-Code": {runtimeError.Code}},
+			Err:     runtimeError,
+		}
 	}
 
 	return err

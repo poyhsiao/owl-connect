@@ -140,7 +140,54 @@ func (s *Service) refreshSingleFlight(ctx context.Context, connection *models.Co
 	return refreshedConnection, credentials, err
 }
 
+func (s *Service) oauthConnectionByID(ctx context.Context, workspaceID, connectionID int64) (*models.Connection, error) {
+	connection, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(workspaceID)).
+		WhereEq("id", connectionID).
+		First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &connection, nil
+}
+
 func (s *Service) refreshOAuthCredential(ctx context.Context, connection *models.Connection, provider *contract.Provider, app *models.OAuthApp, spent *OAuth2Credential) (*models.Connection, string, error) {
+	current, err := s.oauthConnectionByID(ctx, connection.WorkspaceID, connection.ID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return connection, "", contract.Errorf(contract.ErrConnectionNotFound, "Connection %q no longer exists.", connection.Name)
+		}
+		return connection, "", err
+	}
+	if current.Status != models.ConnectionActive {
+		if current.Status == models.ConnectionReauthRequired && current.AuthType == models.AuthOAuth2 {
+			return current, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", current.Provider)
+		}
+		return current, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", current.Name, string(current.Status))
+	}
+	if current.AuthType != models.AuthOAuth2 {
+		return current, current.CredentialJSON(), nil
+	}
+	var currentCredential OAuth2Credential
+	if err := json.Unmarshal([]byte(current.CredentialJSON()), &currentCredential); err != nil {
+		return current, "", contract.Errorf(contract.ErrOAuthTokenRefreshFailed, "The stored OAuth credential is invalid.")
+	}
+	if !oauthCredentialExpired(&currentCredential, date.Now(ctx)) {
+		enriched, _ := enrichOAuthCredential(current.CredentialJSON(), app, provider.OAuth2)
+
+		return current, enriched, nil
+	}
+	if currentCredential.RefreshToken == "" {
+		return current, "", contract.Errorf(contract.ErrOAuthTokenExpired, "%s OAuth access token expired and no refresh token is available. Reconnect %s.", current.Provider, current.Provider)
+	}
+	if currentCredential.RefreshToken != spent.RefreshToken ||
+		currentCredential.OAuthAuthorizationID != spent.OAuthAuthorizationID {
+		return current, "", contract.Errorf(contract.ErrOAuthTokenRefreshFailed, "The Connection changed while its OAuth credential was refreshing. Retry the action.")
+	}
+	connection = current
+	spent = &currentCredential
+
 	auth := provider.OAuth2
 	refreshURL := auth.RefreshTokenURL
 	if refreshURL == "" {
@@ -166,8 +213,22 @@ func (s *Service) refreshOAuthCredential(ctx context.Context, connection *models
 	if err != nil {
 		var tokenError *OAuthTokenError
 		if errors.As(err, &tokenError) && tokenError.ProviderCode == "invalid_grant" && (tokenError.Status == 400 || tokenError.Status == 401) {
-			if _, rejectErr := connectionStates.reject(ctx, connection); rejectErr != nil {
+			applied, rejectErr := connectionStates.reject(ctx, connection)
+			if rejectErr != nil {
 				return connection, "", rejectErr
+			}
+			if !applied {
+				if fresh, reloadErr := s.oauthConnectionByID(ctx, connection.WorkspaceID, connection.ID); reloadErr == nil &&
+					fresh.Status == models.ConnectionActive {
+					var freshCredential OAuth2Credential
+					if json.Unmarshal([]byte(fresh.CredentialJSON()), &freshCredential) == nil &&
+						!oauthCredentialExpired(&freshCredential, date.Now(ctx)) {
+						enriched, _ := enrichOAuthCredential(fresh.CredentialJSON(), app, auth)
+
+						return fresh, enriched, nil
+					}
+				}
+				return connection, "", contract.Errorf(contract.ErrOAuthTokenRefreshFailed, "The Connection changed while its OAuth credential was refreshing. Retry the action.")
 			}
 			return connection, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", connection.Provider)
 		}
@@ -201,6 +262,7 @@ func (s *Service) persistRefreshedCredential(ctx context.Context, connection *mo
 			return current, "", err
 		}
 		rows, err := model.Query[models.Connection]().
+			Scope(models.ConnectionForWorkspace(current.WorkspaceID)).
 			WhereEq("id", current.ID).
 			WhereEq("revision", current.Revision).
 			WhereEq("auth_type", models.AuthOAuth2).
@@ -214,16 +276,16 @@ func (s *Service) persistRefreshedCredential(ctx context.Context, connection *mo
 			return current, "", err
 		}
 		if rows == 1 {
-			fresh, err := model.Find[models.Connection](ctx, current.ID)
+			fresh, err := s.oauthConnectionByID(ctx, current.WorkspaceID, current.ID)
 			if err != nil {
 				return current, "", err
 			}
 			enriched, _ := enrichOAuthCredential(fresh.CredentialJSON(), app, auth)
 
-			return &fresh, enriched, nil
+			return fresh, enriched, nil
 		}
 
-		reloaded, err := model.Find[models.Connection](ctx, current.ID)
+		reloaded, err := s.oauthConnectionByID(ctx, current.WorkspaceID, current.ID)
 		if err != nil {
 			if db.IsNotFound(err) {
 				return current, "", contract.Errorf(contract.ErrConnectionNotFound, "Connection %q no longer exists.", current.Name)
@@ -231,9 +293,9 @@ func (s *Service) persistRefreshedCredential(ctx context.Context, connection *mo
 			return current, "", err
 		}
 		if reloaded.Status == models.ConnectionRetired || reloaded.Status == models.ConnectionDisabled {
-			return &reloaded, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", reloaded.Name, string(reloaded.Status))
+			return reloaded, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", reloaded.Name, string(reloaded.Status))
 		}
-		current = &reloaded
+		current = reloaded
 	}
 
 	return current, "", contract.Errorf(contract.ErrOAuthTokenRefreshFailed, "The Connection changed while its OAuth credential was refreshing. Retry the action.")

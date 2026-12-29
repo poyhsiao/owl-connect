@@ -20,6 +20,7 @@ import (
 	"app/database/factories"
 	"app/models"
 	"app/services"
+	"app/services/catalog"
 	"app/services/runtime"
 	"app/tests"
 )
@@ -265,6 +266,65 @@ func TestRuntimeOAuthRefreshSingleFlight(t *testing.T) {
 	}
 	if connection.Revision != 2 {
 		t.Fatalf("connection revision = %d, want 2", connection.Revision)
+	}
+}
+
+// BDD local-oauth.feature scenario 25: a caller that loaded a stale Connection
+// before another request refreshed it reuses the fresh credential instead of
+// spending the old refresh token again.
+func TestRuntimeOAuthRefreshReusesFreshCredentialForStaleLoader(t *testing.T) {
+	fixture := newOAuthRuntimeFixture(t, "old-access", "old-refresh", time.Now().Add(-time.Minute))
+	ctx := fixture.client.Context()
+	stale := *fixture.connection
+
+	current, err := model.Find[models.Connection](ctx, fixture.connection.ID)
+	if err != nil {
+		t.Fatalf("reload connection: %v", err)
+	}
+	freshCredential := map[string]any{
+		"authType":             "oauth2",
+		"accessToken":          "fresh-access",
+		"refreshToken":         "fresh-refresh",
+		"tokenType":            "Bearer",
+		"expiresAt":            time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
+		"scopes":               []string{"data.records:read"},
+		"oauthAuthorizationId": "auth-1",
+		"oauthAppId":           fixture.app.ID,
+	}
+	raw, _ := json.Marshal(freshCredential)
+	current.Credentials = nil
+	if err := model.Update(ctx, &current, db.Values{"credentials": string(raw), "revision": current.Revision + 1}); err != nil {
+		t.Fatalf("persist concurrent refresh: %v", err)
+	}
+
+	fake := &oauthFakeServer{respond: func(w http.ResponseWriter, r *http.Request, _ []byte) {
+		t.Errorf("stale loader called token endpoint %s", r.URL.Path)
+		http.Error(w, "unexpected", http.StatusInternalServerError)
+	}}
+	httpServer := httptest.NewServer(fake)
+	t.Cleanup(httpServer.Close)
+	routeDefaultClient(t, httpServer)
+
+	provider, ok := catalog.DefaultCatalog().Provider("airtable")
+	if !ok {
+		t.Fatal("airtable provider missing")
+	}
+	resolved, credentials, err := services.From(ctx).Connections.ResolveCredential(ctx, &stale, provider)
+	if err != nil {
+		t.Fatalf("resolve stale credential: %v", err)
+	}
+	if calls := len(fake.recorded()); calls != 0 {
+		t.Fatalf("token endpoint calls = %d, want 0", calls)
+	}
+	if resolved.Revision != 2 {
+		t.Fatalf("resolved revision = %d, want 2", resolved.Revision)
+	}
+	var resolvedCredential map[string]any
+	if err := json.Unmarshal([]byte(credentials), &resolvedCredential); err != nil {
+		t.Fatalf("decode resolved credential: %v", err)
+	}
+	if resolvedCredential["accessToken"] != "fresh-access" || resolvedCredential["refreshToken"] != "fresh-refresh" {
+		t.Fatalf("resolved credential = %v, want fresh tokens", resolvedCredential)
 	}
 }
 

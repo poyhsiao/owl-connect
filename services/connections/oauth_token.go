@@ -102,8 +102,10 @@ func requestOAuthToken(ctx context.Context, input oauthTokenRequest) (*OAuthToke
 		clientIDField = requestFields.ClientID
 		clientSecretField = requestFields.ClientSecret
 	}
-	if name, ok := clientIDField.Resolve("client_id"); ok {
-		fields[name] = input.clientID
+	if auth.TokenEndpointAuthMethod != "client_secret_basic" || (requestFields != nil && requestFields.ClientID != nil) {
+		if name, ok := clientIDField.Resolve("client_id"); ok {
+			fields[name] = input.clientID
+		}
 	}
 
 	headers := map[string]string{

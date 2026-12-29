@@ -405,10 +405,9 @@ export default function Console({
                                                             <input
                                                                 name="client_secret"
                                                                 type="password"
-                                                                required={
-                                                                    !provider.configured ||
-                                                                    provider.missingFields.includes('clientSecret')
-                                                                }
+                                                                required={provider.missingFields.includes(
+                                                                    'clientSecret',
+                                                                )}
                                                                 placeholder={
                                                                     provider.secretConfigured
                                                                         ? t(
