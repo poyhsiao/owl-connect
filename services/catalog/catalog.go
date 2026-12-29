@@ -630,7 +630,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("featurebase", productivity.NewFeaturebaseExecutor()),
 		mustImportedProvider("feedier", marketing.NewFeedierExecutor()),
 		mustImportedProvider("feishu", comms.NewFeishuExecutor()),
-		mustImportedProvider("feishu_app_bot", comms.NewFeishuAppBotExecutor()),
+		mustImportedProviderWithTrigger("feishu_app_bot", comms.NewFeishuAppBotExecutor(), comms.NewFeishuAppBotTriggerExecutor()),
 		mustImportedProvider("feishu_custom_bot", comms.NewFeishuCustomBotExecutor()),
 		mustImportedProvider("fellow", productivity.NewFellowExecutor()),
 		mustImportedProvider("felt", devtools.NewFeltExecutor()),
@@ -650,7 +650,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("finlight", finance.NewFinlightExecutor()),
 		mustImportedProvider("fireberry", productivity.NewFireberryExecutor()),
 		mustImportedProvider("firecrawl", devtools.NewFirecrawlExecutor()),
-		mustImportedProvider("fireflies", ai.NewFirefliesExecutor()),
+		mustImportedProviderWithTrigger("fireflies", ai.NewFirefliesExecutor(), ai.NewFirefliesTriggerExecutor()),
 		mustImportedProvider("firehydrant", devtools.NewFirehydrantExecutor()),
 		mustImportedProvider("firstbase", productivity.NewFirstbaseExecutor()),
 		mustImportedProviderWithProxy("fivetran", devtools.NewFivetranExecutor(), devtools.NewFivetranProxy()),
@@ -847,7 +847,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("instantly_ai", marketing.NewInstantlyAIExecutor()),
 		mustImportedProvider("instatus", devtools.NewInstatusExecutor()),
 		mustImportedProvider("intelliprint", productivity.NewIntelliprintExecutor()),
-		mustImportedProvider("intercom", comms.NewIntercomExecutor()),
+		mustImportedProviderWithTrigger("intercom", comms.NewIntercomExecutor(), comms.NewIntercomTriggerExecutor()),
 		mustImportedProvider("interzoid", devtools.NewInterzoidExecutor()),
 		mustImportedProvider("intrinio", finance.NewIntrinioExecutor()),
 		mustImportedProvider("intuiface", comms.NewIntuifaceExecutor()),
@@ -877,7 +877,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("jiminny", marketing.NewJiminnyExecutor()),
 		mustImportedProvider("jin10", finance.NewJin10Executor()),
 		mustImportedProvider("jina_ai", ai.NewJinaAIExecutor()),
-		mustImportedProvider("jira", productivity.NewJiraExecutor()),
+		mustImportedProviderWithTrigger("jira", productivity.NewJiraExecutor(), productivity.NewJiraTriggerExecutor()),
 		mustImportedProvider("jobnimbus", productivity.NewJobnimbusExecutor()),
 		mustImportedProvider("jotform", productivity.NewJotformExecutor()),
 		mustImportedProvider("jsonbin", devtools.NewJsonbinExecutor()),
@@ -1409,7 +1409,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("search_api", devtools.NewSearchAPIExecutor()),
 		mustImportedProvider("seatable", productivity.NewSeaTableExecutor()),
 		mustImportedProvider("securityscorecard", security.NewSecurityScorecardExecutor()),
-		mustImportedProvider("sentry", devtools.NewSentryExecutor()),
+		mustImportedProviderWithTrigger("sentry", devtools.NewSentryExecutor(), devtools.NewSentryTriggerExecutor()),
 		mustImportedProvider("sf_express", productivity.NewSfExpressExecutor()),
 		mustImportedProvider("shopee", finance.NewShopeeExecutor()),
 		mustImportedProvider("shopify", marketing.NewShopifyExecutor()),
@@ -1472,7 +1472,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("skyvern", ai.NewSkyvernExecutor()),
 		mustImportedProvider("slab", productivity.NewSlabExecutor()),
 		mustImportedProvider("slack", comms.NewSlackExecutor()),
-		mustImportedProvider("slackbot", comms.NewSlackbotExecutor()),
+		mustImportedProviderWithTrigger("slackbot", comms.NewSlackbotExecutor(), comms.NewSlackBotTriggerExecutor()),
 		mustImportedProvider("slickdeals", marketing.NewSlickdealsExecutor()),
 		mustImportedProvider("slicktext", comms.NewSlicktextExecutor()),
 		mustImportedProvider("sling", productivity.NewSlingExecutor()),
@@ -1806,7 +1806,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("zigpoll", marketing.NewZigpollExecutor()),
 		mustImportedProvider("zip_archive_api", devtools.NewZipArchiveAPIExecutor()),
 		mustImportedProvider("zipcodebase", geo.NewZipcodebaseExecutor()),
-		mustImportedProvider("zoom", comms.NewZoomExecutor()),
+		mustImportedProviderWithTrigger("zoom", comms.NewZoomExecutor(), comms.NewZoomTriggerExecutor()),
 		mustImportedProvider("zixflow", marketing.NewZixflowExecutor()),
 		mustImportedProvider("zorus", security.NewZorusExecutor()),
 		mustImportedProvider("zotero", productivity.NewZoteroExecutor()),
@@ -1832,6 +1832,14 @@ func mustImportedProvider(service string, executor contract.Executor) *contract.
 func mustImportedProviderWithProxy(service string, executor contract.Executor, proxy contract.ProxyExecutor) *contract.Provider {
 	provider := mustImportedProvider(service, executor)
 	provider.Proxy = proxy
+
+	return provider
+}
+
+// mustImportedProviderWithTrigger attaches a provider trigger executor.
+func mustImportedProviderWithTrigger(service string, executor contract.Executor, triggerExecutor contract.TriggerExecutor) *contract.Provider {
+	provider := mustImportedProvider(service, executor)
+	provider.TriggerExecutor = triggerExecutor
 
 	return provider
 }

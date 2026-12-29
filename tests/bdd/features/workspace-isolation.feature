@@ -31,6 +31,7 @@ Feature: Workspace 資料隔離
       | Connection-Retirement    |
       | Run-Connection-Reference |
       | Transit-File             |
+      | Trigger-rs               |
 
   Scenario: 郵件附件的 transit file 不跨 Workspace
     Given 甲與乙都有可連線 IMAP 的 mail Connection 與 Runtime Token

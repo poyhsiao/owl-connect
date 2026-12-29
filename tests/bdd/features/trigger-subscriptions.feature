@@ -43,3 +43,43 @@ Feature: Trigger 訂閱與 Trigger Policy
     When 排程 job 輪詢並推進 checkpoint
     Then checkpoint 持久化於資料庫
     And checkpoint 只屬於該 Trigger 的 Workspace
+
+  Scenario: Provider Trigger 權限指引依 Provider 回傳
+    Given 已就緒的 Provider 宣告 triggerPermissions
+    When Runtime Token 查詢該 Provider 的 trigger-permissions
+    Then 系統回傳觸發器權限指引與 requiredScopes
+    And 未帶 Token 的請求被拒絕
+
+  Scenario: Provider Trigger 事件來源操作受 Token scope 與 Workspace 隔離
+    Given Runtime Token 的 allowedTriggers 包含事件來源 Trigger
+    When Agent 呼叫 Provider Trigger execute 的 source 操作
+    Then 系統以該 Workspace 的 Connection 建立事件來源設定
+    And 未授權 Token 或跨 Workspace Token 被拒絕
+
+  Scenario: 事件來源簽章驗證與 challenge
+    Given Provider 事件來源已設定簽章密鑰
+    When 外部系統以正確簽章送出 challenge 或事件
+    Then 系統驗證簽章並回傳 challenge 或正規化事件
+    And 錯誤簽章被拒絕為 401
+
+  Scenario: Managed webhook 訂閱 reconcile 建立與重複呼叫冪等
+    Given Workspace 有可用的 Provider Connection 與 Runtime Token
+    When Agent 以 requestKey 呼叫 reconcile 建立訂閱
+    Then 系統在遠端建立 webhook 並持久化訂閱狀態
+    And 重複相同 requestKey 不會重複建立遠端 webhook
+
+  Scenario: 訂閱可列出、取消與放棄且遠端清理正確
+    Given Workspace 已建立 managed webhook 訂閱
+    When 擁有者列出並取消訂閱
+    Then 系統刪除遠端 webhook 並將訂閱標記為 deleted
+    And 放棄的訂閱保留遠端資源且不可再啟用
+
+  Scenario: 維護工作清除已撤銷 Token 的訂閱
+    Given 訂閱擁有者的 Runtime Token 已撤銷
+    When maintenance job 執行
+    Then 系統清理遠端 webhook 並將訂閱標記為 deleted
+
+  Scenario: Trigger 訂閱歸屬建立它的 Runtime Token
+    Given 同一 Workspace 有兩個 Runtime Token
+    When 另一個 Token 操作第一個 Token 建立的訂閱
+    Then 系統回傳 trigger_not_found 且不執行

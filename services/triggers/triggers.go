@@ -30,7 +30,7 @@ const (
 
 // Trigger wire errors (ADR-0006).
 var (
-	ErrTriggerNotFound         = &contract.RuntimeError{Code: "trigger_not_found", Status: 404}
+	ErrTriggerNotFound         = contract.ErrTriggerNotFound
 	ErrWebhookSignatureInvalid = &contract.RuntimeError{Code: "webhook_signature_invalid", Status: 401}
 	ErrPayloadTooLarge         = &contract.RuntimeError{Code: "payload_too_large", Status: 413}
 )
@@ -189,12 +189,29 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 		}
 		name = conn.Name
 	}
+	var providerAccountID string
+	var authType models.ConnectionAuthType
+	var connectionID, connectionRevision int64
+	if conn != nil {
+		if conn.ProviderAccountID != nil {
+			providerAccountID = *conn.ProviderAccountID
+		}
+		authType = conn.AuthType
+		connectionID = conn.ID
+		connectionRevision = conn.Revision
+	}
 	out, err := provider.TriggerExecutor.Execute(ctx, contract.TriggerExecuteRequest{
-		TriggerID:      def.ID,
-		Operation:      op,
-		Input:          input,
-		Credentials:    credentials,
-		ConnectionName: name,
+		TriggerID:          def.ID,
+		Operation:          op,
+		Input:              input,
+		Credentials:        credentials,
+		ConnectionName:     name,
+		ProviderAccountID:  providerAccountID,
+		AuthType:           authType,
+		ConnectionID:       connectionID,
+		ConnectionRevision: connectionRevision,
+		WorkspaceID:        trigger.WorkspaceID,
+		Now:                time.Now(),
 	})
 	return out, conn, err
 }
@@ -208,6 +225,9 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	if trigger.Status != models.TriggerActive {
 		return nil
 	}
+	if trigger.Mode != "" || trigger.Operation == models.TriggerReceive || trigger.Operation == models.TriggerResource || trigger.Operation == models.TriggerSource {
+		return nil
+	}
 	op := trigger.Operation
 	if op != models.TriggerReconcile {
 		op = models.TriggerRead
@@ -215,6 +235,11 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	out, err := s.execute(ctx, &trigger, op, triggerInput(&trigger), models.CallerWeb, nil)
 	if err != nil {
 		return err
+	}
+	if bounded, err := limitPollOutput(out); err != nil {
+		return err
+	} else {
+		out = bounded
 	}
 	cursor, ok := checkpointFrom(out)
 	if !ok {
@@ -316,6 +341,7 @@ func checkpointFrom(out any) (string, bool) {
 		Events     []struct {
 			Cursor string `json:"cursor"`
 		} `json:"events"`
+		Checkpoint json.RawMessage `json:"checkpoint"`
 	}
 	if err := json.Unmarshal(b, &result); err != nil {
 		return "", false
@@ -328,7 +354,13 @@ func checkpointFrom(out any) (string, bool) {
 		}
 		return last, true
 	}
-	return result.NextCursor, result.NextCursor != ""
+	if result.NextCursor != "" {
+		return result.NextCursor, true
+	}
+	if len(result.Checkpoint) > 0 && string(result.Checkpoint) != "null" {
+		return string(result.Checkpoint), true
+	}
+	return "", false
 }
 
 func validWebhookSignature(body []byte, secret, signature string) bool {

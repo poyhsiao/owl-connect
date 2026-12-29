@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"time"
 
 	"app/models"
 )
@@ -10,16 +11,17 @@ import (
 // DefaultCatalog appear in any public interface; unmigrated providers are
 // indistinguishable from nonexistent ones (ADR-0001).
 type Provider struct {
-	Service         string                      `json:"service"`
-	DisplayName     string                      `json:"displayName"`
-	Description     string                      `json:"description,omitempty"`
-	AuthTypes       []models.ConnectionAuthType `json:"authTypes"`
-	OAuth2          *OAuth2AuthDefinition       `json:"oauth2,omitempty"`
-	Actions         []ActionDefinition          `json:"actions,omitempty"`
-	Triggers        []TriggerDefinition         `json:"triggers,omitempty"`
-	Executor        Executor                    `json:"-"`
-	TriggerExecutor TriggerExecutor             `json:"-"`
-	Proxy           ProxyExecutor               `json:"-"`
+	Service            string                      `json:"service"`
+	DisplayName        string                      `json:"displayName"`
+	Description        string                      `json:"description,omitempty"`
+	AuthTypes          []models.ConnectionAuthType `json:"authTypes"`
+	OAuth2             *OAuth2AuthDefinition       `json:"oauth2,omitempty"`
+	Actions            []ActionDefinition          `json:"actions,omitempty"`
+	Triggers           []TriggerDefinition         `json:"triggers,omitempty"`
+	TriggerPermissions []TriggerPermission         `json:"triggerPermissions,omitempty"`
+	Executor           Executor                    `json:"-"`
+	TriggerExecutor    TriggerExecutor             `json:"-"`
+	Proxy              ProxyExecutor               `json:"-"`
 }
 
 // ActionDefinition describes one executable action of a provider.
@@ -36,11 +38,31 @@ type ActionDefinition struct {
 
 // TriggerDefinition describes one trigger exposed by a provider.
 type TriggerDefinition struct {
-	ID          string                    `json:"id"`
-	Service     string                    `json:"service"`
-	Name        string                    `json:"name"`
-	Description string                    `json:"description,omitempty"`
-	Operations  []models.TriggerOperation `json:"operations"`
+	ID                string                    `json:"id"`
+	Service           string                    `json:"service"`
+	Key               string                    `json:"key,omitempty"`
+	Provider          string                    `json:"provider,omitempty"`
+	Name              string                    `json:"name"`
+	DisplayName       string                    `json:"displayName,omitempty"`
+	Description       string                    `json:"description,omitempty"`
+	Type              string                    `json:"type,omitempty"`
+	DefinitionVersion int                       `json:"definitionVersion,omitempty"`
+	Operations        []models.TriggerOperation `json:"operations"`
+	ConfigInputs      []map[string]any          `json:"configInputs,omitempty"`
+	Outputs           []map[string]any          `json:"outputs,omitempty"`
+	Endpoint          map[string]any            `json:"endpoint,omitempty"`
+}
+
+// TriggerPermission describes the provider-native permission guidance for a
+// trigger. RequiredScopes mirrors ProviderPermissions on the runtime wire.
+type TriggerPermission struct {
+	ID                        string   `json:"id"`
+	Name                      string   `json:"name"`
+	Description               string   `json:"description"`
+	ProviderPermissions       []string `json:"providerPermissions"`
+	RequiredScopes            []string `json:"requiredScopes"`
+	ProviderScopeAlternatives []string `json:"providerScopeAlternatives,omitempty"`
+	Instructions              string   `json:"instructions,omitempty"`
 }
 
 // TriggerExecutor runs one trigger operation.
@@ -50,11 +72,28 @@ type TriggerExecutor interface {
 
 // TriggerExecuteRequest is the input handed to a provider trigger executor.
 type TriggerExecuteRequest struct {
-	TriggerID      string
-	Operation      models.TriggerOperation
-	Input          map[string]any
-	Credentials    string
-	ConnectionName string
+	TriggerID          string
+	Operation          models.TriggerOperation
+	Input              map[string]any
+	Credentials        string
+	ConnectionName     string
+	ProviderAccountID  string
+	AuthType           models.ConnectionAuthType
+	ConnectionID       int64
+	ConnectionRevision int64
+	WorkspaceID        int64
+	RuntimeTokenID     int64
+	Now                time.Time
+	State              *TriggerState
+}
+
+// TriggerState lets a provider executor persist checkpoint and remote
+// subscription state during stateful operations.
+type TriggerState struct {
+	Checkpoint       any
+	Subscription     map[string]any
+	SaveCheckpoint   func(any) error
+	SaveSubscription func(map[string]any, time.Time) error
 }
 
 // Executor runs one action. Credentials is the decrypted credential payload
