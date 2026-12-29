@@ -266,13 +266,13 @@ func importedAuthSetups(raw []json.RawMessage, oauth2 *contract.OAuth2AuthDefini
 	setups := make([]contract.AuthSetup, 0, len(raw))
 	for _, entry := range raw {
 		var mode struct {
-			Type          models.ConnectionAuthType `json:"type"`
-			Label         string                    `json:"label"`
-			Description   string                    `json:"description"`
-			Placeholder   string                    `json:"placeholder"`
-			Fields        []contract.AuthField      `json:"fields"`
-			ExtraFields   []contract.AuthField      `json:"extraFields"`
-			ClientConfigs []contract.AuthField      `json:"clientConfigFields"`
+			Type          models.ConnectionAuthType         `json:"type"`
+			Label         string                            `json:"label"`
+			Description   string                            `json:"description"`
+			Placeholder   string                            `json:"placeholder"`
+			Fields        []contract.AuthField              `json:"fields"`
+			ExtraFields   []contract.AuthField              `json:"extraFields"`
+			ClientConfigs []contract.OAuthClientConfigField `json:"clientConfigFields"`
 		}
 		if err := json.Unmarshal(entry, &mode); err != nil {
 			return nil, fmt.Errorf("decode auth setup: %w", err)
@@ -293,7 +293,14 @@ func importedAuthSetups(raw []json.RawMessage, oauth2 *contract.OAuth2AuthDefini
 				Key: "apiKey", Label: label, InputType: "password",
 				Required: true, Secret: true, Placeholder: mode.Placeholder, Description: mode.Description,
 			}
-			setup.Fields = append([]contract.AuthField{apiKey}, mode.ExtraFields...)
+			fields := make([]contract.AuthField, 0, 1+len(mode.ExtraFields))
+			fields = append(fields, apiKey)
+			for _, field := range mode.ExtraFields {
+				if field.Key != "apiKey" {
+					fields = append(fields, field)
+				}
+			}
+			setup.Fields = fields
 		case models.AuthCustomCredential:
 			setup.Fields = mode.Fields
 		case models.AuthOAuth2:
@@ -308,10 +315,21 @@ func importedAuthSetups(raw []json.RawMessage, oauth2 *contract.OAuth2AuthDefini
 				},
 			)
 			for _, field := range mode.ClientConfigs {
-				if field.Location == "" {
-					field.Location = "extra"
+				location := field.Location
+				if location == "" {
+					location = "extra"
 				}
-				setup.ClientFields = append(setup.ClientFields, field)
+				setup.ClientFields = append(setup.ClientFields, contract.AuthField{
+					Key:          field.Key,
+					Label:        field.Label,
+					InputType:    field.InputType,
+					Required:     field.Required,
+					Secret:       field.Secret,
+					Placeholder:  field.Placeholder,
+					Description:  field.Description,
+					Location:     location,
+					DefaultValue: field.DefaultValue,
+				})
 			}
 			setup.ClientSetup = oauth2.ClientSetup
 			setup.Scopes = oauth2.Scopes

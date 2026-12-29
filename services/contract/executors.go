@@ -43,14 +43,15 @@ type AuthSetup struct {
 
 // AuthField describes one form input of an auth mode.
 type AuthField struct {
-	Key         string `json:"key"`
-	Label       string `json:"label,omitempty"`
-	InputType   string `json:"inputType,omitempty"`
-	Required    bool   `json:"required,omitempty"`
-	Secret      bool   `json:"secret,omitempty"`
-	Placeholder string `json:"placeholder,omitempty"`
-	Description string `json:"description,omitempty"`
-	Location    string `json:"location,omitempty"`
+	Key          string `json:"key"`
+	Label        string `json:"label,omitempty"`
+	InputType    string `json:"inputType,omitempty"`
+	Required     bool   `json:"required,omitempty"`
+	Secret       bool   `json:"secret,omitempty"`
+	Placeholder  string `json:"placeholder,omitempty"`
+	Description  string `json:"description,omitempty"`
+	Location     string `json:"location,omitempty"`
+	DefaultValue string `json:"defaultValue,omitempty"`
 }
 
 // ActionDefinition describes one executable action of a provider.

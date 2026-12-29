@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -105,13 +106,22 @@ func VerifySlackEvent(timestamp, signature string, rawBody []byte, appID, signin
 	}
 
 	mediaType := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
-	if mediaType == "application/x-www-form-urlencoded" {
-		return map[string]any{"valid": true, "appId": appID, "challenge": nil}, nil
-	}
-
 	var payload map[string]any
-	if err := json.Unmarshal(rawBody, &payload); err != nil || payload == nil {
-		return nil, eventFailure("invalid_event_payload", http.StatusBadRequest, "Invalid Slack event envelope.")
+	if mediaType == "application/x-www-form-urlencoded" {
+		values, err := url.ParseQuery(string(rawBody))
+		if err != nil {
+			return nil, eventFailure("invalid_event_payload", http.StatusBadRequest, "Invalid Slack event envelope.")
+		}
+		payload = make(map[string]any, len(values))
+		for key, list := range values {
+			if len(list) > 0 {
+				payload[key] = list[0]
+			}
+		}
+	} else {
+		if err := json.Unmarshal(rawBody, &payload); err != nil || payload == nil {
+			return nil, eventFailure("invalid_event_payload", http.StatusBadRequest, "Invalid Slack event envelope.")
+		}
 	}
 	isChallenge := payload["type"] == "url_verification"
 	if !isChallenge && payload["type"] != "event_callback" {
@@ -257,7 +267,7 @@ func VerifyTeamsEvent(ctx context.Context, authorization string, rawBody []byte,
 		}
 	}
 	serviceURLClaim, _ := claims["serviceurl"].(string)
-	if serviceURLClaim == "" {
+	if !validTeamsServiceURL(serviceURLClaim) {
 		return nil, eventFailure("invalid_webhook_signature", http.StatusUnauthorized, "Invalid Bot Framework token.")
 	}
 
@@ -287,6 +297,28 @@ func VerifyTeamsEvent(ctx context.Context, authorization string, rawBody []byte,
 	}
 
 	return map[string]any{"valid": true, "appId": appID, "serviceUrl": serviceURL, "channelId": channelOrNull(channelID)}, nil
+}
+
+// teamsBotAllowedServiceHosts mirrors the Bot Connector hosts accepted by the
+// Teams Bot executor, so a verified token cannot steer later egress elsewhere.
+var teamsBotAllowedServiceHosts = []string{
+	"smba.trafficmanager.net",
+	"teams.microsoft.com",
+	"teams.microsoft.us",
+}
+
+func validTeamsServiceURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	for _, allowed := range teamsBotAllowedServiceHosts {
+		if host == allowed || strings.HasSuffix(host, "."+allowed) {
+			return true
+		}
+	}
+	return false
 }
 
 func channelOrNull(channel string) any {

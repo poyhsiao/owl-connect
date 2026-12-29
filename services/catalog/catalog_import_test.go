@@ -123,6 +123,19 @@ func TestImportedCatalogPreservesSetupAndActionMetadata(t *testing.T) {
 		t.Fatalf("trello auth = %+v", trello.Auth)
 	}
 
+	tiktok := byService["tiktok_business"]
+	foundDefault := false
+	for _, auth := range tiktok.Auth {
+		for _, field := range auth.ClientFields {
+			if field.Key == "permissionScopeGuide" && field.DefaultValue != "" {
+				foundDefault = true
+			}
+		}
+	}
+	if !foundDefault {
+		t.Fatalf("tiktok_business setup clientFields lost defaultValue: %+v", tiktok.Auth)
+	}
+
 	foundPermissions, foundFollowUp, foundAsync := false, false, false
 	for _, p := range providers {
 		for _, a := range p.Actions {

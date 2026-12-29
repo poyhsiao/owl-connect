@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -19,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.laravel.com/auth"
 
 	"app/models"
 )
@@ -54,6 +57,7 @@ func AuthenticateBearer(ctx context.Context, plaintext string, verifier *JWTVeri
 				}
 				return token, nil
 			}
+			return nil, auth.ErrUnauthenticated
 		}
 	}
 
@@ -311,10 +315,15 @@ func fetchJWKSEntries(ctx context.Context, client *http.Client, uri string) ([]m
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch JWKS: status %d", resp.StatusCode)
 	}
+	const limit = 1 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || len(body) > limit {
+		return nil, fmt.Errorf("decode JWKS: body exceeds 1 MiB")
+	}
 	var doc struct {
 		Keys []map[string]any `json:"keys"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&doc); err != nil {
+	if err := json.Unmarshal(body, &doc); err != nil {
 		return nil, fmt.Errorf("decode JWKS: %w", err)
 	}
 

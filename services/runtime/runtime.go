@@ -231,13 +231,15 @@ func matchesProxyRule(rules []string, service string) bool {
 }
 
 func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *Scope, service, name, connectionID string) (*models.Connection, error) {
-	q := model.Query[models.Connection]().
-		Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
-		WhereEq("provider", service)
+	query := func() *model.Builder[models.Connection] {
+		return model.Query[models.Connection]().
+			Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
+			WhereEq("provider", service)
+	}
 
 	var byID *models.Connection
 	if connectionID != "" {
-		c, err := findConnectionByID(ctx, q, connectionID)
+		c, err := findConnectionByID(ctx, query(), connectionID)
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +247,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *S
 	}
 	var byName *models.Connection
 	if name != "" {
-		c, err := q.WhereEq("name", name).First(ctx)
+		c, err := query().WhereEq("name", name).First(ctx)
 		if err != nil {
 			if isNotFound(err) {
 				return nil, contract.Errorf(contract.ErrConnectionNotFound, "Connection %q for provider %s does not exist.", name, service)
@@ -269,7 +271,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *S
 	case byName != nil:
 		c = byName
 	default:
-		row, err := q.WhereEq("name", "default").First(ctx)
+		row, err := query().WhereEq("name", "default").First(ctx)
 		if err != nil {
 			if isNotFound(err) {
 				return nil, contract.Errorf(contract.ErrConnectionNotFound, "Connection %q for provider %s does not exist.", "default", service)

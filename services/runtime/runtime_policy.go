@@ -216,7 +216,7 @@ func (s *Scope) decidePolicy(kind, label, subject string, layers []scopeLayer, a
 			}
 		} else {
 			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_miss"})
-			if s.synthetic && !requireTokenGrant && l.source != s.token.source {
+			if s.synthetic && !requireTokenGrant && l.source != s.token.source && len(rules) == 0 {
 				continue
 			}
 			if len(rules) > 0 || (requireTokenGrant && l.source == s.token.source) {
