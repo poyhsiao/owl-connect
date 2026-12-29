@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 
@@ -97,12 +98,12 @@ func newScope(policy *models.RuntimePolicy, token *models.RuntimeToken) *Scope {
 	}
 }
 
-func (s *Scope) allLayers() [3]scopeLayer {
-	return [3]scopeLayer{s.deployment, s.workspace, s.token}
+func (s *Scope) allLayers() []scopeLayer {
+	return []scopeLayer{s.deployment, s.workspace, s.token}
 }
 
-func (s *Scope) policyLayers() [2]scopeLayer {
-	return [2]scopeLayer{s.deployment, s.workspace}
+func (s *Scope) policyLayers() []scopeLayer {
+	return []scopeLayer{s.deployment, s.workspace}
 }
 
 func (s *Scope) CheckAction(id string) error {
@@ -165,4 +166,67 @@ func (s *Scope) CheckConnection(name string) error {
 	}
 
 	return nil
+}
+
+// DecideAction evaluates an action id with layer-by-layer evidence and a
+// specific denial code for discovery, guides and run audit.
+func (s *Scope) DecideAction(id string) contract.PolicyDecision {
+	return s.decide("Action", id, s.allLayers(),
+		func(l scopeLayer) []string { return l.allowedActions },
+		func(l scopeLayer) []string { return l.blockedActions }, false)
+}
+
+// DecideProxy evaluates proxy access to a service with evidence.
+func (s *Scope) DecideProxy(service string) contract.PolicyDecision {
+	return s.decide("Proxy", service, s.policyLayers(),
+		func(l scopeLayer) []string { return l.allowedProxies },
+		func(l scopeLayer) []string { return l.blockedProxies }, true)
+}
+
+// DecideTrigger evaluates trigger management access with evidence.
+func (s *Scope) DecideTrigger(id string) contract.PolicyDecision {
+	return s.decide("Trigger", id, s.policyLayers(),
+		func(l scopeLayer) []string { return l.allowedTriggers },
+		func(l scopeLayer) []string { return l.blockedTriggers }, true)
+}
+
+// DecideConnection evaluates connection name access with evidence.
+func (s *Scope) DecideConnection(name string) contract.PolicyDecision {
+	return s.decide("Connection", name, s.allLayers(),
+		func(l scopeLayer) []string { return l.allowedConnections },
+		func(l scopeLayer) []string { return l.blockedConnections }, false)
+}
+
+func (s *Scope) decide(kind, subject string, layers []scopeLayer, allowed, blocked func(scopeLayer) []string, requireTokenGrant bool) contract.PolicyDecision {
+	checks := make([]contract.PolicyCheck, 0, len(layers))
+	for _, l := range layers {
+		if rule, ok := firstMatch(blocked(l), subject); ok {
+			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "block_match", Rule: rule})
+			return deniedDecision(strings.ToLower(kind)+"_blocked", fmt.Sprintf("%s %s is blocked by %s.", kind, subject, l.source), checks)
+		}
+		rules := allowed(l)
+		if rule, ok := firstMatch(rules, subject); ok {
+			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_match", Rule: rule})
+		} else {
+			checks = append(checks, contract.PolicyCheck{Source: l.source, Outcome: "allow_miss"})
+			if len(rules) > 0 || (requireTokenGrant && l.source == s.token.source) {
+				return deniedDecision(strings.ToLower(kind)+"_not_allowed", fmt.Sprintf("%s %s is not allowed by %s.", kind, subject, l.source), checks)
+			}
+		}
+	}
+
+	return contract.PolicyDecision{Allowed: true, Checks: checks}
+}
+
+func deniedDecision(code, message string, checks []contract.PolicyCheck) contract.PolicyDecision {
+	return contract.PolicyDecision{Code: code, Message: message, Checks: checks}
+}
+
+func firstMatch(rules []string, subject string) (string, bool) {
+	for _, r := range rules {
+		if matchesRule([]string{r}, subject) {
+			return strings.TrimSpace(r), true
+		}
+	}
+	return "", false
 }

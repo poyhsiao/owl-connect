@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 
@@ -28,6 +29,7 @@ type Outcome struct {
 	Status     int
 	Err        error
 	DurationMs int
+	Policy     *contract.PolicyDecision
 }
 
 // HTTPStatus is the status the outcome is reported to the caller with.
@@ -82,6 +84,12 @@ func (o Outcome) run() models.Run {
 		run.ConnectionID = &connectionID
 	}
 	applyRunAudit(&run, o.Input, o.Output, o.Err)
+	if o.Policy != nil {
+		if encoded, err := json.Marshal(o.Policy); err == nil {
+			text := string(encoded)
+			run.Policy = &text
+		}
+	}
 
 	return run
 }

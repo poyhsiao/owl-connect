@@ -45,6 +45,7 @@ type Run struct {
 	InputSummary   *string   `json:"input_summary,omitempty"`
 	OutputSummary  *string   `json:"output_summary,omitempty"`
 	ErrorMessage   *string   `json:"error_message,omitempty"`
+	Policy         *string   `json:"policy,omitempty"`
 	DurationMs     *int      `json:"duration_ms,omitempty"`
 	RuntimeTokenID *int64    `json:"runtime_token_id,omitempty"`
 	ConnectionID   *int64    `json:"connection_id,omitempty"`

@@ -16,6 +16,7 @@ import (
 	"app/handlers/oauthapps"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
+	"app/handlers/runtimepolicy"
 	"app/handlers/sessions"
 	"app/handlers/verification"
 	"app/handlers/welcome"
@@ -80,6 +81,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/workspaces/{workspace}/tokens", workspacetokens.Index)
 		route.Post("/workspaces/{workspace}/tokens", workspacetokens.Store)
 		route.Post("/workspaces/{workspace}/tokens/{token}/revoke", workspacetokens.Revoke)
+		route.Post("/workspaces/{workspace}/tokens/{token}/grants", runtimepolicy.UpdateTokenGrants)
+		route.Post("/workspaces/{workspace}/policy", runtimepolicy.Update)
 		route.Get("/console/connections", connections.Index)
 		route.Post("/console/connections/requests", connections.StoreRequest)
 		route.Post("/console/connections/requests/complete", connections.Update)

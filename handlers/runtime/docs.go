@@ -1,0 +1,150 @@
+package runtime
+
+import (
+	"net/http"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"app/services"
+	"app/services/catalog"
+	"app/services/contract"
+)
+
+// OpenAPI serves GET /openapi.json: an OpenAPI 3.1 description of this
+// deployment's runtime API surface, narrowed to one action with ?actionId=.
+func OpenAPI(r *web.Request) *web.Response {
+	svc := services.From(r)
+	paths := map[string]any{
+		"/v1/providers":                                 map[string]any{"get": operation("List providers", "providers")},
+		"/v1/providers/{service}":                       map[string]any{"get": operation("Get provider", "providers")},
+		"/v1/providers/{service}/setup":                 map[string]any{"get": operation("Get provider setup", "providers")},
+		"/v1/actions":                                   map[string]any{"get": operation("List actions", "actions")},
+		"/v1/actions/search":                            map[string]any{"get": operation("Search actions", "actions")},
+		"/v1/actions/{actionId}":                        map[string]any{"get": operation("Get action", "actions")},
+		"/v1/apps":                                      map[string]any{"get": operation("List connected apps", "apps")},
+		"/v1/apps/authenticated":                        map[string]any{"get": operation("List authenticated app services", "apps")},
+		"/v1/apps/services/{service}":                   map[string]any{"get": operation("List connected apps by service", "apps")},
+		"/v1/connections":                               map[string]any{"get": operation("List connections", "connections")},
+		"/v1/connections/by-id/{appId}":                 map[string]any{"get": operation("Get connection", "connections")},
+		"/v1/connection-requests/{connectionRequestId}": map[string]any{"get": operation("Get connection request", "connections")},
+		"/v1/proxy/{service}":                           map[string]any{"post": operation("Proxy provider request", "proxy")},
+		"/api/actions/{actionId}/agent.md":              map[string]any{"get": operation("Get action agent guide", "docs")},
+		"/api/runs":                                     map[string]any{"get": operation("List runs", "runs")},
+		"/api/runs/{id}":                                map[string]any{"get": operation("Get run", "runs")},
+		"/api/runtime-policy":                           map[string]any{"get": operation("Get runtime policy", "policy"), "put": operation("Update runtime policy", "policy")},
+		"/mcp/tools":                                    map[string]any{"get": operation("List MCP tools", "mcp")},
+	}
+
+	actionID := strings.TrimSpace(r.URL.Query().Get("actionId"))
+	if actionID != "" {
+		action, provider, ok := svc.Catalog.Action(actionID)
+		if !ok {
+			return failRuntime(contract.ErrActionNotFound)
+		}
+		paths["/v1/actions/"+action.ID] = actionOperation(action, provider)
+		delete(paths, "/v1/actions/{actionId}")
+	} else {
+		paths["/v1/actions/{actionId}"] = map[string]any{
+			"post": operation("Execute action", "actions"),
+		}
+	}
+
+	doc := map[string]any{
+		"openapi": "3.1.0",
+		"info": map[string]any{
+			"title":       "Owl Connect Runtime API",
+			"version":     "1.0.0",
+			"description": "Runtime token authenticated API. Only migrated providers appear in the catalog (ADR-0004).",
+		},
+		"components": map[string]any{
+			"securitySchemes": map[string]any{
+				"bearer": map[string]any{"type": "http", "scheme": "bearer", "description": "Runtime token issued by the Workspace."},
+			},
+		},
+		"security": []any{map[string]any{"bearer": []any{}}},
+		"paths":    paths,
+	}
+
+	return web.JSON(doc)
+}
+
+func operation(summary, tag string) map[string]any {
+	return map[string]any{
+		"summary": summary,
+		"tags":    []string{tag},
+		"responses": map[string]any{
+			"200": map[string]any{"description": "OK"},
+			"401": map[string]any{"description": "Unauthorized"},
+		},
+	}
+}
+
+func actionOperation(action contract.ActionDefinition, provider *contract.Provider) map[string]any {
+	op := operation("Execute "+action.ID, "actions")
+	op["description"] = action.Description
+	op["requestBody"] = map[string]any{
+		"required": true,
+		"content": map[string]any{
+			"application/json": map[string]any{
+				"schema": action.InputSchema,
+			},
+		},
+	}
+	op["responses"].(map[string]any)["200"] = map[string]any{
+		"description": "Action output",
+		"content": map[string]any{
+			"application/json": map[string]any{"schema": action.OutputSchema},
+		},
+	}
+	if provider != nil {
+		op["x-service"] = provider.Service
+		op["x-auth-types"] = provider.AuthTypes
+	}
+
+	return op
+}
+
+// Docs serves GET /docs: a standalone HTML reference for /openapi.json.
+func Docs(*web.Request) *web.Response {
+	const page = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Owl Connect API Reference</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:960px;line-height:1.5;color:#1b1f24}
+code,pre{background:#f4f6f8;border-radius:4px}pre{padding:1rem;overflow:auto}table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #d8dee4;padding:.5rem;text-align:left}th{background:#f4f6f8}</style></head>
+<body><h1>Owl Connect API Reference</h1>
+<p>OpenAPI document: <a href="/openapi.json">/openapi.json</a>. Authenticate with <code>Authorization: Bearer &lt;runtime-token&gt;</code>.</p>
+<div id="paths">Loading…</div>
+<script>fetch('/openapi.json',{headers:{Accept:'application/json'}}).then(r=>r.json()).then(doc=>{
+  const root=document.getElementById('paths'); root.innerHTML='';
+  for(const [path,methods] of Object.entries(doc.paths||{})){
+    for(const [method,op] of Object.entries(methods)){
+      const row=document.createElement('div');
+      const code=document.createElement('code'); code.textContent=method.toUpperCase()+' '+path;
+      const p=document.createElement('p'); p.textContent=op.summary||'';
+      row.append(code,p); root.append(row);
+    }
+  }
+}).catch(()=>{document.getElementById('paths').textContent='Unauthorized: provide a runtime token.'});</script>
+</body></html>`
+	resp := web.Text(page)
+	resp.Header.Set("Content-Type", "text/html; charset=utf-8")
+
+	return resp
+}
+
+// AgentMarkdown serves GET /api/actions/{actionId}/agent.md.
+func AgentMarkdown(r *web.Request) *web.Response {
+	action, provider, ok := services.From(r).Catalog.Action(r.PathValue("actionId"))
+	if !ok {
+		return failRuntime(contract.ErrActionNotFound)
+	}
+
+	guide := catalog.RenderActionMarkdown(action, provider)
+
+	resp := web.Text(guide)
+	resp.Header.Set("Content-Type", "text/markdown; charset=utf-8")
+	resp.Status = http.StatusOK
+
+	return resp
+}

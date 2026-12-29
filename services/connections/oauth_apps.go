@@ -104,6 +104,34 @@ func (s *Service) ListOAuthProviders(ctx context.Context, workspaceID int64) ([]
 	return summaries, nil
 }
 
+// OAuthProviderSummaryFor returns one provider's OAuth2 client configuration
+// status for the Workspace, without exposing secrets.
+func (s *Service) OAuthProviderSummaryFor(ctx context.Context, workspaceID int64, service string) (*OAuthProviderSummary, error) {
+	if s.Providers == nil {
+		return nil, nil
+	}
+	provider, ok := s.Providers.Provider(service)
+	if !ok || provider.OAuth2 == nil {
+		return nil, nil
+	}
+	var app *models.OAuthApp
+	row, err := model.Query[models.OAuthApp]().
+		Scope(models.OAuthAppForWorkspace(workspaceID)).
+		WhereEq("provider", service).
+		First(ctx)
+	if err == nil {
+		app = &row
+	} else {
+		var notFound *db.NotFoundError
+		if !errors.As(err, &notFound) {
+			return nil, err
+		}
+	}
+	summary := s.oauthProviderSummary(ctx, provider, app)
+
+	return &summary, nil
+}
+
 // UpsertOAuthApp creates or updates the Workspace's OAuth App for a provider.
 // A blank secret keeps the stored secret when the client id is unchanged.
 func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input OAuthAppInput) (*models.OAuthApp, error) {

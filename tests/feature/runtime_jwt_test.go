@@ -1,0 +1,128 @@
+package feature_test
+
+import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"app/database/factories"
+	"app/models"
+	"app/services/runtime"
+	"app/tests"
+)
+
+type testJWKS struct {
+	key *rsa.PrivateKey
+	kid string
+}
+
+func newTestJWKS(t *testing.T) testJWKS {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate key: %v", err)
+	}
+	return testJWKS{key: key, kid: "test-key-1"}
+}
+
+func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
+
+func (j testJWKS) handler(endorsements ...string) http.Handler {
+	n := b64url(j.key.N.Bytes())
+	e := b64url(big.NewInt(int64(j.key.E)).Bytes())
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"keys": []map[string]any{{
+				"kty": "RSA", "kid": j.kid, "alg": "RS256", "use": "sig",
+				"n": n, "e": e, "endorsements": endorsements,
+			}},
+		})
+	})
+}
+
+func (j testJWKS) sign(t *testing.T, claims map[string]any) string {
+	t.Helper()
+	header, err := json.Marshal(map[string]any{"alg": "RS256", "kid": j.kid, "typ": "JWT"})
+	if err != nil {
+		t.Fatalf("header: %v", err)
+	}
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		t.Fatalf("payload: %v", err)
+	}
+	signingInput := b64url(header) + "." + b64url(payload)
+	digest := sha256.Sum256([]byte(signingInput))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, j.key, crypto.SHA256, digest[:])
+	if err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+
+	return signingInput + "." + b64url(signature)
+}
+
+func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
+	jwks := newTestJWKS(t)
+	server := httptest.NewServer(jwks.handler())
+	t.Cleanup(server.Close)
+	t.Setenv(runtime.EnvRuntimeJWKSURI, server.URL)
+	t.Setenv(runtime.EnvRuntimeJWTIssuer, "https://issuer.test")
+	t.Setenv(runtime.EnvRuntimeJWTAudience, "owl-runtime")
+
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	other := client.Create(factories.Workspace)
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+
+	claims := map[string]any{
+		"iss": "https://issuer.test", "aud": "owl-runtime",
+		"exp": time.Now().Add(time.Hour).Unix(), "workspace_id": ws.ID,
+	}
+	token := jwks.sign(t, claims)
+	resp := client.WithToken(token).GetJSON("/v1/apps")
+	resp.AssertStatus(200)
+	if !strings.Contains(resp.Body, `"service":"example"`) {
+		t.Fatalf("jwt apps = %s, want example connection", resp.Body)
+	}
+
+	// A token bound to another workspace cannot see the first workspace's apps.
+	foreignClaims := map[string]any{
+		"iss": "https://issuer.test", "aud": "owl-runtime",
+		"exp": time.Now().Add(time.Hour).Unix(), "workspace_id": other.ID,
+	}
+	foreign := client.WithToken(jwks.sign(t, foreignClaims)).GetJSON("/v1/apps")
+	foreign.AssertStatus(200)
+	if strings.Contains(foreign.Body, "example") {
+		t.Fatalf("foreign jwt apps = %s, leaked workspace data", foreign.Body)
+	}
+
+	// Wrong signature, issuer, audience, expiry, or missing workspace claim is rejected.
+	tampered := token[:len(token)-2] + "AA"
+	client.WithToken(tampered).GetJSON("/v1/apps").AssertStatus(401)
+	for _, invalid := range []map[string]any{
+		{"iss": "https://wrong.test", "aud": "owl-runtime", "exp": time.Now().Add(time.Hour).Unix(), "workspace_id": ws.ID},
+		{"iss": "https://issuer.test", "aud": "wrong", "exp": time.Now().Add(time.Hour).Unix(), "workspace_id": ws.ID},
+		{"iss": "https://issuer.test", "aud": "owl-runtime", "exp": time.Now().Add(-time.Hour).Unix(), "workspace_id": ws.ID},
+		{"iss": "https://issuer.test", "aud": "owl-runtime", "exp": time.Now().Add(time.Hour).Unix()},
+	} {
+		client.WithToken(jwks.sign(t, invalid)).GetJSON("/v1/apps").AssertStatus(401)
+	}
+	if _, err := runtime.NewJWTVerifier(server.URL, "https://issuer.test", ""); err == nil {
+		t.Fatal("partial JWKS configuration must be rejected")
+	}
+}

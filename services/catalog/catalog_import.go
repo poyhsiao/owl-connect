@@ -19,14 +19,17 @@ import (
 var catalogAssetFS embed.FS
 
 type importedCatalogAction struct {
-	ID             string         `json:"id"`
-	Service        string         `json:"service"`
-	Name           string         `json:"name"`
-	Description    string         `json:"description"`
-	OperationType  string         `json:"operationType"`
-	RequiredScopes []string       `json:"requiredScopes"`
-	InputSchema    map[string]any `json:"inputSchema"`
-	OutputSchema   map[string]any `json:"outputSchema"`
+	ID                  string                   `json:"id"`
+	Service             string                   `json:"service"`
+	Name                string                   `json:"name"`
+	Description         string                   `json:"description"`
+	OperationType       string                   `json:"operationType"`
+	RequiredScopes      []string                 `json:"requiredScopes"`
+	ProviderPermissions []string                 `json:"providerPermissions"`
+	InputSchema         map[string]any           `json:"inputSchema"`
+	OutputSchema        map[string]any           `json:"outputSchema"`
+	FollowUpActions     []string                 `json:"followUpActions"`
+	AsyncLifecycle      *contract.AsyncLifecycle `json:"asyncLifecycle"`
 }
 
 type importedCatalogTrigger struct {
@@ -52,6 +55,8 @@ type importedCatalogProvider struct {
 	Categories         []string                     `json:"categories"`
 	AuthTypes          []string                     `json:"authTypes"`
 	Auth               []json.RawMessage            `json:"auth"`
+	HomepageURL        string                       `json:"homepageUrl"`
+	IconURL            string                       `json:"iconUrl"`
 	Actions            []importedCatalogAction      `json:"actions"`
 	Triggers           []importedCatalogTrigger     `json:"triggers"`
 	TriggerPermissions []contract.TriggerPermission `json:"triggerPermissions"`
@@ -137,6 +142,10 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 	if err != nil {
 		return nil, err
 	}
+	auth, err := importedAuthSetups(raw.Auth, oauth2)
+	if err != nil {
+		return nil, err
+	}
 
 	actions := make([]contract.ActionDefinition, 0, len(raw.Actions))
 	actionIDs := make(map[string]bool, len(raw.Actions))
@@ -149,15 +158,22 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 			return nil, fmt.Errorf("duplicate action %s", action.ID)
 		}
 		actionIDs[action.ID] = true
+		permissions := action.ProviderPermissions
+		if permissions == nil {
+			permissions = []string{}
+		}
 		actions = append(actions, contract.ActionDefinition{
-			ID:             action.ID,
-			Service:        raw.Service,
-			Name:           action.Name,
-			Description:    action.Description,
-			OperationType:  action.OperationType,
-			RequiredScopes: action.RequiredScopes,
-			InputSchema:    action.InputSchema,
-			OutputSchema:   action.OutputSchema,
+			ID:                  action.ID,
+			Service:             raw.Service,
+			Name:                action.Name,
+			Description:         action.Description,
+			OperationType:       action.OperationType,
+			RequiredScopes:      action.RequiredScopes,
+			ProviderPermissions: action.ProviderPermissions,
+			InputSchema:         action.InputSchema,
+			OutputSchema:        action.OutputSchema,
+			FollowUpActions:     action.FollowUpActions,
+			AsyncLifecycle:      action.AsyncLifecycle,
 		})
 	}
 	sort.Slice(actions, func(i, j int) bool { return actions[i].ID < actions[j].ID })
@@ -232,12 +248,81 @@ func ParseImportedCatalogProvider(data []byte) (*contract.Provider, error) {
 		Service:            raw.Service,
 		DisplayName:        raw.DisplayName,
 		Description:        raw.Description,
+		Categories:         raw.Categories,
 		AuthTypes:          authTypes,
+		Auth:               auth,
+		HomepageURL:        raw.HomepageURL,
+		IconURL:            raw.IconURL,
 		OAuth2:             oauth2,
 		Actions:            actions,
 		Triggers:           triggers,
 		TriggerPermissions: permissions,
 	}, nil
+}
+
+// importedAuthSetups preserves the public credential form metadata of every
+// auth mode declared by the upstream catalog asset.
+func importedAuthSetups(raw []json.RawMessage, oauth2 *contract.OAuth2AuthDefinition) ([]contract.AuthSetup, error) {
+	setups := make([]contract.AuthSetup, 0, len(raw))
+	for _, entry := range raw {
+		var mode struct {
+			Type          models.ConnectionAuthType `json:"type"`
+			Label         string                    `json:"label"`
+			Description   string                    `json:"description"`
+			Placeholder   string                    `json:"placeholder"`
+			Fields        []contract.AuthField      `json:"fields"`
+			ExtraFields   []contract.AuthField      `json:"extraFields"`
+			ClientConfigs []contract.AuthField      `json:"clientConfigFields"`
+		}
+		if err := json.Unmarshal(entry, &mode); err != nil {
+			return nil, fmt.Errorf("decode auth setup: %w", err)
+		}
+		setup := contract.AuthSetup{
+			Type:        mode.Type,
+			Label:       mode.Label,
+			Description: mode.Description,
+		}
+		switch mode.Type {
+		case models.AuthNoAuth:
+		case models.AuthAPIKey:
+			label := mode.Label
+			if label == "" {
+				label = "API key"
+			}
+			apiKey := contract.AuthField{
+				Key: "apiKey", Label: label, InputType: "password",
+				Required: true, Secret: true, Placeholder: mode.Placeholder, Description: mode.Description,
+			}
+			setup.Fields = append([]contract.AuthField{apiKey}, mode.ExtraFields...)
+		case models.AuthCustomCredential:
+			setup.Fields = mode.Fields
+		case models.AuthOAuth2:
+			if oauth2 == nil {
+				continue
+			}
+			setup.ClientFields = append(setup.ClientFields,
+				contract.AuthField{Key: "clientId", Label: "Client ID", InputType: "text", Required: true},
+				contract.AuthField{
+					Key: "clientSecret", Label: "Client secret", InputType: "password",
+					Required: oauth2.TokenEndpointAuthMethod != "none", Secret: true,
+				},
+			)
+			for _, field := range mode.ClientConfigs {
+				if field.Location == "" {
+					field.Location = "extra"
+				}
+				setup.ClientFields = append(setup.ClientFields, field)
+			}
+			setup.ClientSetup = oauth2.ClientSetup
+			setup.Scopes = oauth2.Scopes
+			setup.OptionalScope = oauth2.OptionalScopes
+		default:
+			return nil, fmt.Errorf("unsupported auth type %s", mode.Type)
+		}
+		setups = append(setups, setup)
+	}
+
+	return setups, nil
 }
 
 // importedOAuth2Definition parses the oauth2 entry of a provider's auth list.

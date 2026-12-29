@@ -1,0 +1,179 @@
+package feature_test
+
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"app/database/factories"
+	"app/models"
+	"app/services/runtime"
+	"app/tests"
+
+	"go.laravel.com/model"
+)
+
+func TestRuntimeAppsEndpointsArePolicyAwareAndIsolated(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	other := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{
+		Name:               "agent",
+		AllowedConnections: []string{"allowed"},
+	})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "trello"
+		c.Name = "allowed"
+		c.AuthType = models.AuthCustomCredential
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"k","apiToken":"t"}`)
+	})
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "abuseipdb"
+		c.Name = "blocked"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"secret"}`)
+	})
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "example"
+		c.Name = "default"
+		c.AuthType = models.AuthNoAuth
+		c.Status = models.ConnectionActive
+	})
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = other.ID
+		c.Provider = "trello"
+		c.Name = "foreign"
+		c.AuthType = models.AuthCustomCredential
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"foreign-key"}`)
+	})
+
+	auth := client.WithToken(plain)
+	list := auth.GetJSON("/v1/apps")
+	list.AssertStatus(200)
+	var apps []map[string]any
+	if err := json.Unmarshal([]byte(list.Body), &apps); err != nil {
+		t.Fatalf("decode apps: %v", err)
+	}
+	if len(apps) != 2 {
+		t.Fatalf("apps = %s, want allowed + no_auth only", list.Body)
+	}
+	if strings.Contains(list.Body, "secret") || strings.Contains(list.Body, "foreign-key") || strings.Contains(list.Body, "foreign") {
+		t.Fatalf("apps leaked credentials or foreign workspace: %s", list.Body)
+	}
+
+	authenticated := auth.GetJSON("/v1/apps/authenticated?service=trello&service=abuseipdb&service=example")
+	authenticated.AssertStatus(200)
+	var servicesList []string
+	if err := json.Unmarshal([]byte(authenticated.Body), &servicesList); err != nil {
+		t.Fatalf("decode authenticated: %v", err)
+	}
+	if len(servicesList) != 1 || servicesList[0] != "trello" {
+		t.Fatalf("authenticated = %v, want [trello]", servicesList)
+	}
+
+	byService := auth.GetJSON("/v1/apps/services/abuseipdb")
+	byService.AssertStatus(200)
+	var blocked []map[string]any
+	if err := json.Unmarshal([]byte(byService.Body), &blocked); err != nil {
+		t.Fatalf("decode byService: %v", err)
+	}
+	if len(blocked) != 0 {
+		t.Fatalf("blocked service = %s, want empty", byService.Body)
+	}
+	auth.GetJSON("/v1/apps/services/trello").AssertStatus(200)
+	client.GetJSON("/v1/apps").AssertStatus(401)
+}
+
+func TestRuntimeConnectionsAndConnectionRequestsAPI(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	other := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	auth := client.WithToken(plain)
+
+	foreign := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = other.ID
+		c.Provider = "abuseipdb"
+		c.Name = "default"
+		c.AuthType = models.AuthAPIKey
+		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"foreign"}`)
+	})
+
+	// Connect via API key: validates, creates a connection and settles the request.
+	connect := auth.PostJSON("/v1/connections/abuseipdb/connect/api-key", map[string]any{
+		"apiKey": "local-key-123",
+	})
+	connect.AssertStatus(200)
+	var created map[string]any
+	if err := json.Unmarshal([]byte(connect.Body), &created); err != nil {
+		t.Fatalf("decode connect: %v", err)
+	}
+	if created["service"] != "abuseipdb" || created["status"] != "active" {
+		t.Fatalf("created = %s", connect.Body)
+	}
+	if strings.Contains(connect.Body, "local-key-123") {
+		t.Fatalf("connect response leaked credential: %s", connect.Body)
+	}
+	id := created["id"].(string)
+
+	list := auth.GetJSON("/v1/connections")
+	list.AssertStatus(200)
+	if !strings.Contains(list.Body, `"service":"abuseipdb"`) || strings.Contains(list.Body, "local-key-123") || strings.Contains(list.Body, "foreign") {
+		t.Fatalf("connections = %s", list.Body)
+	}
+	auth.GetJSON("/v1/connections?status=active").AssertStatus(200)
+	auth.GetJSON("/v1/connections?status=invalid").AssertStatus(400)
+	auth.GetJSON("/v1/connections/by-id/" + id).AssertStatus(200)
+	auth.GetJSON("/v1/connections/by-id/" + strconv.FormatInt(foreign.ID, 10)).AssertStatus(404)
+
+	// Connection request status lookup by opaque state handle, isolated per workspace.
+	request := &models.ConnectionRequest{
+		WorkspaceID: ws.ID,
+		Provider:    "abuseipdb",
+		Name:        "pending",
+		Kind:        models.ConnectionRequestLocal,
+		AuthType:    models.AuthAPIKey,
+		State:       "req-local-state",
+		Status:      models.ConnectionRequestInitiated,
+		ExpiresAt:   time.Now().Add(time.Hour),
+	}
+	if err := model.Create(client.Context(), request); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+	foreignRequest := &models.ConnectionRequest{
+		WorkspaceID: other.ID,
+		Provider:    "abuseipdb",
+		Name:        "foreign-pending",
+		Kind:        models.ConnectionRequestLocal,
+		AuthType:    models.AuthAPIKey,
+		State:       "req-foreign-state",
+		Status:      models.ConnectionRequestInitiated,
+		ExpiresAt:   time.Now().Add(time.Hour),
+	}
+	if err := model.Create(client.Context(), foreignRequest); err != nil {
+		t.Fatalf("create foreign request: %v", err)
+	}
+	status := auth.GetJSON("/v1/connection-requests/" + request.State)
+	status.AssertStatus(200)
+	if !strings.Contains(status.Body, `"status":"initiated"`) || !strings.Contains(status.Body, `"service":"abuseipdb"`) {
+		t.Fatalf("request status = %s", status.Body)
+	}
+	auth.GetJSON("/v1/connection-requests/" + foreignRequest.State).AssertStatus(404)
+	auth.GetJSON("/v1/connection-requests/missing-state").AssertStatus(404)
+}

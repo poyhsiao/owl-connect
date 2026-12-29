@@ -14,13 +14,16 @@ import (
 )
 
 type proxyRequest struct {
-	Connection string            `json:"connection"`
-	Endpoint   string            `json:"endpoint"`
-	Method     string            `json:"method"`
-	Query      map[string]string `json:"query"`
-	Headers    map[string]string `json:"headers"`
-	Body       json.RawMessage   `json:"body"`
-	FileID     int64             `json:"fileId"`
+	Connection     string            `json:"connection"`
+	ConnectionName string            `json:"connectionName"`
+	Alias          string            `json:"alias"`
+	ConnectionID   string            `json:"connectionId"`
+	Endpoint       string            `json:"endpoint"`
+	Method         string            `json:"method"`
+	Query          map[string]string `json:"query"`
+	Headers        map[string]string `json:"headers"`
+	Body           json.RawMessage   `json:"body"`
+	FileID         int64             `json:"fileId"`
 }
 
 // Proxy handles POST /v1/proxy/{service}: it forwards one request to the
@@ -40,7 +43,8 @@ func Proxy(r *web.Request) *web.Response {
 
 	result, err := services.From(r).Runtime.ExecuteProxy(r, token, runtimesvc.ProxyInput{
 		Service:        r.PathValue("service"),
-		ConnectionName: body.Connection,
+		ConnectionName: connectionNameFromRequest(r, firstNonEmpty(body.Connection, body.ConnectionName), body.Alias),
+		ConnectionID:   firstNonEmpty(r.Header.Get("x-oo-connector-app-id"), body.ConnectionID),
 		Endpoint:       body.Endpoint,
 		Method:         body.Method,
 		Query:          multiValues(body.Query),

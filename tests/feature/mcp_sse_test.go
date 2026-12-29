@@ -316,7 +316,7 @@ func TestMCPSSEToolsCallUsesRuntimeToken(t *testing.T) {
 	}
 	waitForSSEEvent(t, recorder, "message")
 
-	call := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_actions","arguments":{}}}`
+	call := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_actions","arguments":{"query":"echo"}}}`
 	if status := postSSE(t, handler, endpoint, call, plain); status != http.StatusAccepted {
 		t.Fatalf("tools/call POST status = %d, want 202", status)
 	}
