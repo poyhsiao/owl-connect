@@ -40,6 +40,11 @@ func NewIMAPSMTPProtocol() Protocol {
 	return &imapSMTPProtocol{Timeout: MailConnectionTimeout}
 }
 
+// NewIMAPSMTPProtocolOnPort returns a mailbox transport using a custom IMAP port.
+func NewIMAPSMTPProtocolOnPort(port int) Protocol {
+	return &imapSMTPProtocol{Timeout: MailConnectionTimeout, imapPort: port}
+}
+
 func (p *imapSMTPProtocol) timeout() time.Duration {
 	if p.Timeout <= 0 {
 		return MailConnectionTimeout

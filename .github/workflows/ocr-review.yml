@@ -16,7 +16,7 @@ on:
     # pull_request_target 讓 fork 的 PR 也能取得 secrets。
     # OCR 只讀取 diff，不會執行 PR 內的程式碼。
     pull_request_target:
-        types: [opened, synchronize, reopened]
+        types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
     # resolve_outdated='true' 需要 contents: write；預設 'false' 用 read 即可。
@@ -26,8 +26,9 @@ permissions:
 jobs:
     code-review:
         runs-on: ubuntu-latest
-        # 可由 GitHub Variables 覆寫；job-level 不支援 secrets，未設定時預設 60 分鐘。
-        timeout-minutes: ${{ fromJSON(vars.OCR_JOB_TIMEOUT_MINUTES || '60') }}
+        # 可由 GitHub Variables 覆寫；job-level 不支援 secrets，未設定時預設 360 分鐘
+        #（GitHub-hosted runner 的 job 執行上限為 6 小時）。
+        timeout-minutes: ${{ fromJSON(vars.OCR_JOB_TIMEOUT_MINUTES || '360') }}
         # 預設跳過 draft PR；要審查 draft 就把 OCR_REVIEW_DRAFTS 設成 true。
         # secrets 不能用於 job-level if，因此這項只支援 Variables。
         if: ${{ vars.OCR_REVIEW_DRAFTS == 'true' || github.event.pull_request.draft == false }}

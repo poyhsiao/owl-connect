@@ -1,0 +1,1834 @@
+{
+  "service": "qqmusic",
+  "displayName": "QQ Music",
+  "homepageUrl": "https://y.qq.com/",
+  "categories": [
+    "Design & Media"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "qmk-xxxxxxxx",
+      "description": "Get an account-linked API key at https://y.qq.com/n/ryqq_v2/qqmusic_skills. For personal music queries and experiences only."
+    }
+  ],
+  "actions": [
+    {
+      "id": "qqmusic.get_chart",
+      "service": "qqmusic",
+      "name": "get_chart",
+      "description": "Get one page of a chart. Increment page while hasMore is true.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topId": {
+            "type": "integer",
+            "description": "Chart ID returned by list_charts."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number; defaults to 0.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "topId"
+        ],
+        "description": "Chart query parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "topId": {
+            "type": "integer",
+            "description": "Chart ID returned by list_charts."
+          },
+          "topName": {
+            "type": "string",
+            "description": "Chart name."
+          },
+          "listenNum": {
+            "type": "integer",
+            "description": "Listener count."
+          },
+          "totalNum": {
+            "type": "integer",
+            "description": "Total song count."
+          },
+          "topType": {
+            "type": "integer",
+            "description": "Chart type."
+          },
+          "topDesc": {
+            "type": "string",
+            "description": "Chart description."
+          },
+          "topHeaderPic": {
+            "type": "string",
+            "description": "Chart header image URL."
+          },
+          "topBannerPic": {
+            "type": "string",
+            "description": "Chart banner image URL."
+          },
+          "updateTime": {
+            "type": "string",
+            "description": "Chart update time."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether another page exists."
+          },
+          "trackList": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "songMid": {
+                  "type": "string",
+                  "description": "Song MID."
+                },
+                "songName": {
+                  "type": "string",
+                  "description": "Song name."
+                },
+                "singerName": {
+                  "type": "string",
+                  "description": "Singer name."
+                },
+                "songH5Url": {
+                  "type": "string",
+                  "description": "Song listening page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A song with its listening page."
+            },
+            "description": "Songs on this page."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.get_daily_mix",
+      "service": "qqmusic",
+      "name": "get_daily_mix",
+      "description": "Get the daily personalized song recommendations.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "songlist": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "songMid": {
+                  "type": "string",
+                  "description": "Song MID."
+                },
+                "songName": {
+                  "type": "string",
+                  "description": "Song name."
+                },
+                "singerName": {
+                  "type": "string",
+                  "description": "Singer name."
+                },
+                "songH5Url": {
+                  "type": "string",
+                  "description": "Song listening page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A song with its listening page."
+            },
+            "description": "Recommended songs."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.get_listening_report",
+      "service": "qqmusic",
+      "name": "get_listening_report",
+      "description": "Get personal daily, weekly, or monthly listening statistics. Only the selected time dimension is populated.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "timeKey": {
+            "type": "string",
+            "description": "Report period: d daily, w weekly, m or empty monthly; defaults to m.",
+            "default": "m",
+            "enum": [
+              "d",
+              "w",
+              "m",
+              ""
+            ]
+          },
+          "startTime": {
+            "type": "integer",
+            "description": "Unix seconds at the target day midnight or target week Monday midnight. Omit for today or this week; ignored for monthly reports."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Listening report parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "dayData": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "listenTime": {
+                    "type": "integer",
+                    "description": "Total listening time for this day in seconds."
+                  },
+                  "activeHour": {
+                    "type": "integer",
+                    "description": "Active hour of the day, 0 through 23."
+                  },
+                  "averageTime": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "currentAverage": {
+                          "type": "object",
+                          "properties": {
+                            "sum": {
+                              "type": "integer",
+                              "description": "Listening duration in seconds."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "An indexed time-slot value; identify the slot by its array index."
+                        },
+                        "nearAverage": {
+                          "type": "object",
+                          "properties": {
+                            "sum": {
+                              "type": "integer",
+                              "description": "Listening duration in seconds."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "An indexed time-slot value; identify the slot by its array index."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Current and recent average listening time for a slot."
+                    },
+                    "description": "Average listening time by time slot; slots are identified by array index."
+                  },
+                  "singerListen": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Listening time in seconds."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A singer listening duration."
+                    },
+                    "description": "Top singers; sum is listening time in seconds."
+                  },
+                  "songListen": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Number of plays."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A song listening count."
+                    },
+                    "description": "Top songs; sum is the play count."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Daily listening report."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily listening report."
+          },
+          "weekData": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "listenTime": {
+                    "type": "integer",
+                    "description": "Daily average listening time for this week in seconds."
+                  },
+                  "floatNumber": {
+                    "type": "number",
+                    "description": "Change ratio compared with last week; positive means an increase."
+                  },
+                  "averageTime": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "currentAverage": {
+                          "type": "object",
+                          "properties": {
+                            "sum": {
+                              "type": "integer",
+                              "description": "Listening duration in seconds."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "An indexed time-slot value; identify the slot by its array index."
+                        },
+                        "nearAverage": {
+                          "type": "object",
+                          "properties": {
+                            "sum": {
+                              "type": "integer",
+                              "description": "Listening duration in seconds."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "An indexed time-slot value; identify the slot by its array index."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Current and recent average listening time for a slot."
+                    },
+                    "description": "Average listening time by time slot; slots are identified by array index."
+                  },
+                  "singerListen": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Listening time in seconds."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A singer listening duration."
+                    },
+                    "description": "Top singers; sum is listening time in seconds."
+                  },
+                  "songListen": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Number of plays."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A song listening count."
+                    },
+                    "description": "Top songs; sum is the play count."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Weekly listening report."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Weekly listening report."
+          },
+          "monthData": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "monthDetailList": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "listenCount": {
+                          "type": "integer",
+                          "description": "Total plays in the month."
+                        },
+                        "dataTime": {
+                          "type": "string",
+                          "description": "Month of the data."
+                        },
+                        "exportTime": {
+                          "type": "string",
+                          "description": "Data export time."
+                        },
+                        "songs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "songMid": {
+                                "type": "string",
+                                "description": "Song MID."
+                              },
+                              "songName": {
+                                "type": "string",
+                                "description": "Song name."
+                              },
+                              "singerMid": {
+                                "type": "string",
+                                "description": "Singer MID."
+                              },
+                              "singerName": {
+                                "type": "string",
+                                "description": "Singer name."
+                              },
+                              "sum": {
+                                "type": "integer",
+                                "description": "Provider-defined song metric; units depend on the containing section."
+                              }
+                            },
+                            "additionalProperties": true,
+                            "description": "A monthly song metric."
+                          },
+                          "description": "Songs in the monthly details."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Details for one month."
+                    },
+                    "description": "Monthly listening details."
+                  },
+                  "topDataList": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "selectType": {
+                          "type": "integer",
+                          "description": "Provider data dimension type."
+                        },
+                        "month": {
+                          "type": "string",
+                          "description": "Month represented by these statistics."
+                        },
+                        "topSinger": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "songMid": {
+                                "type": "string",
+                                "description": "Song MID."
+                              },
+                              "songName": {
+                                "type": "string",
+                                "description": "Song name."
+                              },
+                              "singerMid": {
+                                "type": "string",
+                                "description": "Singer MID."
+                              },
+                              "singerName": {
+                                "type": "string",
+                                "description": "Singer name."
+                              },
+                              "sum": {
+                                "type": "integer",
+                                "description": "Listening time in seconds."
+                              }
+                            },
+                            "additionalProperties": true,
+                            "description": "A singer listening duration."
+                          },
+                          "description": "Top singers; sum is listening time in seconds."
+                        },
+                        "topSong": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "songMid": {
+                                "type": "string",
+                                "description": "Song MID."
+                              },
+                              "songName": {
+                                "type": "string",
+                                "description": "Song name."
+                              },
+                              "singerMid": {
+                                "type": "string",
+                                "description": "Singer MID."
+                              },
+                              "singerName": {
+                                "type": "string",
+                                "description": "Singer name."
+                              },
+                              "sum": {
+                                "type": "integer",
+                                "description": "Number of plays."
+                              }
+                            },
+                            "additionalProperties": true,
+                            "description": "A song listening count."
+                          },
+                          "description": "Top songs; sum is the play count."
+                        },
+                        "favSongMid": {
+                          "type": "string",
+                          "description": "Favorite song MID."
+                        },
+                        "favSongName": {
+                          "type": "string",
+                          "description": "Favorite song name."
+                        },
+                        "favSingerMid": {
+                          "type": "string",
+                          "description": "Singer MID of the favorite song."
+                        },
+                        "favSingerName": {
+                          "type": "string",
+                          "description": "Singer name of the favorite song."
+                        },
+                        "repeatSong": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "listenDate": {
+                              "type": "string",
+                              "description": "Date of repeated listening."
+                            },
+                            "count": {
+                              "type": "integer",
+                              "description": "Repeat count."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Most repeated song."
+                        },
+                        "midnightSong": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "month": {
+                              "type": "integer",
+                              "description": "Month number."
+                            },
+                            "hour": {
+                              "type": "integer",
+                              "description": "Listening hour, 0 through 23."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Late-night song."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Top statistics for one month."
+                    },
+                    "description": "Top statistics, one entry per month."
+                  },
+                  "topSinger": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Listening time in seconds."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A singer listening duration."
+                    },
+                    "description": "Top singers; sum is listening time in seconds."
+                  },
+                  "topSong": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "songMid": {
+                          "type": "string",
+                          "description": "Song MID."
+                        },
+                        "songName": {
+                          "type": "string",
+                          "description": "Song name."
+                        },
+                        "singerMid": {
+                          "type": "string",
+                          "description": "Singer MID."
+                        },
+                        "singerName": {
+                          "type": "string",
+                          "description": "Singer name."
+                        },
+                        "sum": {
+                          "type": "integer",
+                          "description": "Number of plays."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A song listening count."
+                    },
+                    "description": "Top songs; sum is the play count."
+                  },
+                  "preferHour": {
+                    "type": "object",
+                    "properties": {
+                      "preferHour": {
+                        "type": "integer",
+                        "description": "Preferred hour, 0 through 23."
+                      },
+                      "preferInfo": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "sum": {
+                              "type": "integer",
+                              "description": "Listening duration in seconds."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "An indexed time-slot value; identify the slot by its array index."
+                        },
+                        "description": "Listening details indexed by time slot; only sum is populated."
+                      },
+                      "songListen": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Provider-defined song metric; units depend on the containing section."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A monthly song metric."
+                        },
+                        "description": "Favorite songs in this time slot."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Preferred listening hour."
+                  },
+                  "consDays": {
+                    "type": "object",
+                    "properties": {
+                      "conDays": {
+                        "type": "integer",
+                        "description": "Consecutive listening days."
+                      },
+                      "conInfoList": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Activity flag: 1 means listened on this day, 0 means no listening."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A representative song for one day."
+                        },
+                        "description": "Daily listening activity and representative songs."
+                      },
+                      "topListen": {
+                        "type": "integer",
+                        "description": "Maximum song count in one day."
+                      },
+                      "singerDay": {
+                        "type": "object",
+                        "properties": {
+                          "songMid": {
+                            "type": "string",
+                            "description": "Song MID."
+                          },
+                          "songName": {
+                            "type": "string",
+                            "description": "Song name."
+                          },
+                          "singerMid": {
+                            "type": "string",
+                            "description": "Singer MID."
+                          },
+                          "singerName": {
+                            "type": "string",
+                            "description": "Singer name."
+                          },
+                          "sum": {
+                            "type": "integer",
+                            "description": "Consecutive days listening to this singer."
+                          }
+                        },
+                        "additionalProperties": true,
+                        "description": "Singer with the longest listening streak."
+                      },
+                      "songListen": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Provider-defined song metric; units depend on the containing section."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A monthly song metric."
+                        },
+                        "description": "Songs during the listening streak."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Consecutive listening statistics."
+                  },
+                  "topGenre": {
+                    "type": "object",
+                    "properties": {
+                      "genreId": {
+                        "type": "integer",
+                        "description": "Preferred genre ID."
+                      },
+                      "genre2Count": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "description": "Genre name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Genre occurrence count over the past six months."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A named genre metric."
+                        },
+                        "description": "Genre metrics over the past six months."
+                      },
+                      "genreSong": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Provider-defined song metric; units depend on the containing section."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A monthly song metric."
+                        },
+                        "description": "Representative songs for the genre."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Preferred genres."
+                  },
+                  "nicheSongs": {
+                    "type": "object",
+                    "properties": {
+                      "nichePercent": {
+                        "type": "integer",
+                        "description": "Niche song percentage, 0 through 100."
+                      },
+                      "list": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Provider-defined song metric; units depend on the containing section."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A monthly song metric."
+                        },
+                        "description": "Representative niche songs."
+                      },
+                      "hotPercent": {
+                        "type": "integer",
+                        "description": "Popular song percentage, 0 through 100."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Niche and popular music preferences."
+                  },
+                  "newSongs": {
+                    "type": "object",
+                    "properties": {
+                      "newSongCount": {
+                        "type": "integer",
+                        "description": "New songs explored this month."
+                      },
+                      "floatNumber": {
+                        "type": "number",
+                        "description": "Change ratio compared with last month."
+                      },
+                      "lastNewSongCount": {
+                        "type": "integer",
+                        "description": "New songs explored last month."
+                      },
+                      "list": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerMid": {
+                              "type": "string",
+                              "description": "Singer MID."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "sum": {
+                              "type": "integer",
+                              "description": "Provider-defined song metric; units depend on the containing section."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A monthly song metric."
+                        },
+                        "description": "Representative newly explored songs."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "New music exploration."
+                  },
+                  "listenCityInfo": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "cityId": {
+                          "type": "integer",
+                          "description": "City ID."
+                        },
+                        "cityName": {
+                          "type": "string",
+                          "description": "City name."
+                        },
+                        "provinceId": {
+                          "type": "integer",
+                          "description": "Province ID."
+                        },
+                        "provinceName": {
+                          "type": "string",
+                          "description": "Province name."
+                        },
+                        "countryId": {
+                          "type": "integer",
+                          "description": "Country ID."
+                        },
+                        "countryName": {
+                          "type": "string",
+                          "description": "Country name."
+                        },
+                        "unlockTime": {
+                          "type": "integer",
+                          "description": "City unlock Unix timestamp in seconds."
+                        },
+                        "cityRank": {
+                          "type": "integer",
+                          "description": "City rank."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "A listening city."
+                    },
+                    "description": "Listening cities ordered by unlock time."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Monthly listening statistics and preferences."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monthly listening statistics and preferences."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.get_playlist",
+      "service": "qqmusic",
+      "name": "get_playlist",
+      "description": "Get one page of a playlist. Increment page while hasMore is true.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dissId": {
+            "type": "integer",
+            "description": "Playlist ID."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number; defaults to 0.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "dissId"
+        ],
+        "description": "Playlist query parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "dissId": {
+            "type": "integer",
+            "description": "Playlist ID."
+          },
+          "dissName": {
+            "type": "string",
+            "description": "Playlist name."
+          },
+          "desc": {
+            "type": "string",
+            "description": "Playlist description."
+          },
+          "picUrl": {
+            "type": "string",
+            "description": "Playlist cover image URL."
+          },
+          "totalNum": {
+            "type": "integer",
+            "description": "Total song count."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether another page exists."
+          },
+          "trackList": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "songMid": {
+                  "type": "string",
+                  "description": "Song MID."
+                },
+                "songName": {
+                  "type": "string",
+                  "description": "Song name."
+                },
+                "singerName": {
+                  "type": "string",
+                  "description": "Singer name."
+                },
+                "songH5Url": {
+                  "type": "string",
+                  "description": "Song listening page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A song with its listening page."
+            },
+            "description": "Songs on this page."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.get_radio",
+      "service": "qqmusic",
+      "name": "get_radio",
+      "description": "Get songs from the personalized radio.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "songlist": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "songMid": {
+                  "type": "string",
+                  "description": "Song MID."
+                },
+                "songName": {
+                  "type": "string",
+                  "description": "Song name."
+                },
+                "singerName": {
+                  "type": "string",
+                  "description": "Singer name."
+                },
+                "songH5Url": {
+                  "type": "string",
+                  "description": "Song listening page URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A song with its listening page."
+            },
+            "description": "Recommended songs."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.list_ai_playlists",
+      "service": "qqmusic",
+      "name": "list_ai_playlists",
+      "description": "List AI-recommended playlists. This endpoint does not accept a prompt or create a playlist.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "playlists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dissId": {
+                  "type": "integer",
+                  "description": "Playlist ID."
+                },
+                "dissName": {
+                  "type": "string",
+                  "description": "Playlist name."
+                },
+                "dissDesc": {
+                  "type": "string",
+                  "description": "Playlist description."
+                },
+                "creatorName": {
+                  "type": "string",
+                  "description": "Creator name; may be empty for AI playlists."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Playlist metadata."
+            },
+            "description": "AI-recommended playlists."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.list_charts",
+      "service": "qqmusic",
+      "name": "list_charts",
+      "description": "List chart groups and chart previews. Use topId to retrieve a chart.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "groupList": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupName": {
+                  "type": "string",
+                  "description": "Group name."
+                },
+                "groupTopList": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "topId": {
+                        "type": "integer",
+                        "description": "Chart ID returned by list_charts."
+                      },
+                      "topName": {
+                        "type": "string",
+                        "description": "Chart name."
+                      },
+                      "listenNum": {
+                        "type": "integer",
+                        "description": "Listener count."
+                      },
+                      "totalNum": {
+                        "type": "integer",
+                        "description": "Total song count."
+                      },
+                      "songList": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "songMid": {
+                              "type": "string",
+                              "description": "Song MID."
+                            },
+                            "songName": {
+                              "type": "string",
+                              "description": "Song name."
+                            },
+                            "singerName": {
+                              "type": "string",
+                              "description": "Singer name."
+                            },
+                            "songH5Url": {
+                              "type": "string",
+                              "description": "Song listening page URL."
+                            },
+                            "rank": {
+                              "type": "integer",
+                              "description": "Song rank."
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "A ranked song."
+                        },
+                        "description": "Preview of ranked songs."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Chart summary."
+                  },
+                  "description": "Charts in this group."
+                }
+              },
+              "additionalProperties": true,
+              "description": "A chart group."
+            },
+            "description": "Chart groups."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    },
+    {
+      "id": "qqmusic.search",
+      "service": "qqmusic",
+      "name": "search",
+      "description": "Search songs, albums, playlists, music videos, radios, or singers. Increment page while hasMore is true.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords."
+          },
+          "type": {
+            "type": "string",
+            "description": "Search type: 0 songs, 1 albums, 2 playlists, 3 music videos, 4 radios, 5 singers. Defaults to 0.",
+            "default": "0",
+            "enum": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based page number; defaults to 0.",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ],
+        "description": "Search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "Request trace ID."
+          },
+          "ts": {
+            "type": "integer",
+            "description": "Response timestamp in milliseconds."
+          },
+          "ret": {
+            "type": "integer",
+            "description": "Gateway result code; nonzero indicates failure."
+          },
+          "sub_ret": {
+            "type": "integer",
+            "description": "Business result code; nonzero indicates failure."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Provider message."
+          },
+          "songs": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "songMid": {
+                      "type": "string",
+                      "description": "Song MID."
+                    },
+                    "songName": {
+                      "type": "string",
+                      "description": "Song name."
+                    },
+                    "singerName": {
+                      "type": "string",
+                      "description": "Singer name."
+                    },
+                    "songH5Url": {
+                      "type": "string",
+                      "description": "Song listening page URL."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A song with its listening page."
+                },
+                "description": "Matching songs; other result types may be null."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching songs; other result types may be null."
+          },
+          "albums": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "albumMid": {
+                      "type": "string",
+                      "description": "Album or radio MID."
+                    },
+                    "albumName": {
+                      "type": "string",
+                      "description": "Album or radio name."
+                    },
+                    "singerName": {
+                      "type": "string",
+                      "description": "Singer name."
+                    },
+                    "publicTime": {
+                      "type": "string",
+                      "description": "Publication date."
+                    },
+                    "listenNum": {
+                      "type": "integer",
+                      "description": "Listen count."
+                    },
+                    "category": {
+                      "type": "string",
+                      "description": "Album category."
+                    },
+                    "albumDesc": {
+                      "type": "string",
+                      "description": "Album or radio description."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Album or radio metadata."
+                },
+                "description": "Matching albums."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching albums."
+          },
+          "playlists": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "dissId": {
+                      "type": "integer",
+                      "description": "Playlist ID."
+                    },
+                    "dissName": {
+                      "type": "string",
+                      "description": "Playlist name."
+                    },
+                    "dissDesc": {
+                      "type": "string",
+                      "description": "Playlist description."
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "description": "Creator name; may be empty for AI playlists."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Playlist metadata."
+                },
+                "description": "Matching playlists."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching playlists."
+          },
+          "mvs": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mvVid": {
+                      "type": "string",
+                      "description": "Music video ID."
+                    },
+                    "mvName": {
+                      "type": "string",
+                      "description": "Music video name."
+                    },
+                    "singerName": {
+                      "type": "string",
+                      "description": "Singer name."
+                    },
+                    "playCount": {
+                      "type": "integer",
+                      "description": "Play count."
+                    },
+                    "publicTime": {
+                      "type": "string",
+                      "description": "Publication date."
+                    },
+                    "mvUrl": {
+                      "type": "string",
+                      "description": "Music video page URL."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Music video metadata."
+                },
+                "description": "Matching music videos."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching music videos."
+          },
+          "radios": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "albumMid": {
+                      "type": "string",
+                      "description": "Album or radio MID."
+                    },
+                    "albumName": {
+                      "type": "string",
+                      "description": "Album or radio name."
+                    },
+                    "singerName": {
+                      "type": "string",
+                      "description": "Singer name."
+                    },
+                    "publicTime": {
+                      "type": "string",
+                      "description": "Publication date."
+                    },
+                    "listenNum": {
+                      "type": "integer",
+                      "description": "Listen count."
+                    },
+                    "category": {
+                      "type": "string",
+                      "description": "Album category."
+                    },
+                    "albumDesc": {
+                      "type": "string",
+                      "description": "Album or radio description."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Album or radio metadata."
+                },
+                "description": "Matching radios."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching radios."
+          },
+          "singers": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "singerMid": {
+                      "type": "string",
+                      "description": "Singer MID."
+                    },
+                    "singerName": {
+                      "type": "string",
+                      "description": "Singer name."
+                    },
+                    "songNum": {
+                      "type": "integer",
+                      "description": "Song count."
+                    },
+                    "albumNum": {
+                      "type": "integer",
+                      "description": "Album count."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Singer metadata."
+                },
+                "description": "Matching singers."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Matching singers."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether another page exists."
+          }
+        },
+        "additionalProperties": true,
+        "description": "QQ Music response with upstream fields preserved."
+      }
+    }
+  ]
+}

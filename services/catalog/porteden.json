@@ -1,0 +1,1258 @@
+{
+  "service": "porteden",
+  "displayName": "PortEden",
+  "homepageUrl": "https://porteden.com/",
+  "categories": [
+    "Communication"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "pe_k1_...",
+      "description": "Create an API key at https://my.porteden.com/ and connect your email accounts in PortEden. Enable email access and the required email operations on the token. Setup: https://porteden.com/docs/api/authentication/."
+    }
+  ],
+  "actions": [
+    {
+      "id": "porteden.delete_email",
+      "service": "porteden",
+      "name": "delete_email",
+      "description": "Move an email to Trash or Deleted Items with PortEden delete_email permission. This is a recoverable soft delete.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed email ID, such as google:abc123 or m365:xyz789."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "emailId"
+        ],
+        "description": "Email to move to trash."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "Successful operation result."
+      }
+    },
+    {
+      "id": "porteden.forward_email",
+      "service": "porteden",
+      "name": "forward_email",
+      "description": "Forward an email to recipients with PortEden forward_email permission.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed email ID, such as google:abc123 or m365:xyz789."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Email address."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "description": "Email recipient."
+            },
+            "description": "Recipient addresses and optional display names.",
+            "minItems": 1
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Email address."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "description": "Email recipient."
+            },
+            "description": "Recipient addresses and optional display names."
+          },
+          "body": {
+            "type": "string",
+            "description": "Optional message to prepend."
+          },
+          "bodyType": {
+            "type": "string",
+            "enum": [
+              "html",
+              "text"
+            ],
+            "description": "Body content type; defaults to html."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "emailId",
+          "to"
+        ],
+        "description": "Email forwarding options."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          },
+          "emailId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed sent email ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed sent email ID, when available."
+          },
+          "threadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed thread ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed thread ID, when available."
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream failure details, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream failure details, when available."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Send result; Microsoft 365 can return null message and thread IDs."
+      }
+    },
+    {
+      "id": "porteden.get_email",
+      "service": "porteden",
+      "name": "get_email",
+      "description": "Read a provider-prefixed email, including its body by default, subject to PortEden view_email permissions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed email ID, such as google:abc123 or m365:xyz789."
+          },
+          "includeBody": {
+            "type": "boolean",
+            "description": "Include full body; defaults to true."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "emailId"
+        ],
+        "description": "Email lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Provider-prefixed email ID."
+          },
+          "threadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed thread ID."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed thread ID."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Email subject."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email subject."
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true,
+                "description": "Sender details."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sender details."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Recipient details."
+                },
+                "description": "Recipients."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recipients."
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Email body when requested and permitted."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email body when requested and permitted."
+          },
+          "bodyPreview": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Short body preview."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short body preview."
+          },
+          "bodyType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Body content type."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Body content type."
+          },
+          "receivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Receipt timestamp in UTC."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Receipt timestamp in UTC."
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "Whether the email is read."
+          },
+          "hasAttachments": {
+            "type": "boolean",
+            "description": "Whether attachments exist."
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true,
+                  "description": "Attachment details."
+                },
+                "description": "Attachment metadata; no file content is downloaded."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attachment metadata; no file content is downloaded."
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Labels or categories."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Labels or categories."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Source provider, such as GOOGLE or M365."
+          },
+          "emailAccountOwner": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Mailbox owner address."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mailbox owner address."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Email with permission-filtered fields and attachment metadata; additional fields are preserved."
+      }
+    },
+    {
+      "id": "porteden.get_thread",
+      "service": "porteden",
+      "name": "get_thread",
+      "description": "Read a complete email thread in chronological order with body content, subject to PortEden view_thread permissions.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed thread ID, such as google:abc123 or m365:xyz789."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "threadId"
+        ],
+        "description": "Thread lookup."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Provider-prefixed thread ID."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Thread subject."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thread subject."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Provider-prefixed email ID."
+                },
+                "threadId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Provider-prefixed thread ID."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Provider-prefixed thread ID."
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Email subject."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Email subject."
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Sender details."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sender details."
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Recipient details."
+                      },
+                      "description": "Recipients."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Recipients."
+                },
+                "body": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Email body when requested and permitted."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Email body when requested and permitted."
+                },
+                "bodyPreview": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Short body preview."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short body preview."
+                },
+                "bodyType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Body content type."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Body content type."
+                },
+                "receivedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Receipt timestamp in UTC."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Receipt timestamp in UTC."
+                },
+                "isRead": {
+                  "type": "boolean",
+                  "description": "Whether the email is read."
+                },
+                "hasAttachments": {
+                  "type": "boolean",
+                  "description": "Whether attachments exist."
+                },
+                "attachments": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Attachment details."
+                      },
+                      "description": "Attachment metadata; no file content is downloaded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Attachment metadata; no file content is downloaded."
+                },
+                "labels": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Labels or categories."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Labels or categories."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Source provider, such as GOOGLE or M365."
+                },
+                "emailAccountOwner": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Mailbox owner address."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Mailbox owner address."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Email with permission-filtered fields and attachment metadata; additional fields are preserved."
+            },
+            "description": "Messages in chronological order."
+          },
+          "messageCount": {
+            "type": "integer",
+            "description": "Message count."
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Participant details."
+            },
+            "description": "Thread participants."
+          },
+          "lastMessageAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Most recent message timestamp."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most recent message timestamp."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Source provider."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Email thread."
+      }
+    },
+    {
+      "id": "porteden.modify_email",
+      "service": "porteden",
+      "name": "modify_email",
+      "description": "Change read status or labels/categories. PortEden requires mark_as_read and/or apply_labels permission for the requested changes.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed email ID, such as google:abc123 or m365:xyz789."
+          },
+          "markAsRead": {
+            "type": "boolean",
+            "description": "Mark as read (true) or unread (false)."
+          },
+          "addLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Labels or categories to add."
+          },
+          "removeLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Labels or categories to remove."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "emailId"
+        ],
+        "description": "Email property changes.",
+        "anyOf": [
+          {
+            "required": [
+              "markAsRead"
+            ]
+          },
+          {
+            "required": [
+              "addLabels"
+            ]
+          },
+          {
+            "required": [
+              "removeLabels"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "success"
+        ],
+        "description": "Successful operation result."
+      }
+    },
+    {
+      "id": "porteden.reply_email",
+      "service": "porteden",
+      "name": "reply_email",
+      "description": "Reply to an email, preserving its thread, with PortEden reply_to_email permission.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Provider-prefixed email ID, such as google:abc123 or m365:xyz789."
+          },
+          "body": {
+            "type": "string",
+            "description": "Reply body content."
+          },
+          "bodyType": {
+            "type": "string",
+            "enum": [
+              "html",
+              "text"
+            ],
+            "description": "Body content type; defaults to html."
+          },
+          "replyAll": {
+            "type": "boolean",
+            "description": "Reply to all original recipients except the sending account; defaults to false."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "emailId",
+          "body"
+        ],
+        "description": "Email reply."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          },
+          "emailId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed sent email ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed sent email ID, when available."
+          },
+          "threadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed thread ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed thread ID, when available."
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream failure details, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream failure details, when available."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Send result; Microsoft 365 can return null message and thread IDs."
+      }
+    },
+    {
+      "id": "porteden.search_emails",
+      "service": "porteden",
+      "name": "search_emails",
+      "description": "Search emails across connected Gmail and Microsoft 365 accounts. Email access and search_emails permission must be enabled in PortEden; pass nextPageToken as pageToken to continue.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Free-text search query."
+          },
+          "from": {
+            "type": "string",
+            "description": "Filter by sender email address."
+          },
+          "to": {
+            "type": "string",
+            "description": "Filter by recipient email address."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Partial subject filter."
+          },
+          "label": {
+            "type": "string",
+            "description": "Label or category filter."
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Filter by read status; true selects unread emails."
+          },
+          "after": {
+            "type": "string",
+            "description": "Emails received after this UTC timestamp.",
+            "format": "date-time"
+          },
+          "before": {
+            "type": "string",
+            "description": "Emails received before this UTC timestamp.",
+            "format": "date-time"
+          },
+          "hasAttachment": {
+            "type": "boolean",
+            "description": "Filter by attachment presence."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum results; defaults to 20, at most 50."
+          },
+          "includeBody": {
+            "type": "boolean",
+            "description": "Include full bodies; defaults to false."
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "Opaque nextPageToken from the previous result."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Email search filters and pagination."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Provider-prefixed email ID."
+                },
+                "threadId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Provider-prefixed thread ID."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Provider-prefixed thread ID."
+                },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Email subject."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Email subject."
+                },
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "Sender details."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sender details."
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Recipient details."
+                      },
+                      "description": "Recipients."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Recipients."
+                },
+                "body": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Email body when requested and permitted."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Email body when requested and permitted."
+                },
+                "bodyPreview": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Short body preview."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short body preview."
+                },
+                "bodyType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Body content type."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Body content type."
+                },
+                "receivedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Receipt timestamp in UTC."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Receipt timestamp in UTC."
+                },
+                "isRead": {
+                  "type": "boolean",
+                  "description": "Whether the email is read."
+                },
+                "hasAttachments": {
+                  "type": "boolean",
+                  "description": "Whether attachments exist."
+                },
+                "attachments": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Attachment details."
+                      },
+                      "description": "Attachment metadata; no file content is downloaded."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Attachment metadata; no file content is downloaded."
+                },
+                "labels": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Labels or categories."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Labels or categories."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Source provider, such as GOOGLE or M365."
+                },
+                "emailAccountOwner": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "Mailbox owner address."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Mailbox owner address."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Email with permission-filtered fields and attachment metadata; additional fields are preserved."
+            },
+            "description": "Matching emails."
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Total matching count reported by PortEden."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more results are available."
+          },
+          "nextPageToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Opaque continuation token."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque continuation token."
+          },
+          "accessInfo": {
+            "description": "Active access restrictions, if present."
+          },
+          "authWarnings": {
+            "description": "Upstream account authentication warnings, if present."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Merged email search results sorted newest first."
+      }
+    },
+    {
+      "id": "porteden.send_email",
+      "service": "porteden",
+      "name": "send_email",
+      "description": "Send an email through a connected account with PortEden send_email permission. Choose sendFrom or connectionId when needed; the default account is otherwise used.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Email address."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "description": "Email recipient."
+            },
+            "description": "Recipient addresses and optional display names.",
+            "minItems": 1
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Email address."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "description": "Email recipient."
+            },
+            "description": "Recipient addresses and optional display names."
+          },
+          "bcc": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Email address."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "email"
+              ],
+              "description": "Email recipient."
+            },
+            "description": "Recipient addresses and optional display names."
+          },
+          "subject": {
+            "type": "string",
+            "description": "Email subject."
+          },
+          "body": {
+            "type": "string",
+            "description": "Email body content."
+          },
+          "bodyType": {
+            "type": "string",
+            "enum": [
+              "html",
+              "text"
+            ],
+            "description": "Body content type; defaults to html."
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ],
+            "description": "Priority; defaults to normal."
+          },
+          "sendFrom": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Connected account email address to send from."
+          },
+          "connectionId": {
+            "type": "integer",
+            "description": "Provider connection ID to send from."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "description": "New email."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded."
+          },
+          "emailId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed sent email ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed sent email ID, when available."
+          },
+          "threadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Provider-prefixed thread ID, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider-prefixed thread ID, when available."
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Upstream failure details, when available."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream failure details, when available."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Send result; Microsoft 365 can return null message and thread IDs."
+      }
+    }
+  ]
+}

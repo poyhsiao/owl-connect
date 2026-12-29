@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +22,9 @@ type MCPClient struct {
 	Client   *http.Client
 	Endpoint string
 	Headers  map[string]string
+	// Transport selects the MCP wire transport: "sse" for the 2024-11-05 SSE
+	// transport, otherwise the streamable-HTTP transport.
+	Transport string
 	// Label names the provider in error messages.
 	Label string
 	// Timeout bounds one session; zero keeps the shared provider timeout.
@@ -51,10 +55,13 @@ func (c MCPClient) WithSession(ctx context.Context, run func(*mcp.ClientSession)
 		base: MCPHeaderTransport{base: base, headers: c.Headers},
 		max:  limit,
 	}}
-	transport := &mcp.StreamableClientTransport{
+	var transport mcp.Transport = &mcp.StreamableClientTransport{
 		Endpoint:             c.Endpoint,
 		HTTPClient:           httpClient,
 		DisableStandaloneSSE: true,
+	}
+	if c.Transport == "sse" {
+		transport = &mcp.SSEClientTransport{Endpoint: c.Endpoint, HTTPClient: httpClient}
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "owl-connect", Version: "1.0"}, nil)
 	session, err := client.Connect(ctx, transport, nil)
@@ -135,6 +142,21 @@ func (t MCPHeaderTransport) RoundTrip(request *http.Request) (*http.Response, er
 	clone.Header.Set("user-agent", ProviderUserAgent)
 
 	return t.base.RoundTrip(clone)
+}
+
+// MCPNormalizeValue round-trips MCP structured content through JSON so numeric
+// values decode as float64 and match ordinary provider responses.
+func MCPNormalizeValue(value any) any {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return value
+	}
+	decoded, err := ProviderJSONValue(raw)
+	if err != nil {
+		return value
+	}
+
+	return decoded
 }
 
 // mcpContentText returns the first text content of a tool result, bounded.

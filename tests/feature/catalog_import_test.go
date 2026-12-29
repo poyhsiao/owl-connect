@@ -63,20 +63,20 @@ func TestCatalogImportPreservesSchemas(t *testing.T) {
 			if !objectSchema(action.InputSchema) {
 				t.Errorf("%s inputSchema type = %v, want object", action.ID, action.InputSchema["type"])
 			}
-			if !objectSchema(action.OutputSchema) && !nullableObjectSchema(action.OutputSchema) && !nullableUnknownSchema(action.OutputSchema) && !arraySchema(action.OutputSchema) {
-				t.Errorf("%s outputSchema type = %v, want object or array", action.ID, action.OutputSchema["type"])
+			if !outputSchema(action.OutputSchema) {
+				t.Errorf("%s outputSchema type = %v, want a JSON schema", action.ID, action.OutputSchema["type"])
 			}
 		}
 	}
 }
 
-// objectSchema reports whether a schema describes an object, either
-// directly or as a oneOf/anyOf union whose branches are all objects.
+// objectSchema reports whether a schema describes an object, either directly
+// or as a oneOf/anyOf/allOf combinator whose branches all describe objects.
 func objectSchema(schema map[string]any) bool {
 	if schema["type"] == "object" {
 		return true
 	}
-	for _, key := range []string{"oneOf", "anyOf"} {
+	for _, key := range []string{"oneOf", "anyOf", "allOf"} {
 		branches, _ := schema[key].([]any)
 		if len(branches) == 0 {
 			continue
@@ -84,7 +84,7 @@ func objectSchema(schema map[string]any) bool {
 		allObjects := true
 		for _, branch := range branches {
 			record, ok := branch.(map[string]any)
-			if !ok || record["type"] != "object" {
+			if !ok || !objectSchema(record) {
 				allObjects = false
 				break
 			}
@@ -97,64 +97,36 @@ func objectSchema(schema map[string]any) bool {
 	return false
 }
 
-// arraySchema reports whether a schema describes a top-level array, such as
-// the AiVOOV voice list.
-func arraySchema(schema map[string]any) bool {
-	return schema["type"] == "array"
-}
-
-// nullableUnknownSchema reports whether a schema is the any-or-null union an
-// upstream action declares for a no-content response, such as Tailscale's
-// s.nullable(s.unknown(...)).
-func nullableUnknownSchema(schema map[string]any) bool {
-	branches, _ := schema["anyOf"].([]any)
-	if len(branches) != 2 {
+// outputSchema reports whether a schema describes an imported action result:
+// a typed JSON value, an unconstrained schema (an upstream z.unknown() with
+// only a description), or a oneOf/anyOf/allOf combinator of those shapes.
+func outputSchema(schema map[string]any) bool {
+	if len(schema) == 0 {
 		return false
 	}
-	hasUnknown, hasNull := false, false
-	for _, branch := range branches {
-		record, ok := branch.(map[string]any)
-		if !ok {
-			return false
-		}
-		switch record["type"] {
-		case nil:
-			hasUnknown = true
-		case "null":
-			hasNull = true
+	if typ, ok := schema["type"]; ok {
+		switch typ {
+		case "object", "array", "string", "boolean", "number", "integer", "null":
 		default:
 			return false
 		}
 	}
-
-	return hasUnknown && hasNull
-}
-
-// nullableObjectSchema reports whether a schema is the object-or-null union an
-// upstream action declares for an optional record, such as Hacker News
-// get_item.
-func nullableObjectSchema(schema map[string]any) bool {
-	branches, _ := schema["anyOf"].([]any)
-	if len(branches) != 2 {
-		return false
-	}
-	hasObject, hasNull := false, false
-	for _, branch := range branches {
-		object, ok := branch.(map[string]any)
+	for _, key := range []string{"oneOf", "anyOf", "allOf"} {
+		branches, ok := schema[key].([]any)
 		if !ok {
+			continue
+		}
+		if len(branches) == 0 {
 			return false
 		}
-		switch object["type"] {
-		case "object":
-			hasObject = true
-		case "null":
-			hasNull = true
-		default:
-			return false
+		for _, branch := range branches {
+			record, ok := branch.(map[string]any)
+			if !ok || !outputSchema(record) {
+				return false
+			}
 		}
 	}
-
-	return hasObject && hasNull
+	return true
 }
 
 // BDD provider-batch-migration.feature scenario 3: Go output is compared with

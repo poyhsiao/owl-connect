@@ -1,0 +1,1574 @@
+{
+  "service": "snappy",
+  "displayName": "Snappy",
+  "homepageUrl": "https://www.snappy.com/",
+  "categories": [
+    "Marketing"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "description": "Create a standard API key in Company Settings > Sharing & Access > API Access: https://login.snappy.com/company-settings/general. Enable accounts:read for connection verification and products:read / collections:read for catalog browsing. Keys requiring mTLS are not supported."
+    }
+  ],
+  "actions": [
+    {
+      "id": "snappy.get_collection",
+      "service": "snappy",
+      "name": "get_collection",
+      "description": "Get a gift collection and its metadata.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "description": "Collection identifier.",
+            "pattern": "^[A-Za-z0-9]{8,}$"
+          },
+          "filter[location]": {
+            "type": "string",
+            "description": "Comma-separated ISO 3166-1 alpha-2 country codes. Thumbnails and budget data use the first location.",
+            "pattern": "^[A-Z]{2}(,[A-Z]{2})*$"
+          },
+          "filter[maxPrice]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999,
+                "description": "Budget bucket selector for thumbnails."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Budget bucket selector for thumbnails."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "priceRange",
+                "createdVia"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Optional fields: `priceRange`, `createdVia`."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Required. Account identifier."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "collectionId",
+          "accountId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Resource identifier."
+              },
+              "name": {
+                "type": "string",
+                "description": "Resource name."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Named Snappy resource."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Collection response."
+      }
+    },
+    {
+      "id": "snappy.get_product",
+      "service": "snappy",
+      "name": "get_product",
+      "description": "Get a product with optional related entities and computed fields.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "Stable product ID.",
+            "pattern": "^(?:^[A-Za-z0-9]{8,}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)$"
+          },
+          "location": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "filter[price][gte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive minimum variant price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive minimum variant price filter."
+          },
+          "filter[price][lte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive maximum variant price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive maximum variant price filter."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brand",
+                "tags"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Related entities to include."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "options",
+                "priceRange",
+                "variantsCount"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Computed or expanded product fields."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "productId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Product identifier."
+          },
+          "title": {
+            "type": "string",
+            "description": "Product title."
+          },
+          "catalog": {
+            "type": "string",
+            "description": "Product catalog."
+          },
+          "priceRange": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "description": "Price amount."
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO currency code."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Price in this country."
+              },
+              "max": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "description": "Price amount."
+                  },
+                  "currency": {
+                    "type": "string",
+                    "description": "ISO currency code."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Price in this country."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Product price range."
+          },
+          "variantsCount": {
+            "type": "integer",
+            "description": "Number of product variants."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Creation timestamp."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Resource returned by Snappy; fields depend on the requested projection."
+            },
+            "description": "Product media URLs."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "title"
+        ],
+        "description": "Product details, including requested expansions."
+      }
+    },
+    {
+      "id": "snappy.get_variant",
+      "service": "snappy",
+      "name": "get_variant",
+      "description": "Get a variant with optional pricing and details.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "description": "Variant ID.",
+            "pattern": "^(?:^[A-Za-z0-9]{8,}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)$"
+          },
+          "location": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brand"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Related entities to include."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pricing",
+                "details"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated list of variant-level field expansions.\n\n- `pricing` - includes `price` and `priceBreakdown`.\n- `details` - includes the variant `details` wrapper.\n\nUse `include=brand` to include the variant's `brand` object (nullable).\n\nWhen omitted, `price`, `priceBreakdown`, and `details` are not returned in the public response."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "variantId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Variant identifier."
+          },
+          "title": {
+            "type": "string",
+            "description": "Variant title."
+          },
+          "selectedOptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Option value."
+            },
+            "description": "Selected option values."
+          },
+          "taxable": {
+            "type": "boolean",
+            "description": "Whether the variant is taxable."
+          },
+          "price": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "description": "Price amount."
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO currency code."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Price in this country."
+          },
+          "priceBreakdown": {
+            "type": "object",
+            "properties": {
+              "ddp": {
+                "type": "number",
+                "description": "Duties and import taxes."
+              },
+              "shippingFee": {
+                "type": "number",
+                "description": "Shipping fee."
+              },
+              "itemPrice": {
+                "type": "number",
+                "description": "Item price before shipping and duties."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Price breakdown."
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Resource returned by Snappy; fields depend on the requested projection."
+            },
+            "description": "Variant media URLs."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "title"
+        ],
+        "description": "Variant details, including requested expansions."
+      }
+    },
+    {
+      "id": "snappy.get_variant_availability",
+      "service": "snappy",
+      "name": "get_variant_availability",
+      "description": "Get country availability and pricing for a variant.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "description": "Variant ID.",
+            "pattern": "^(?:^[A-Za-z0-9]{8,}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)$"
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "variantId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "isAvailable": {
+              "type": "boolean",
+              "description": "Whether the variant is available in this country."
+            },
+            "price": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number",
+                  "description": "Price amount."
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "ISO currency code."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Price in this country."
+            }
+          },
+          "additionalProperties": true,
+          "required": [
+            "isAvailable"
+          ],
+          "description": "Country availability and optional pricing."
+        },
+        "description": "Availability keyed by ISO country code; absent countries are unavailable."
+      }
+    },
+    {
+      "id": "snappy.list_accounts",
+      "service": "snappy",
+      "name": "list_accounts",
+      "description": "List accounts available to the API key.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter[name]": {
+            "type": "string",
+            "description": "Case-insensitive substring filter on account name."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "id",
+                "name"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated field projection. Valid values: id, name.",
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "page[number]": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-indexed page number."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Number of accounts per page (max 1000, default 100)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Resource identifier."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Resource name."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Named Snappy resource."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    },
+    {
+      "id": "snappy.list_collection_products",
+      "service": "snappy",
+      "name": "list_collection_products",
+      "description": "Browse products in a gift collection.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "description": "Collection identifier.",
+            "pattern": "^[A-Za-z0-9]{8,}$"
+          },
+          "filter[catalog]": {
+            "type": "string",
+            "enum": [
+              "marketplace",
+              "swag",
+              "giftCards",
+              "donations"
+            ],
+            "description": "Which product catalog to search. Required on product list/search endpoints. Defaults to marketplace."
+          },
+          "filter[search]": {
+            "type": "string",
+            "description": "Free-text search across product title and description.",
+            "pattern": "^[^<>]*$"
+          },
+          "filter[price][gte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive minimum price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive minimum price filter."
+          },
+          "filter[price][lte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive maximum price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive maximum price filter."
+          },
+          "location": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brand",
+                "tags"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Related entities to include."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "priceRange",
+                "variantsCount"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Computed or expanded product fields for list responses."
+          },
+          "page[cursor]": {
+            "type": "string",
+            "description": "Opaque continuation token from the previous response links.next."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "description": "Number of products per page (max 300, default 100)."
+          },
+          "sort": {
+            "type": "string",
+            "description": "JSON:API sort parameter. Single field; prefix with `-` for descending.",
+            "pattern": "^-?(minPrice|createdAt)$"
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "collectionId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Product identifier."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Product title."
+                },
+                "catalog": {
+                  "type": "string",
+                  "description": "Product catalog."
+                },
+                "priceRange": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "Price amount."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "description": "ISO currency code."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Price in this country."
+                    },
+                    "max": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "Price amount."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "description": "ISO currency code."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Price in this country."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Product price range."
+                },
+                "variantsCount": {
+                  "type": "integer",
+                  "description": "Number of product variants."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "Creation timestamp."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Resource returned by Snappy; fields depend on the requested projection."
+                  },
+                  "description": "Product media URLs."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "title"
+              ],
+              "description": "Product details, including requested expansions."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    },
+    {
+      "id": "snappy.list_collections",
+      "service": "snappy",
+      "name": "list_collections",
+      "description": "List gift collections for an account.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter[location]": {
+            "type": "string",
+            "description": "Comma-separated ISO 3166-1 alpha-2 country codes. Only collections supporting all locations are returned.",
+            "pattern": "^[A-Z]{2}(,[A-Z]{2})*$"
+          },
+          "filter[maxPrice]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 99999,
+                "description": "Budget bucket selector for thumbnails."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Budget bucket selector for thumbnails."
+          },
+          "filter[tag]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "gifts",
+                "swag",
+                "custom"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated collection tags (`gifts`, `swag`, `custom`)."
+          },
+          "filter[search]": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Free-text search on collection name (max 100 characters)."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "priceRange",
+                "description",
+                "createdAt",
+                "updatedAt",
+                "createdVia"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Optional fields to include."
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "rank",
+              "name",
+              "-name",
+              "createdAt",
+              "-createdAt"
+            ],
+            "description": "Sort field. Prefix with `-` for descending. Defaults to `rank`."
+          },
+          "page[number]": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-indexed page number."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 150,
+            "description": "Number of collections per page (max 150, default 100)."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Required. Account identifier."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "accountId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Resource identifier."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Resource name."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Named Snappy resource."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    },
+    {
+      "id": "snappy.list_product_tags",
+      "service": "snappy",
+      "name": "list_product_tags",
+      "description": "Search tags used to filter the gift catalog.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter[name]": {
+            "type": "string",
+            "minLength": 3,
+            "description": "Search string to filter tags by name (minimum 3 characters)."
+          },
+          "page[number]": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-indexed page number."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of tags per page (max 100, default 100)."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Resource identifier."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Resource name."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Named Snappy resource."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    },
+    {
+      "id": "snappy.list_product_variants",
+      "service": "snappy",
+      "name": "list_product_variants",
+      "description": "List orderable variants of a product with prices and pagination.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "Stable product ID.",
+            "pattern": "^(?:^[A-Za-z0-9]{8,}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)$"
+          },
+          "location": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "filter[price][gte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive minimum variant price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive minimum variant price filter."
+          },
+          "filter[price][lte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive maximum variant price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive maximum variant price filter."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brand"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Related entities to include."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pricing",
+                "details"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated list of variant-level field expansions.\n\n- `pricing` - includes `price` and `priceBreakdown`.\n- `details` - includes the variant `details` wrapper.\n\nUse `include=brand` to include the variant's `brand` object (nullable).\n\nWhen omitted, `price`, `priceBreakdown`, and `details` are not returned in the public response."
+          },
+          "page[number]": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-indexed page number."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "description": "Number of variants per page (max 300, default 100)."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "productId"
+        ],
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Variant identifier."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Variant title."
+                },
+                "selectedOptions": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "Option value."
+                  },
+                  "description": "Selected option values."
+                },
+                "taxable": {
+                  "type": "boolean",
+                  "description": "Whether the variant is taxable."
+                },
+                "price": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "number",
+                      "description": "Price amount."
+                    },
+                    "currency": {
+                      "type": "string",
+                      "description": "ISO currency code."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Price in this country."
+                },
+                "priceBreakdown": {
+                  "type": "object",
+                  "properties": {
+                    "ddp": {
+                      "type": "number",
+                      "description": "Duties and import taxes."
+                    },
+                    "shippingFee": {
+                      "type": "number",
+                      "description": "Shipping fee."
+                    },
+                    "itemPrice": {
+                      "type": "number",
+                      "description": "Item price before shipping and duties."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Price breakdown."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Resource returned by Snappy; fields depend on the requested projection."
+                  },
+                  "description": "Variant media URLs."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "title"
+              ],
+              "description": "Variant details, including requested expansions."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    },
+    {
+      "id": "snappy.list_products",
+      "service": "snappy",
+      "name": "list_products",
+      "description": "Search the gift catalog by price, brand, tags, and text.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter[catalog]": {
+            "type": "string",
+            "enum": [
+              "marketplace",
+              "swag",
+              "giftCards",
+              "donations"
+            ],
+            "description": "Which product catalog to search. Required on product list/search endpoints. Defaults to marketplace."
+          },
+          "filter[search]": {
+            "type": "string",
+            "description": "Free-text search across product title and description.",
+            "pattern": "^[^<>]*$"
+          },
+          "filter[price][gte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive minimum price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive minimum price filter."
+          },
+          "filter[price][lte]": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Inclusive maximum price filter."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inclusive maximum price filter."
+          },
+          "location": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "brand",
+                "tags"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Related entities to include."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "priceRange",
+                "variantsCount"
+              ],
+              "description": "Requested field or filter value."
+            },
+            "description": "Computed or expanded product fields for list responses."
+          },
+          "page[cursor]": {
+            "type": "string",
+            "description": "Opaque continuation token from the previous response links.next."
+          },
+          "page[size]": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "description": "Number of products per page (max 300, default 100)."
+          },
+          "sort": {
+            "type": "string",
+            "description": "JSON:API sort parameter. Single field; prefix with `-` for descending.",
+            "pattern": "^-?(minPrice|createdAt)$"
+          },
+          "filter[brandId]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated list of brand ids (OR semantics)."
+          },
+          "filter[brandName]": {
+            "type": "string",
+            "description": "Case-insensitive substring search on brand name."
+          },
+          "filter[tagId]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Requested field or filter value."
+            },
+            "description": "Comma-separated list of tag ids (OR semantics)."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Must be provided to retrieve swag products."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Snappy request parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Product identifier."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Product title."
+                },
+                "catalog": {
+                  "type": "string",
+                  "description": "Product catalog."
+                },
+                "priceRange": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "Price amount."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "description": "ISO currency code."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Price in this country."
+                    },
+                    "max": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "Price amount."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "description": "ISO currency code."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "Price in this country."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "Product price range."
+                },
+                "variantsCount": {
+                  "type": "integer",
+                  "description": "Number of product variants."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "Creation timestamp."
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "Resource returned by Snappy; fields depend on the requested projection."
+                  },
+                  "description": "Product media URLs."
+                }
+              },
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "title"
+              ],
+              "description": "Product details, including requested expansions."
+            },
+            "description": "Resources on this page."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "First page link."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First page link."
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Next page link, or null on the last page."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Next page link, or null on the last page."
+              },
+              "prev": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Previous page link, or null when unavailable."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Previous page link, or null when unavailable."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Pagination links; use the next link query parameters for the next call."
+          }
+        },
+        "additionalProperties": true,
+        "description": "Paginated Snappy response."
+      }
+    }
+  ]
+}

@@ -255,6 +255,16 @@ type ProviderOptions struct {
 	UploadTransit TransitUploader
 }
 
+// NewExecutor returns the mail action executor for use by service-prefixed
+// mailbox providers.
+func NewExecutor(opts ProviderOptions) contract.Executor {
+	if opts.Protocol == nil {
+		opts.Protocol = NewIMAPSMTPProtocol()
+	}
+
+	return &mailExecutor{protocol: opts.Protocol, uploadTransit: opts.UploadTransit}
+}
+
 // MailProvider registers the mail actions on top of a mailbox transport.
 func MailProvider(opts ProviderOptions) *contract.Provider {
 	if opts.Protocol == nil {

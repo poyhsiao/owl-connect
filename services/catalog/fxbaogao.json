@@ -1,0 +1,308 @@
+{
+  "service": "fxbaogao",
+  "displayName": "Fxbaogao",
+  "homepageUrl": "https://www.fxbaogao.com/",
+  "categories": [
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "sk-...",
+      "description": "Get your API key at https://www.fxbaogao.com/user/userInfo with an Advanced VIP subscription. Connecting checks only that a key is provided; API access is verified when you run an action."
+    }
+  ],
+  "actions": [
+    {
+      "id": "fxbaogao.get_paragraphs",
+      "service": "fxbaogao",
+      "name": "get_paragraphs",
+      "description": "Read a report's summary and matching paragraphs. Use the PDF for full reading and original-source citations.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "integer",
+            "description": "Report ID returned by search_reports."
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Keyword used to locate relevant context within the report."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "reportId"
+        ],
+        "description": "Report and optional context keyword."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "Upstream result code; zero indicates success."
+          },
+          "msg": {
+            "type": "string",
+            "description": "Upstream message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Report title."
+              },
+              "summary": {
+                "type": "string",
+                "description": "Report summary."
+              },
+              "paragraphs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string",
+                      "description": "Paragraph text, possibly containing highlight markup."
+                    },
+                    "pageNum": {
+                      "type": "integer",
+                      "description": "Page number within the report."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A matching report paragraph."
+                },
+                "description": "Matching report paragraphs."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Report summary and matching passages."
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "code",
+          "data"
+        ],
+        "description": "Original report paragraph response."
+      }
+    },
+    {
+      "id": "fxbaogao.get_pdf_url",
+      "service": "fxbaogao",
+      "name": "get_pdf_url",
+      "description": "Get downloadable PDF URLs for a report without transferring binary content through the action response.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "integer",
+            "description": "Report ID returned by search_reports."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "reportId"
+        ],
+        "description": "Report to download."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "integer",
+            "description": "Report ID returned by search_reports."
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "Upstream field containing this resource."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Absolute PDF download URL; it may expire."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "url"
+              ],
+              "description": "A PDF resource."
+            },
+            "description": "Available PDF resources; empty when upstream returns no download URL."
+          },
+          "raw": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Original upstream response, including additional fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "reportId",
+          "resources",
+          "raw"
+        ],
+        "description": "PDF resources and original upstream response."
+      }
+    },
+    {
+      "id": "fxbaogao.search_reports",
+      "service": "fxbaogao",
+      "name": "search_reports",
+      "description": "Search research reports by keywords, institutions, and publication time. Provide keywords or at least one institution; pages range from 1 to 10.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keywords": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords; required unless orgNames contains an institution."
+          },
+          "orgNames": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Institution name."
+            },
+            "description": "Institution names; required unless keywords is provided."
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Start time as a millisecond timestamp string or last3day, last7day, last1mon, last3mon, last1year."
+          },
+          "endTime": {
+            "type": "string",
+            "description": "End time as a millisecond timestamp string."
+          },
+          "pageNum": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Result page from 1 to 10; defaults to 1."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Report search filters.",
+        "anyOf": [
+          {
+            "required": [
+              "keywords"
+            ]
+          },
+          {
+            "required": [
+              "orgNames"
+            ],
+            "properties": {
+              "orgNames": {
+                "minItems": 1
+              }
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reportId": {
+                  "type": "integer",
+                  "description": "Report ID returned by search_reports."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Report title, possibly containing highlight markup."
+                },
+                "orgName": {
+                  "type": "string",
+                  "description": "Publishing institution, possibly containing highlight markup."
+                },
+                "pubTime": {
+                  "description": "Publication timestamp as returned by the provider."
+                },
+                "pubTimeStr": {
+                  "type": "string",
+                  "description": "Formatted publication date."
+                },
+                "industryName": {
+                  "type": "string",
+                  "description": "Industry name."
+                },
+                "pageNum": {
+                  "type": "integer",
+                  "description": "Number of pages in the report."
+                },
+                "paragraphs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string",
+                        "description": "Paragraph text, possibly containing highlight markup."
+                      },
+                      "pageNum": {
+                        "type": "integer",
+                        "description": "Page number within the report."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "A matching report paragraph."
+                  },
+                  "description": "Matching text excerpts."
+                },
+                "reportUrl": {
+                  "type": "string",
+                  "description": "Official report reading URL."
+                }
+              },
+              "additionalProperties": true,
+              "description": "Report metadata with upstream extension fields preserved."
+            },
+            "description": "Matching research reports."
+          },
+          "raw": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "Original upstream response, including additional fields."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "reports",
+          "raw"
+        ],
+        "description": "Search results with the original response retained."
+      }
+    }
+  ]
+}

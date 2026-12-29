@@ -1,0 +1,848 @@
+{
+  "service": "pointagram",
+  "displayName": "Pointagram",
+  "homepageUrl": "https://www.pointagram.com/",
+  "categories": [
+    "Productivity"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "API Key",
+      "placeholder": "POINTAGRAM_API_KEY",
+      "description": "In Pointagram, open Settings > Integrations, add a Custom Integration, select Create Credentials and Show Key, then save. See https://www.pointagram.com/custom-api-2-0-gamification/.",
+      "extraFields": [
+        {
+          "key": "apiUser",
+          "label": "Login email",
+          "required": true,
+          "placeholder": "you@example.com",
+          "description": "Your Pointagram login email, sent as Api-User. Use the account associated with the custom integration: https://app.pointagram.com/.",
+          "inputType": "text",
+          "secret": false
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "pointagram.add_team_player",
+      "service": "pointagram",
+      "name": "add_team_player",
+      "description": "Add a player to a Pointagram team using a player ID, email address or external ID.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "description": "The Pointagram team ID."
+          },
+          "player_id": {
+            "type": "integer",
+            "description": "The Pointagram player ID."
+          },
+          "player_email": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The email address identifying the player.",
+            "pattern": "\\S"
+          },
+          "player_external_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The external ID identifying the player.",
+            "pattern": "\\S"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ],
+        "description": "Team and player identifiers.",
+        "anyOf": [
+          {
+            "required": [
+              "player_id"
+            ]
+          },
+          {
+            "required": [
+              "player_email"
+            ]
+          },
+          {
+            "required": [
+              "player_external_id"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.create_player",
+      "service": "pointagram",
+      "name": "create_player",
+      "description": "Create a Pointagram player. Online players receive an invitation; an existing player produces a conflict.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "player_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The player's name in Pointagram.",
+            "pattern": "\\S"
+          },
+          "player_email": {
+            "type": "string",
+            "description": "The player's email address, used for invitations."
+          },
+          "player_external_id": {
+            "type": "string",
+            "description": "Your external identifier for the player."
+          },
+          "offline": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Use 1 for offline or 0 for online; online players receive an invitation."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "player_name"
+        ],
+        "description": "New player details."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.create_team",
+      "service": "pointagram",
+      "name": "create_team",
+      "description": "Create a Pointagram team with an existing icon filename.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The team's name in Pointagram.",
+            "pattern": "\\S"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An existing Pointagram icon filename, such as Bulls.png, or a previously uploaded custom icon.",
+            "pattern": "\\S"
+          },
+          "filter_ignore": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Use 1 to exempt this team from filter settings, or 0 otherwise."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_name",
+          "icon"
+        ],
+        "description": "New team details."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.delete_player",
+      "service": "pointagram",
+      "name": "delete_player",
+      "description": "Soft-delete a Pointagram player. Administrators cannot be removed. Complete anonymization requires the Pointagram UI; inspect the upstream status and message.",
+      "operationType": "destructive",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "player_id": {
+            "type": "integer",
+            "description": "The Pointagram player ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "player_id"
+        ],
+        "description": "Player to soft-delete."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.get_player",
+      "service": "pointagram",
+      "name": "get_player",
+      "description": "Get a Pointagram player by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "player_id": {
+            "type": "integer",
+            "description": "The Pointagram player ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "player_id"
+        ],
+        "description": "Player lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true,
+            "description": "The player details returned by Pointagram."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.get_team",
+      "service": "pointagram",
+      "name": "get_team",
+      "description": "Get a Pointagram team by ID.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "description": "The Pointagram team ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ],
+        "description": "Team lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The team ID returned by Pointagram."
+              },
+              "name": {
+                "type": "string",
+                "description": "The team's name."
+              },
+              "icon": {
+                "type": "string",
+                "description": "The team's icon filename."
+              }
+            },
+            "additionalProperties": true,
+            "description": "A Pointagram team; additional upstream fields are preserved."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.list_players",
+      "service": "pointagram",
+      "name": "list_players",
+      "description": "List or search Pointagram players. Continue with data.pagination.next_offset; offset is a player ID, not a row count.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search_by": {
+            "type": "string",
+            "description": "Search by Email, Name or External Id."
+          },
+          "filter": {
+            "type": "string",
+            "description": "The value to search for."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Maximum players per page; default 50, maximum 1000."
+          },
+          "offset": {
+            "type": "string",
+            "description": "The last player ID from the previous page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Player search and pagination parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The player ID returned by Pointagram."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The player's name."
+                    },
+                    "emailaddress": {
+                      "type": "string",
+                      "description": "The player's email address."
+                    },
+                    "external_id": {
+                      "type": "string",
+                      "description": "The player's external identifier."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A Pointagram player; additional upstream fields are preserved."
+                },
+                "description": "The matching players."
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "string",
+                    "description": "The page size returned by Pointagram."
+                  },
+                  "offset": {
+                    "type": "string",
+                    "description": "The current cursor."
+                  },
+                  "next_offset": {
+                    "type": "string",
+                    "description": "The player ID to use as the next offset."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Pagination cursors returned by Pointagram."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Players and pagination information."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.list_team_players",
+      "service": "pointagram",
+      "name": "list_team_players",
+      "description": "List the players belonging to a Pointagram team.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "description": "The Pointagram team ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ],
+        "description": "Team membership lookup parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string",
+                      "description": "The player's profile ID."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The player's name."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A team member."
+                },
+                "description": "Players belonging to the team."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Team membership details."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.list_teams",
+      "service": "pointagram",
+      "name": "list_teams",
+      "description": "List Pointagram teams.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "No input parameters are required."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "teams": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The team ID returned by Pointagram."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The team's name."
+                    },
+                    "icon": {
+                      "type": "string",
+                      "description": "The team's icon filename."
+                    }
+                  },
+                  "additionalProperties": true,
+                  "description": "A Pointagram team; additional upstream fields are preserved."
+                },
+                "description": "The teams."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Team listing."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.remove_team_player",
+      "service": "pointagram",
+      "name": "remove_team_player",
+      "description": "Remove a player from a Pointagram team's membership without deleting the player.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "description": "The Pointagram team ID."
+          },
+          "player_id": {
+            "type": "integer",
+            "description": "The Pointagram player ID."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "player_id"
+        ],
+        "description": "Team and player IDs for membership removal."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.update_player",
+      "service": "pointagram",
+      "name": "update_player",
+      "description": "Update a Pointagram player using the provided fields.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "player_id": {
+            "type": "integer",
+            "description": "The Pointagram player ID."
+          },
+          "player_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The player's name in Pointagram.",
+            "pattern": "\\S"
+          },
+          "player_email": {
+            "type": "string",
+            "description": "The player's email address, used for invitations."
+          },
+          "player_external_id": {
+            "type": "string",
+            "description": "Your external identifier for the player."
+          },
+          "offline": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Use 1 for offline or 0 for online; online players receive an invitation."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "player_id"
+        ],
+        "description": "Player ID and fields to update.",
+        "minProperties": 2
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    },
+    {
+      "id": "pointagram.update_team",
+      "service": "pointagram",
+      "name": "update_team",
+      "description": "Update a Pointagram team's name, icon and filter settings.",
+      "operationType": "write",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "description": "The Pointagram team ID."
+          },
+          "team_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The team's name in Pointagram.",
+            "pattern": "\\S"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An existing Pointagram icon filename, such as Bulls.png, or a previously uploaded custom icon.",
+            "pattern": "\\S"
+          },
+          "filter_ignore": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Use 1 to exempt this team from filter settings, or 0 otherwise."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "team_name",
+          "icon"
+        ],
+        "description": "Team ID and replacement team details."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The upstream operation status."
+          },
+          "message": {
+            "type": "string",
+            "description": "The upstream operation message."
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "description": "The created or updated player ID, when returned."
+              },
+              "team_id": {
+                "type": "string",
+                "description": "The created or updated team ID, when returned."
+              }
+            },
+            "additionalProperties": true,
+            "description": "Operation details, including any created resource ID."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The Pointagram response envelope."
+      }
+    }
+  ]
+}

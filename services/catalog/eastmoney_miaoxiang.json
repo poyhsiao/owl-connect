@@ -1,0 +1,406 @@
+{
+  "service": "eastmoney_miaoxiang",
+  "displayName": "Eastmoney Miaoxiang",
+  "homepageUrl": "https://ai.eastmoney.com/",
+  "categories": [
+    "Finance",
+    "Data & Analytics"
+  ],
+  "authTypes": [
+    "api_key"
+  ],
+  "auth": [
+    {
+      "type": "api_key",
+      "label": "Skills API Key",
+      "description": "Get a Miaoxiang Skills API key at https://marketing.dfcfs.com/views/finskillshub/. Use the Skills key (MX_APIKEY), not the separate MCP key (EM_API_KEY). Connecting checks only that the key is nonempty; Eastmoney validates it on first execution."
+    }
+  ],
+  "actions": [
+    {
+      "id": "eastmoney_miaoxiang.query_financial_data",
+      "service": "eastmoney_miaoxiang",
+      "name": "query_financial_data",
+      "description": "Query Eastmoney Miaoxiang market, financial, company and relationship data using natural language. Specify securities, indicators and a bounded date range to keep results manageable.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "toolQuery": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A natural-language question specifying securities, indicators and dates."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "toolQuery"
+        ],
+        "description": "Financial data query parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The global API status; zero indicates success."
+          },
+          "message": {
+            "type": "string",
+            "description": "The provider's response message."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "questionId": {
+                    "type": "string",
+                    "description": "The unique identifier for this query."
+                  },
+                  "dataTableDTOList": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "The security code including its market suffix."
+                        },
+                        "entityName": {
+                          "type": "string",
+                          "description": "The security name."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The indicator table title."
+                        },
+                        "table": {
+                          "type": "object",
+                          "properties": {},
+                          "additionalProperties": true,
+                          "description": "Indicator values keyed by indicator code, with time or dimension values under headName."
+                        },
+                        "nameMap": {
+                          "type": "object",
+                          "properties": {},
+                          "additionalProperties": true,
+                          "description": "Mappings from indicator codes to display names."
+                        },
+                        "indicatorOrder": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "An indicator code."
+                          },
+                          "description": "The display order of indicator columns."
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "One security indicator table."
+                    },
+                    "description": "Standardized indicator tables."
+                  },
+                  "rawDataTableDTOList": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "An original indicator table."
+                    },
+                    "description": "Original unprocessed indicator tables."
+                  },
+                  "condition": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true,
+                    "description": "The interpreted query conditions."
+                  },
+                  "entityTagDTOList": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": true,
+                      "description": "A security entity and its attributes."
+                    },
+                    "description": "Distinct security entities involved in the query."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Financial data and query metadata."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Financial data and query metadata."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The original Miaoxiang response, including provider-defined fields.",
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "eastmoney_miaoxiang.screen_stocks",
+      "service": "eastmoney_miaoxiang",
+      "name": "screen_stocks",
+      "description": "Screen securities by natural-language market or financial conditions, or find sector and index constituents. Preserve the same keyword while paging; result formats depend on the interpreted query.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Natural-language screening conditions or a constituent query."
+          },
+          "pageNo": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page number, starting at one. Defaults to 1.",
+            "default": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The requested number of results per page. Defaults to 20.",
+            "default": 20
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ],
+        "description": "Stock screening parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The global API status; zero indicates success."
+          },
+          "message": {
+            "type": "string",
+            "description": "The provider's response message."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "The screening business status; 100 indicates successful parsing."
+                  },
+                  "msg": {
+                    "type": "string",
+                    "description": "The screening business message."
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "resultType": {
+                        "type": "integer",
+                        "description": "The result format; 2000 denotes standard stock screening."
+                      },
+                      "result": {
+                        "type": "object",
+                        "properties": {
+                          "total": {
+                            "type": "integer",
+                            "description": "The total number of matches."
+                          },
+                          "totalRecordCount": {
+                            "type": "integer",
+                            "description": "The provider's total record count."
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {},
+                              "additionalProperties": true,
+                              "description": "A column definition and its metadata."
+                            },
+                            "description": "Column definitions mapping display names to row keys."
+                          },
+                          "dataList": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {},
+                              "additionalProperties": true,
+                              "description": "A security row keyed by the returned column definitions."
+                            },
+                            "description": "Rows matching the screening conditions."
+                          }
+                        },
+                        "additionalProperties": true,
+                        "description": "A standard screening result table."
+                      },
+                      "allResults": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "An alternative full-results wrapper returned by the provider."
+                      },
+                      "partialResults": {
+                        "type": "string",
+                        "description": "A partial-result Markdown table when returned by the provider."
+                      },
+                      "parserText": {
+                        "type": "string",
+                        "description": "The interpreted screening conditions."
+                      },
+                      "responseConditionList": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {},
+                          "additionalProperties": true,
+                          "description": "One interpreted condition and its match count."
+                        },
+                        "description": "Per-condition match statistics."
+                      },
+                      "totalCondition": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": true,
+                        "description": "Combined screening conditions and match count."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Screening results, conditions and provider-specific result variants."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "Screening business status and results."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Screening business status and results."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The original Miaoxiang response, including provider-defined fields.",
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "eastmoney_miaoxiang.search_news",
+      "service": "eastmoney_miaoxiang",
+      "name": "search_news",
+      "description": "Search Eastmoney Miaoxiang financial news, announcements, research reports and policies using a natural-language question.",
+      "operationType": "read",
+      "requiredScopes": [],
+      "providerPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The financial topic, security, event or date range to search."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "description": "Financial news search parameters."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The global API status; zero indicates success."
+          },
+          "message": {
+            "type": "string",
+            "description": "The provider's response message."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "llmSearchResponse": {
+                        "type": "object",
+                        "properties": {
+                          "data": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "description": "The information title."
+                                },
+                                "content": {
+                                  "type": "string",
+                                  "description": "The information content."
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "description": "The source publication date."
+                                },
+                                "insName": {
+                                  "type": "string",
+                                  "description": "The publishing institution."
+                                },
+                                "informationType": {
+                                  "type": "string",
+                                  "description": "The provider's information category."
+                                }
+                              },
+                              "additionalProperties": true,
+                              "description": "One news, announcement or research result."
+                            },
+                            "description": "Relevant financial information items."
+                          }
+                        },
+                        "additionalProperties": true,
+                        "description": "The financial search result payload."
+                      }
+                    },
+                    "additionalProperties": true,
+                    "description": "Search results and interpreted query metadata."
+                  }
+                },
+                "additionalProperties": true,
+                "description": "The search response, preserving source metadata and provider-defined content."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The search response, preserving source metadata and provider-defined content."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The original Miaoxiang response, including provider-defined fields.",
+        "required": [
+          "status"
+        ]
+      }
+    }
+  ]
+}
