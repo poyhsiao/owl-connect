@@ -14,6 +14,7 @@ type Provider struct {
 	DisplayName     string                      `json:"displayName"`
 	Description     string                      `json:"description,omitempty"`
 	AuthTypes       []models.ConnectionAuthType `json:"authTypes"`
+	OAuth2          *OAuth2AuthDefinition       `json:"oauth2,omitempty"`
 	Actions         []ActionDefinition          `json:"actions,omitempty"`
 	Triggers        []TriggerDefinition         `json:"triggers,omitempty"`
 	Executor        Executor                    `json:"-"`

@@ -40,15 +40,16 @@ type ExecuteActionResult struct {
 // injected: the catalog it resolves definitions from, file transit for proxy
 // inputs, and the Run audit writer.
 type Runtime struct {
-	Catalog *catalog.Catalog
-	Files   FileTransit
-	Runs    runs.Writer
+	Catalog     *catalog.Catalog
+	Files       FileTransit
+	Runs        runs.Writer
+	Credentials CredentialResolver
 }
 
-// NewRuntime builds the runtime pipeline over a catalog, file transit and Run
-// audit writer.
-func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.Writer) *Runtime {
-	return &Runtime{Catalog: c, Files: files, Runs: runWriter}
+// NewRuntime builds the runtime pipeline over a catalog, file transit, Run
+// audit writer and credential resolver.
+func NewRuntime(c *catalog.Catalog, files FileTransit, runWriter runs.Writer, credentials CredentialResolver) *Runtime {
+	return &Runtime{Catalog: c, Files: files, Runs: runWriter, Credentials: credentials}
 }
 
 // ExecuteAction runs one action for a workspace under a runtime token:
@@ -120,27 +121,36 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 	if err != nil {
 		return out, err
 	}
+	out.Provider = provider.Service
+	out.Connection = conn
 
 	if provider.Executor == nil {
 		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
 
+	credentials := conn.CredentialJSON()
+	if rt.Credentials != nil {
+		resolved, resolvedCredentials, err := rt.Credentials.ResolveCredential(ctx, conn, provider)
+		if err != nil {
+			return out, err
+		}
+		conn = resolved
+		credentials = resolvedCredentials
+		out.Connection = conn
+	}
+
 	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:       def.ID,
 		Input:          in.Input,
-		Credentials:    conn.CredentialJSON(),
+		Credentials:    credentials,
 		ConnectionName: conn.Name,
 		Token:          token,
 	})
 	if err != nil {
-		out.Provider = provider.Service
-		out.Connection = conn
 		return out, err
 	}
 
-	out.Provider = provider.Service
 	out.Action = def.ID
-	out.Connection = conn
 	out.Input = in.Input
 	out.Output = output
 	out.Status = 200
@@ -206,6 +216,9 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *S
 	}
 
 	if c.Status != models.ConnectionActive {
+		if c.Status == models.ConnectionReauthRequired && c.AuthType == models.AuthOAuth2 {
+			return nil, contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", c.Provider)
+		}
 		return nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
 	}
 

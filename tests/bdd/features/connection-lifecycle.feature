@@ -101,6 +101,23 @@ Feature: Connection 生命週期（建立請求、版本、退役）
     When 使用者在 Console 開啟 Connections 頁
     Then 該 Connection 的狀態顯示為 reauth_required
 
+  Scenario: 本機 OAuth2 授權完成建立 oauth2 Connection
+    Given 甲已設定 provider 的 OAuth App
+    When 甲成員啟動 OAuth2 授權並由 callback 完成
+    Then Connection 為 auth_type=oauth2、source=local、status=active、revision=1
+    And Connection Request 標記 connected 並保留 revision 引用
+
+  Scenario: 退役連線名稱不可被先前啟動的 OAuth 授權重建
+    Given 一筆 OAuth2 授權在連線名稱退役前啟動
+    When 退役後 callback 才抵達
+    Then 系統拒絕且不建立該名稱的 Connection
+
+  Scenario: OAuth2 身分查詢拒絕時保留原 Connection 與憑證
+    Given 甲有一筆 revision 1 的 OAuth2 Connection
+    When 同名重新授權的 provider 身分查詢拒絕新憑證
+    Then 原 Connection 的 revision、狀態與憑證維持不變
+    And 新的 Connection Request 標記 failed
+
   測試綁定（tests/feature/connection_lifecycle_test.go）：
     - revision 遞增與舊 revision 引用 → TestConnectionRevisionIncrementsAndRunKeepsOldRevision
     - Request 歸屬與完成 → TestConnectionRequestBelongsToWorkspaceAndCompletes

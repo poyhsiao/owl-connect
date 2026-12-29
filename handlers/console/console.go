@@ -404,11 +404,11 @@ func actionData(r *web.Request) (inertia.Props, error) {
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	apps, err := model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(workspaceID)).OrderBy("id").Get(r)
+	providers, err := services.From(r).Connections.ListOAuthProviders(r, workspaceID)
 	if err != nil {
 		return nil, err
 	}
-	return inertia.Props{"oauthApps": apps}, nil
+	return inertia.Props{"oauthProviders": providers}, nil
 }
 
 func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
@@ -780,6 +780,17 @@ func messages(locale string) map[string]string {
 		"overview.title":              "Overview",
 		"providers.title":             "Providers",
 		"oauthApps.title":             "OAuth apps",
+		"oauthApps.configured":        "Configured",
+		"oauthApps.notConfigured":     "Not configured",
+		"oauthApps.secretStored":      " · secret stored",
+		"oauthApps.missingFields":     "Missing fields",
+		"oauthApps.callbackUrl":       "Callback URL",
+		"oauthApps.clientId":          "Client ID",
+		"oauthApps.clientSecret":      "Client secret",
+		"oauthApps.secretPlaceholder": "Stored; leave blank to keep",
+		"oauthApps.requestedScopes":   "Requested scopes",
+		"oauthApps.redirectUri":       "Redirect URI override",
+		"oauthApps.delete":            "Delete",
 		"actions.title":               "Actions",
 		"runs.title":                  "Runs",
 		"access.title":                "Access",
@@ -820,6 +831,17 @@ func messages(locale string) map[string]string {
 	all["overview.title"] = "總覽"
 	all["providers.title"] = "服務提供者"
 	all["oauthApps.title"] = "OAuth 應用程式"
+	all["oauthApps.configured"] = "已設定"
+	all["oauthApps.notConfigured"] = "未設定"
+	all["oauthApps.secretStored"] = " · 密鑰已儲存"
+	all["oauthApps.missingFields"] = "缺少欄位"
+	all["oauthApps.callbackUrl"] = "回呼 URL"
+	all["oauthApps.clientId"] = "Client ID"
+	all["oauthApps.clientSecret"] = "Client Secret"
+	all["oauthApps.secretPlaceholder"] = "已儲存；留空則保留"
+	all["oauthApps.requestedScopes"] = "要求的 scopes"
+	all["oauthApps.redirectUri"] = "Redirect URI 覆寫"
+	all["oauthApps.delete"] = "刪除"
 	all["actions.title"] = "動作"
 	all["runs.title"] = "執行紀錄"
 	all["access.title"] = "成員與權限"

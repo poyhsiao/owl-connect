@@ -43,6 +43,9 @@ func Options() laravel.Options {
 		},
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
+		Errors: web.Errors{
+			DontFlash: []string{"client_secret", "extra.*"},
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,

@@ -3,6 +3,7 @@ package connections
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,11 +30,22 @@ var (
 type Service struct {
 	// Validator verifies a credential before it is stored or rotated.
 	Validator contract.CredentialValidator
+	// Providers resolves provider metadata for local OAuth flows.
+	Providers ProviderLookup
+
+	oauthRefreshMu sync.Mutex
+	oauthRefreshes map[oauthRefreshKey]*oauthRefreshCall
 }
 
-// NewConnectionService returns a Service using validator.
-func NewConnectionService(validator contract.CredentialValidator) *Service {
-	return &Service{Validator: validator}
+// NewConnectionService returns a Service using validator and, when supplied,
+// the provider catalog for local OAuth flows.
+func NewConnectionService(validator contract.CredentialValidator, providers ...ProviderLookup) *Service {
+	service := &Service{Validator: validator}
+	if len(providers) > 0 {
+		service.Providers = providers[0]
+	}
+
+	return service
 }
 
 // validateCredential runs the configured validator. The error is returned
@@ -49,9 +61,12 @@ type RequestInput struct {
 	Provider         string
 	Name             string
 	Kind             models.ConnectionRequestKind
+	AuthType         models.ConnectionAuthType
+	State            string
 	Value            *string
 	ManagedProjectID *string
 	ProviderConfigID *string
+	ReturnURI        *string
 	TTL              time.Duration
 }
 
@@ -65,6 +80,12 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.Co
 	if in.Kind == "" {
 		in.Kind = models.ConnectionRequestLocal
 	}
+	if in.AuthType == "" {
+		in.AuthType = models.AuthAPIKey
+	}
+	if in.State == "" {
+		in.State = uuid.NewString()
+	}
 	if in.TTL <= 0 {
 		in.TTL = 15 * time.Minute
 	}
@@ -73,10 +94,12 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*models.Co
 		Provider:         in.Provider,
 		Name:             in.Name,
 		Kind:             in.Kind,
-		State:            uuid.NewString(),
+		AuthType:         in.AuthType,
+		State:            in.State,
 		Status:           models.ConnectionRequestInitiated,
 		ManagedProjectID: in.ManagedProjectID,
 		ProviderConfigID: in.ProviderConfigID,
+		ReturnURI:        in.ReturnURI,
 		ExpiresAt:        time.Now().Add(in.TTL),
 	}
 	if in.Value != nil {
@@ -183,6 +206,10 @@ func (s *Service) ExpireRequests(ctx context.Context, now time.Time) (int64, err
 			return err
 		}
 		expired = rows
+		// System-wide cleanup: expired states belong to every Workspace.
+		if _, err := model.Query[models.OAuthState]().Where("expires_at", "<=", now).Delete(ctx); err != nil {
+			return err
+		}
 
 		return nil
 	})
@@ -315,7 +342,9 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 			First(ctx)
 		switch {
 		case err == nil:
-			if _, err := model.Query[models.ConnectionRetirement]().WhereEq("id", row.ID).
+			if _, err := model.Query[models.ConnectionRetirement]().
+				Scope(models.ConnectionRetirementForWorkspace(workspaceID)).
+				WhereEq("id", row.ID).
 				Update(ctx, db.Values{
 					"generation":    row.Generation + 1,
 					"connection_id": connection.ID,
@@ -344,10 +373,25 @@ func (s *Service) RetireConnection(ctx context.Context, workspaceID, connectionI
 			return err
 		}
 
+		refreshed, err := model.Find[models.Connection](ctx, connection.ID)
+		if err != nil {
+			return err
+		}
+		connection = refreshed
+
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if outcome := s.oauthRevocationOutcome(ctx, &connection); outcome != "" {
+		if _, err := model.Query[models.ConnectionRetirement]().
+			Scope(models.ConnectionRetirementForWorkspace(workspaceID)).
+			WhereEq("id", retirement.ID).
+			Update(ctx, db.Values{"revocation_outcome": outcome}); err == nil {
+			retirement.RevocationOutcome = &outcome
+		}
 	}
 
 	return retirement, nil

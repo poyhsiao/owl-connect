@@ -44,3 +44,13 @@ Feature: 憑證與金鑰安全
     Then 該憑證改以新 APP_KEY 重加密回寫
     And 用新 APP_KEY 解密可還原原始憑證值
     And Runtime Token 的 hash 不受影響
+
+  Scenario: OAuth2 token 交換錯誤不洩露 secret
+    When token endpoint 回傳包含請求 secret 的錯誤訊息
+    Then Console 與 Connection Request 的錯誤訊息已將 secret 遮蔽
+    And 資料庫與錯誤訊息中不出現明文 secret
+
+  Scenario: OAuth App 驗證失敗不將 secret 寫入 flashed input
+    When 甲 Owner 送出含 client_secret 與 secret 額外欄位但驗證失敗的 OAuth App 表單
+    Then session 的 flashed old input 不包含 client_secret 與 extra secret 欄位
+    And 非 secret 欄位仍保留於 flashed old input

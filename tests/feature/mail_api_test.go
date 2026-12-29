@@ -98,7 +98,7 @@ func mailActionClient(t *testing.T, protocol mail.Protocol) *laraveltest.Client 
 	}))
 	svc := services.From(client.Context())
 	svc.Catalog = cat
-	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs, svc.Connections)
 
 	return client
 }
@@ -207,7 +207,7 @@ func TestMailAttachmentTransitFileIsWorkspaceScoped(t *testing.T) {
 	}))
 	svc := services.From(client.Context())
 	svc.Catalog = cat
-	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs, svc.Connections)
 
 	a := client.Create(factories.Workspace)
 	b := client.Create(factories.Workspace)

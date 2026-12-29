@@ -46,14 +46,15 @@ type SubscribeTriggerInput struct {
 
 // Service owns subscription, execution, polling and webhook receipt.
 type Service struct {
-	Catalog *catalog.Catalog
-	Runs    runs.Writer
+	Catalog     *catalog.Catalog
+	Runs        runs.Writer
+	Credentials runtime.CredentialResolver
 }
 
-// NewTriggerService builds the trigger service over a catalog and Run audit
-// writer.
-func NewTriggerService(c *catalog.Catalog, runWriter runs.Writer) *Service {
-	return &Service{Catalog: c, Runs: runWriter}
+// NewTriggerService builds the trigger service over a catalog, Run audit
+// writer and credential resolver.
+func NewTriggerService(c *catalog.Catalog, runWriter runs.Writer, credentials runtime.CredentialResolver) *Service {
+	return &Service{Catalog: c, Runs: runWriter, Credentials: credentials}
 }
 
 // Subscribe validates the token trigger grant and persists an active trigger.
@@ -172,12 +173,20 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 		WhereEq("name", name).First(ctx); err == nil {
 		conn = &c
 	}
-	if conn != nil && conn.Status != models.ConnectionActive {
-		return nil, nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
-	}
 	credentials := ""
 	if conn != nil {
-		credentials = conn.CredentialJSON()
+		if s.Credentials != nil {
+			resolved, resolvedCredentials, err := s.Credentials.ResolveCredential(ctx, conn, provider)
+			if err != nil {
+				return nil, conn, err
+			}
+			conn = resolved
+			credentials = resolvedCredentials
+		} else if conn.Status != models.ConnectionActive {
+			return nil, conn, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
+		} else {
+			credentials = conn.CredentialJSON()
+		}
 		name = conn.Name
 	}
 	out, err := provider.TriggerExecutor.Execute(ctx, contract.TriggerExecuteRequest{

@@ -28,6 +28,7 @@ type Retirement = {
     generation: number;
     reason: string | null;
     retired_by: number | null;
+    revocation_outcome?: string | null;
 };
 
 type PageProps = {
@@ -36,17 +37,27 @@ type PageProps = {
     requests: Request[];
     retirements: Retirement[];
     requestState: string | null;
+    status?: string;
     errors?: Record<string, string>;
 };
 
 const cell = { borderBottom: '1px solid #eee', padding: '6px 8px', textAlign: 'left' as const };
 
 export default function Connections() {
-    const { workspace, connections, requests, retirements, requestState, errors } = usePage<PageProps>().props;
+    const page = usePage<PageProps>();
+    const { workspace, connections, requests, retirements, requestState, errors } = page.props;
+    const statusMessage = typeof page.flash?.status === 'string' ? page.flash.status : page.props.status;
+    const errorMessage = typeof page.flash?.error === 'string' ? page.flash.error : undefined;
 
     return (
         <main style={{ maxWidth: 860, margin: '40px auto', fontFamily: 'sans-serif' }}>
             <h1>Connections — {workspace.name}</h1>
+            {statusMessage ? <p role="status">{statusMessage}</p> : null}
+            {errorMessage ? (
+                <p role="alert" style={{ color: '#b00' }}>
+                    {errorMessage}
+                </p>
+            ) : null}
             {errors?.connection ? <p style={{ color: '#b00' }}>{errors.connection}</p> : null}
             {errors?.credentials ? <p style={{ color: '#b00' }}>{errors.credentials}</p> : null}
 
@@ -122,7 +133,10 @@ export default function Connections() {
                     Name <input name="name" placeholder="default" />
                 </label>{' '}
                 <label>
-                    Credential <input name="value" required />
+                    Credential <input name="value" placeholder="leave empty for OAuth2" />
+                </label>{' '}
+                <label>
+                    Authorization options <input name="authorization_options" placeholder="comma-separated" />
                 </label>{' '}
                 <button type="submit">Start request</button>
             </Form>
@@ -135,6 +149,7 @@ export default function Connections() {
                     {retirements.map((r) => (
                         <li key={r.id}>
                             {r.provider}/{r.name} · generation {r.generation}
+                            {r.revocation_outcome ? ` · revocation ${r.revocation_outcome}` : ''}
                             {r.reason ? ` · ${r.reason}` : ''}
                         </li>
                     ))}

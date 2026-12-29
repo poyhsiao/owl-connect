@@ -1700,9 +1700,10 @@ callable and do not appear in the public catalog.
 
 - A provider becomes ready only when its executor is migrated and covered
   by a feature test. Catalog entries without executors are not listed.
-- Mark a provider ready by moving its row into the table above with Status
-  `ready`. `providers:readiness` cross-checks this document, the public
-  catalog and imported metadata; a disagreeing row fails the check.
+- Mark a provider ready by setting its row's Status to `ready` and
+  registering it in `services/catalog/catalog.go`. `providers:readiness`
+  cross-checks this document, the public catalog and imported metadata; a
+  disagreeing row fails the check.
 - `catalog:import --file <apps/service.json>` validates one generated metadata
   file; without `--file` it validates every embedded asset. Importing metadata
   never attaches an executor or changes readiness.

@@ -380,7 +380,7 @@ func TestTriggerRunDoesNotPersistCredentialShapedData(t *testing.T) {
 
 	provider := providers.ExampleProvider()
 	provider.TriggerExecutor = leakingTriggerExecutor{}
-	svc := triggers.NewTriggerService(catalog.NewCatalog(provider), services.From(client.Context()).Runtime.Runs)
+	svc := triggers.NewTriggerService(catalog.NewCatalog(provider), services.From(client.Context()).Runtime.Runs, services.From(client.Context()).Connections)
 	if _, err := svc.Execute(client.Context(), trigger, models.TriggerReceive, map[string]any{
 		"password": "trigger-secret-value",
 	}, token.ID); err == nil {

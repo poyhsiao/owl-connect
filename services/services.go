@@ -38,18 +38,18 @@ func New(env *config.Env, app *laravel.App) Services {
 	// same file service, so transit retention applies to every uploader.
 	cat := catalog.NewDefaultCatalog(fileService.UploadTransit, fileService.Download)
 
-	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat))
+	connectionsService := connections.NewConnectionService(credentials.NewCatalogCredentialValidator(cat), cat)
 	retention := runs.RunRetentionFromEnv(env)
 	runRecorder := runs.NewRunRecorder(runs.NewRetentionPruner(retention), connectionsService)
 
 	return Services{
-		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder),
+		Runtime:     runtime.NewRuntime(cat, fileService, runRecorder, connectionsService),
 		Catalog:     cat,
 		Files:       fileService,
 		Connections: connectionsService,
 		Saas:        saas.NewSaasService(),
 		Runs:        retention,
-		Triggers:    triggers.NewTriggerService(cat, runRecorder),
+		Triggers:    triggers.NewTriggerService(cat, runRecorder, connectionsService),
 	}
 }
 

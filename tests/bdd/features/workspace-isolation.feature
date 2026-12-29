@@ -22,6 +22,7 @@ Feature: Workspace 資料隔離
       | resource                 |
       | Connection-rs            |
       | OAuth-App-rs             |
+      | OAuth-State-rs           |
       | Runtime-Token-rs         |
       | Run-rs                   |
       | Runtime-Policy-rs        |
@@ -48,3 +49,9 @@ Feature: Workspace 資料隔離
     When 使用者切換 Workspace 到乙
     Then overview 頁只顯示乙的統計
     And 不顯示甲的 Connections、Tokens 與 Runs
+
+  Scenario: 切換 Workspace 後 OAuth App 表單不保留前一個 Workspace 的輸入
+    Given 使用者在甲的 Console OAuth apps 頁編輯了 provider 的 client ID 與 secret
+    When 使用者切換 Workspace 到乙
+    Then 乙的 OAuth App 表單欄位重設為乙的設定與空白 secret
+    And 儲存表單不會把甲的輸入寫入乙

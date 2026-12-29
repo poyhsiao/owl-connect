@@ -22,10 +22,11 @@ import (
 )
 
 type requestForm struct {
-	Provider  string `json:"provider"`
-	Name      string `json:"name"`
-	Value     string `json:"value"`
-	ReturnURI string `json:"return_uri"`
+	Provider             string `json:"provider"`
+	Name                 string `json:"name"`
+	Value                string `json:"value"`
+	ReturnURI            string `json:"return_uri"`
+	AuthorizationOptions string `json:"authorization_options"`
 }
 
 func (f *requestForm) Rules() validation.Rules {
@@ -33,6 +34,7 @@ func (f *requestForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
 		rule.Field(&f.ReturnURI, rule.Max(2048)),
+		rule.Field(&f.AuthorizationOptions, rule.Max(50*500)),
 	)
 }
 
@@ -114,6 +116,32 @@ func StoreRequest(r *web.Request) *web.Response {
 		return web.Redirect(hosted.AuthorizationURL)
 	}
 
+	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && provider.OAuth2 != nil && form.Value == "" {
+		input := connectionsvc.StartOAuthInput{
+			WorkspaceID: workspaceID,
+			Provider:    form.Provider,
+			Name:        form.Name,
+		}
+		if form.ReturnURI != "" {
+			input.ReturnURI = &form.ReturnURI
+		}
+		options := []string{}
+		for _, part := range strings.Split(form.AuthorizationOptions, ",") {
+			if option := strings.TrimSpace(part); option != "" {
+				options = append(options, option)
+			}
+		}
+		if len(options) > 0 {
+			input.AuthorizationOptions = options
+		}
+		start, err := services.From(r).Connections.StartOAuthAuthorization(r, input)
+		if err != nil {
+			return web.Fail(connectionFlowError(err))
+		}
+		rememberOAuthFlowSecret(r, start.State, start.FlowSecret)
+		return web.Redirect(start.AuthorizationURL)
+	}
+
 	if form.Value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
@@ -157,6 +185,66 @@ func SaasComplete(r *web.Request) *web.Response {
 	}
 
 	return web.Redirect(target)
+}
+
+// OAuthCallback is the public local OAuth2 completion endpoint. The state is
+// the only handle the browser carries back; it is single-use and carries the
+// Workspace. Failures after a state is consumed redirect to the Console with a
+// readable message.
+func OAuthCallback(r *web.Request) *web.Response {
+	query := r.URL.Query()
+	state := query.Get("state")
+	flowSecret := ""
+	if state != "" && len(state) <= 64 {
+		flowSecret = takeOAuthFlowSecret(r, state)
+	}
+	result, err := services.From(r).Connections.CompleteOAuthCallback(r, state, flowSecret, query)
+	target := "/console/connections"
+	if result != nil && result.ReturnURI != "" {
+		if path, ok := localReturnPath(result.ReturnURI); ok {
+			target = path
+		}
+	}
+	if err != nil {
+		var runtimeError *contract.RuntimeError
+		if result == nil || !errors.As(err, &runtimeError) || runtimeError.Code == contract.ErrInvalidOAuthState.Code {
+			return web.Fail(connectionFlowError(err))
+		}
+		inertia.Flash(r, "error", runtimeError.Message)
+		return web.Redirect(target)
+	}
+
+	message := "Connected " + result.Connection.Provider + " (" + result.Connection.Name + ")."
+	inertia.Flash(r, "status", message)
+
+	return web.Redirect(target)
+}
+
+const oauthFlowSecretsSessionKey = "oauth_flow_secrets"
+
+func rememberOAuthFlowSecret(r *web.Request, state, secret string) {
+	secrets, _ := r.Session().Value[map[string]string](oauthFlowSecretsSessionKey)
+	if secrets == nil {
+		secrets = map[string]string{}
+	}
+	secrets[state] = secret
+	r.Session().Put(oauthFlowSecretsSessionKey, secrets)
+}
+
+func takeOAuthFlowSecret(r *web.Request, state string) string {
+	secrets, _ := r.Session().Value[map[string]string](oauthFlowSecretsSessionKey)
+	if len(secrets) == 0 {
+		return ""
+	}
+	secret := secrets[state]
+	delete(secrets, state)
+	if len(secrets) == 0 {
+		r.Session().Forget(oauthFlowSecretsSessionKey)
+	} else {
+		r.Session().Put(oauthFlowSecretsSessionKey, secrets)
+	}
+
+	return secret
 }
 
 // localReturnPath accepts only a path on this site, never another origin or a
@@ -245,6 +333,20 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	return web.Back()
+}
+
+func connectionFlowError(err error) error {
+	var runtimeError *contract.RuntimeError
+	if errors.As(err, &runtimeError) {
+		return &web.Error{
+			Status:  runtimeError.Status,
+			Message: runtimeError.Message,
+			Header:  http.Header{"X-Error-Code": {runtimeError.Code}},
+			Err:     runtimeError,
+		}
+	}
+
+	return err
 }
 
 func connectionError(err error) error {

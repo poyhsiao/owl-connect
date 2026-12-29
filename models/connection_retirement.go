@@ -11,16 +11,17 @@ import (
 // stale authorization holding an older generation cannot republish a
 // credential, and so the audit trail survives the connection itself.
 type ConnectionRetirement struct {
-	ID           int64     `json:"id"`
-	WorkspaceID  int64     `json:"workspace_id"`
-	ConnectionID *int64    `json:"connection_id,omitempty"`
-	Provider     string    `json:"provider"`
-	Name         string    `json:"name"`
-	Generation   int64     `json:"generation" db:"generation,default"`
-	Reason       *string   `json:"reason,omitempty"`
-	RetiredBy    *int64    `json:"retired_by,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                int64     `json:"id"`
+	WorkspaceID       int64     `json:"workspace_id"`
+	ConnectionID      *int64    `json:"connection_id,omitempty"`
+	Provider          string    `json:"provider"`
+	Name              string    `json:"name"`
+	Generation        int64     `json:"generation" db:"generation,default"`
+	Reason            *string   `json:"reason,omitempty"`
+	RetiredBy         *int64    `json:"retired_by,omitempty"`
+	RevocationOutcome *string   `json:"revocation_outcome,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 // ConnectionRetirementForWorkspace scopes retirements to a workspace

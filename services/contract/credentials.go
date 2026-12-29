@@ -25,3 +25,11 @@ type CredentialValidator interface {
 type IdentityQuerier interface {
 	QueryIdentity(ctx context.Context, credential string) (string, error)
 }
+
+// OAuthIdentityQuerier is implemented by a provider executor that can resolve
+// the provider account of an OAuth2 credential. Providers that only validate
+// api_key/custom_credential identities do not implement it, so an OAuth2
+// connection stores a NULL provider_account_id instead of failing completion.
+type OAuthIdentityQuerier interface {
+	QueryOAuthIdentity(ctx context.Context, credential string) (string, error)
+}

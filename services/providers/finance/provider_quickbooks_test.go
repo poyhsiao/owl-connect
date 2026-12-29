@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func newQuickBooksTestExecutor(t *testing.T, handler http.HandlerFunc) *QuickBoo
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewQuickBooksExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.client, executor.productionURL, executor.sandboxURL = server.Client(), server.URL, server.URL
 	return executor
 }
 
@@ -76,7 +77,7 @@ func TestQuickBooksTokenExchange(t *testing.T) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
 	executor := NewQuickBooksExecutor()
-	executor.client, executor.baseURL = server.Client(), server.URL
+	executor.client, executor.productionURL, executor.sandboxURL = server.Client(), server.URL, server.URL
 	result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "quickbooks.get_account",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + server.URL + `/oauth/token"}`,
@@ -96,7 +97,7 @@ func TestQuickBooksTokenExchange(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error_description":"client-secret rejected"}`))
 	})
 	bad := NewQuickBooksExecutor()
-	bad.client, bad.baseURL = badServer.Client(), badServer.URL
+	bad.client, bad.productionURL, bad.sandboxURL = badServer.Client(), badServer.URL, badServer.URL
 	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID:    "quickbooks.get_account",
 		Credentials: `{"clientId":"client-id","clientSecret":"client-secret","tokenUrl":"` + badServer.URL + `/oauth/token"}`,
@@ -106,6 +107,72 @@ func TestQuickBooksTokenExchange(t *testing.T) {
 		t.Fatalf("token exchange error = %v", err)
 	}
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
+}
+
+// BDD local-oauth.feature scenario 37: the saved QuickBooks environment selects
+// the production or sandbox API host and rejects unsupported values.
+func TestQuickBooksEnvironmentSelectsAPIHost(t *testing.T) {
+	t.Parallel()
+	var requested string
+	executor := NewQuickBooksExecutor()
+	executor.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		requested = r.URL.String()
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"content-type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"ok":true}`)),
+			Request:    r,
+		}, nil
+	})}
+
+	cases := []struct {
+		name        string
+		credentials string
+		host        string
+	}{
+		{
+			name:        "default production",
+			credentials: `{"accessToken":"test-secret","tokenType":"Bearer"}`,
+			host:        "https://quickbooks.api.intuit.com",
+		},
+		{
+			name:        "explicit production",
+			credentials: `{"accessToken":"test-secret","tokenType":"Bearer","environment":" Production "}`,
+			host:        "https://quickbooks.api.intuit.com",
+		},
+		{
+			name:        "sandbox",
+			credentials: `{"accessToken":"test-secret","tokenType":"Bearer","environment":"sandbox"}`,
+			host:        "https://sandbox-quickbooks.api.intuit.com",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			requested = ""
+			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+				ActionID:    "quickbooks.get_account",
+				Credentials: tc.credentials,
+				Input:       map[string]any{"id": "sample"},
+			})
+			if err != nil {
+				t.Fatalf("Execute failed: %v", err)
+			}
+			if want := tc.host + "/v3/company/get-account"; !strings.HasPrefix(requested, want) {
+				t.Fatalf("requested URL = %q, want prefix %q", requested, want)
+			}
+		})
+	}
+
+	requested = ""
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "quickbooks.get_account",
+		Credentials: `{"accessToken":"test-secret","tokenType":"Bearer","environment":"staging"}`,
+		Input:       map[string]any{"id": "sample"},
+	})
+	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
+	if requested != "" {
+		t.Fatalf("unsupported environment still made a request: %q", requested)
+	}
 }
 
 func TestQuickBooksValidationAndErrors(t *testing.T) {

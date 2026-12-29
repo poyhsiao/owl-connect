@@ -34,13 +34,43 @@ type Provider = {
     actions: { id: number | string; name: string; description?: string }[];
 };
 
-type OAuthApp = {
-    id: number;
-    provider: string;
-    name: string;
-    clientId: string;
+type OAuthClientConfigField = {
+    key: string;
+    label: string;
+    inputType: string;
+    required: boolean;
+    secret: boolean;
+    placeholder?: string;
+    description?: string;
+    location?: string;
+    defaultValue?: string;
+};
+
+type OAuth2AuthDefinition = {
+    authorizationUrl: string;
+    tokenUrl: string;
     scopes: string[];
-    redirectUris: string[];
+    optionalScopes?: string[];
+    tokenEndpointAuthMethod: string;
+    clientConfigFields?: OAuthClientConfigField[];
+    clientSetup?: { docsUrl?: string; steps: string[] };
+};
+
+type OAuthProvider = {
+    service: string;
+    displayName: string;
+    description?: string;
+    configured: boolean;
+    appId?: number;
+    clientId?: string;
+    secretConfigured: boolean;
+    missingFields: string[];
+    expectedRedirectUri: string;
+    redirectUri?: string;
+    requestedScopes?: string[];
+    effectiveScopes: string[];
+    extra?: Record<string, string>;
+    auth: OAuth2AuthDefinition;
 };
 
 type ManagedProject = {
@@ -253,55 +283,231 @@ export default function Console({
                 );
             }
             case 'oauth-apps': {
-                const apps = (data.oauthApps ?? []) as OAuthApp[];
+                const providers = (data.oauthProviders ?? []) as OAuthProvider[];
+                const canManageOAuthApps = permissions.includes('oauth_apps.write');
+                const pageErrors = (page.props as { errors?: Record<string, string> }).errors;
                 return (
                     <section>
                         <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
                             {t('oauthApps.title', 'OAuth apps')}
                         </h2>
-                        {apps.length === 0 ? (
+                        {pageErrors && Object.keys(pageErrors).length > 0 ? (
+                            <ul role="alert" className="mb-3 text-sm text-red-700">
+                                {Object.entries(pageErrors).map(([field, message]) => (
+                                    <li key={field}>
+                                        {field}: {message}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                        {providers.length === 0 ? (
                             emptyState
                         ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" className={thClass}>
-                                                ID
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Provider
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Name
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Client ID
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Scopes
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Redirect URIs
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {apps.map((app) => (
-                                            <tr key={app.id}>
-                                                <td className={tdClass}>{app.id}</td>
-                                                <td className={tdClass}>{app.provider}</td>
-                                                <td className={tdClass}>{app.name}</td>
-                                                <td className={tdClass}>
-                                                    <code>{app.clientId}</code>
-                                                </td>
-                                                <td className={tdClass}>{app.scopes.join(', ') || '—'}</td>
-                                                <td className={tdClass}>{app.redirectUris.join(', ') || '—'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <ul className="divide-y divide-black/5">
+                                {providers.map((provider) => {
+                                    const auth = provider.auth;
+                                    const scopes = Array.from(
+                                        new Set([...(auth.scopes ?? []), ...(auth.optionalScopes ?? [])]),
+                                    );
+                                    const selectedScopes =
+                                        provider.requestedScopes && provider.requestedScopes.length > 0
+                                            ? provider.requestedScopes
+                                            : (auth.scopes ?? []);
+                                    return (
+                                        <li key={`${workspace?.id ?? 'none'}:${provider.service}`} className="py-4">
+                                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                                <div>
+                                                    <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
+                                                        {provider.displayName}{' '}
+                                                        <span className="font-normal text-[#706f6c]">
+                                                            {provider.service}
+                                                        </span>
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-[#706f6c]">
+                                                        {provider.configured
+                                                            ? t('oauthApps.configured', 'Configured')
+                                                            : t('oauthApps.notConfigured', 'Not configured')}
+                                                        {provider.configured && provider.clientId ? (
+                                                            <>
+                                                                {' · '}
+                                                                <code>{provider.clientId}</code>
+                                                            </>
+                                                        ) : null}
+                                                        {provider.secretConfigured
+                                                            ? t('oauthApps.secretStored', ' · secret stored')
+                                                            : ''}
+                                                    </p>
+                                                    {provider.missingFields.length > 0 ? (
+                                                        <p className="mt-1 text-xs text-amber-700">
+                                                            {t('oauthApps.missingFields', 'Missing fields')}:{' '}
+                                                            {provider.missingFields.join(', ')}
+                                                        </p>
+                                                    ) : null}
+                                                    <p className="mt-1 text-xs text-[#706f6c]">
+                                                        {t('oauthApps.callbackUrl', 'Callback URL')}:{' '}
+                                                        <code>{provider.expectedRedirectUri}</code>
+                                                    </p>
+                                                </div>
+                                                {provider.configured && provider.appId ? (
+                                                    <Form
+                                                        method="post"
+                                                        action={`/console/oauth-apps/${provider.appId}/delete`}
+                                                    >
+                                                        {({ processing }) => (
+                                                            <button
+                                                                type="submit"
+                                                                disabled={processing || !canManageOAuthApps}
+                                                                className={buttonClass}
+                                                            >
+                                                                {t('oauthApps.delete', 'Delete')}
+                                                            </button>
+                                                        )}
+                                                    </Form>
+                                                ) : null}
+                                            </div>
+                                            {auth.clientSetup ? (
+                                                <div className="mt-2 text-xs text-[#706f6c]">
+                                                    <ol className="ml-4 list-decimal space-y-1">
+                                                        {auth.clientSetup.steps.map((step) => (
+                                                            <li key={step}>{step}</li>
+                                                        ))}
+                                                    </ol>
+                                                    {auth.clientSetup.docsUrl ? (
+                                                        <a
+                                                            className="underline"
+                                                            href={auth.clientSetup.docsUrl}
+                                                            target="_blank"
+                                                            rel="noreferrer noopener"
+                                                        >
+                                                            Setup guide
+                                                        </a>
+                                                    ) : null}
+                                                </div>
+                                            ) : null}
+                                            <Form method="post" action="/console/oauth-apps" className="mt-3">
+                                                {({ processing }) => (
+                                                    <fieldset
+                                                        disabled={!canManageOAuthApps}
+                                                        className="grid gap-3 sm:grid-cols-2"
+                                                    >
+                                                        <input type="hidden" name="provider" value={provider.service} />
+                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                                            {t('oauthApps.clientId', 'Client ID')}
+                                                            <input
+                                                                name="client_id"
+                                                                defaultValue={provider.clientId ?? ''}
+                                                                required
+                                                                className={inputClass}
+                                                            />
+                                                        </label>
+                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                                            {t('oauthApps.clientSecret', 'Client secret')}
+                                                            <input
+                                                                name="client_secret"
+                                                                type="password"
+                                                                required={provider.missingFields.includes(
+                                                                    'clientSecret',
+                                                                )}
+                                                                placeholder={
+                                                                    provider.secretConfigured
+                                                                        ? t(
+                                                                              'oauthApps.secretPlaceholder',
+                                                                              'Stored; leave blank to keep',
+                                                                          )
+                                                                        : ''
+                                                                }
+                                                                className={inputClass}
+                                                            />
+                                                        </label>
+                                                        {scopes.length > 0 ? (
+                                                            <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                                                {t('oauthApps.requestedScopes', 'Requested scopes')}
+                                                                <select
+                                                                    name="requested_scopes[]"
+                                                                    multiple
+                                                                    defaultValue={selectedScopes}
+                                                                    size={Math.min(6, scopes.length)}
+                                                                    className={inputClass}
+                                                                >
+                                                                    {scopes.map((scope) => (
+                                                                        <option key={scope} value={scope}>
+                                                                            {scope}
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
+                                                            </label>
+                                                        ) : null}
+                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
+                                                            {t('oauthApps.redirectUri', 'Redirect URI override')}
+                                                            <input
+                                                                name="redirect_uri"
+                                                                defaultValue={provider.redirectUri ?? ''}
+                                                                placeholder={provider.expectedRedirectUri}
+                                                                className={inputClass}
+                                                            />
+                                                        </label>
+                                                        {(auth.clientConfigFields ?? []).map((field) => (
+                                                            <label
+                                                                key={field.key}
+                                                                className="flex flex-col gap-1 text-sm text-[#706f6c]"
+                                                            >
+                                                                {field.label}
+                                                                <input
+                                                                    name={`extra[${field.key}]`}
+                                                                    type={
+                                                                        field.secret || field.inputType === 'password'
+                                                                            ? 'password'
+                                                                            : 'text'
+                                                                    }
+                                                                    defaultValue={
+                                                                        field.secret
+                                                                            ? ''
+                                                                            : (provider.extra?.[field.key] ??
+                                                                              field.defaultValue ??
+                                                                              '')
+                                                                    }
+                                                                    required={
+                                                                        field.required &&
+                                                                        provider.missingFields.includes(field.key)
+                                                                    }
+                                                                    placeholder={
+                                                                        field.secret && provider.configured
+                                                                            ? t(
+                                                                                  'oauthApps.secretPlaceholder',
+                                                                                  'Stored; leave blank to keep',
+                                                                              )
+                                                                            : (field.placeholder ?? '')
+                                                                    }
+                                                                    className={inputClass}
+                                                                />
+                                                                {field.description ? (
+                                                                    <span className="text-xs text-[#706f6c]">
+                                                                        {field.description}
+                                                                    </span>
+                                                                ) : null}
+                                                            </label>
+                                                        ))}
+                                                        <div className="sm:col-span-2">
+                                                            <button
+                                                                type="submit"
+                                                                disabled={processing || !canManageOAuthApps}
+                                                                className={buttonClass}
+                                                            >
+                                                                {t('common.save', 'Save')}
+                                                            </button>
+                                                        </div>
+                                                    </fieldset>
+                                                )}
+                                            </Form>
+                                            {!canManageOAuthApps ? (
+                                                <p className="mt-1 text-xs text-[#706f6c]">
+                                                    Requires oauth_apps.write.
+                                                </p>
+                                            ) : null}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
                         )}
                     </section>
                 );

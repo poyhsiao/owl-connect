@@ -39,7 +39,7 @@ func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laravel
 	cat := catalog.NewCatalog(provider)
 	svc := services.From(client.Context())
 	svc.Catalog = cat
-	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs)
+	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs, svc.Connections)
 
 	return client, httpclienttest.New(client)
 }
