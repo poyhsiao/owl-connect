@@ -67,6 +67,7 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 }
 
 func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken, in ProxyInput) (ProxyResult, runs.Outcome, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	out := runs.Outcome{
 		Provider: in.Service,
 		Kind:     models.RunKindProxy,

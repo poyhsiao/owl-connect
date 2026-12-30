@@ -198,7 +198,7 @@ func TestMarketplaceAPIRejectsInvalidDiscoveryAndBadKey(t *testing.T) {
 		Respond("marketplace.example/validate", httpclienttest.Status(401)).
 		PreventStrayRequests()
 
-	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "http://marketplace.example/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery", "https://100.100.100.200/discovery", "https://2130706433/discovery"} {
+	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "http://marketplace.example/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery", "https://100.100.100.200/discovery", "https://2130706433/discovery", "https://[64:ff9b::7f00:1]/discovery", "https://0x7f.0.0.1/discovery"} {
 		blocked := admin.PutJSON("/api/marketplace", map[string]any{
 			"discoveryUrl": discoveryURL, "apiKey": "secret",
 		})

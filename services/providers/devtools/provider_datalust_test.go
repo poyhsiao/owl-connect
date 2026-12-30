@@ -32,7 +32,7 @@ func newDatalustTestExecutor(t *testing.T, handler http.HandlerFunc) *datalustEx
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDatalustExecutor()
 	executor.client = server.Client()
-	executor.serverURL = server.URL
+	executor.serverURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
 	executor.allowPrivateNetwork = true
 	executor.resolve = func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("10.0.0.5")}, nil
@@ -371,7 +371,7 @@ func TestDatalustRedirectDoesNotForwardAPIKey(t *testing.T) {
 	t.Cleanup(target.Close)
 
 	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, target.URL+"/api/signals", http.StatusFound)
+		http.Redirect(w, r, strings.Replace(target.URL, "127.0.0.1", "localhost", 1)+"/api/signals", http.StatusFound)
 	})
 	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),

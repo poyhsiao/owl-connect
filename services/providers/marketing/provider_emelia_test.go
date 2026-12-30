@@ -128,7 +128,6 @@ func TestEmeliaProxy(t *testing.T) {
 	})
 	proxy := NewEmeliaProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/email-providers",

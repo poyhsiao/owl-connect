@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"io"
-	"net"
 	"net/http"
 	"reflect"
 	"strings"
@@ -177,10 +176,9 @@ func TestBlazeMeterProxyRedactsBasicCredentials(t *testing.T) {
 	})
 	proxy := NewBlazeMeterPerformanceProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
-	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	ctx := contract.WithEgressResolve(laraveltest.New(t, laravel.Options{Config: cfg}).Context(), providertest.PublicResolve)
 	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Method:      http.MethodGet,
 		Path:        "/user",

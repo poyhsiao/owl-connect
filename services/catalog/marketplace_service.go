@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/contract"
 )
 
 // DefaultDiscoveryURL is the default Marketplace discovery document.
@@ -721,7 +722,7 @@ func normalizeDiscoveryURL(value string) (string, error) {
 func validateMarketplaceTarget(raw string) error {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.Opaque != "" || parsed.User != nil ||
-		parsed.RawQuery != "" || parsed.Fragment != "" || unsafeMarketplaceHost(parsed.Hostname()) {
+		parsed.RawQuery != "" || parsed.Fragment != "" || contract.ValidateEgressHostLiteral(parsed.Hostname(), contract.NetworkPolicy{}) != nil {
 		return &MarketplaceError{Code: "invalid_marketplace_discovery", Message: "Marketplace discovery URL must be a public HTTPS URL.", Status: http.StatusBadRequest}
 	}
 
@@ -763,111 +764,11 @@ func newMarketplaceTransport() *http.Transport {
 		if err != nil {
 			return nil, err
 		}
-		if unsafeMarketplaceHost(host) {
-			return nil, errors.New("marketplace host is not public")
-		}
-		if ip := net.ParseIP(host); ip != nil {
-			if !isPublicMarketplaceIP(ip) {
-				return nil, errors.New("marketplace host is not public")
-			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-		}
-		lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		defer cancel()
-		addresses, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
-		if err != nil {
-			return nil, err
-		}
-		// Validate every resolved address once and dial the validated IPs
-		// directly; re-resolving the hostname here would allow DNS rebinding.
-		validated := make([]string, 0, len(addresses))
-		for _, address := range addresses {
-			if !isPublicMarketplaceIP(address.IP) {
-				return nil, errors.New("marketplace host is not public")
-			}
-			validated = append(validated, address.IP.String())
-		}
-		if len(validated) == 0 {
-			return nil, errors.New("marketplace host is not public")
-		}
-		var lastErr error
-		for _, ip := range validated {
-			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip, port))
-			if dialErr == nil {
-				return conn, nil
-			}
-			lastErr = dialErr
-		}
 
-		return nil, lastErr
+		return contract.DialEgress(ctx, network, host, port, contract.NetworkPolicy{}, dialer, nil)
 	}
 
 	return transport
-}
-
-func isPublicMarketplaceIP(ip net.IP) bool {
-	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
-		return false
-	}
-	if v4 := ip.To4(); v4 != nil {
-		switch {
-		case v4[0] == 0, // 0.0.0.0/8
-			v4[0] == 100 && v4[1]&0xc0 == 64,             // 100.64.0.0/10 shared address space
-			v4[0] == 192 && v4[1] == 0 && v4[2] == 0,     // 192.0.0.0/24
-			v4[0] == 192 && v4[1] == 0 && v4[2] == 2,     // 192.0.2.0/24 documentation
-			v4[0] == 198 && (v4[1] == 18 || v4[1] == 19), // 198.18.0.0/15 benchmarking
-			v4[0] == 198 && v4[1] == 51 && v4[2] == 100,  // 198.51.100.0/24 documentation
-			v4[0] == 203 && v4[1] == 0 && v4[2] == 113,   // 203.0.113.0/24 documentation
-			v4[0] >= 240: // 240.0.0.0/4 reserved
-			return false
-		default:
-			return true
-		}
-	}
-	if len(ip) == net.IPv6len && ip[0] == 0x20 && ip[1] == 0x01 && ip[2] == 0x0d && ip[3] == 0xb8 {
-		return false // 2001:db8::/32 documentation
-	}
-	return true
-}
-
-func unsafeMarketplaceHost(host string) bool {
-	lower := strings.ToLower(strings.TrimSpace(host))
-	if lower == "" || lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
-		strings.HasSuffix(lower, ".local") || strings.HasSuffix(lower, ".internal") || lower == "metadata" {
-		return true
-	}
-	if ip := net.ParseIP(lower); ip != nil {
-		return !isPublicMarketplaceIP(ip)
-	}
-
-	return nonCanonicalNumericHost(lower)
-}
-
-// nonCanonicalNumericHost rejects integer and shorthand IPv4 forms that some
-// resolvers accept even though net.ParseIP does not.
-func nonCanonicalNumericHost(host string) bool {
-	if host == "" {
-		return false
-	}
-	if strings.HasPrefix(host, "0x") {
-		rest := host[2:]
-		if rest == "" {
-			return true
-		}
-		for _, r := range rest {
-			if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
-				return false
-			}
-		}
-		return true
-	}
-	for _, r := range host {
-		if (r < '0' || r > '9') && r != '.' {
-			return false
-		}
-	}
-	return true
 }
 
 func marketplaceFailureStatus(code string, upstreamStatus int) int {

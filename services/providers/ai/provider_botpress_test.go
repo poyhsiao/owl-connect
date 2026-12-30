@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -141,7 +140,6 @@ func TestBotpressProxy(t *testing.T) {
 	})
 	proxy := NewBotpressProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	if _, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{Path: "/bots", Credentials: botpressTestCredentials}); err != nil {
 		t.Fatalf("proxy: %v", err)
@@ -161,7 +159,6 @@ func TestBotpressProxyOverridesWorkspaceHeader(t *testing.T) {
 	})
 	proxy := NewBotpressProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	_, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{
 		Path:        "/bots",

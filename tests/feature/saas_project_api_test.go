@@ -239,7 +239,7 @@ func TestSaasProjectConfigureRequiresPublicHTTPSOrigin(t *testing.T) {
 	auth := client.ActingAs(&admin)
 	fake := httpclienttest.New(client).PreventStrayRequests()
 
-	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://localhost", "https://metadata.google.internal", "https://user:secret@saas.example", "https://saas.example/path", "https://100.100.100.200", "https://2130706433"} {
+	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://localhost", "https://metadata.google.internal", "https://user:secret@saas.example", "https://saas.example/path", "https://100.100.100.200", "https://2130706433", "https://[64:ff9b::7f00:1]", "https://0x7f.0.0.1"} {
 		resp := auth.PutJSON("/api/oauth/managed-project", map[string]any{
 			"baseUrl": baseURL, "projectApiKey": "project-secret",
 		})

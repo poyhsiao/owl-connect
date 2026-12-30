@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"time"
 )
 
 // ErrEgressBlocked reports a provider egress target rejected by the network
@@ -36,6 +37,20 @@ const (
 )
 
 type networkPolicyContextKey struct{}
+type egressResolveContextKey struct{}
+
+// WithEgressResolve binds a resolver override to ctx. Production never calls
+// this; it is the internal seam that lets provider tests dial loopback servers
+// while validating a public hostname.
+func WithEgressResolve(ctx context.Context, resolve func(string) ([]net.IP, error)) context.Context {
+	return context.WithValue(ctx, egressResolveContextKey{}, resolve)
+}
+
+// EgressResolveFromContext returns the test resolver override, if any.
+func EgressResolveFromContext(ctx context.Context) func(string) ([]net.IP, error) {
+	resolve, _ := ctx.Value(egressResolveContextKey{}).(func(string) ([]net.IP, error))
+	return resolve
+}
 
 // WithNetworkPolicy binds policy to ctx for the work that follows.
 func WithNetworkPolicy(ctx context.Context, policy NetworkPolicy) context.Context {
@@ -134,39 +149,65 @@ func normalizeHost(value string) string {
 	return host
 }
 
+// ValidateEgressHostLiteral checks hostname literal rules and IP literals
+// against policy without DNS. It is the shared first gate for URL validation,
+// DNS resolution and dialing.
+func ValidateEgressHostLiteral(host string, policy NetworkPolicy) error {
+	return validateEgressHostLiteral(host, policy, false)
+}
+
+func validateEgressHostLiteral(host string, policy NetworkPolicy, customResolve bool) error {
+	clean := normalizeHost(host)
+	if clean == "" || cloudMetadataHostnames[clean] {
+		return ErrEgressBlocked
+	}
+	if addr, err := netip.ParseAddr(clean); err == nil {
+		class := classifyAddr(addr.Unmap())
+		if !classAllowed(class, policy.AllowPrivateNetwork, policy.IsTrustedHost(clean)) {
+			return ErrEgressBlocked
+		}
+		return nil
+	}
+	if customResolve {
+		return nil
+	}
+	if localHostnames[clean] {
+		return ErrEgressBlocked
+	}
+	for _, suffix := range localHostnameSuffixes {
+		if strings.HasSuffix(clean, suffix) {
+			return ErrEgressBlocked
+		}
+	}
+	if !policy.AllowPrivateNetwork {
+		for _, suffix := range privateHostnameSuffixes {
+			if strings.HasSuffix(clean, suffix) {
+				return ErrEgressBlocked
+			}
+		}
+	}
+	if nonCanonicalNumericHost(clean) {
+		return ErrEgressBlocked
+	}
+
+	return nil
+}
+
 // ResolveEgressHost validates the hostname literal rules and every resolved
 // address against policy. It returns the validated addresses so a caller can
 // dial them directly (DNS pinning). A blocked target returns ErrEgressBlocked;
 // a resolver failure returns the resolver error.
 func ResolveEgressHost(host string, policy NetworkPolicy, resolve func(string) ([]net.IP, error)) ([]net.IP, error) {
 	clean := normalizeHost(host)
-	if clean == "" {
-		return nil, ErrEgressBlocked
-	}
-	if cloudMetadataHostnames[clean] || localHostnames[clean] {
-		return nil, ErrEgressBlocked
-	}
-	for _, suffix := range localHostnameSuffixes {
-		if strings.HasSuffix(clean, suffix) {
-			return nil, ErrEgressBlocked
-		}
-	}
-	if !policy.AllowPrivateNetwork {
-		for _, suffix := range privateHostnameSuffixes {
-			if strings.HasSuffix(clean, suffix) {
-				return nil, ErrEgressBlocked
-			}
-		}
+	// A custom resolver is the test seam that maps a hostname to a controlled
+	// IP; production always passes nil and keeps the bare localhost rejection.
+	if err := validateEgressHostLiteral(clean, policy, resolve != nil); err != nil {
+		return nil, err
 	}
 
 	if resolve == nil {
 		if addr, err := netip.ParseAddr(clean); err == nil {
-			class := classifyAddr(addr)
-			if !classAllowed(class, policy.AllowPrivateNetwork, false) {
-				return nil, ErrEgressBlocked
-			}
-
-			return []net.IP{net.IP(addr.AsSlice())}, nil
+			return []net.IP{net.IP(addr.Unmap().AsSlice())}, nil
 		}
 		resolve = net.LookupIP
 	}
@@ -186,6 +227,85 @@ func ResolveEgressHost(host string, policy NetworkPolicy, resolve func(string) (
 	}
 
 	return ips, nil
+}
+
+// DialEgress validates host under policy and dials only the validated addresses,
+// pinning DNS so a second lookup cannot rebind to a blocked address. resolve is
+// an internal seam for tests; nil uses the system resolver with a 3s timeout.
+func DialEgress(ctx context.Context, network, host, port string, policy NetworkPolicy, dialer *net.Dialer, resolve func(string) ([]net.IP, error)) (net.Conn, error) {
+	if err := ValidateEgressHostLiteral(host, policy); err != nil {
+		return nil, err
+	}
+	if dialer == nil {
+		dialer = &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if resolve == nil {
+		resolve = func(name string) ([]net.IP, error) {
+			if addr, err := netip.ParseAddr(name); err == nil {
+				return []net.IP{net.IP(addr.Unmap().AsSlice())}, nil
+			}
+			addrs, err := net.DefaultResolver.LookupIPAddr(lookupCtx, name)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]net.IP, 0, len(addrs))
+			for _, a := range addrs {
+				out = append(out, a.IP)
+			}
+			return out, nil
+		}
+	}
+	ips, err := ResolveEgressHost(host, policy, resolve)
+	if err != nil {
+		return nil, err
+	}
+	var lastErr error
+	for _, ip := range ips {
+		conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if dialErr == nil {
+			return conn, nil
+		}
+		lastErr = dialErr
+	}
+	if lastErr == nil {
+		return nil, ErrEgressBlocked
+	}
+
+	return nil, lastErr
+}
+
+// nonCanonicalNumericHost rejects integer, hex and shorthand IPv4 forms that
+// some resolvers accept even though net.ParseIP does not. Callers check valid
+// IP literals first.
+func nonCanonicalNumericHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	for _, part := range strings.Split(host, ".") {
+		if part == "" {
+			return false
+		}
+		if strings.HasPrefix(part, "0x") {
+			rest := part[2:]
+			if rest == "" {
+				return false
+			}
+			for _, r := range rest {
+				if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+					return false
+				}
+			}
+			continue
+		}
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func classAllowed(class IPClass, allowPrivate, trustedHost bool) bool {

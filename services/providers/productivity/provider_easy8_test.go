@@ -170,7 +170,6 @@ func TestEasy8Proxy(t *testing.T) {
 	})
 	proxy := NewEasy8Proxy()
 	proxy.AllowPrivateNetwork = true
-	proxy.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/projects.json",

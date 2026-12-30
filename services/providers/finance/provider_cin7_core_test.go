@@ -153,7 +153,6 @@ func TestCin7CoreShortNumericAccountIDKeepsProxyJSONValid(t *testing.T) {
 	})
 	proxy := NewCin7CoreProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/me", Credentials: `{"apiKey":"test-key","accountId":"1"}`,
@@ -179,7 +178,6 @@ func TestCin7CoreLongNumericAccountIDKeepsProxyJSONValid(t *testing.T) {
 	})
 	proxy := NewCin7CoreProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/me", Credentials: `{"apiKey":"test-key","accountId":"` + accountID + `"}`,
@@ -237,7 +235,6 @@ func TestCin7CoreProxyRedactsEchoedCredentials(t *testing.T) {
 	})
 	proxy := NewCin7CoreProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/me", Credentials: cin7CoreTestCredentials,

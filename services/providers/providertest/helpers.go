@@ -22,7 +22,7 @@ func ProxyTestContext(t *testing.T) context.Context {
 
 	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
 
-	return laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	return contract.WithEgressResolve(laraveltest.New(t, laravel.Options{Config: cfg}).Context(), PublicResolve)
 }
 
 // PublicResolve satisfies proxy host checks while letting the transport reach

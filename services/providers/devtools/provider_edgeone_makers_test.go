@@ -148,7 +148,6 @@ func TestEdgeOneMakersProxy(t *testing.T) {
 	})
 	proxy := NewEdgeOneMakersProxy()
 	proxy.globalURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodPost, Path: "/",

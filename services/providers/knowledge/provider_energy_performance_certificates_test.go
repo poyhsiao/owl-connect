@@ -116,7 +116,6 @@ func TestEnergyPerformanceCertificatesProxy(t *testing.T) {
 	})
 	proxy := NewEnergyPerformanceCertificatesProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/api/codes",
