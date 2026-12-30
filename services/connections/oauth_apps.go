@@ -60,16 +60,7 @@ type OAuthProviderSummary struct {
 	RequestedScopes     []string                       `json:"requestedScopes,omitempty"`
 	EffectiveScopes     []string                       `json:"effectiveScopes"`
 	Extra               map[string]string              `json:"extra,omitempty"`
-	OAuthSource         *OAuthSourceSummary            `json:"oauthSource,omitempty"`
 	Auth                *contract.OAuth2AuthDefinition `json:"auth"`
-}
-
-// OAuthSourceSummary is the Console view of a provider's hosted OAuth source.
-type OAuthSourceSummary struct {
-	Mode             string `json:"mode"`
-	ManagedProjectID string `json:"managedProjectId,omitempty"`
-	ProjectID        string `json:"projectId,omitempty"`
-	ProviderConfigID string `json:"providerConfigId,omitempty"`
 }
 
 const oauthCallbackPath = "/oauth/callback"

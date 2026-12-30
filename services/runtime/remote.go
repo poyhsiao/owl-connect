@@ -38,6 +38,9 @@ func (rt *Runtime) resolveTarget(ctx context.Context, token *models.RuntimeToken
 			return nil, err
 		}
 	}
+	if rt.Marketplace != nil && connectionID != "" && rt.Marketplace.AcceptsConnectionID(connectionID, service) {
+		return rt.marketplaceTarget(ctx, token, scope, service)
+	}
 	if rt.Marketplace != nil && connectionID == "" {
 		if alias, ok := rt.Marketplace.ConnectionAlias(); ok && name == alias {
 			return rt.marketplaceTarget(ctx, token, scope, service)
@@ -105,12 +108,16 @@ func marketplaceRuntimeError(err error) error {
 	switch status {
 	case http.StatusUnauthorized:
 		kind = "unauthorized"
+	case http.StatusPaymentRequired:
+		kind = "payment_required"
 	case http.StatusForbidden:
 		kind = "forbidden"
 	case http.StatusNotFound:
 		kind = "not_found"
 	case http.StatusConflict:
 		kind = "conflict"
+	case http.StatusRequestEntityTooLarge:
+		kind = "too_large"
 	case http.StatusTooManyRequests:
 		kind = "rate_limited"
 	case http.StatusInternalServerError:
@@ -130,6 +137,7 @@ func marketplaceRuntimeError(err error) error {
 		Status:      status,
 		Message:     marketplaceErr.Message,
 		FailureKind: kind,
+		RetryAfter:  marketplaceErr.RetryAfter,
 		Details:     marketplaceErr.Details,
 	}
 }

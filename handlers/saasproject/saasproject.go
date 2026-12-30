@@ -4,14 +4,27 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
+	"app/policies"
 	"app/services"
 	"app/services/saas"
 )
 
+func authorize(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ViewDeployment()); err != nil {
+		return web.Fail(err)
+	}
+
+	return nil
+}
+
 // Show handles GET /api/oauth/managed-project.
 func Show(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	state, err := services.From(r).Saas.State(r)
 	if err != nil {
 		return fail(err)
@@ -24,6 +37,9 @@ func Show(r *web.Request) *web.Response {
 
 // Update handles PUT /api/oauth/managed-project.
 func Update(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	body, err := r.JSON[map[string]any]()
 	if err != nil {
 		return invalidInput("Provide baseUrl and projectApiKey only.")
@@ -45,6 +61,9 @@ func Update(r *web.Request) *web.Response {
 
 // Destroy handles DELETE /api/oauth/managed-project.
 func Destroy(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	svc := services.From(r).Saas
 	if err := svc.Remove(r); err != nil {
 		return fail(err)
@@ -59,6 +78,9 @@ func Destroy(r *web.Request) *web.Response {
 
 // ProviderConfigs handles GET /api/oauth/managed-project/provider-configs.
 func ProviderConfigs(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	configs, err := services.From(r).Saas.ListProviderConfigs(r)
 	if err != nil {
 		return fail(err)
@@ -71,6 +93,9 @@ func ProviderConfigs(r *web.Request) *web.Response {
 
 // SourceShow handles GET /api/oauth/sources/{service}.
 func SourceShow(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	source, err := services.From(r).Saas.GetSource(r, r.PathValue("service"))
 	if err != nil {
 		return fail(err)
@@ -83,6 +108,9 @@ func SourceShow(r *web.Request) *web.Response {
 
 // SourceUpdate handles PUT /api/oauth/sources/{service}.
 func SourceUpdate(r *web.Request) *web.Response {
+	if failure := authorize(r); failure != nil {
+		return failure
+	}
 	body, err := r.JSON[map[string]any]()
 	if err != nil {
 		return invalidInput("Use mode local, or mode saas with providerConfigId.")

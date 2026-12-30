@@ -116,7 +116,7 @@ func marketplaceConnectedApps(r *web.Request, scope *runtimesvc.Scope, workspace
 			Service:           item.Service,
 			Alias:             item.Alias,
 			Status:            string(models.ConnectionActive),
-			AuthType:          models.ConnectionAuthType("marketplace"),
+			AuthType:          models.AuthMarketplace,
 			DisplayName:       displayName,
 			AccountLabel:      item.DisplayName,
 			ProviderAccountID: item.ID,

@@ -101,7 +101,11 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 			if rec.ResponseBody == nil || rec.ResponseStatus == nil {
 				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_request_in_progress", Status: 409, Message: "An identical request is still in progress."}
 			}
-			return ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}, nil
+			result := ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}
+			if rec.RemoteExecutionID != nil {
+				result.RemoteExecutionID = *rec.RemoteExecutionID
+			}
+			return result, nil
 		}
 	}
 
@@ -130,7 +134,7 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 
 	if in.IdempotencyKey != "" {
-		if err := completeIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, string(body), status); err != nil {
+		if err := completeIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, string(body), status, outcome.RemoteExecutionID); err != nil {
 			return ExecuteActionResult{}, err
 		}
 	}
@@ -476,14 +480,22 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 	return &newRec, false, nil
 }
 
-func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int) error {
+func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int, remoteExecutionID string) error {
 	rec, err := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 	if err != nil {
 		return err
 	}
 	bodyCopy, statusCopy := body, status
+	values := db.Values{"response_body": &bodyCopy, "response_status": &statusCopy}
+	var remoteID *string
+	if remoteExecutionID != "" {
+		remoteID = &remoteExecutionID
+	}
+	if remoteID != nil {
+		values["remote_execution_id"] = remoteID
+	}
 
-	return model.Update(ctx, &rec, db.Values{"response_body": &bodyCopy, "response_status": &statusCopy})
+	return model.Update(ctx, &rec, values)
 }
 
 // recordAudit writes one outcome through the injected Writer. Auditing is

@@ -13,10 +13,12 @@ import (
 	"app/handlers/connections"
 	"app/handlers/console"
 	"app/handlers/dashboard"
+	markethandler "app/handlers/marketplace"
 	"app/handlers/oauthapps"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/runtimepolicy"
+	"app/handlers/saasproject"
 	"app/handlers/sessions"
 	"app/handlers/verification"
 	"app/handlers/welcome"
@@ -72,6 +74,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/console/resources", console.Resources)
 		route.Get("/console/settings", console.Settings)
 		route.Get("/console/deployment", console.Deployment)
+		// Deployment-level SaaS and Marketplace configuration. These routes
+		// require a signed-in platform SuperAdmin session, not a Workspace
+		// Runtime Token.
+		route.Get("/api/oauth/managed-project", saasproject.Show)
+		route.Put("/api/oauth/managed-project", saasproject.Update)
+		route.Delete("/api/oauth/managed-project", saasproject.Destroy)
+		route.Get("/api/oauth/managed-project/provider-configs", saasproject.ProviderConfigs)
+		route.Get("/api/oauth/sources/{service}", saasproject.SourceShow)
+		route.Put("/api/oauth/sources/{service}", saasproject.SourceUpdate)
+		route.Get("/api/marketplace", markethandler.Show)
+		route.Get("/api/marketplace/discovery", markethandler.Discovery)
+		route.Put("/api/marketplace", markethandler.Store)
+		route.Patch("/api/marketplace", markethandler.Store)
+		route.Delete("/api/marketplace", markethandler.Destroy)
 		route.Post("/console/members", console.StoreMember)
 		route.Post("/console/members/{member}/role", console.UpdateMemberRole)
 		route.Post("/console/roles", console.StoreRole)

@@ -53,9 +53,9 @@
 | `services/credentials` | 憑證驗證與 Provider 身分查詢 | `credential_validation.go`、`identity_runner.go` 及其測試 | `contract`、`models` |
 | `services/providers` | Provider 共用框架：API key 注入、HTTP 呼叫、Cloudflare envelope、MCP client、UUID、proxy helper、example 樣板 | `api_key.go`、`provider_http.go`、`cloudflare.go`、`mcp_client.go`、`uuid.go`、`http_proxy.go`、`example_provider.go`、`provider_test_layout_test.go`；測試專用 helper 在子套件 `providertest/` | `contract`、`credentials`、`models` |
 | `services/providers/<domain>` | 10 個依分類拆分的 Provider executor 子套件（見 2.1） | 其餘 `provider_*.go` 與 `provider_*_test.go` 依 2.1 對照表分配 | `providers`、`contract`、`credentials`、`models` |
-| `services/catalog` | Provider registry、嵌入 metadata、市集偏好 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `contract`、`providers`、`providers/<domain>`、`mail`、`models` |
+| `services/catalog` | Provider registry、嵌入 metadata、市集偏好、Marketplace 設定與快照 | `catalog.go`、`catalog_import.go`、`provider_manifest.go`、`marketplace.go`、`marketplace_service.go`、`catalog/*.json`、`provider_manifest.json`（JSON 與程式同目錄後，embed 路徑改為 `*.json`） | `contract`、`providers`、`providers/<domain>`、`mail`、`models` |
 | `services/connections` | Connection 生命週期、狀態機、Connection Request | `connections.go`、`connection_transitions.go`、`connection_request_transitions.go` | `contract`、`credentials`、`models` |
-| `services/saas` | 託管 OAuth 流程、遠端 client、清理 | `saas.go`、`saas_oauth.go`、`saas_remote.go`、`saas_cleanup.go` | `contract`、`connections`、`models` |
+| `services/saas` | 託管 OAuth 流程、遠端 client、清理、遠端執行與 project/source 管理 | `saas.go`、`saas_oauth.go`、`saas_remote.go`、`saas_cleanup.go`、`saas_client.go`、`saas_project.go`、`saas_execution.go` | `contract`、`catalog`、`connections`、`models` |
 | `services/files` | 檔案上傳、下載、transit 清理 | `files.go` | `contract`、`models` |
 | `services/mail` | IMAP/SMTP 協定與 mail provider | `mail.go`、`mail_imap.go`、`mail_protocol.go`、`mail_smtp_test.go`、`mail_tls_test.go`、`mail_imap_test.go`、`mail_protocol_test.go`，以及 `services/mail/` 現有外部測試 | `contract`、`models` |
 | `services/runs` | Run 稽核、摘要、保留政策 | `run_recorder.go`、`run_summary.go`、`run_retention.go` 及其測試 | `contract`、`models` |

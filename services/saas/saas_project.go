@@ -50,7 +50,6 @@ type ProviderConfigList struct {
 
 // SourceState is the OAuth source selected for one provider service.
 type SourceState struct {
-	Service          string `json:"-"`
 	Mode             string `json:"mode"`
 	ManagedProjectID string `json:"managedProjectId,omitempty"`
 	ProjectID        string `json:"projectId,omitempty"`
@@ -124,6 +123,11 @@ func (s *Service) Configure(ctx context.Context, input ProjectConfigInput) (*Pro
 	baseURL, err := NormalizeBaseURL(input.BaseURL)
 	if err != nil {
 		return nil, err
+	}
+	if parsed, parseErr := url.Parse(baseURL); parseErr == nil {
+		if err := validateResolvedHost(ctx, parsed.Hostname()); err != nil {
+			return nil, err
+		}
 	}
 	current, err := s.Project(ctx)
 	if err != nil && !errors.Is(err, ErrSaasNotConfigured) {
@@ -257,36 +261,6 @@ func (s *Service) ListProviderConfigs(ctx context.Context) (*ProviderConfigList,
 	}
 
 	return &ProviderConfigList{ProjectID: project.ProjectID, ProviderConfigs: configs}, nil
-}
-
-// ListSources returns every hosted source joined with its project identity.
-func (s *Service) ListSources(ctx context.Context) ([]SourceState, error) {
-	rows, err := model.Query[models.OAuthSource]().OrderBy("service").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	project, err := s.Project(ctx)
-	if errors.Is(err, ErrSaasNotConfigured) {
-		return []SourceState{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	sources := make([]SourceState, 0, len(rows))
-	for _, source := range rows {
-		if source.ManagedProjectID != project.ManagedProjectID {
-			continue
-		}
-		sources = append(sources, SourceState{
-			Service:          source.ID,
-			Mode:             "saas",
-			ManagedProjectID: source.ManagedProjectID,
-			ProjectID:        project.ProjectID,
-			ProviderConfigID: source.ProviderConfigID,
-		})
-	}
-
-	return sources, nil
 }
 
 // GetSource returns the selected OAuth source for one provider service.
@@ -524,7 +498,7 @@ func NormalizeBaseURL(value string) (string, error) {
 		return "", &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
 	}
 	host := parsed.Hostname()
-	if host == "" || strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+	if unsafeSaaSHost(host) {
 		return "", &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
 	}
 	if ip := net.ParseIP(host); ip != nil && !isPublicIP(ip) {
@@ -532,6 +506,29 @@ func NormalizeBaseURL(value string) (string, error) {
 	}
 
 	return parsed.Scheme + "://" + parsed.Host, nil
+}
+
+func unsafeSaaSHost(host string) bool {
+	lower := strings.ToLower(strings.TrimSpace(host))
+	return lower == "" || lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
+		strings.HasSuffix(lower, ".local") || strings.HasSuffix(lower, ".internal") ||
+		lower == "metadata" || lower == "instance-data"
+}
+
+func validateResolvedHost(ctx context.Context, host string) error {
+	lookupCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer cancel()
+	addresses, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
+	if err != nil {
+		return nil
+	}
+	for _, address := range addresses {
+		if !isPublicIP(address.IP) {
+			return &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
+		}
+	}
+
+	return nil
 }
 
 func isPublicIP(ip net.IP) bool {

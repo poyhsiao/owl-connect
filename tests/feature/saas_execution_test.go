@@ -66,7 +66,7 @@ func setupSaasExecution(t *testing.T, discovery map[string]any) (*laraveltest.Cl
 	return client, fake, plain, ws.ID
 }
 
-// BDD saas-hosting.feature scenarios 6,8,9
+// BDD saas-hosting.feature scenario 6
 func TestSaasConnectionExecutesActionRemotely(t *testing.T) {
 	client, fake, plain, _ := setupSaasExecution(t, saasDiscovery([]string{"example.echo"}, true))
 	fake.Respond("saas.example/v1/saas/actions/example.echo", httpclienttest.JSON(map[string]any{
@@ -82,10 +82,12 @@ func TestSaasConnectionExecutesActionRemotely(t *testing.T) {
 		t.Fatalf("read connection: %v", err)
 	}
 
-	resp := client.WithToken(plain).PostJSON("/v1/actions/example.echo", map[string]any{
+	withIdempotency := client.WithToken(plain).WithHeader("Idempotency-Key", "saas-action-replay")
+	body := map[string]any{
 		"input":          map[string]any{"value": "hello"},
 		"connectionName": "work",
-	})
+	}
+	resp := withIdempotency.PostJSON("/v1/actions/example.echo", body)
 	resp.AssertStatus(200)
 	if !strings.Contains(resp.Body, `"value":"remote"`) || strings.Contains(resp.Body, `"echo"`) {
 		t.Fatalf("response = %s, want remote output and no local executor output", resp.Body)
@@ -93,6 +95,12 @@ func TestSaasConnectionExecutesActionRemotely(t *testing.T) {
 	if resp.Header.Get("X-Owl-Remote-Execution-Id") != "remote-action" {
 		t.Fatalf("remote execution header = %q", resp.Header.Get("X-Owl-Remote-Execution-Id"))
 	}
+	replayed := withIdempotency.PostJSON("/v1/actions/example.echo", body)
+	replayed.AssertStatus(200)
+	if replayed.Body != resp.Body || replayed.Header.Get("X-Owl-Remote-Execution-Id") != "remote-action" {
+		t.Fatalf("replay = %q header %q, want original body and remote id", replayed.Body, replayed.Header.Get("X-Owl-Remote-Execution-Id"))
+	}
+	fake.AssertSentCount(2)
 	fake.AssertSent(func(req *httpclienttest.Request) bool {
 		if req.Method != "POST" || !strings.HasSuffix(req.URL, "/v1/saas/actions/example.echo") {
 			return false
@@ -242,6 +250,7 @@ func TestSaasProxyExecutesRemotely(t *testing.T) {
 	})
 }
 
+// BDD saas-hosting.feature scenario 9
 func TestSaasActionFailureClassificationAndAudit(t *testing.T) {
 	client, fake, plain, _ := setupSaasExecution(t, saasDiscovery([]string{"example.echo"}, true))
 	fake.Respond("saas.example/v1/saas/actions/example.echo", httpclienttest.JSON(map[string]any{

@@ -139,7 +139,7 @@
 
 - SaaS 遠端執行（executeAction/executeProxy）、managed project 設定/探索/來源選擇 → #290 已實作（`services/saas/saas_client.go`、`saas_project.go`、`saas_execution.go`；API `/api/oauth/managed-project`、`/api/oauth/sources/{service}`）
 - Marketplace discovery / API key 驗證 / snapshot / configure / remote execute → #290 已實作（`services/catalog/marketplace_service.go`；API `/api/marketplace`、`/api/marketplace/discovery`、`/api/provider-preferences`；Runtime 虛擬 Marketplace connection）
-- Console 專頁 UI 仍依 ADR-0010 延後；OAuth apps 頁顯示 hosted OAuth source。
+- Console 專頁 UI、managed project／source／Marketplace 設定表單仍依 ADR-0010 延後；Settings 頁維持既有 Workspace-scoped hosted 顯示。
 
 ### 6.3 Console 互動缺口（未開票）
 

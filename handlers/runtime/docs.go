@@ -44,26 +44,9 @@ func openAPIDoc(r *web.Request) (map[string]any, error) {
 		"/api/runs":                                     map[string]any{"get": operation("List runs", "runs")},
 		"/api/runs/{id}":                                map[string]any{"get": operation("Get run", "runs")},
 		"/api/runtime-policy":                           map[string]any{"get": operation("Get runtime policy", "policy")},
-		"/api/oauth/managed-project": map[string]any{
-			"get":    operation("Get managed project state", "saas"),
-			"put":    operation("Configure managed project", "saas"),
-			"delete": operation("Remove managed project", "saas"),
-		},
-		"/api/oauth/managed-project/provider-configs": map[string]any{"get": operation("Discover provider configurations", "saas")},
-		"/api/oauth/sources/{service}": map[string]any{
-			"get": operation("Get OAuth source", "saas"),
-			"put": operation("Set OAuth source", "saas"),
-		},
-		"/api/marketplace": map[string]any{
-			"get":    operation("Get Marketplace state", "marketplace"),
-			"put":    operation("Configure Marketplace", "marketplace"),
-			"patch":  operation("Update Marketplace", "marketplace"),
-			"delete": operation("Remove Marketplace configuration", "marketplace"),
-		},
-		"/api/marketplace/discovery":          map[string]any{"get": operation("Get default Marketplace discovery", "marketplace")},
-		"/api/provider-preferences":           map[string]any{"get": operation("List Marketplace provider preferences", "marketplace")},
-		"/api/provider-preferences/{service}": map[string]any{"patch": operation("Update Marketplace provider preference", "marketplace")},
-		"/mcp/tools":                          map[string]any{"get": operation("List MCP tools", "mcp")},
+		"/api/provider-preferences":                     map[string]any{"get": operation("List Marketplace provider preferences", "marketplace")},
+		"/api/provider-preferences/{service}":           map[string]any{"patch": operation("Update Marketplace provider preference", "marketplace")},
+		"/mcp/tools":                                    map[string]any{"get": operation("List MCP tools", "mcp")},
 	}
 
 	actionID := strings.TrimSpace(r.URL.Query().Get("actionId"))

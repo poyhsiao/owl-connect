@@ -7,7 +7,6 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/httpclienttest"
@@ -33,12 +32,9 @@ func airtableDiscovery() map[string]any {
 func TestSaasProjectManagementAndSourceSelectionAPI(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	ws := client.Create(factories.Workspace)
-	_, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "admin"})
-	if err != nil {
-		t.Fatalf("issue runtime token: %v", err)
-	}
-	auth := client.WithToken(plain)
+	_ = ctx
+	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	auth := client.ActingAs(&admin)
 	fake := httpclienttest.New(client).
 		Respond("saas.example/v1/saas/oauth/provider-configs", httpclienttest.JSON(map[string]any{
 			"success": true, "data": airtableDiscovery(),
@@ -165,15 +161,13 @@ func TestSaasProjectManagementAndSourceSelectionAPI(t *testing.T) {
 func TestSaasProjectConfigureRequiresPublicHTTPSOrigin(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	ws := client.Create(factories.Workspace)
-	_, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "admin"})
-	if err != nil {
-		t.Fatalf("issue runtime token: %v", err)
-	}
+	_ = ctx
+	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	auth := client.ActingAs(&admin)
 	fake := httpclienttest.New(client).PreventStrayRequests()
 
-	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://user:secret@saas.example", "https://saas.example/path"} {
-		resp := client.WithToken(plain).PutJSON("/api/oauth/managed-project", map[string]any{
+	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://localhost", "https://metadata.google.internal", "https://user:secret@saas.example", "https://saas.example/path"} {
+		resp := auth.PutJSON("/api/oauth/managed-project", map[string]any{
 			"baseUrl": baseURL, "projectApiKey": "project-secret",
 		})
 		resp.AssertStatus(400)

@@ -4,15 +4,28 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/policies"
 	"app/services"
 	"app/services/catalog"
 )
 
+func authorizeDeployment(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ViewDeployment()); err != nil {
+		return web.Fail(err)
+	}
+
+	return nil
+}
+
 // Show handles GET /api/marketplace.
 func Show(r *web.Request) *web.Response {
+	if failure := authorizeDeployment(r); failure != nil {
+		return failure
+	}
 	state, err := services.From(r).Marketplace.State(r)
 	if err != nil {
 		return fail(err)
@@ -25,6 +38,9 @@ func Show(r *web.Request) *web.Response {
 
 // Discovery handles GET /api/marketplace/discovery.
 func Discovery(r *web.Request) *web.Response {
+	if failure := authorizeDeployment(r); failure != nil {
+		return failure
+	}
 	summary, err := services.From(r).Marketplace.DefaultDiscovery(r)
 	if err != nil {
 		return fail(err)
@@ -37,6 +53,9 @@ func Discovery(r *web.Request) *web.Response {
 
 // Store handles PUT and PATCH /api/marketplace.
 func Store(r *web.Request) *web.Response {
+	if failure := authorizeDeployment(r); failure != nil {
+		return failure
+	}
 	body, err := r.JSON[map[string]any]()
 	if err != nil {
 		return invalidInput("Invalid JSON body.")
@@ -75,6 +94,9 @@ func Store(r *web.Request) *web.Response {
 
 // Destroy handles DELETE /api/marketplace.
 func Destroy(r *web.Request) *web.Response {
+	if failure := authorizeDeployment(r); failure != nil {
+		return failure
+	}
 	state, err := services.From(r).Marketplace.Remove(r)
 	if err != nil {
 		return fail(err)

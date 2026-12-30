@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -27,10 +28,11 @@ const maximumDiscoveryBytes = 4 * 1024 * 1024
 // MarketplaceError is a failure at the Marketplace configuration or
 // execution boundary. Status is the HTTP status the management API maps it to.
 type MarketplaceError struct {
-	Code    string
-	Message string
-	Status  int
-	Details any
+	Code       string
+	Message    string
+	Status     int
+	Details    any
+	RetryAfter string
 }
 
 func (e *MarketplaceError) Error() string {
@@ -140,56 +142,62 @@ func NewMarketplace(c *Catalog) *Marketplace {
 // Activation failures are reflected in state, never returned as errors.
 func (m *Marketplace) Load(ctx context.Context) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return m.loadLocked(ctx)
-}
-
-func (m *Marketplace) loadLocked(ctx context.Context) error {
 	if m.loaded {
+		m.mu.Unlock()
 		return nil
 	}
+	m.mu.Unlock()
 	setting, err := currentMarketplaceSetting(ctx)
 	if err != nil {
 		return err
 	}
-	m.loaded = true
-	if setting == nil {
-		return nil
-	}
-	m.state = MarketplaceState{
-		Configured:   true,
-		Enabled:      setting.Enabled,
-		DiscoveryURL: discoveryURLValue(setting),
-		Status:       "disabled",
-	}
-	if !setting.Enabled {
-		return nil
-	}
-	apiKey := setting.APIKeyValue()
-	if err := m.activateLocked(ctx, discoveryURLValue(setting), apiKey, setting.Providers.V); err != nil {
-		m.snapshot = nil
-		m.state.CompatibleActionCount = 0
-		m.state.CompatibleProviderCount = 0
-		m.state.Marketplace = nil
-		if marketplaceCode(err) == "marketplace_auth_error" {
-			m.state.Status = "auth_error"
-		} else {
-			m.state.Status = "unavailable"
+	nextState := MarketplaceState{DiscoveryURL: DefaultDiscoveryURL, Status: "disabled"}
+	var nextSnapshot *marketplaceSnapshot
+	if setting != nil {
+		nextState = MarketplaceState{
+			Configured:   true,
+			Enabled:      setting.Enabled,
+			DiscoveryURL: discoveryURLValue(setting),
+			Status:       "disabled",
 		}
-		m.state.Error = err.Error()
+		if setting.Enabled {
+			snapshot, state, activateErr := m.activate(ctx, discoveryURLValue(setting), setting.APIKeyValue(), setting.Providers.V)
+			if activateErr != nil {
+				nextSnapshot = nil
+				nextState = MarketplaceState{
+					Configured:   true,
+					Enabled:      true,
+					DiscoveryURL: discoveryURLValue(setting),
+					Status:       "unavailable",
+					Error:        activateErr.Error(),
+				}
+				if marketplaceCode(activateErr) == "marketplace_auth_error" {
+					nextState.Status = "auth_error"
+				}
+			} else {
+				nextSnapshot, nextState = snapshot, state
+			}
+		}
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.loaded {
+		return nil
+	}
+	m.loaded = true
+	m.snapshot = nextSnapshot
+	m.state = nextState
 
 	return nil
 }
 
 // State returns the redacted current state.
 func (m *Marketplace) State(ctx context.Context) (MarketplaceState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.loadLocked(ctx); err != nil {
+	if err := m.Load(ctx); err != nil {
 		return MarketplaceState{}, err
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 
 	return m.state, nil
 }
@@ -206,9 +214,7 @@ func (m *Marketplace) DefaultDiscovery(ctx context.Context) (*MarketplaceDiscove
 
 // Configure validates and stores the Marketplace configuration.
 func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInput) (MarketplaceState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.loadLocked(ctx); err != nil {
+	if err := m.Load(ctx); err != nil {
 		return MarketplaceState{}, err
 	}
 	previous, err := currentMarketplaceSetting(ctx)
@@ -221,6 +227,10 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	}
 	if input.DiscoveryURL != nil && strings.TrimSpace(*input.DiscoveryURL) != "" {
 		discoveryURL = strings.TrimSpace(*input.DiscoveryURL)
+	}
+	discoveryURL, err = normalizeDiscoveryURL(ctx, discoveryURL)
+	if err != nil {
+		return MarketplaceState{}, err
 	}
 	apiKey := ""
 	if input.APIKey != nil {
@@ -240,21 +250,17 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 		enabled = *input.Enabled
 	}
 	var nextSnapshot *marketplaceSnapshot
-	nextState := MarketplaceState{}
+	nextState := MarketplaceState{DiscoveryURL: discoveryURL, Status: "disabled"}
 	if enabled {
-		discovery, err := m.discover(ctx, discoveryURL)
-		if err != nil {
-			return MarketplaceState{}, err
-		}
-		if err := m.validateAPIKey(ctx, discoveryURL, discovery.Validate, apiKey); err != nil {
-			return MarketplaceState{}, err
-		}
 		var allowlist []string
 		if previous != nil {
 			allowlist = previous.Providers.V
 		}
-		nextSnapshot = m.buildSnapshot(discoveryURL, discovery, apiKey, allowlist)
-		nextState = m.availableState(nextSnapshot)
+		snapshot, state, err := m.activate(ctx, discoveryURL, apiKey, allowlist)
+		if err != nil {
+			return MarketplaceState{}, err
+		}
+		nextSnapshot, nextState = snapshot, state
 	} else {
 		nextState = MarketplaceState{
 			Configured:   true,
@@ -266,20 +272,22 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	if err := m.storeConfig(ctx, previous, discoveryURL, apiKey, enabled); err != nil {
 		return MarketplaceState{}, err
 	}
+	m.mu.Lock()
 	m.loaded = true
 	m.snapshot = nextSnapshot
 	m.state = nextState
+	m.mu.Unlock()
 
-	return m.state, nil
+	return nextState, nil
 }
 
 // Remove deletes the stored Marketplace configuration and clears the snapshot.
 func (m *Marketplace) Remove(ctx context.Context) (MarketplaceState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	if _, err := model.Query[models.MarketplaceSetting]().Delete(ctx); err != nil {
 		return MarketplaceState{}, err
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.loaded = true
 	m.snapshot = nil
 	m.state = MarketplaceState{DiscoveryURL: DefaultDiscoveryURL, Status: "disabled"}
@@ -305,6 +313,14 @@ func (m *Marketplace) ConnectionAlias() (string, bool) {
 	return "marketplace_" + m.snapshot.definition.ID, true
 }
 
+// AcceptsConnectionID reports whether id is the virtual connection ID for
+// service in the active Marketplace snapshot.
+func (m *Marketplace) AcceptsConnectionID(id, service string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.snapshot != nil && id == "marketplace:"+m.snapshot.definition.ID+":"+service
+}
+
 // MarketplaceID returns the active Marketplace identity.
 func (m *Marketplace) MarketplaceID() (string, bool) {
 	m.mu.Lock()
@@ -319,11 +335,10 @@ func (m *Marketplace) MarketplaceID() (string, bool) {
 // ProviderAvailable reports whether one Workspace can use Marketplace actions
 // for a service.
 func (m *Marketplace) ProviderAvailable(ctx context.Context, workspaceID int64, service string) (bool, error) {
-	m.mu.Lock()
-	if err := m.loadLocked(ctx); err != nil {
-		m.mu.Unlock()
+	if err := m.Load(ctx); err != nil {
 		return false, err
 	}
+	m.mu.Lock()
 	snapshot := m.snapshot
 	m.mu.Unlock()
 	if snapshot == nil || len(snapshot.actionsBySvc[service]) == 0 {
@@ -343,11 +358,10 @@ func (m *Marketplace) ProviderAvailable(ctx context.Context, workspaceID int64, 
 // VirtualConnections lists Marketplace virtual connections available to one
 // Workspace.
 func (m *Marketplace) VirtualConnections(ctx context.Context, workspaceID int64) ([]MarketplaceVirtualConnection, error) {
-	m.mu.Lock()
-	if err := m.loadLocked(ctx); err != nil {
-		m.mu.Unlock()
+	if err := m.Load(ctx); err != nil {
 		return nil, err
 	}
+	m.mu.Lock()
 	snapshot := m.snapshot
 	m.mu.Unlock()
 	if snapshot == nil {
@@ -385,11 +399,10 @@ func (m *Marketplace) VirtualConnections(ctx context.Context, workspaceID int64)
 // ListProviderPreferences returns the snapshot providers with each
 // Workspace's preference (default enabled).
 func (m *Marketplace) ListProviderPreferences(ctx context.Context, workspaceID int64) ([]MarketplacePreferenceView, error) {
-	m.mu.Lock()
-	if err := m.loadLocked(ctx); err != nil {
-		m.mu.Unlock()
+	if err := m.Load(ctx); err != nil {
 		return nil, err
 	}
+	m.mu.Lock()
 	snapshot := m.snapshot
 	m.mu.Unlock()
 	if snapshot == nil {
@@ -422,13 +435,12 @@ func (m *Marketplace) ListProviderPreferences(ctx context.Context, workspaceID i
 
 // SetProviderEnabled stores one Workspace preference for a snapshot provider.
 func (m *Marketplace) SetProviderEnabled(ctx context.Context, workspaceID int64, service string, enabled bool) (*MarketplacePreferenceView, error) {
+	if err := m.Load(ctx); err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
-	loadErr := m.loadLocked(ctx)
 	snapshot := m.snapshot
 	m.mu.Unlock()
-	if loadErr != nil {
-		return nil, loadErr
-	}
 	if snapshot == nil || len(snapshot.actionsBySvc[service]) == 0 {
 		return nil, &MarketplaceError{Code: "marketplace_provider_not_found", Message: "Marketplace provider not found: " + service + ".", Status: http.StatusNotFound}
 	}
@@ -442,13 +454,12 @@ func (m *Marketplace) SetProviderEnabled(ctx context.Context, workspaceID int64,
 // Execute runs one compatible Marketplace action against the configured
 // snapshot.
 func (m *Marketplace) Execute(ctx context.Context, actionID string, input any) (any, error) {
+	if err := m.Load(ctx); err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
-	loadErr := m.loadLocked(ctx)
 	snapshot := m.snapshot
 	m.mu.Unlock()
-	if loadErr != nil {
-		return nil, loadErr
-	}
 	if snapshot == nil || !snapshot.actions[actionID] {
 		return nil, &MarketplaceError{Code: "connection_not_found", Message: "Marketplace connection is unavailable.", Status: http.StatusNotFound}
 	}
@@ -500,26 +511,30 @@ func (m *Marketplace) Execute(ctx context.Context, actionID string, input any) (
 			if rawData, ok := envelope["data"]; ok {
 				_ = json.Unmarshal(rawData, &details)
 			}
-			return nil, &MarketplaceError{Code: code, Message: message, Status: http.StatusBadRequest, Details: details}
+			return nil, &MarketplaceError{
+				Code:       code,
+				Message:    message,
+				Status:     marketplaceFailureStatus(code, response.Status),
+				Details:    details,
+				RetryAfter: response.Header.Get("Retry-After"),
+			}
 		}
 	}
 
 	return nil, &MarketplaceError{Code: "provider_error", Message: "Marketplace returned an invalid action response.", Status: http.StatusBadGateway}
 }
 
-func (m *Marketplace) activateLocked(ctx context.Context, discoveryURL, apiKey string, allowlist []string) error {
+func (m *Marketplace) activate(ctx context.Context, discoveryURL, apiKey string, allowlist []string) (*marketplaceSnapshot, MarketplaceState, error) {
 	discovery, err := m.discover(ctx, discoveryURL)
 	if err != nil {
-		return err
+		return nil, MarketplaceState{}, err
 	}
 	if err := m.validateAPIKey(ctx, discoveryURL, discovery.Validate, apiKey); err != nil {
-		return err
+		return nil, MarketplaceState{}, err
 	}
 	snapshot := m.buildSnapshot(discoveryURL, discovery, apiKey, allowlist)
-	m.snapshot = snapshot
-	m.state = m.availableState(snapshot)
 
-	return nil
+	return snapshot, m.availableState(snapshot), nil
 }
 
 func (m *Marketplace) availableState(snapshot *marketplaceSnapshot) MarketplaceState {
@@ -633,9 +648,73 @@ func (m *Marketplace) validateAPIKey(ctx context.Context, discoveryURL, validate
 		return nil
 	}
 	if response.Status == http.StatusUnauthorized || response.Status == http.StatusForbidden {
-		return &MarketplaceError{Code: "marketplace_auth_error", Message: "The Marketplace API key is invalid or not permitted.", Status: response.Status}
+		return &MarketplaceError{Code: "marketplace_auth_error", Message: "The Marketplace API key is invalid or not permitted.", Status: http.StatusBadGateway}
 	}
 	return &MarketplaceError{Code: "marketplace_unavailable", Message: fmt.Sprintf("Marketplace validation failed with HTTP %d.", response.Status), Status: http.StatusBadGateway}
+}
+
+func normalizeDiscoveryURL(ctx context.Context, value string) (string, error) {
+	raw := strings.TrimSpace(value)
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
+		parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || unsafeMarketplaceHost(parsed.Hostname()) {
+		return "", &MarketplaceError{Code: "invalid_marketplace_discovery", Message: "Marketplace discovery URL must be a public HTTP(S) URL.", Status: http.StatusBadRequest}
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer cancel()
+	if addresses, lookupErr := net.DefaultResolver.LookupIPAddr(lookupCtx, parsed.Hostname()); lookupErr == nil {
+		for _, address := range addresses {
+			if address.IP.IsLoopback() || address.IP.IsPrivate() || address.IP.IsLinkLocalUnicast() || address.IP.IsLinkLocalMulticast() || address.IP.IsUnspecified() || address.IP.IsMulticast() {
+				return "", &MarketplaceError{Code: "invalid_marketplace_discovery", Message: "Marketplace discovery URL must be a public HTTP(S) URL.", Status: http.StatusBadRequest}
+			}
+		}
+	}
+
+	return raw, nil
+}
+
+func unsafeMarketplaceHost(host string) bool {
+	lower := strings.ToLower(strings.TrimSpace(host))
+	if lower == "" || lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
+		strings.HasSuffix(lower, ".local") || strings.HasSuffix(lower, ".internal") || lower == "metadata" {
+		return true
+	}
+	if ip := net.ParseIP(lower); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	}
+
+	return false
+}
+
+func marketplaceFailureStatus(code string, upstreamStatus int) int {
+	switch code {
+	case "rate_limited":
+		return http.StatusTooManyRequests
+	case "insufficient_credit":
+		return http.StatusPaymentRequired
+	case "scope_missing", "policy_denied":
+		return http.StatusForbidden
+	case "credential_expired", "app_not_ready":
+		return http.StatusConflict
+	case "connected_account_not_found", "provider_config_not_found", "provider_not_found":
+		return http.StatusNotFound
+	case "provider_not_configured":
+		return http.StatusServiceUnavailable
+	case "proxy_not_supported":
+		return http.StatusNotImplemented
+	case "provider_error", "proxy_upstream_error", "proxy_upstream_timeout", "proxy_response_too_large", "internal_error", "executor_unavailable":
+		return http.StatusBadGateway
+	case "invalid_input":
+		if upstreamStatus == http.StatusNotFound {
+			return http.StatusNotFound
+		}
+		return http.StatusBadRequest
+	default:
+		if upstreamStatus == http.StatusTooManyRequests {
+			return http.StatusTooManyRequests
+		}
+		return http.StatusBadRequest
+	}
 }
 
 func parseDiscovery(body []byte, discoveryURL *url.URL) (*MarketplaceDiscovery, error) {
