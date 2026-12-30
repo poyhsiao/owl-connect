@@ -315,10 +315,6 @@ func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) 
 	return &p, nil
 }
 
-func allowedPass(allowed []string, subject string) bool {
-	return len(allowed) == 0 || matchesRule(allowed, subject)
-}
-
 // matchesRule implements *, prefix.* and exact matching.
 func matchesRule(rules []string, subject string) bool {
 	for _, r := range rules {
