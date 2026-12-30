@@ -35,6 +35,7 @@ func NewCatalogCredentialValidator(providers ProviderIdentityLookup) *CatalogCre
 
 // Validate queries the provider identity when the provider exposes one.
 func (v *CatalogCredentialValidator) Validate(ctx context.Context, provider, credential string) (contract.CredentialIdentity, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if v == nil || v.Providers == nil {
 		return contract.CredentialIdentity{}, nil
 	}

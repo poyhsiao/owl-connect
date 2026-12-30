@@ -621,7 +621,7 @@ func youtubeFetchMedia(ctx context.Context, client *http.Client, input map[strin
 	if err != nil {
 		return nil, "", "", contract.Errorf(contract.ErrInvalidInput, "%s must be a valid URL.", urlField)
 	}
-	response, err := client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, client).Do(request)
 	if err != nil {
 		return nil, "", "", contract.Errorf(contract.ErrProviderRequest, "YouTube could not fetch %s.", urlField)
 	}

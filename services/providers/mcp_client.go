@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -47,14 +48,23 @@ func (c MCPClient) WithSession(ctx context.Context, run func(*mcp.ClientSession)
 	if limit <= 0 {
 		limit = ProviderMaxResponseBytes
 	}
-	base := http.DefaultTransport
-	if c.Client != nil && c.Client.Transport != nil {
-		base = c.Client.Transport
+	baseClient := c.Client
+	if baseClient == nil {
+		baseClient = http.DefaultClient
 	}
-	httpClient := &http.Client{Transport: MCPResponseLimitTransport{
-		base: MCPHeaderTransport{base: base, headers: c.Headers},
-		max:  limit,
-	}}
+	policyClient := ProviderHTTPClient(ctx, baseClient)
+	base := policyClient.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	endpointURL, _ := url.Parse(c.Endpoint)
+	httpClient := &http.Client{
+		Transport: MCPResponseLimitTransport{
+			base: MCPHeaderTransport{base: base, headers: c.Headers, origin: endpointURL},
+			max:  limit,
+		},
+		CheckRedirect: policyClient.CheckRedirect,
+	}
 	var transport mcp.Transport = &mcp.StreamableClientTransport{
 		Endpoint:             c.Endpoint,
 		HTTPClient:           httpClient,
@@ -132,12 +142,17 @@ func (b *MCPLimitedBody) Close() error {
 type MCPHeaderTransport struct {
 	base    http.RoundTripper
 	headers map[string]string
+	origin  *url.URL
 }
 
 func (t MCPHeaderTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	clone := request.Clone(request.Context())
-	for name, value := range t.headers {
-		clone.Header.Set(name, value)
+	// Credential headers only belong to the configured endpoint origin; a
+	// cross-origin redirect must not receive them.
+	if t.origin != nil && sameOrigin(t.origin, request.URL) {
+		for name, value := range t.headers {
+			clone.Header.Set(name, value)
+		}
 	}
 	clone.Header.Set("user-agent", ProviderUserAgent)
 

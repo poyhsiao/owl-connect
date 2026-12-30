@@ -144,7 +144,7 @@ func (e *aivoovExecutor) postForm(ctx context.Context, endpoint, apiKey string, 
 	request.Header.Set("content-type", "application/x-www-form-urlencoded")
 	request.Header.Set("x-api-key", apiKey)
 
-	response, err := e.client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 	if err != nil {
 		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}

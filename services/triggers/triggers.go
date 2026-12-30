@@ -111,6 +111,7 @@ func (s *Service) Subscribe(ctx context.Context, token *models.RuntimeToken, in 
 // A subscription is owned by the Runtime Token that created it: another token
 // gets the same not-found answer as another Workspace (reference 0017).
 func (s *Service) Execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, tokenID int64) (any, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if trigger != nil && trigger.TokenID != nil && *trigger.TokenID != tokenID {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
@@ -118,6 +119,7 @@ func (s *Service) Execute(ctx context.Context, trigger *models.Trigger, op model
 }
 
 func (s *Service) execute(ctx context.Context, trigger *models.Trigger, op models.TriggerOperation, input map[string]any, caller models.RunCaller, tokenID *int64) (any, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if trigger == nil {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Trigger does not exist.")
 	}
@@ -218,6 +220,7 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 
 // Poll runs the trigger read/reconcile operation and advances its checkpoint.
 func (s *Service) Poll(ctx context.Context, triggerID int64) error {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	trigger, err := findTriggerByID(ctx, triggerID)
 	if err != nil {
 		return err
@@ -252,6 +255,7 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 // Webhook calls carry no Runtime Token; the trigger binds both the workspace
 // and the provider (ADR-0008).
 func (s *Service) ReceiveWebhook(ctx context.Context, triggerID int64, body []byte, signature string) (any, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if len(body) > maxWebhookBodyBytes {
 		return nil, contract.Errorf(ErrPayloadTooLarge, "Webhook body exceeds 64 KiB.")
 	}

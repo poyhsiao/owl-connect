@@ -154,7 +154,7 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	if err != nil {
 		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter media source request is invalid")
 	}
-	mediaResponse, err := e.client.Do(mediaRequest)
+	mediaResponse, err := providers.ProviderHTTPClient(ctx, e.client).Do(mediaRequest)
 	if err != nil {
 		return nil, true, contract.Errorf(contract.ErrProviderRequest, "twitter media source download failed: %s", err)
 	}

@@ -205,6 +205,7 @@ func failureBody(err error) map[string]any {
 }
 
 func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.Outcome, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	out := runs.Outcome{Action: in.ActionID, Kind: models.RunKindAction}
 	def, provider, ok := rt.Catalog.Action(in.ActionID)
 	if !ok {

@@ -6,10 +6,10 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -150,85 +150,24 @@ func mqttParseWebsocketURL(raw string) (*url.URL, error) {
 }
 
 func (e *mqttExecutor) dial(ctx context.Context, parsed *url.URL, cred mqttCredential) (*mqttConn, error) {
-	if !e.allowPrivateNetwork {
-		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
+	socket, err := providers.DialGuardedWebSocket(ctx, parsed.String(), providers.GuardedWebSocketOptions{
+		AllowPrivateNetwork: e.allowPrivateNetwork,
+		Subprotocols:        []string{"mqtt"},
+		Timeout:             mqttRequestTimeout,
+	})
+	if err != nil {
+		if errors.Is(err, contract.ErrEgressBlocked) {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "websocketUrl must not target a private address.")
 		}
-	}
-	port := parsed.Port()
-	if port == "" {
-		if parsed.Scheme == "wss" {
-			port = "443"
-		} else {
-			port = "80"
-		}
-	}
-	dialer := &net.Dialer{Timeout: mqttRequestTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(parsed.Hostname(), port))
-	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT connection failed: %s.", err)
 	}
-	if parsed.Scheme == "wss" {
-		tlsConn := tls.Client(conn, &tls.Config{ServerName: parsed.Hostname(), MinVersion: tls.VersionTLS12})
-		if err := tlsConn.HandshakeContext(ctx); err != nil {
-			_ = conn.Close()
-			return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT connection failed: %s.", err)
-		}
-		conn = tlsConn
-	}
-	key := make([]byte, 16)
-	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		_ = conn.Close()
-		return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT connection failed.")
-	}
-	keyHeader := base64.StdEncoding.EncodeToString(key)
-	sum := sha1.Sum([]byte(keyHeader + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
-	wantAccept := base64.StdEncoding.EncodeToString(sum[:])
-	path := parsed.RequestURI()
-	if path == "" {
-		path = "/"
-	}
-	handshake := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n",
-		path, parsed.Host, keyHeader)
-	if _, err := io.WriteString(conn, handshake); err != nil {
-		_ = conn.Close()
-		return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT connection failed.")
-	}
-	reader := bufio.NewReader(conn)
-	statusLine, err := reader.ReadString('\n')
-	if err != nil || !strings.Contains(statusLine, "101") {
-		_ = conn.Close()
-		return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT WebSocket handshake failed.")
-	}
-	accept, protocol := "", ""
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			_ = conn.Close()
-			return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT WebSocket handshake failed.")
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			break
-		}
-		lower := strings.ToLower(trimmed)
-		if strings.HasPrefix(lower, "sec-websocket-accept:") {
-			accept = strings.TrimSpace(trimmed[len("sec-websocket-accept:"):])
-		}
-		if strings.HasPrefix(lower, "sec-websocket-protocol:") {
-			protocol = strings.TrimSpace(trimmed[len("sec-websocket-protocol:"):])
-		}
-	}
-	if accept != wantAccept || protocol != "mqtt" {
-		_ = conn.Close()
-		return nil, contract.Errorf(contract.ErrProviderRequest, "MQTT WebSocket handshake failed.")
-	}
+	conn := socket.Conn
 	deadline := time.Now().Add(mqttRequestTimeout)
 	if dl, ok := ctx.Deadline(); ok && dl.Before(deadline) {
 		deadline = dl
 	}
 	_ = conn.SetDeadline(deadline)
-	ws := &mqttConn{conn: conn, reader: reader}
+	ws := &mqttConn{conn: conn, reader: socket.Reader}
 	clientID := cred.ClientID
 	if clientID == "" {
 		clientID = "oomol-connect-" + strconv.FormatInt(time.Now().UnixNano(), 36)

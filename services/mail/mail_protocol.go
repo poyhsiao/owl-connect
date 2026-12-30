@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"mime"
 	"mime/multipart"
@@ -33,16 +34,19 @@ type imapSMTPProtocol struct {
 	Timeout time.Duration
 	// imapPort overrides IMAP's fixed 993 for local test servers.
 	imapPort int
+	// enforceHostNetworkPolicy validates and pins mailbox hosts under the
+	// shared egress policy. Local test servers leave it off.
+	enforceHostNetworkPolicy bool
 }
 
 // NewIMAPSMTPProtocol returns the production mailbox transport.
 func NewIMAPSMTPProtocol() Protocol {
-	return &imapSMTPProtocol{Timeout: MailConnectionTimeout}
+	return &imapSMTPProtocol{Timeout: MailConnectionTimeout, enforceHostNetworkPolicy: true}
 }
 
 // NewIMAPSMTPProtocolOnPort returns a mailbox transport using a custom IMAP port.
 func NewIMAPSMTPProtocolOnPort(port int) Protocol {
-	return &imapSMTPProtocol{Timeout: MailConnectionTimeout, imapPort: port}
+	return &imapSMTPProtocol{Timeout: MailConnectionTimeout, imapPort: port, enforceHostNetworkPolicy: true}
 }
 
 func (p *imapSMTPProtocol) timeout() time.Duration {
@@ -53,10 +57,47 @@ func (p *imapSMTPProtocol) timeout() time.Duration {
 	return p.Timeout
 }
 
-func (p *imapSMTPProtocol) dialTLS(ctx context.Context, host string, port int) (*tls.Conn, *bufio.Reader, error) {
-	dialer := &net.Dialer{Timeout: p.timeout()}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+func (p *imapSMTPProtocol) dialContext(ctx context.Context, host string, port int) (net.Conn, error) {
+	if !p.enforceHostNetworkPolicy {
+		return (&net.Dialer{Timeout: p.timeout()}).DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	}
+	policy := contract.EnvNetworkPolicy()
+	if bound, ok := contract.NetworkPolicyFromContext(ctx); ok {
+		policy = bound
+	}
+	if policy.AllowPrivateNetwork {
+		return (&net.Dialer{Timeout: p.timeout()}).DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	}
+	ips, err := contract.ResolveEgressHost(host, policy, nil)
 	if err != nil {
+		if errors.Is(err, contract.ErrEgressBlocked) {
+			return nil, contract.Errorf(contract.ErrCredentialInvalid, "Mail host must resolve to a public address.")
+		}
+		return nil, contract.Errorf(ErrMailProtocol, "Mail host could not be resolved for validation.")
+	}
+	dialer := &net.Dialer{Timeout: p.timeout()}
+	var lastErr error
+	for _, ip := range ips {
+		conn, dialErr := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
+		if dialErr == nil {
+			return conn, nil
+		}
+		lastErr = dialErr
+	}
+	if lastErr == nil {
+		lastErr = contract.ErrEgressBlocked
+	}
+
+	return nil, lastErr
+}
+
+func (p *imapSMTPProtocol) dialTLS(ctx context.Context, host string, port int) (*tls.Conn, *bufio.Reader, error) {
+	conn, err := p.dialContext(ctx, host, port)
+	if err != nil {
+		var runtimeError *contract.RuntimeError
+		if errors.As(err, &runtimeError) {
+			return nil, nil, err
+		}
 		return nil, nil, fmt.Errorf("connect %s:%d: %w", host, port, err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(p.timeout()))
@@ -287,8 +328,12 @@ func (p *imapSMTPProtocol) dialSMTP(ctx context.Context, credential Credential) 
 
 		return client, nil
 	}
-	conn, err := (&net.Dialer{Timeout: p.timeout()}).DialContext(ctx, "tcp", net.JoinHostPort(credential.SMTPHost, strconv.Itoa(port)))
+	conn, err := p.dialContext(ctx, credential.SMTPHost, port)
 	if err != nil {
+		var runtimeError *contract.RuntimeError
+		if errors.As(err, &runtimeError) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("connect %s:%d: %w", credential.SMTPHost, port, err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(p.timeout()))

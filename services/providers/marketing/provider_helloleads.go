@@ -200,7 +200,7 @@ func (e *helloleadsExecutor) postForm(ctx context.Context, endpoint, body string
 	request.Header.Set("user-agent", providers.ProviderUserAgent)
 	request.Header.Set("content-type", "application/x-www-form-urlencoded;charset=UTF-8")
 
-	response, err := client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, client).Do(request)
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "helloleads request failed: %s.", err)
 	}

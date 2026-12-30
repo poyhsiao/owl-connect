@@ -245,7 +245,7 @@ func TestBigmlProxy(t *testing.T) {
 	})
 	proxy := NewBigmlProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	if _, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{Path: "/model", Credentials: bigmlTestCredentials}); err != nil {
 		t.Fatalf("proxy: %v", err)
@@ -263,7 +263,7 @@ func TestBigmlProxyRedactsEchoedCredentials(t *testing.T) {
 	})
 	proxy := NewBigmlProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	response, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{Path: "/model", Credentials: bigmlTestCredentials})
 	if err != nil {

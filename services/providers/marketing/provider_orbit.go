@@ -221,7 +221,7 @@ func (e *orbitExecutor) orbitImagePart(ctx context.Context, rawURL string) (prov
 	if err != nil {
 		return providers.MultipartPart{}, contract.Errorf(contract.ErrInvalidInput, "imageUrl is invalid.")
 	}
-	response, err := e.client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 	if err != nil {
 		return providers.MultipartPart{}, contract.Errorf(contract.ErrProviderRequest, "Failed to fetch imageUrl: %s.", err)
 	}

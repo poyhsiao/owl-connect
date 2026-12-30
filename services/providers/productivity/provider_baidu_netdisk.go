@@ -261,10 +261,12 @@ func (e *baiduNetdiskExecutor) callMCP(ctx context.Context, secret, action strin
 	if err != nil {
 		return nil, err
 	}
-	httpClient := &http.Client{Transport: baiduNetdiskAuthTransport{
-		base:  http.DefaultTransport,
-		token: secret,
-	}}
+	origin, _ := url.Parse(e.mcpEndpoint)
+	httpClient := providers.ProviderHTTPClient(ctx, &http.Client{Transport: baiduNetdiskAuthTransport{
+		base:   http.DefaultTransport,
+		token:  secret,
+		origin: origin,
+	}})
 	transport := &mcp.SSEClientTransport{Endpoint: e.mcpEndpoint, HTTPClient: httpClient}
 	client := mcp.NewClient(&mcp.Implementation{Name: "owl-connect", Version: "1.0"}, nil)
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -443,13 +445,17 @@ func baiduNetdiskErrno(value any) (int64, bool) {
 }
 
 type baiduNetdiskAuthTransport struct {
-	base  http.RoundTripper
-	token string
+	base   http.RoundTripper
+	token  string
+	origin *url.URL
 }
 
 func (t baiduNetdiskAuthTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	clone := request.Clone(request.Context())
-	clone.Header.Set("authorization", "Bearer "+t.token)
+	if t.origin != nil && strings.EqualFold(request.URL.Scheme, t.origin.Scheme) &&
+		strings.EqualFold(request.URL.Host, t.origin.Host) {
+		clone.Header.Set("authorization", "Bearer "+t.token)
+	}
 	return t.base.RoundTrip(clone)
 }
 

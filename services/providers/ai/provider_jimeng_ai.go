@@ -128,7 +128,7 @@ func (e *jimengExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		httpReq.Header.Set(name, value)
 	}
 	httpReq.Host = jimengAPIHost
-	response, err := e.client.Do(httpReq)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(httpReq)
 	if err != nil {
 		return nil, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Jimeng AI request failed: %s.", err), cred.SecretAccessKey)
 	}

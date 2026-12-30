@@ -54,6 +54,7 @@ var (
 // ExecuteOperation runs one provider trigger operation under a Runtime Token.
 // Stateful operations persist their subscription in the triggers table.
 func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeToken, service, triggerID string, req OperationRequest) (any, error) {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if token == nil {
 		return nil, contract.Errorf(contract.ErrPolicyDenied, "A runtime token is required to execute a trigger.")
 	}

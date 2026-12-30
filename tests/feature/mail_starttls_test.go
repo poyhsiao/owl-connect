@@ -183,6 +183,7 @@ func serveSMTP(conn *textproto.Conn, lines chan<- string, authPayload string) {
 
 // BDD misc-services.feature scenario 4: SMTP on 587 upgrades with STARTTLS.
 func TestMailSendUpgradesPlaintextSMTPWithSTARTTLS(t *testing.T) {
+	t.Setenv("OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK", "1")
 	client := tests.New(t)
 
 	ws := client.Create(factories.Workspace)

@@ -70,7 +70,7 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 		return nil, providers.ProviderRedactError(err, secret)
 	}
 
-	client := providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork, e.resolve)
+	client := providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork, e.resolve)
 	call := func(method, path string, query url.Values, body any, rawBody, contentType string) (int, []byte, error) {
 		target := base + path
 		if len(query) > 0 {
@@ -379,7 +379,7 @@ func (e *datalustExecutor) QueryIdentity(ctx context.Context, credential string)
 	}
 
 	return providers.NewIdentityRunner(
-		providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork, e.resolve), base, datalustIdentitySpec,
+		providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork, e.resolve), base, datalustIdentitySpec,
 	).QueryIdentity(ctx, credential)
 }
 
