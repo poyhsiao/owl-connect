@@ -47,18 +47,27 @@ jobs:
                   HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: |
-                  set -e
+                  set -eo pipefail
                   mkdir -p "$RUNNER_TEMP/ocr-config"
                   echo '{"rules": []}' > "$RUNNER_TEMP/ocr-config/rule.json"
                   echo '{"suppressions": []}' > "$RUNNER_TEMP/ocr-config/false-positives.json"
                   for name in rule.json false-positives.json; do
-                    payload=$(curl -fsSL \
+                    tmp="$RUNNER_TEMP/ocr-config/$name.api.json"
+                    status=$(curl -sS -o "$tmp" -w '%{http_code}' \
                       -H "Authorization: Bearer $GH_TOKEN" \
                       -H "Accept: application/vnd.github+json" \
-                      "https://api.github.com/repos/$HEAD_REPO/contents/.opencodereview/$name?ref=$HEAD_SHA" || true)
-                    if [ -n "$payload" ]; then
-                      echo "$payload" | jq -r '.content // empty' | base64 -d > "$RUNNER_TEMP/ocr-config/$name"
+                      "https://api.github.com/repos/$HEAD_REPO/contents/.opencodereview/$name?ref=$HEAD_SHA")
+                    if [ "$status" = "404" ]; then
+                      continue
                     fi
+                    if [ "$status" != "200" ]; then
+                      echo "::error::Failed to fetch .opencodereview/$name from PR head (HTTP $status)"
+                      exit 1
+                    fi
+                    jq -e '.content | type == "string"' "$tmp" > /dev/null
+                    jq -r '.content' "$tmp" | base64 -d > "$RUNNER_TEMP/ocr-config/$name.new"
+                    jq -e 'type == "object"' "$RUNNER_TEMP/ocr-config/$name.new" > /dev/null
+                    mv "$RUNNER_TEMP/ocr-config/$name.new" "$RUNNER_TEMP/ocr-config/$name"
                   done
 
             - name: Run OpenCodeReview
