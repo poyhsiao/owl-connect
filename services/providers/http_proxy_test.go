@@ -16,6 +16,7 @@ func TestProxyTargetRejectsPrivateAddresses(t *testing.T) {
 	for _, host := range []string{
 		"127.0.0.1", "10.1.2.3", "192.168.1.1", "172.16.0.1",
 		"169.254.169.254", "0.0.0.0", "::1", "fc00::1", "fe80::1",
+		"100.100.100.200", "198.18.0.1", "2002:7f00:1::1",
 	} {
 		if err := executor.checkProxyTarget(host); !errors.Is(err, ErrProxyTargetBlocked) {
 			t.Fatalf("checkProxyTarget(%q) = %v, want blocked", host, err)
@@ -149,6 +150,85 @@ func TestProviderPolicyClientGuardsDialAndDNS(t *testing.T) {
 	}
 	if err := checkProviderTargetWithPolicy("api.other.example", contract.NetworkPolicy{TrustedHosts: []string{".vpn.example"}}, resolvePrivate); !errors.Is(err, ErrProxyTargetBlocked) {
 		t.Fatalf("untrusted host private DNS answer = %v, want blocked", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func TestProviderPolicyClientRedirectChainKeepsCredentialsOffCrossOrigin(t *testing.T) {
+	t.Parallel()
+
+	var seen []http.Header
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		seen = append(seen, request.Header.Clone())
+		switch request.URL.Host {
+		case "api.example.com":
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Header:     http.Header{"Location": []string{"https://other.example.net/step"}},
+				Body:       http.NoBody,
+				Request:    request,
+			}, nil
+		case "other.example.net":
+			if request.URL.Path == "/step" {
+				return &http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": []string{"/final"}},
+					Body:       http.NoBody,
+					Request:    request,
+				}, nil
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: request}, nil
+		default:
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: request}, nil
+		}
+	})
+	resolve := func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	}
+	client := ProviderPolicyClient(&http.Client{Transport: transport}, false, resolve)
+	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.example.com/start", nil)
+	request.Header.Set("Authorization", "Bearer secret")
+	request.Header.Set("X-Api-Key", "secret")
+	request.Header.Set("Accept", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("redirect chain: %v", err)
+	}
+	_ = response.Body.Close()
+	if len(seen) != 3 {
+		t.Fatalf("requests = %d, want 3", len(seen))
+	}
+	for i, header := range seen[1:] {
+		if header.Get("Authorization") != "" || header.Get("X-Api-Key") != "" {
+			t.Fatalf("hop %d leaked credentials: %v", i+2, header)
+		}
+		if header.Get("Accept") != "application/json" {
+			t.Fatalf("hop %d dropped safe header: %v", i+2, header)
+		}
+	}
+}
+
+func TestProviderPolicyClientHonorsTrustedHostEnv(t *testing.T) {
+	t.Setenv(contract.EnvEgressTrustedHosts, ".vpn.example")
+	resolvePrivate := func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("10.0.0.5")}, nil
+	}
+	if err := CheckProviderTarget("api.vpn.example", false, resolvePrivate); err != nil {
+		t.Fatalf("trusted host preflight blocked: %v", err)
+	}
+	if err := CheckProviderTarget("api.other.example", false, resolvePrivate); !errors.Is(err, ErrProxyTargetBlocked) {
+		t.Fatalf("untrusted host preflight = %v, want blocked", err)
+	}
+	resolveLoopback := func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("127.0.0.1")}, nil
+	}
+	if err := CheckProviderTarget("api.vpn.example", false, resolveLoopback); !errors.Is(err, ErrProxyTargetBlocked) {
+		t.Fatalf("trusted host preflight allowed loopback: %v", err)
 	}
 }
 

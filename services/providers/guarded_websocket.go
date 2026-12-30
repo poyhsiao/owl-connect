@@ -25,7 +25,6 @@ type GuardedWebSocketOptions struct {
 	AllowPrivateNetwork bool
 	Resolve             func(string) ([]net.IP, error)
 	Subprotocols        []string
-	Headers             map[string]string
 	Timeout             time.Duration
 }
 
@@ -129,9 +128,6 @@ func upgradeWebSocket(conn net.Conn, parsed *url.URL, options GuardedWebSocketOp
 		path, parsed.Host, keyHeader)
 	if len(options.Subprotocols) > 0 {
 		fmt.Fprintf(&request, "Sec-WebSocket-Protocol: %s\r\n", strings.Join(options.Subprotocols, ", "))
-	}
-	for name, value := range options.Headers {
-		fmt.Fprintf(&request, "%s: %s\r\n", name, value)
 	}
 	request.WriteString("\r\n")
 	if _, err := io.WriteString(conn, request.String()); err != nil {

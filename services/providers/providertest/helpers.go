@@ -28,7 +28,7 @@ func ProxyTestContext(t *testing.T) context.Context {
 // PublicResolve satisfies proxy host checks while letting the transport reach
 // a loopback test server.
 func PublicResolve(string) ([]net.IP, error) {
-	return []net.IP{net.ParseIP("203.0.113.10")}, nil
+	return []net.IP{net.ParseIP("93.184.216.34")}, nil
 }
 
 func AssertRuntimeCode(t *testing.T, err error, code string) {

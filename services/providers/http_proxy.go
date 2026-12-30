@@ -161,7 +161,10 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 // checkPublicProviderTarget resolves host and rejects loopback, private, and
 // link-local targets for provider base URLs.
 func CheckPublicProviderTarget(host string) error {
-	return (&HTTPProxyExecutor{}).checkProxyTarget(host)
+	policy := contract.EnvNetworkPolicy()
+	policy.AllowPrivateNetwork = false
+
+	return checkProviderTargetWithPolicy(host, policy)
 }
 
 func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
@@ -206,14 +209,16 @@ func (e *HTTPProxyExecutor) redirectPolicy(req *http.Request, via []*http.Reques
 }
 
 func BlockedProxyIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	return contract.ClassifyIP(ip) != contract.IPPublic
 }
 
 // CheckProviderTarget enforces the shared egress policy on host. An optional
 // resolver overrides DNS lookup for tests.
 func CheckProviderTarget(host string, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) error {
-	return checkProviderTargetWithPolicy(host, contract.NetworkPolicy{AllowPrivateNetwork: allowPrivateNetwork}, resolve...)
+	policy := contract.EnvNetworkPolicy()
+	policy.AllowPrivateNetwork = allowPrivateNetwork
+
+	return checkProviderTargetWithPolicy(host, policy, resolve...)
 }
 
 func checkProviderTargetWithPolicy(host string, policy contract.NetworkPolicy, resolve ...func(string) ([]net.IP, error)) error {
@@ -298,7 +303,10 @@ func newGuardedProviderTransport(policy contract.NetworkPolicy, resolve func(str
 // crossOriginSafeHeaders, and the default transport resolves and pins target
 // addresses so DNS rebinding cannot swap a public name for a private address.
 func ProviderPolicyClient(client *http.Client, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
-	return providerPolicyClient(client, contract.NetworkPolicy{AllowPrivateNetwork: allowPrivateNetwork}, true, resolve...)
+	policy := contract.EnvNetworkPolicy()
+	policy.AllowPrivateNetwork = allowPrivateNetwork
+
+	return providerPolicyClient(client, policy, true, resolve...)
 }
 
 // ProviderHTTPClient returns the policy-wrapped client for direct provider
@@ -317,6 +325,16 @@ func ProviderHTTPClient(ctx context.Context, client *http.Client) *http.Client {
 	}
 
 	return providerPolicyClient(client, contract.NetworkPolicy{}, false)
+}
+
+// ProviderPolicyClientForContext applies the context-bound runtime policy when
+// present and otherwise keeps the provider's explicit opt-in and resolver.
+func ProviderPolicyClientForContext(ctx context.Context, client *http.Client, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
+	if policy, ok := contract.NetworkPolicyFromContext(ctx); ok {
+		return providerPolicyClient(client, policy, true, resolve...)
+	}
+
+	return ProviderPolicyClient(client, allowPrivateNetwork, resolve...)
 }
 
 func providerPolicyClient(client *http.Client, policy contract.NetworkPolicy, guardTransport bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
@@ -348,7 +366,17 @@ func providerPolicyClient(client *http.Client, policy contract.NetworkPolicy, gu
 			if prev.Scheme == "https" && req.URL.Scheme == "http" {
 				return errors.New("provider redirect downgraded HTTPS to HTTP")
 			}
-			if !sameOrigin(prev, req.URL) {
+			// Go rebuilds each redirect request from the initial headers, so a
+			// later same-origin hop after a cross-origin one would restore the
+			// credentials unless the whole chain is screened.
+			crossOrigin := !sameOrigin(via[0].URL, req.URL)
+			for _, prior := range via[1:] {
+				if !sameOrigin(via[0].URL, prior.URL) {
+					crossOrigin = true
+					break
+				}
+			}
+			if crossOrigin {
 				for name := range req.Header {
 					if !crossOriginSafeHeaders[strings.ToLower(name)] {
 						req.Header.Del(name)

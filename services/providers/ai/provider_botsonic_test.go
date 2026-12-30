@@ -165,7 +165,7 @@ func TestBotsonicProxy(t *testing.T) {
 	})
 	proxy := NewBotsonicProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	if _, err := proxy.Proxy(providerTestContext(t), contract.ProxyRequest{Path: "/v1/business/bot-faq/all", Credentials: botsonicTestCredentials}); err != nil {
 		t.Fatalf("proxy: %v", err)

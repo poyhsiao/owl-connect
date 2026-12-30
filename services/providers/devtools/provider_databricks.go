@@ -110,7 +110,7 @@ func (e *databricksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		target += "?" + call.query.Encode()
 	}
 	var responseHeaders http.Header
-	raw, status, err := providers.DoProviderCall(ctx, providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork), providers.ProviderCall{
 		Method:         call.method,
 		URL:            target,
 		Headers:        headers,
@@ -167,7 +167,7 @@ func (e *databricksExecutor) QueryIdentity(ctx context.Context, credential strin
 	}
 
 	return providers.NewIdentityRunner(
-		providers.ProviderPolicyClient(e.client, e.allowPrivateNetwork), host, databricksIdentitySpec,
+		providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork), host, databricksIdentitySpec,
 	).QueryIdentity(ctx, credential)
 }
 

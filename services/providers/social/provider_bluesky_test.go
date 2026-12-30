@@ -329,7 +329,7 @@ func TestBlueskyProxyRedactsSecret(t *testing.T) {
 	proxy := NewBlueskyProxy()
 	proxy.executor.client = server.Client()
 	proxy.executor.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("203.0.113.10")}, nil }
+	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
