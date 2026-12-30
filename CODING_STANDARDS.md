@@ -102,6 +102,9 @@ file count, for one or two files, or to dodge a cycle.
   restrict, except where a token has no proxy/trigger grant at all.
 - Run summaries go through `summarizeForRunLog`; error messages go through `safeRunLogError`. Never persist raw provider errors or payloads.
 - Upstream provider errors go through `providerStatusError`. Re-mapping 401/403 is allowed only for a documented provider-specific meaning (throttling, a blocked pool, a missing key), never passing the raw status through to the caller (issue #45).
+- At a trust boundary, an unsupported dependency or legacy opt-in degrades only
+  the offending keyword or check, never disables the whole validation or policy;
+  always-blocked denials take precedence over any opt-in (issues #291, #292).
 - A new workspace-scoped table, storage prefix, or endpoint needs a
   cross-workspace isolation test.
 

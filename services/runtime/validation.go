@@ -14,23 +14,11 @@ func (rt *Runtime) validateActionInput(schema, input map[string]any) error {
 	if len(schema) == 0 {
 		return nil
 	}
-	encoded, err := json.Marshal(supportedSchema(schema))
+	resolved, err := rt.resolveActionInputSchema(schema)
 	if err != nil {
 		return err
 	}
-	cached, ok := rt.resolvedSchemas.Load(string(encoded))
-	if !ok {
-		var parsed jsonschema.Schema
-		if err := json.Unmarshal(encoded, &parsed); err != nil {
-			return err
-		}
-		resolved, err := parsed.Resolve(nil)
-		if err != nil {
-			return err
-		}
-		cached, _ = rt.resolvedSchemas.LoadOrStore(string(encoded), resolved)
-	}
-	if err := cached.(*jsonschema.Resolved).Validate(input); err != nil {
+	if err := resolved.Validate(input); err != nil {
 		return &contract.RuntimeError{
 			Code:    contract.ErrInvalidInput.Code,
 			Status:  http.StatusBadRequest,
@@ -42,8 +30,28 @@ func (rt *Runtime) validateActionInput(schema, input map[string]any) error {
 	return nil
 }
 
-// shortcut: RE2 cannot compile JS lookahead patterns in some catalog schemas;
-// those pattern keywords are dropped until Go validation supports JS regexes.
+func (rt *Runtime) resolveActionInputSchema(schema map[string]any) (*jsonschema.Resolved, error) {
+	encoded, err := json.Marshal(supportedSchema(schema))
+	if err != nil {
+		return nil, err
+	}
+	cached, ok := rt.resolvedSchemas.Load(string(encoded))
+	if !ok {
+		var parsed jsonschema.Schema
+		if err := json.Unmarshal(encoded, &parsed); err != nil {
+			return nil, err
+		}
+		resolved, err := parsed.Resolve(nil)
+		if err != nil {
+			return nil, err
+		}
+		cached, _ = rt.resolvedSchemas.LoadOrStore(string(encoded), resolved)
+	}
+	return cached.(*jsonschema.Resolved), nil
+}
+
+// shortcut: RE2 cannot compile JS lookahead patterns in some catalog schemas,
+// drop those pattern keywords until Go validation supports JS regexes.
 func supportedSchema(node any) any {
 	switch typed := node.(type) {
 	case map[string]any:
