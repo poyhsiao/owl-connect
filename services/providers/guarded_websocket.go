@@ -110,6 +110,28 @@ func DialGuardedWebSocket(ctx context.Context, rawURL string, options GuardedWeb
 	return ws, nil
 }
 
+// maxWebSocketResponseHeaderBytes matches the net/http transport's response
+// header ceiling, which Home Assistant's upgrade previously inherited.
+const maxWebSocketResponseHeaderBytes = 10 << 20
+
+func readHeaderLine(reader *bufio.Reader, budget *int) (string, error) {
+	var line []byte
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		if len(chunk) > *budget-len(line) {
+			return "", errors.New("WebSocket handshake failed")
+		}
+		line = append(line, chunk...)
+		if err == nil {
+			*budget -= len(line)
+			return string(line), nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return "", errors.New("WebSocket handshake failed")
+		}
+	}
+}
+
 func upgradeWebSocket(conn net.Conn, parsed *url.URL, options GuardedWebSocketOptions) (*GuardedWebSocket, error) {
 	key := make([]byte, 16)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
@@ -135,13 +157,14 @@ func upgradeWebSocket(conn net.Conn, parsed *url.URL, options GuardedWebSocketOp
 	}
 
 	reader := bufio.NewReader(conn)
-	statusLine, err := reader.ReadString('\n')
+	budget := maxWebSocketResponseHeaderBytes
+	statusLine, err := readHeaderLine(reader, &budget)
 	if err != nil || !strings.Contains(statusLine, "101") {
 		return nil, errors.New("WebSocket handshake failed")
 	}
 	accept, protocol := "", ""
 	for {
-		line, err := reader.ReadString('\n')
+		line, err := readHeaderLine(reader, &budget)
 		if err != nil {
 			return nil, errors.New("WebSocket handshake failed")
 		}

@@ -117,6 +117,11 @@ func TestResolveEgressHostTiers(t *testing.T) {
 		{name: "any blocked answer rejects host", host: "api.example.com", resolve: list("93.184.216.34", "10.0.0.5"), blocked: true},
 		{name: "literal private", host: "10.0.0.5", blocked: true},
 		{name: "literal private opt in", host: "10.0.0.5", policy: NetworkPolicy{AllowPrivateNetwork: true}},
+		{name: "scoped IPv6 loopback literal", host: "::1%lo", blocked: true},
+		{name: "scoped IPv6 link-local literal", host: "fe80::1%eth0", blocked: true},
+		{name: "scoped IPv6 metadata literal", host: "fd00:ec2::254%lo", blocked: true},
+		{name: "scoped IPv6 private literal", host: "fd00::1%lo", blocked: true},
+		{name: "scoped IPv6 private literal opt in", host: "fd00::1%lo", policy: NetworkPolicy{AllowPrivateNetwork: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

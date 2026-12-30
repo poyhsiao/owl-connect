@@ -232,6 +232,9 @@ func ClassifyIP(ip net.IP) IPClass {
 }
 
 func classifyAddr(addr netip.Addr) IPClass {
+	// Zoned addresses never match netip.Prefix.Contains, so drop the zone
+	// before tier checks; the interface name is not part of the address.
+	addr = addr.WithZone("")
 	if addr.Is4() {
 		return classifyV4(addr.As4())
 	}
