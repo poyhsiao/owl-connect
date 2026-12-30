@@ -168,10 +168,7 @@ func validateEgressHostLiteral(host string, policy NetworkPolicy, customResolve 
 		}
 		return nil
 	}
-	if customResolve {
-		return nil
-	}
-	if localHostnames[clean] {
+	if !customResolve && localHostnames[clean] {
 		return ErrEgressBlocked
 	}
 	for _, suffix := range localHostnameSuffixes {
@@ -200,7 +197,7 @@ func validateEgressHostLiteral(host string, policy NetworkPolicy, customResolve 
 func ResolveEgressHost(host string, policy NetworkPolicy, resolve func(string) ([]net.IP, error)) ([]net.IP, error) {
 	clean := normalizeHost(host)
 	// A custom resolver is the test seam that maps a hostname to a controlled
-	// IP; production always passes nil and keeps the bare localhost rejection.
+	// IP; production always passes nil and rejects bare localhost hostnames.
 	if err := validateEgressHostLiteral(clean, policy, resolve != nil); err != nil {
 		return nil, err
 	}
@@ -328,7 +325,7 @@ var (
 		"localhost": true, "localhost.localdomain": true, "ip6-localhost": true, "ip6-loopback": true,
 	}
 	cloudMetadataHostnames = map[string]bool{
-		"instance-data.ec2.internal": true, "metadata": true,
+		"instance-data": true, "instance-data.ec2.internal": true, "metadata": true,
 		"metadata.google.internal": true, "metadata.goog": true,
 	}
 	localHostnameSuffixes   = []string{".localhost", ".localdomain"}

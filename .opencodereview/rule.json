@@ -1,0 +1,9 @@
+{
+    "rules": [
+        {
+            "path": "**/*",
+            "merge_system_rule": true,
+            "rule": "審查本分支（#308 deep module 收斂）時，聲稱「行為回歸」或「安全繞過」前必須讀取 base 分支對應檔案（git show <merge-base>:<path>）比對實際實作，不得只憑 diff 推測：1) OAuth2 client 認證：base requestOAuthToken 對 client_secret_basic 一律送 Basic、只在 client_secret_post 加 client_secret，並以 requestFields.ClientID 決定是否帶 client_id；requestOAuthTokenRevocation 另要求 app.ClientID 非空。2) AllowPrivateNetworkForContext(ctx) 先回傳 context 綁定政策，正式環境由 contract.EnsureNetworkPolicy 綁定 EnvNetworkPolicy()；context AllowPrivateNetwork=false 不會因環境變數=1 而被跳過。3) contract.ResolveEgressHost 對 resolver 回傳的每個 IP 都做 classAllowed 檢查，自訂 resolver 只是測試 seam，不是私人網路繞過。4) runtime.Scope.decide 以 kind+\"_blocked\" / kind+\"_not_allowed\" 產生拒絕碼，connection 已含前綴。5) 已被自行撤回的留言不得重複提出；只回報 diff 中真實可再現的缺陷，避免推測性 high/critical 發現。"
+        }
+    ]
+}

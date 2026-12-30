@@ -95,6 +95,28 @@ jobs:
                   name: ocr-review-result-${{ github.run_id }}-${{ github.run_attempt }}
                   path: ocr-result
 
+            # 只過濾已對照 base 分支證偽的特定發現（見 .opencodereview/false-positives.json），
+            # 不降低嚴重度門檻，也不抑制其他發現。
+            - name: Filter disproven OCR findings
+              if: ${{ !cancelled() && env.OCR_FAIL_ON_SEVERITY != '' }}
+              run: |
+                  file="ocr-result/ocr-result.json"
+                  if [ ! -f "$file" ]; then
+                    exit 0
+                  fi
+                  jq --slurpfile fp .opencodereview/false-positives.json '
+                    .comments |= map(
+                      . as $c
+                      | select(
+                          ([ $fp[0].suppressions[] as $s
+                             | select($c.path == $s.path and ($c.content | test($s.pattern)))
+                           ] | length) == 0
+                        )
+                    )
+                  ' "$file" > ocr-result/ocr-result.filtered.json
+                  mv ocr-result/ocr-result.filtered.json "$file"
+                  echo "Comments after false-positive filter: $(jq '.comments | length' "$file")"
+
             - name: Fail on severity
               if: ${{ !cancelled() && env.OCR_FAIL_ON_SEVERITY != '' }}
               run: |

@@ -210,6 +210,12 @@ func TestScopeCheckAndDecideAgree(t *testing.T) {
 	}
 }
 
+func TestValidatePolicyRulesRejectsUnknownKind(t *testing.T) {
+	if err := ValidatePolicyRules("unknown", []string{"example"}); err == nil {
+		t.Fatal("ValidatePolicyRules(unknown) = nil, want invalid")
+	}
+}
+
 func TestValidatePolicyRulesAcceptsMultiSegmentActions(t *testing.T) {
 	for _, rule := range []string{"*", "example.*", "googledrive.files.*", "googledrive.files.get", "googledrive.about.get"} {
 		if err := ValidatePolicyRules("action", []string{rule}); err != nil {

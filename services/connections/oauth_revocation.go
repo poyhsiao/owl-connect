@@ -71,7 +71,7 @@ func requestOAuthTokenRevocation(ctx context.Context, auth *contract.OAuth2AuthD
 		}
 	}
 	clientID, secret := "", ""
-	if app != nil {
+	if app != nil && app.ClientID != "" {
 		clientID, secret = app.ClientID, app.SecretValue()
 		if auth.TokenEndpointAuthMethod != "client_secret_basic" {
 			var clientIDField *contract.OAuthFieldName
@@ -95,6 +95,8 @@ func requestOAuthTokenRevocation(ctx context.Context, auth *contract.OAuth2AuthD
 		return fmt.Errorf("OAuth token revocation timed out.")
 	case errors.Is(err, errOAuthTransport):
 		return fmt.Errorf("OAuth token revocation failed without an HTTP response.")
+	case errors.Is(err, errOAuthReadBody):
+		return fmt.Errorf("OAuth token revocation failed (HTTP %d, response body could not be read).", status)
 	case err != nil:
 		return fmt.Errorf("OAuth token revocation failed (HTTP %d).", status)
 	}

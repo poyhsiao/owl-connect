@@ -104,12 +104,6 @@ func requestOAuthToken(ctx context.Context, input oauthTokenRequest) (*OAuthToke
 		}
 	}
 
-	if auth.TokenEndpointAuthMethod == "client_secret_basic" && requestFields != nil && requestFields.ClientID != nil {
-		if name, ok := clientIDField.Resolve("client_id"); ok {
-			fields[name] = input.clientID
-		}
-	}
-
 	status, raw, err := doOAuthEndpointRequest(
 		ctx, input.tokenURL, auth, input.clientID, input.secret, fields,
 		auth.TokenRequestFormat == "json", oauthTokenRequestTimeout, oauthTokenResponseMaxBytes,
@@ -123,8 +117,10 @@ func requestOAuthToken(ctx context.Context, input oauthTokenRequest) (*OAuthToke
 		return nil, &OAuthTokenError{Message: "OAuth token request failed without an HTTP response."}
 	case errors.Is(err, errOAuthResponseTooLarge):
 		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token response exceeds %d bytes", oauthTokenResponseMaxBytes)}
-	case err != nil:
+	case errors.Is(err, errOAuthReadBody):
 		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token request failed (HTTP %d, response body could not be read).", status)}
+	case err != nil:
+		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token request failed (HTTP %d).", status)}
 	}
 
 	return parseOAuthTokenResponse(ctx, auth, input, status, raw)

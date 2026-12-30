@@ -73,6 +73,10 @@ func ValidateTokenGrantInput(in TokenGrantInput) error {
 // ValidatePolicyRules checks rule count, bytes, whitespace, duplicates and
 // shape for one kind of policy rule.
 func ValidatePolicyRules(kind string, rules []string) error {
+	policyKind, ok := policyKinds[kind]
+	if !ok {
+		return invalidPolicyInput("unknown policy rule kind " + kind)
+	}
 	if len(rules) > maxPolicyRules {
 		return invalidPolicyInput("too many rules (max 128)")
 	}
@@ -89,7 +93,7 @@ func ValidatePolicyRules(kind string, rules []string) error {
 		if strings.ContainsAny(rule, " \t\r\n") {
 			return invalidPolicyInput("policy rules cannot contain whitespace")
 		}
-		if err := policyKinds[kind].validateShape(rule); err != nil {
+		if err := policyKind.validateShape(rule); err != nil {
 			return err
 		}
 	}

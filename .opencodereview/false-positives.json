@@ -1,0 +1,49 @@
+{
+    "suppressions": [
+        {
+            "path": "services/connections/oauth_http.go",
+            "pattern": "Figma|clientId: false",
+            "why": "Base requestOAuthToken always sent a Basic header for client_secret_basic and suppressed client_id via requestFields.ClientID; doOAuthEndpointRequest plus its callers preserve both rules."
+        },
+        {
+            "path": "services/connections/oauth_token.go",
+            "pattern": "none（或其他值）|tokenEndpointAuthMethod: \"none\"",
+            "why": "Base only wrote client_secret for client_secret_post; the none method never sent it. Empty client_secret_post values are now preserved."
+        },
+        {
+            "path": "services/connections/oauth_revocation.go",
+            "pattern": "對非 `client_secret_basic` 的方法不再送出 `client_secret`|需要 client_secret 才能撤銷",
+            "why": "Base only wrote client_secret for client_secret_post; empty client_id and empty secret regressions were fixed in code."
+        },
+        {
+            "path": "services/providers/devtools/provider_dokploy.go",
+            "pattern": "OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK=1",
+            "why": "AllowPrivateNetworkForContext returns the bound policy first, so a context with AllowPrivateNetwork=false does not skip the check; OCR retracted this finding in a later low/other comment."
+        },
+        {
+            "path": "services/providers/devtools/provider_edgeone_makers.go",
+            "pattern": "OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK=1",
+            "why": "Same as Dokploy: the condition was misread and OCR retracted the finding."
+        },
+        {
+            "path": "services/providers/guarded_websocket.go",
+            "pattern": "DialGuardedWebSocket",
+            "why": "Base skipped all host validation when AllowPrivateNetwork() was enabled; production binds context policy from EnvNetworkPolicy(), so this branch adds no new bypass."
+        },
+        {
+            "path": "services/runtime/runtime_policy.go",
+            "pattern": "connection_` 前綴|connection_blocked",
+            "why": "decide builds denial codes as kind+\"_blocked\" / kind+\"_not_allowed\" with kind=\"connection\", matching base's \"connection_blocked\" / \"connection_not_allowed\"."
+        },
+        {
+            "path": "services/providers/http_proxy.go",
+            "pattern": "EgressResolveFromContext",
+            "why": "ResolveEgressHost still classifies every resolved IP via classAllowed; a custom resolver cannot dial private or loopback addresses under a public-only policy."
+        },
+        {
+            "path": "services/providers/devtools/provider_agenty.go",
+            "pattern": "DNS pinning|rebind",
+            "why": "The download used e.client in base as well; ResolveEgressHost validates URL literals and resolved IPs under the bound policy."
+        }
+    ]
+}

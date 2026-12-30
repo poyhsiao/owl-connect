@@ -162,10 +162,7 @@ func (s *Service) refreshOAuthCredential(ctx context.Context, connection *models
 		return connection, "", err
 	}
 	if current.Status != models.ConnectionActive {
-		if current.Status == models.ConnectionReauthRequired && current.AuthType == models.AuthOAuth2 {
-			return current, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", current.Provider)
-		}
-		return current, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", current.Name, string(current.Status))
+		return current, "", contract.ConnectionStatusError(current)
 	}
 	if current.AuthType != models.AuthOAuth2 {
 		return current, current.CredentialJSON(), nil
