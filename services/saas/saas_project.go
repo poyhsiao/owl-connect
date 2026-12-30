@@ -517,11 +517,7 @@ func NormalizeBaseURL(value string) (string, error) {
 		parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
 		return "", &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
 	}
-	host := parsed.Hostname()
-	if unsafeSaaSHost(host) {
-		return "", &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
-	}
-	if ip := net.ParseIP(host); ip != nil && !isPublicIP(ip) {
+	if unsafeSaaSHost(parsed.Hostname()) {
 		return "", &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
 	}
 
@@ -530,9 +526,16 @@ func NormalizeBaseURL(value string) (string, error) {
 
 func unsafeSaaSHost(host string) bool {
 	lower := strings.ToLower(strings.TrimSpace(host))
-	return lower == "" || lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
+	if lower == "" || lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
 		strings.HasSuffix(lower, ".local") || strings.HasSuffix(lower, ".internal") ||
-		lower == "metadata" || lower == "instance-data"
+		lower == "metadata" || lower == "instance-data" {
+		return true
+	}
+	if ip := net.ParseIP(lower); ip != nil {
+		return !isPublicIP(ip)
+	}
+
+	return nonCanonicalNumericHost(lower)
 }
 
 var saasHTTPTransport = newSaaSTransport()
@@ -554,7 +557,7 @@ func newSaaSTransport() *http.Transport {
 			if !isPublicIP(ip) {
 				return nil, errors.New("SaaS host is not public")
 			}
-			return dialer.DialContext(ctx, network, address)
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		}
 		lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
@@ -562,19 +565,27 @@ func newSaaSTransport() *http.Transport {
 		if err != nil {
 			return nil, err
 		}
-		if len(addresses) == 0 {
-			return nil, errors.New("SaaS host is not public")
-		}
-		var chosen net.IP
+		// Validate every resolved address once and dial the validated IPs
+		// directly; re-resolving the hostname here would allow DNS rebinding.
+		validated := make([]string, 0, len(addresses))
 		for _, address := range addresses {
 			if !isPublicIP(address.IP) {
 				return nil, errors.New("SaaS host is not public")
 			}
-			if chosen == nil {
-				chosen = address.IP
-			}
+			validated = append(validated, address.IP.String())
 		}
-		return dialer.DialContext(ctx, network, net.JoinHostPort(chosen.String(), port))
+		if len(validated) == 0 {
+			return nil, errors.New("SaaS host is not public")
+		}
+		var lastErr error
+		for _, ip := range validated {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip, port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			lastErr = dialErr
+		}
+		return nil, lastErr
 	}
 
 	return transport
@@ -582,4 +593,30 @@ func newSaaSTransport() *http.Transport {
 
 func isPublicIP(ip net.IP) bool {
 	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast())
+}
+
+// nonCanonicalNumericHost rejects integer and shorthand IPv4 forms that some
+// resolvers accept even though net.ParseIP does not.
+func nonCanonicalNumericHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	if strings.HasPrefix(host, "0x") {
+		rest := host[2:]
+		if rest == "" {
+			return true
+		}
+		for _, r := range rest {
+			if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, r := range host {
+		if (r < '0' || r > '9') && r != '.' {
+			return false
+		}
+	}
+	return true
 }

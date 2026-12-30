@@ -247,6 +247,9 @@ func requestJSON(ctx context.Context, project *models.ManagedProject, method, pa
 		return err
 	}
 	parsed, decodeErr := decodeEnvelope(response.Body)
+	if failure := executionFailure(response, parsed, decodeErr); failure != nil {
+		return failure
+	}
 	if !response.Successful() {
 		return statusError(response)
 	}

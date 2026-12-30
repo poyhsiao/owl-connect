@@ -209,6 +209,28 @@ func TestSaasProjectConfigureRejectsConcurrentKeyChange(t *testing.T) {
 	}
 }
 
+func TestSaasProjectDiscoveryFailureEnvelopePreservesFailure(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	auth := client.ActingAs(&admin)
+	httpclienttest.New(client).
+		Respond("saas.example/v1/saas/oauth/provider-configs", httpclienttest.JSON(map[string]any{
+			"success":   false,
+			"errorCode": "rate_limited",
+			"message":   "Slow down",
+			"meta":      map[string]any{"executionId": "remote-discovery"},
+		}).WithStatus(429).WithHeader("Retry-After", "7")).
+		PreventStrayRequests()
+
+	resp := auth.PutJSON("/api/oauth/managed-project", map[string]any{
+		"baseUrl": "https://saas.example", "projectApiKey": "project-secret",
+	})
+	resp.AssertStatus(429)
+	if !strings.Contains(resp.Body, "rate_limited") || resp.Header.Get("Retry-After") != "7" {
+		t.Fatalf("discovery failure = %s, Retry-After %q", resp.Body, resp.Header.Get("Retry-After"))
+	}
+}
+
 func TestSaasProjectConfigureRequiresPublicHTTPSOrigin(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -217,7 +239,7 @@ func TestSaasProjectConfigureRequiresPublicHTTPSOrigin(t *testing.T) {
 	auth := client.ActingAs(&admin)
 	fake := httpclienttest.New(client).PreventStrayRequests()
 
-	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://localhost", "https://metadata.google.internal", "https://user:secret@saas.example", "https://saas.example/path"} {
+	for _, baseURL := range []string{"http://saas.example", "https://127.0.0.1", "https://localhost", "https://metadata.google.internal", "https://user:secret@saas.example", "https://saas.example/path", "https://100.100.100.200", "https://2130706433"} {
 		resp := auth.PutJSON("/api/oauth/managed-project", map[string]any{
 			"baseUrl": baseURL, "projectApiKey": "project-secret",
 		})

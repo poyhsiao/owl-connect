@@ -132,6 +132,10 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 		if err != nil {
 			return ExecuteActionResult{}, err
 		}
+		var runtimeErr *contract.RuntimeError
+		if !errors.As(runErr, &runtimeErr) {
+			status = http.StatusInternalServerError
+		}
 	}
 
 	if in.IdempotencyKey != "" {

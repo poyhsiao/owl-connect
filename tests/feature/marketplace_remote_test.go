@@ -198,7 +198,7 @@ func TestMarketplaceAPIRejectsInvalidDiscoveryAndBadKey(t *testing.T) {
 		Respond("marketplace.example/validate", httpclienttest.Status(401)).
 		PreventStrayRequests()
 
-	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "http://marketplace.example/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery"} {
+	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "http://marketplace.example/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery", "https://100.100.100.200/discovery", "https://2130706433/discovery"} {
 		blocked := admin.PutJSON("/api/marketplace", map[string]any{
 			"discoveryUrl": discoveryURL, "apiKey": "secret",
 		})
@@ -273,6 +273,48 @@ func TestMarketplaceExecutionRejectsSuccessEnvelopeOnNon2xx(t *testing.T) {
 	if !strings.Contains(resp.Body, "provider_error") || strings.Contains(resp.Body, "spoofed") {
 		t.Fatalf("non-2xx success envelope = %s", resp.Body)
 	}
+}
+
+func TestMarketplaceDisablePreservesDiscoveryURLAndClearsSnapshot(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	ws := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue runtime token: %v", err)
+	}
+	auth := client.WithToken(plain)
+	adminUser := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	admin := client.ActingAs(&adminUser)
+	fake := httpclienttest.New(client).
+		Respond("marketplace.example/discovery", httpclienttest.JSON(marketplaceDiscovery())).
+		Respond("marketplace.example/validate", httpclienttest.Status(204)).
+		PreventStrayRequests()
+
+	configured := admin.PutJSON("/api/marketplace", map[string]any{
+		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "market-secret",
+	})
+	configured.AssertStatus(200)
+	disabled := admin.PutJSON("/api/marketplace", map[string]any{"enabled": false})
+	disabled.AssertStatus(200)
+	if !strings.Contains(disabled.Body, `"enabled":false`) ||
+		!strings.Contains(disabled.Body, `"discoveryUrl":"https://marketplace.example/discovery"`) {
+		t.Fatalf("disabled state = %s", disabled.Body)
+	}
+	state := admin.GetJSON("/api/marketplace")
+	state.AssertStatus(200)
+	if !strings.Contains(state.Body, `"enabled":false`) ||
+		!strings.Contains(state.Body, `"discoveryUrl":"https://marketplace.example/discovery"`) {
+		t.Fatalf("persisted state = %s", state.Body)
+	}
+	apps := auth.GetJSON("/v1/apps")
+	apps.AssertStatus(200)
+	if strings.Contains(apps.Body, `"alias":"marketplace_test"`) {
+		t.Fatalf("disabled marketplace still listed: %s", apps.Body)
+	}
+	executed := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
+	executed.AssertStatus(404)
+	fake.AssertSentCount(2)
 }
 
 // BDD marketplace.feature scenario 6

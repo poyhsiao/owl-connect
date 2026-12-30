@@ -251,12 +251,18 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	if err != nil {
 		return MarketplaceState{}, err
 	}
+	// Omitted or blank discoveryUrl keeps the stored value; only the first
+	// configuration falls back to the default discovery URL.
 	discoveryURL := DefaultDiscoveryURL
-	if previous != nil && discoveryURLValue(previous) != "" {
-		discoveryURL = discoveryURLValue(previous)
+	if previous != nil {
+		if stored := discoveryURLValue(previous); stored != "" {
+			discoveryURL = stored
+		}
 	}
-	if input.DiscoveryURL != nil && strings.TrimSpace(*input.DiscoveryURL) != "" {
-		discoveryURL = strings.TrimSpace(*input.DiscoveryURL)
+	if input.DiscoveryURL != nil {
+		if override := strings.TrimSpace(*input.DiscoveryURL); override != "" {
+			discoveryURL = override
+		}
 	}
 	discoveryURL, err = normalizeDiscoveryURL(discoveryURL)
 	if err != nil {
@@ -298,6 +304,7 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 		}
 		nextSnapshot, nextState = snapshot, state
 	} else {
+		nextSnapshot = nil
 		nextState = MarketplaceState{
 			Configured:   true,
 			Enabled:      false,
@@ -711,7 +718,7 @@ func normalizeDiscoveryURL(value string) (string, error) {
 
 func validateMarketplaceTarget(raw string) error {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil ||
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.Opaque != "" || parsed.User != nil ||
 		parsed.RawQuery != "" || parsed.Fragment != "" || unsafeMarketplaceHost(parsed.Hostname()) {
 		return &MarketplaceError{Code: "invalid_marketplace_discovery", Message: "Marketplace discovery URL must be a public HTTPS URL.", Status: http.StatusBadRequest}
 	}
@@ -761,7 +768,7 @@ func newMarketplaceTransport() *http.Transport {
 			if !isPublicMarketplaceIP(ip) {
 				return nil, errors.New("marketplace host is not public")
 			}
-			return dialer.DialContext(ctx, network, address)
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		}
 		lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
@@ -769,20 +776,28 @@ func newMarketplaceTransport() *http.Transport {
 		if err != nil {
 			return nil, err
 		}
-		if len(addresses) == 0 {
-			return nil, errors.New("marketplace host is not public")
-		}
-		var chosen net.IP
+		// Validate every resolved address once and dial the validated IPs
+		// directly; re-resolving the hostname here would allow DNS rebinding.
+		validated := make([]string, 0, len(addresses))
 		for _, address := range addresses {
 			if !isPublicMarketplaceIP(address.IP) {
 				return nil, errors.New("marketplace host is not public")
 			}
-			if chosen == nil {
-				chosen = address.IP
+			validated = append(validated, address.IP.String())
+		}
+		if len(validated) == 0 {
+			return nil, errors.New("marketplace host is not public")
+		}
+		var lastErr error
+		for _, ip := range validated {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip, port))
+			if dialErr == nil {
+				return conn, nil
 			}
+			lastErr = dialErr
 		}
 
-		return dialer.DialContext(ctx, network, net.JoinHostPort(chosen.String(), port))
+		return nil, lastErr
 	}
 
 	return transport
@@ -799,10 +814,36 @@ func unsafeMarketplaceHost(host string) bool {
 		return true
 	}
 	if ip := net.ParseIP(lower); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+		return !isPublicMarketplaceIP(ip)
 	}
 
-	return false
+	return nonCanonicalNumericHost(lower)
+}
+
+// nonCanonicalNumericHost rejects integer and shorthand IPv4 forms that some
+// resolvers accept even though net.ParseIP does not.
+func nonCanonicalNumericHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	if strings.HasPrefix(host, "0x") {
+		rest := host[2:]
+		if rest == "" {
+			return true
+		}
+		for _, r := range rest {
+			if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, r := range host {
+		if (r < '0' || r > '9') && r != '.' {
+			return false
+		}
+	}
+	return true
 }
 
 func marketplaceFailureStatus(code string, upstreamStatus int) int {
