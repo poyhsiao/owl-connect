@@ -38,3 +38,7 @@ Feature: Runtime API 呼叫與版本策略
     When 系統發佈該變更
     Then 系統同時提供 /v2
     And /v1 在遷移期內仍可呼叫
+
+  Scenario: Action 輸入須通過 inputSchema 驗證才執行
+    When Agent 以不符合 Action inputSchema 的輸入呼叫 /v1 action
+    Then 系統回傳 invalid_input 與欄位明細，且不呼叫 Provider 執行器

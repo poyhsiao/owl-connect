@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/db"
@@ -62,6 +63,8 @@ type Runtime struct {
 	SaaS SaaSExecutor
 	// Marketplace resolves configured Marketplace actions.
 	Marketplace *catalog.Marketplace
+	// resolvedSchemas caches compiled action input schemas by schema content.
+	resolvedSchemas sync.Map
 }
 
 // NewRuntime builds the runtime pipeline over a catalog, file transit, Run
@@ -225,6 +228,9 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 
 	target, err := rt.resolveTarget(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
 	if err != nil {
+		return out, err
+	}
+	if err := rt.validateActionInput(def.InputSchema, in.Input); err != nil {
 		return out, err
 	}
 	out.Provider = provider.Service
