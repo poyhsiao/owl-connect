@@ -96,12 +96,18 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	}
 	conn := target.connection
 	out.Connection = conn
+	if target.kind == targetMarketplace {
+		return ProxyResult{}, out, contract.RemoteError("proxy_not_supported", "Marketplace connections do not support proxy execution.", http.StatusNotImplemented, "unsupported", "", "")
+	}
 
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
 	switch method {
 	case http.MethodDelete, http.MethodGet, http.MethodHead, http.MethodPatch, http.MethodPost, http.MethodPut:
 	default:
 		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "method must be one of DELETE, GET, HEAD, PATCH, POST or PUT.")
+	}
+	if target.kind == targetSaas && method == http.MethodHead {
+		return ProxyResult{}, out, contract.RemoteError("invalid_input", "SaaS proxy supports only GET/POST/PUT/PATCH/DELETE.", http.StatusBadRequest, "invalid_input", "", "")
 	}
 	if (method == http.MethodGet || method == http.MethodHead) && len(in.Body) > 0 {
 		return ProxyResult{}, out, contract.Errorf(contract.ErrInvalidInput, "GET and HEAD proxy requests must not include a body.")
@@ -110,8 +116,6 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 	switch target.kind {
-	case targetMarketplace:
-		return ProxyResult{}, out, contract.RemoteError("proxy_not_supported", "Marketplace connections do not support proxy execution.", http.StatusNotImplemented, "unsupported", "", "")
 	case targetSaas:
 		if in.FileID > 0 {
 			return ProxyResult{}, out, contract.RemoteError("invalid_input", "SaaS proxy does not support file inputs.", http.StatusBadRequest, "invalid_input", "", "")

@@ -64,8 +64,13 @@ func (rt *Runtime) resolveTarget(ctx context.Context, token *models.RuntimeToken
 	if connectionID == "" && (name == "" || name == "default") && rt.Marketplace != nil &&
 		errors.As(err, &runtimeErr) && runtimeErr.Code == contract.ErrConnectionNotFound.Code {
 		target, marketplaceErr := rt.marketplaceTarget(ctx, token, scope, service)
-		if marketplaceErr == nil || !isConnectionNotFound(marketplaceErr) {
-			return target, marketplaceErr
+		if marketplaceErr == nil {
+			return target, nil
+		}
+		var policyErr *contract.RuntimeError
+		if !isConnectionNotFound(marketplaceErr) &&
+			!(errors.As(marketplaceErr, &policyErr) && policyErr.Code == contract.ErrPolicyDenied.Code) {
+			return nil, marketplaceErr
 		}
 	}
 	return nil, err

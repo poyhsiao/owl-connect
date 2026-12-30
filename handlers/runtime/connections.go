@@ -20,10 +20,10 @@ import (
 // ListConnections handles GET /v1/connections.
 func ListConnections(r *web.Request) *web.Response {
 	filter := r.URL.Query().Get("status")
-	if filter != "" && filter != "active" && filter != "reauth_required" && filter != "error" && filter != "disconnected" {
+	if filter != "" && filter != "active" && filter != "reauth_required" && filter != "disconnected" {
 		return failRuntime(&contract.RuntimeError{
 			Code: "invalid_input", Status: http.StatusBadRequest,
-			Message: "status must be active, reauth_required, error or disconnected.",
+			Message: "status must be active, reauth_required or disconnected.",
 		})
 	}
 

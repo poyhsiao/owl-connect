@@ -207,6 +207,8 @@ func (m *Marketplace) Load(ctx context.Context) error {
 		m.retryAt = time.Time{}
 		return nil
 	}
+	// Activation failures keep loaded false so one retry happens after the
+	// backoff; writeMu serializes that retry across concurrent requests.
 	if retry {
 		m.retryAt = date.Now(ctx).Add(marketplaceActivationRetry)
 	} else {

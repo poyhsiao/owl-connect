@@ -82,9 +82,6 @@ func ExecuteAction(r *web.Request) *web.Response {
 		Input:          body.Input,
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
 	})
-	if err == nil && result.Status >= http.StatusBadRequest {
-		err = runtimesvc.ReplayedRuntimeError(result.Status, result.Body)
-	}
 	if err != nil {
 		return failRuntime(err)
 	}
@@ -94,6 +91,17 @@ func ExecuteAction(r *web.Request) *web.Response {
 	resp.Header.Set("Content-Type", "application/json")
 	if result.RemoteExecutionID != "" {
 		resp.Header.Set("X-Owl-Remote-Execution-Id", result.RemoteExecutionID)
+	}
+	if result.Status >= http.StatusBadRequest {
+		var re *contract.RuntimeError
+		if errors.As(runtimesvc.ReplayedRuntimeError(result.Status, result.Body), &re) {
+			if re.RemoteExecutionID != "" && result.RemoteExecutionID == "" {
+				resp.Header.Set("X-Owl-Remote-Execution-Id", re.RemoteExecutionID)
+			}
+			if re.RetryAfter != "" && (re.Status == http.StatusTooManyRequests || re.Status == http.StatusServiceUnavailable || re.Status == http.StatusBadGateway) {
+				resp.Header.Set("Retry-After", re.RetryAfter)
+			}
+		}
 	}
 
 	return resp
@@ -160,24 +168,31 @@ func GetProviderSetup(r *web.Request) *web.Response {
 
 	payload := map[string]any{"service": service, "auth": p.Auth}
 	if p.OAuth2 != nil {
-		source, err := svc.Saas.GetSource(r, service)
-		if err != nil {
-			return failRuntime(saas.RuntimeError(err))
-		}
-		if source.Mode == "saas" {
-			_, config, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
+		saasSource := false
+		if _, err := svc.Saas.Project(r); err == nil {
+			source, err := svc.Saas.GetSource(r, service)
 			if err != nil {
 				return failRuntime(saas.RuntimeError(err))
 			}
-			payload["oauthClient"] = map[string]any{
-				"configured":            true,
-				"customClientAvailable": false,
-				"expectedRedirectUri":   config.CallbackURL,
-				"missingFields":         []string{},
-				"secretConfigured":      false,
-				"requestedScopes":       []string{},
+			if source.Mode == "saas" {
+				_, config, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
+				if err != nil {
+					return failRuntime(saas.RuntimeError(err))
+				}
+				payload["oauthClient"] = map[string]any{
+					"configured":            true,
+					"customClientAvailable": false,
+					"expectedRedirectUri":   config.CallbackURL,
+					"missingFields":         []string{},
+					"secretConfigured":      true,
+					"requestedScopes":       config.EffectiveScopes,
+				}
+				saasSource = true
 			}
-		} else {
+		} else if !errors.Is(err, saas.ErrSaasNotConfigured) {
+			return failRuntime(saas.RuntimeError(err))
+		}
+		if !saasSource {
 			summary, err := svc.Connections.OAuthProviderSummaryFor(r, token.WorkspaceID, service)
 			if err != nil {
 				return failRuntime(err)
