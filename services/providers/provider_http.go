@@ -114,9 +114,7 @@ func ProviderBodyPresent(body any) bool {
 // It returns the raw body and status even for non-2xx responses so the caller
 // can map the provider's error payload.
 func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall) ([]byte, int, error) {
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client = ProviderHTTPClient(ctx, client)
 	timeout := ProviderRequestTimeout
 	if call.Timeout > 0 {
 		timeout = call.Timeout
@@ -189,12 +187,7 @@ func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall)
 // allowPrivateNetwork reports whether the deployment opts into private-network
 // provider endpoints (OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK).
 func AllowPrivateNetwork() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK"))) {
-	case "1", "true", "yes":
-		return true
-	default:
-		return false
-	}
+	return contract.ParsePrivateNetworkAccessFlag(os.Getenv(contract.EnvAllowPrivateNetwork))
 }
 
 // ProviderStatusError maps an upstream HTTP status onto the /v1 error codes.

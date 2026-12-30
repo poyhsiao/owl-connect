@@ -373,10 +373,11 @@ func TestDatalustRedirectDoesNotForwardAPIKey(t *testing.T) {
 	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, target.URL+"/api/signals", http.StatusFound)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),
-	})
-	providertest.AssertRuntimeCode(t, err, "provider_error")
+	}); err != nil {
+		t.Fatalf("cross-origin redirect failed: %v", err)
+	}
 	if leaked.Load() != 0 {
 		t.Fatal("redirect forwarded the API key to another origin")
 	}

@@ -236,7 +236,7 @@ func (e *openaiExecutor) openaiAudioMultipart(ctx context.Context, input map[str
 		if err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "file.url is invalid.")
 		}
-		sourceResponse, err := e.client.Do(sourceRequest)
+		sourceResponse, err := providers.ProviderHTTPClient(ctx, e.client).Do(sourceRequest)
 		if err != nil {
 			return nil, contract.Errorf(contract.ErrProviderRequest, "Failed to fetch file.url: %s.", err)
 		}

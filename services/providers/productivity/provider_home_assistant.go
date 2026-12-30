@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -398,7 +397,7 @@ func (e *homeAssistantExecutor) wsAction(ctx context.Context, action string, inp
 	}
 	wsURL.Path = strings.TrimRight(wsURL.Path, "/") + "/api/websocket"
 
-	socket, err := homeAssistantWSDial(ctx, e.client, wsURL.String())
+	socket, err := homeAssistantWSDial(ctx, wsURL.String())
 	if err != nil {
 		return nil, redact(err)
 	}
@@ -572,43 +571,16 @@ type homeAssistantSocket struct {
 	reader *bufio.Reader
 }
 
-func homeAssistantWSDial(ctx context.Context, client *http.Client, wsURL string) (*homeAssistantSocket, error) {
-	if client == nil {
-		client = http.DefaultClient
-	}
-	ctx, cancel := context.WithTimeout(ctx, homeAssistantRequestTimeout)
-	defer cancel()
-
-	nonce := make([]byte, 16)
-	if _, err := rand.Read(nonce); err != nil {
-		return nil, err
-	}
-	requestURL := strings.Replace(wsURL, "wss://", "https://", 1)
-	requestURL = strings.Replace(requestURL, "ws://", "http://", 1)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
-	if err != nil {
-		return nil, contract.Errorf(contract.ErrInvalidInput, "The Home Assistant WebSocket URL is invalid.")
-	}
-	req.Header.Set("Upgrade", "websocket")
-	req.Header.Set("Connection", "Upgrade")
-	req.Header.Set("Sec-WebSocket-Key", base64.StdEncoding.EncodeToString(nonce))
-	req.Header.Set("Sec-WebSocket-Version", "13")
-
-	response, err := client.Do(req)
+func homeAssistantWSDial(ctx context.Context, wsURL string) (*homeAssistantSocket, error) {
+	socket, err := providers.DialGuardedWebSocket(ctx, wsURL, providers.GuardedWebSocketOptions{
+		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		Timeout:             homeAssistantRequestTimeout,
+	})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Home Assistant WebSocket connection failed: %s.", err)
 	}
-	if response.StatusCode != http.StatusSwitchingProtocols {
-		response.Body.Close()
-		return nil, providers.ProviderStatusError(response.StatusCode, "Home Assistant WebSocket upgrade failed")
-	}
-	upgrader, ok := response.Body.(io.ReadWriteCloser)
-	if !ok {
-		response.Body.Close()
-		return nil, contract.Errorf(contract.ErrProviderRequest, "Home Assistant WebSocket upgrade returned no bidirectional stream.")
-	}
 
-	return &homeAssistantSocket{conn: upgrader, reader: bufio.NewReader(upgrader)}, nil
+	return &homeAssistantSocket{conn: socket.Conn, reader: socket.Reader}, nil
 }
 
 func (s *homeAssistantSocket) Close() error { return s.conn.Close() }

@@ -277,7 +277,7 @@ func (e *zoteroExecutor) call(ctx context.Context, method, target, secret string
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	response, err := e.client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 	if err != nil {
 		return nil, nil, 0, providers.ProviderRedactError(contract.Errorf(contract.ErrProviderRequest, "Zotero request failed: %v", err), secret)
 	}

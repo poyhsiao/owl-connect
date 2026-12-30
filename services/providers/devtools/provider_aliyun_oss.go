@@ -250,7 +250,7 @@ func (e *aliyunOSSExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 			if err != nil {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "sourceUrl is invalid.")
 			}
-			response, err := e.client.Do(request)
+			response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 			if err != nil {
 				return nil, cred.redact(contract.Errorf(contract.ErrProviderRequest, "failed to download sourceUrl: %v", err))
 			}

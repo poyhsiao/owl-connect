@@ -246,7 +246,7 @@ func (e *klangioExecutor) uploadSource(ctx context.Context, value any) (klangioF
 		if err != nil {
 			return klangioFileSource{}, contract.Errorf(contract.ErrInvalidInput, "file.url is invalid.")
 		}
-		response, err := client.Do(request)
+		response, err := providers.ProviderHTTPClient(ctx, client).Do(request)
 		if err != nil {
 			return klangioFileSource{}, contract.Errorf(contract.ErrProviderRequest, "Fetching file.url failed: %s.", err)
 		}

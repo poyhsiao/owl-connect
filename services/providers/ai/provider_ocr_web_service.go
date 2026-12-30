@@ -236,7 +236,7 @@ func (e *ocrWebServiceExecutor) download(ctx context.Context, value string) ([]b
 		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
 	}
 	request.Header.Set("user-agent", providers.ProviderUserAgent)
-	response, err := client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, &client).Do(request)
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "failed to fetch fileUrl")
 	}

@@ -1002,7 +1002,7 @@ func (e *imaExecutor) uploadCOS(ctx context.Context, cos map[string]any, fileNam
 	request.Header.Set("content-length", strconv.Itoa(len(raw)))
 	request.Header.Set("authorization", authorization)
 	request.Header.Set("x-cos-security-token", info.token)
-	response, err := e.client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 	if err != nil {
 		return contract.Errorf(contract.ErrProviderRequest, "IMA COS upload failed: %s.", err)
 	}

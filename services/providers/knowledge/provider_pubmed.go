@@ -124,7 +124,7 @@ func (e *pubmedExecutor) once(ctx context.Context, method, target, accept string
 		request.Header.Set("content-type", "application/x-www-form-urlencoded")
 	}
 
-	response, err := client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, client).Do(request)
 	if err != nil {
 		return pubmedReply{}, contract.Errorf(contract.ErrProviderRequest, "PubMed request failed: %s.", err)
 	}

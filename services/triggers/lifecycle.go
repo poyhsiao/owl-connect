@@ -51,6 +51,7 @@ func (s *Service) ListSubscriptions(ctx context.Context, token *models.RuntimeTo
 // CancelSubscription marks a subscription deleting and runs remote cleanup
 // with its original credentials.
 func (s *Service) CancelSubscription(ctx context.Context, token *models.RuntimeToken, id int64) error {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	trigger, err := s.ownedSubscription(ctx, token, id)
 	if err != nil {
 		return err
@@ -84,6 +85,7 @@ func (s *Service) CancelSubscription(ctx context.Context, token *models.RuntimeT
 
 // AbandonSubscription stops automatic cleanup and retains the record.
 func (s *Service) AbandonSubscription(ctx context.Context, token *models.RuntimeToken, id int64) error {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	trigger, err := s.ownedSubscription(ctx, token, id)
 	if err != nil {
 		return err
@@ -265,6 +267,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 // whose owner token or connection is no longer allowed, and retrying pending
 // cleanup.
 func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limit int, onlyID int64) error {
+	ctx = contract.EnsureNetworkPolicy(ctx)
 	if limit <= 0 {
 		limit = 10
 	}

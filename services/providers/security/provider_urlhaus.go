@@ -113,7 +113,7 @@ func (e *urlhausExecutor) post(ctx context.Context, endpoint, apiKey, form strin
 	request.Header.Set("content-type", "application/x-www-form-urlencoded")
 	request.Header.Set("Auth-Key", apiKey)
 
-	response, err := e.client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, e.client).Do(request)
 	if err != nil {
 		return nil, 0, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}

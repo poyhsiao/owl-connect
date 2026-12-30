@@ -47,14 +47,22 @@ func (c MCPClient) WithSession(ctx context.Context, run func(*mcp.ClientSession)
 	if limit <= 0 {
 		limit = ProviderMaxResponseBytes
 	}
-	base := http.DefaultTransport
-	if c.Client != nil && c.Client.Transport != nil {
-		base = c.Client.Transport
+	baseClient := c.Client
+	if baseClient == nil {
+		baseClient = http.DefaultClient
 	}
-	httpClient := &http.Client{Transport: MCPResponseLimitTransport{
-		base: MCPHeaderTransport{base: base, headers: c.Headers},
-		max:  limit,
-	}}
+	policyClient := ProviderHTTPClient(ctx, baseClient)
+	base := policyClient.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	httpClient := &http.Client{
+		Transport: MCPResponseLimitTransport{
+			base: MCPHeaderTransport{base: base, headers: c.Headers},
+			max:  limit,
+		},
+		CheckRedirect: policyClient.CheckRedirect,
+	}
 	var transport mcp.Transport = &mcp.StreamableClientTransport{
 		Endpoint:             c.Endpoint,
 		HTTPClient:           httpClient,

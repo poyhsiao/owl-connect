@@ -157,7 +157,7 @@ func (e *europePMCExecutor) requestText(ctx context.Context, request europePmcRe
 		httpRequest.Header.Set("content-type", "application/json")
 	}
 
-	response, err := client.Do(httpRequest)
+	response, err := providers.ProviderHTTPClient(ctx, client).Do(httpRequest)
 	if err != nil {
 		return europePmcResponse{}, contract.Errorf(contract.ErrProviderRequest, "Provider request failed: %s.", err)
 	}

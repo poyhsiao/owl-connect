@@ -261,10 +261,10 @@ func (e *baiduNetdiskExecutor) callMCP(ctx context.Context, secret, action strin
 	if err != nil {
 		return nil, err
 	}
-	httpClient := &http.Client{Transport: baiduNetdiskAuthTransport{
+	httpClient := providers.ProviderHTTPClient(ctx, &http.Client{Transport: baiduNetdiskAuthTransport{
 		base:  http.DefaultTransport,
 		token: secret,
-	}}
+	}})
 	transport := &mcp.SSEClientTransport{Endpoint: e.mcpEndpoint, HTTPClient: httpClient}
 	client := mcp.NewClient(&mcp.Implementation{Name: "owl-connect", Version: "1.0"}, nil)
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)

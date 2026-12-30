@@ -488,7 +488,7 @@ func (e *smarthrExecutor) attachmentPayload(ctx context.Context, value any, fiel
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "%s.fileUrl is invalid.", fieldName)
 	}
-	response, err := client.Do(request)
+	response, err := providers.ProviderHTTPClient(ctx, client).Do(request)
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "%s.fileUrl download failed: %s", fieldName, err)
 	}
