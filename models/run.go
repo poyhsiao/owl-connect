@@ -49,8 +49,13 @@ type Run struct {
 	DurationMs     *int      `json:"duration_ms,omitempty"`
 	RuntimeTokenID *int64    `json:"runtime_token_id,omitempty"`
 	ConnectionID   *int64    `json:"connection_id,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	// RemoteExecutionID correlates a SaaS or Marketplace execution with its
+	// remote counterpart; FailureKind classifies remote execution failures
+	// independently of the HTTP status.
+	RemoteExecutionID *string   `json:"remote_execution_id,omitempty"`
+	FailureKind       *string   `json:"failure_kind,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 // RunForWorkspace scopes runs to a workspace.

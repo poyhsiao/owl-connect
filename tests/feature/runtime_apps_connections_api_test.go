@@ -179,6 +179,7 @@ func TestRuntimeConnectionsAndConnectionRequestsAPI(t *testing.T) {
 	}
 	auth.GetJSON("/v1/connections?status=active").AssertStatus(200)
 	auth.GetJSON("/v1/connections?status=invalid").AssertStatus(400)
+	auth.GetJSON("/v1/connections?status=error").AssertStatus(400)
 	auth.GetJSON("/v1/connections/by-id/" + id).AssertStatus(200)
 	auth.GetJSON("/v1/connections/by-id/" + strconv.FormatInt(foreign.ID, 10)).AssertStatus(404)
 

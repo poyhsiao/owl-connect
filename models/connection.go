@@ -15,6 +15,9 @@ const (
 	AuthAPIKey           ConnectionAuthType = "api_key"
 	AuthCustomCredential ConnectionAuthType = "custom_credential"
 	AuthOAuth2           ConnectionAuthType = "oauth2"
+	// AuthMarketplace is the synthesized virtual connection type backed by the
+	// configured Marketplace snapshot; it is never stored in connections.
+	AuthMarketplace ConnectionAuthType = "marketplace"
 )
 
 type ConnectionStatus string

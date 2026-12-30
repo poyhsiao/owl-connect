@@ -26,10 +26,12 @@ type Outcome struct {
 	Input          any
 	Output         any
 	// Status is the execution's HTTP status before error mapping.
-	Status     int
-	Err        error
-	DurationMs int
-	Policy     *contract.PolicyDecision
+	Status            int
+	Err               error
+	DurationMs        int
+	Policy            *contract.PolicyDecision
+	RemoteExecutionID string
+	FailureKind       string
 }
 
 // HTTPStatus is the status the outcome is reported to the caller with.
@@ -82,6 +84,14 @@ func (o Outcome) run() models.Run {
 	if connection != nil {
 		connectionID := connection.ID
 		run.ConnectionID = &connectionID
+	}
+	if o.RemoteExecutionID != "" {
+		remoteID := o.RemoteExecutionID
+		run.RemoteExecutionID = &remoteID
+	}
+	if o.FailureKind != "" {
+		failureKind := o.FailureKind
+		run.FailureKind = &failureKind
 	}
 	applyRunAudit(&run, o.Input, o.Output, o.Err)
 	if o.Policy != nil {

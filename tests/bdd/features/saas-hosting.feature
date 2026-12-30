@@ -50,3 +50,28 @@ Feature: SaaS 託管來源（B1/B2）
     - 輪詢完成後建立 saas Connection → TestSaasOAuthPollCompletesHostedConnection、TestSaasCompletionCallbackPollsAndRedirectsToReturnURI、TestSaasCompletionCallbackIgnoresExternalReturnURI、TestSaasPollReturnsReloadedConnectionAfterRotation、TestSaasPollRetryPreservesProviderAccountID、TestSaasReauthorizationQueuesReplacedRemoteAccount
     - instance_identity 不跨 Workspace 洩漏 → TestInstanceIdentityDoesNotLeakAcrossWorkspaces、TestInstanceIdentityIsADeploymentSingleton
     - 清理工作處理孤兒資源 → TestSaasCleanupReleasesRemoteAccount、TestSaasCleanupMarksUnsafeFailureManual、TestSaasCleanupMarksMissingRemoteRequestManual、TestRetireConnectionQueuesRemoteAccountCleanup、TestExpireRequestsClearsCandidateLeaseAndQueuesSettledRow、TestSaasCleanupResumesAfterPauseExpires、TestSaasCleanupPausesOnUnauthorizedKey
+
+  Scenario: source=saas 的 Connection 遠端執行 Action 與 Proxy
+    Given 系統已設定 managed_project 與遠端 provider configuration
+    And Workspace 有 source=saas 的 Connection
+    When 使用者以 Runtime Token 呼叫 Action 或 Proxy
+    Then 系統透過 SaaS 遠端執行，不呼叫本機 executor
+    And Run 記錄保留遠端 executionId
+
+  Scenario: source=saas 的 Connection 缺少託管設定時明確拒絕
+    Given Workspace 有 source=saas 但缺少 managed_project 的 Connection
+    When 使用者呼叫 Action
+    Then 系統回傳明確的 oauth_source_not_configured 錯誤
+    And 不會呼叫本機 executor
+
+  Scenario: Managed project 設定、探索與 OAuth source 選擇
+    Given 平台管理員以 Runtime Token 設定 managed_project
+    When 平台管理員查詢 provider-configs 並選擇 service 的 saas source
+    Then 回應不包含 project key
+    And 仍被使用的 project 不可移除，來源改回 local 後可移除
+
+  Scenario: SaaS 遠端失敗保留失敗分類與 execution metadata
+    Given 遠端 SaaS 執行回傳失敗 envelope 與 Retry-After
+    When 使用者呼叫 Action
+    Then 系統回傳相同錯誤碼、失敗分類、遠端 executionId 與 Retry-After
+    And Run 記錄保留失敗分類與遠端 executionId，且不儲存原始遠端訊息

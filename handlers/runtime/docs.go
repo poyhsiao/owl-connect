@@ -44,6 +44,8 @@ func openAPIDoc(r *web.Request) (map[string]any, error) {
 		"/api/runs":                                     map[string]any{"get": operation("List runs", "runs")},
 		"/api/runs/{id}":                                map[string]any{"get": operation("Get run", "runs")},
 		"/api/runtime-policy":                           map[string]any{"get": operation("Get runtime policy", "policy")},
+		"/api/provider-preferences":                     map[string]any{"get": operation("List Marketplace provider preferences", "marketplace")},
+		"/api/provider-preferences/{service}":           map[string]any{"patch": operation("Update Marketplace provider preference", "marketplace")},
 		"/mcp/tools":                                    map[string]any{"get": operation("List MCP tools", "mcp")},
 	}
 

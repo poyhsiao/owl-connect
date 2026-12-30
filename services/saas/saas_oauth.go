@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -39,27 +40,6 @@ type PollResult struct {
 // OAuth source. It returns nil, nil when there is no managed project or no
 // source, which keeps the caller on the self-hosted path.
 func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestStart, error) {
-	project, err := s.Project(ctx)
-	if errors.Is(err, ErrSaasNotConfigured) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	source, err := s.Source(ctx, in.Provider)
-	if err != nil {
-		return nil, err
-	}
-	if source == nil {
-		return nil, nil
-	}
-	if source.ManagedProjectID != project.ManagedProjectID {
-		return nil, &Error{Code: "oauth_source_mismatch", Message: "The OAuth source no longer matches the managed project.", StatusCode: http.StatusConflict}
-	}
-	externalUserID, err := s.ExternalUserID(ctx)
-	if err != nil {
-		return nil, err
-	}
 	if in.Name == "" {
 		in.Name = "default"
 	}
@@ -67,29 +47,70 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 		in.TTL = 10 * time.Minute
 	}
 
-	now := time.Now()
+	var project *models.ManagedProject
+	var source *models.OAuthSource
+	var externalUserID string
+	var request *models.ConnectionRequest
+	var callbackURI string
+	state := uuid.NewString()
 	leaseID := uuid.NewString()
-	request := &models.ConnectionRequest{
-		WorkspaceID:      in.WorkspaceID,
-		Provider:         in.Provider,
-		Name:             in.Name,
-		Kind:             models.ConnectionRequestSaas,
-		State:            uuid.NewString(),
-		Status:           models.ConnectionRequestInitiated,
-		ManagedProjectID: &project.ManagedProjectID,
-		ProviderConfigID: &source.ProviderConfigID,
-		ExternalUserID:   &externalUserID,
-		LeaseID:          &leaseID,
-		LeaseUntil:       new(now.Add(45 * time.Second).UnixMilli()),
-		SaasPhase:        new(models.SaasPhaseCreating),
-		ReturnURI:        in.ReturnURI,
-		ExpiresAt:        now.Add(in.TTL),
-	}
-	if err := connections.NewHostedFlow().Start(ctx, request); err != nil {
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		storedProject, err := model.Query[models.ManagedProject]().OrderBy("id").LockForUpdate().First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		storedSource, err := model.Query[models.OAuthSource]().WhereEq("service", in.Provider).First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if storedSource.ManagedProjectID != storedProject.ManagedProjectID {
+			return &Error{Code: "oauth_source_mismatch", Message: "The OAuth source no longer matches the managed project.", StatusCode: http.StatusConflict}
+		}
+		callbackURI, err = s.completionURI(ctx, state)
+		if err != nil {
+			return err
+		}
+		userID, err := s.ExternalUserID(ctx)
+		if err != nil {
+			return err
+		}
+		now := time.Now()
+		created := &models.ConnectionRequest{
+			WorkspaceID:      in.WorkspaceID,
+			Provider:         in.Provider,
+			Name:             in.Name,
+			Kind:             models.ConnectionRequestSaas,
+			State:            state,
+			Status:           models.ConnectionRequestInitiated,
+			ManagedProjectID: &storedProject.ManagedProjectID,
+			ProviderConfigID: &storedSource.ProviderConfigID,
+			ExternalUserID:   &userID,
+			LeaseID:          &leaseID,
+			LeaseUntil:       new(now.Add(45 * time.Second).UnixMilli()),
+			SaasPhase:        new(models.SaasPhaseCreating),
+			ReturnURI:        in.ReturnURI,
+			ExpiresAt:        now.Add(in.TTL),
+		}
+		if err := connections.NewHostedFlow().Start(ctx, created); err != nil {
+			return err
+		}
+		project, source, externalUserID, request = &storedProject, &storedSource, userID, created
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
+	if request == nil {
+		return nil, nil
+	}
 
-	remote, err := s.remote().CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, completionURI(ctx, request.State))
+	remote, err := s.remote().CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, callbackURI)
 	if err != nil {
 		code, message := "oauth_source_result_unknown", "Authorization creation could not be confirmed. Check SaaS accounts before starting again."
 		var saasErr *Error
@@ -107,7 +128,7 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 	if parsed, parseErr := time.Parse(time.RFC3339, remote.ExpiresAt); parseErr == nil {
 		expiresAt = parsed
 	}
-	advanced, err := connections.NewHostedFlow().LinkCreated(ctx, request, leaseID, remote.ID, expiresAt, now.Add(2*time.Second))
+	advanced, err := connections.NewHostedFlow().LinkCreated(ctx, request, leaseID, remote.ID, expiresAt, time.Now().Add(2*time.Second))
 	if err != nil {
 		return nil, err
 	}

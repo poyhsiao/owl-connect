@@ -166,6 +166,30 @@ func TestSaasOAuthStartFallsBackToSelfHosted(t *testing.T) {
 	}
 }
 
+func TestSaasOAuthStartWithInvalidOriginLeavesNoRequest(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_URL": "not-an-origin"}))
+	client.Seed("database")
+	ctx := client.Context()
+	createManagedProject(t, client, "https://saas.example")
+	createOAuthSource(t, client, "example", "pc_1")
+	workspace := client.Create(factories.Workspace)
+
+	if _, err := saas.NewSaasService().StartRequest(ctx, saas.RequestInput{
+		WorkspaceID: workspace.ID,
+		Provider:    "example",
+		Name:        "oauth",
+	}); err == nil {
+		t.Fatal("expected origin configuration error")
+	}
+	requests, err := model.Query[models.ConnectionRequest]().Get(ctx)
+	if err != nil {
+		t.Fatalf("read requests: %v", err)
+	}
+	if len(requests) != 0 {
+		t.Fatalf("requests = %d, want no lingering request", len(requests))
+	}
+}
+
 // Scenario: 輪詢完成後建立 saas Connection
 func TestSaasOAuthPollCompletesHostedConnection(t *testing.T) {
 	client := tests.New(t)

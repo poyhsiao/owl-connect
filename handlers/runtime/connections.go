@@ -19,12 +19,11 @@ import (
 
 // ListConnections handles GET /v1/connections.
 func ListConnections(r *web.Request) *web.Response {
-	token := r.User[models.RuntimeToken]()
 	filter := r.URL.Query().Get("status")
-	if filter != "" && filter != "active" && filter != "reauth_required" && filter != "error" && filter != "disconnected" {
+	if filter != "" && filter != "active" && filter != "reauth_required" && filter != "disconnected" {
 		return failRuntime(&contract.RuntimeError{
 			Code: "invalid_input", Status: http.StatusBadRequest,
-			Message: "status must be active, reauth_required, error or disconnected.",
+			Message: "status must be active, reauth_required or disconnected.",
 		})
 	}
 
@@ -32,24 +31,18 @@ func ListConnections(r *web.Request) *web.Response {
 	if err != nil {
 		return failRuntime(err)
 	}
-	rows, err := model.Query[models.Connection]().
-		Scope(models.ConnectionForWorkspace(token.WorkspaceID)).
-		OrderBy("id").
-		Get(r)
+	apps, err := workspaceApps(r, scope)
 	if err != nil {
 		return failRuntime(err)
 	}
-	svc := services.From(r)
-	apps := make([]connectedApp, 0, len(rows))
-	for _, c := range rows {
-		if c.AuthType != models.AuthNoAuth && scope.CheckConnection(c.Name) != nil {
-			continue
+	if filter != "" {
+		filtered := make([]connectedApp, 0, len(apps))
+		for _, app := range apps {
+			if app.Status == filter {
+				filtered = append(filtered, app)
+			}
 		}
-		if filter != "" && c.Status != models.ConnectionStatus(filter) && !(filter == "disconnected" && (c.Status == models.ConnectionDisabled || c.Status == models.ConnectionRetired)) {
-			continue
-		}
-		p, _ := svc.Catalog.Provider(c.Provider)
-		apps = append(apps, publicApp(c, p))
+		apps = filtered
 	}
 
 	return web.JSON(apps)
@@ -59,6 +52,22 @@ func ListConnections(r *web.Request) *web.Response {
 func GetConnectionByID(r *web.Request) *web.Response {
 	token := r.User[models.RuntimeToken]()
 	id := r.PathValue("appId")
+	if strings.HasPrefix(id, "marketplace:") {
+		scope, err := runtimeScope(r)
+		if err != nil {
+			return failRuntime(err)
+		}
+		apps, err := marketplaceConnectedApps(r, scope, token.WorkspaceID, nil)
+		if err != nil {
+			return failRuntime(err)
+		}
+		for _, app := range apps {
+			if app.ID == id {
+				return web.JSON(app)
+			}
+		}
+		return failRuntime(contract.ErrConnectionNotFound)
+	}
 	q := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(token.WorkspaceID))
 	var c models.Connection
 	var err error

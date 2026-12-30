@@ -62,6 +62,9 @@ func Proxy(r *web.Request) *web.Response {
 	} else {
 		resp.Header.Set("Content-Type", "application/octet-stream")
 	}
+	if result.RemoteExecutionID != "" {
+		resp.Header.Set("X-Owl-Remote-Execution-Id", result.RemoteExecutionID)
+	}
 
 	return resp
 }

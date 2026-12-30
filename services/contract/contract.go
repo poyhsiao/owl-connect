@@ -5,11 +5,17 @@ package contract
 
 import "fmt"
 
-// RuntimeError carries a wire errorCode and HTTP status.
+// RuntimeError carries a wire errorCode and HTTP status. Failure metadata is
+// optional and travels with remote execution failures so the HTTP edge and Run
+// audit can expose classification without re-deriving it.
 type RuntimeError struct {
-	Code    string
-	Status  int
-	Message string
+	Code              string
+	Status            int
+	Message           string
+	FailureKind       string
+	RetryAfter        string
+	RemoteExecutionID string
+	Details           any
 }
 
 // StatusCode lets the web layer map the error to its HTTP status.
@@ -48,4 +54,29 @@ var (
 	ErrOAuthTokenExpired         = &RuntimeError{Code: "oauth_token_expired", Status: 409}
 	ErrOAuthTokenRefreshFailed   = &RuntimeError{Code: "oauth_token_refresh_failed", Status: 409}
 	ErrConnectionRetired         = &RuntimeError{Code: "connection_retired", Status: 409}
+	ErrUnsupportedAuthType       = &RuntimeError{Code: "unsupported_auth_type", Status: 400}
+	ErrOAuthSourceUnavailable    = &RuntimeError{Code: "oauth_source_unavailable", Status: 503}
+	ErrOAuthSourceNotConfigured  = &RuntimeError{Code: "oauth_source_not_configured", Status: 503}
 )
+
+// RemoteProxyResult is the runtime-shaped upstream reply of a remote
+// (SaaS) proxy execution. The content type and body are already normalized so
+// the local proxy pipeline can forward them unchanged.
+type RemoteProxyResult struct {
+	Status            int
+	ContentType       string
+	Body              []byte
+	RemoteExecutionID string
+}
+
+// RemoteError builds a RuntimeError with optional failure metadata.
+func RemoteError(code, message string, status int, failureKind, retryAfter, remoteExecutionID string) *RuntimeError {
+	return &RuntimeError{
+		Code:              code,
+		Status:            status,
+		Message:           message,
+		FailureKind:       failureKind,
+		RetryAfter:        retryAfter,
+		RemoteExecutionID: remoteExecutionID,
+	}
+}

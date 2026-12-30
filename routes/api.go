@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	markethandler "app/handlers/marketplace"
 	runtimehandler "app/handlers/runtime"
 	"app/handlers/runtimepolicy"
 	"app/handlers/triggers"
@@ -18,6 +19,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/actions/{actionId}", runtimehandler.GetAction)
 		route.Get("/actions/{actionId}/agent.md", runtimehandler.AgentMarkdown)
 		route.Get("/runtime-policy", runtimepolicy.ReadAPI)
+		route.Get("/provider-preferences", markethandler.Preferences)
+		route.Patch("/provider-preferences/{service}", markethandler.UpdatePreference)
 		route.Get("/runs", runtimehandler.ListRuns)
 		route.Get("/runs/{id}", runtimehandler.GetRun)
 		route.Get("/trigger-subscriptions", triggers.ListSubscriptions)

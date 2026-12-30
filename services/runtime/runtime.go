@@ -40,10 +40,12 @@ type ExecuteActionInput struct {
 }
 
 // ExecuteActionResult is the outcome of an action call, replayable verbatim
-// under an idempotency key.
+// under an idempotency key. A failed replayed response returns Status >= 400
+// with a nil error; HTTP callers restore the failure via ReplayedRuntimeError.
 type ExecuteActionResult struct {
-	Status int
-	Body   string
+	Status            int
+	Body              string
+	RemoteExecutionID string
 }
 
 // Runtime is the action and proxy execution pipeline. Its collaborators are
@@ -54,6 +56,12 @@ type Runtime struct {
 	Files       FileTransit
 	Runs        runs.Writer
 	Credentials CredentialResolver
+	// SaaS executes hosted connections remotely. It is nil in local-only
+	// test runtimes, which makes hosted connections fail explicitly instead of
+	// falling back to a local executor.
+	SaaS SaaSExecutor
+	// Marketplace resolves configured Marketplace actions.
+	Marketplace *catalog.Marketplace
 }
 
 // NewRuntime builds the runtime pipeline over a catalog, file transit, Run
@@ -94,7 +102,11 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 			if rec.ResponseBody == nil || rec.ResponseStatus == nil {
 				return ExecuteActionResult{}, &contract.RuntimeError{Code: "idempotency_request_in_progress", Status: 409, Message: "An identical request is still in progress."}
 			}
-			return ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}, nil
+			result := ExecuteActionResult{Status: *rec.ResponseStatus, Body: *rec.ResponseBody}
+			if rec.RemoteExecutionID != nil {
+				result.RemoteExecutionID = *rec.RemoteExecutionID
+			}
+			return result, nil
 		}
 	}
 
@@ -106,6 +118,7 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
+	applyErrorMetadata(&outcome, runErr)
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
 	rt.recordAudit(ctx, outcome)
 
@@ -114,18 +127,81 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	if err != nil {
 		return ExecuteActionResult{}, err
 	}
+	if runErr != nil {
+		body, err = json.Marshal(failureBody(runErr))
+		if err != nil {
+			return ExecuteActionResult{}, err
+		}
+		var runtimeErr *contract.RuntimeError
+		if !errors.As(runErr, &runtimeErr) {
+			status = http.StatusInternalServerError
+		}
+	}
 
 	if in.IdempotencyKey != "" {
-		if err := completeIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, string(body), status); err != nil {
+		if err := completeIdempotency(ctx, wsID, "action:"+in.ActionID, in.IdempotencyKey, string(body), status, outcome.RemoteExecutionID); err != nil {
 			return ExecuteActionResult{}, err
 		}
 	}
 
 	if runErr != nil {
-		return ExecuteActionResult{}, runErr
+		return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, runErr
 	}
 
-	return ExecuteActionResult{Status: status, Body: string(body)}, nil
+	return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, nil
+}
+
+// ReplayedRuntimeError reconstructs a stored failed response so HTTP callers
+// can restore the original status, Retry-After and remote execution headers.
+func ReplayedRuntimeError(status int, body string) error {
+	var payload struct {
+		ErrorCode         string `json:"errorCode"`
+		Error             string `json:"error"`
+		RemoteExecutionID string `json:"remoteExecutionId"`
+		FailureKind       string `json:"failureKind"`
+		RetryAfter        string `json:"retryAfter"`
+		Data              any    `json:"data"`
+	}
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	_ = decoder.Decode(&payload)
+	if payload.ErrorCode == "" {
+		payload.ErrorCode = "internal_error"
+	}
+
+	return &contract.RuntimeError{
+		Code:              payload.ErrorCode,
+		Status:            status,
+		Message:           payload.Error,
+		FailureKind:       payload.FailureKind,
+		RetryAfter:        payload.RetryAfter,
+		RemoteExecutionID: payload.RemoteExecutionID,
+		Details:           payload.Data,
+	}
+}
+
+func failureBody(err error) map[string]any {
+	body := map[string]any{"errorCode": "internal_error", "error": err.Error()}
+	var runtimeErr *contract.RuntimeError
+	if !errors.As(err, &runtimeErr) {
+		return body
+	}
+	body["errorCode"] = runtimeErr.Code
+	body["error"] = runtimeErr.Message
+	if runtimeErr.RemoteExecutionID != "" {
+		body["remoteExecutionId"] = runtimeErr.RemoteExecutionID
+	}
+	if runtimeErr.FailureKind != "" {
+		body["failureKind"] = runtimeErr.FailureKind
+	}
+	if runtimeErr.RetryAfter != "" {
+		body["retryAfter"] = runtimeErr.RetryAfter
+	}
+	if runtimeErr.Details != nil {
+		body["data"] = runtimeErr.Details
+	}
+
+	return body
 }
 
 func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.Outcome, error) {
@@ -146,13 +222,47 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return out, err
 	}
 
-	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
+	target, err := rt.resolveTarget(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
 	if err != nil {
 		return out, err
 	}
 	out.Provider = provider.Service
-	out.Connection = conn
+	out.Connection = target.connection
 
+	switch target.kind {
+	case targetSaas:
+		if rt.SaaS == nil {
+			return out, contract.RemoteError("oauth_source_unavailable", "SaaS execution is unavailable.", http.StatusServiceUnavailable, "unavailable", "", "")
+		}
+		output, remoteID, err := rt.SaaS.ExecuteAction(ctx, target.connection, def.ID, in.Input)
+		if err != nil {
+			return out, err
+		}
+		out.Action = def.ID
+		out.Input = in.Input
+		out.Output = output
+		out.Status = 200
+		out.RemoteExecutionID = remoteID
+
+		return out, nil
+	case targetMarketplace:
+		if rt.Marketplace == nil {
+			return out, &contract.RuntimeError{Code: "connection_not_found", Status: http.StatusNotFound, Message: "The selected Marketplace connection does not support this action."}
+		}
+		output, err := rt.Marketplace.Execute(ctx, def.ID, target.marketplaceKey, in.Input)
+		if err != nil {
+			return out, marketplaceRuntimeError(err)
+		}
+		out.Action = def.ID
+		out.Connection = nil
+		out.Input = in.Input
+		out.Output = output
+		out.Status = 200
+
+		return out, nil
+	}
+
+	conn := target.connection
 	if provider.Executor == nil {
 		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
@@ -404,14 +514,22 @@ func claimIdempotency(ctx context.Context, wsID int64, scope, key, hash string) 
 	return &newRec, false, nil
 }
 
-func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int) error {
+func completeIdempotency(ctx context.Context, wsID int64, scope, key, body string, status int, remoteExecutionID string) error {
 	rec, err := model.Query[models.IdempotencyRecord]().Scope(models.IdempotencyRecordForWorkspace(wsID)).WhereEq("scope", scope).WhereEq("key", key).First(ctx)
 	if err != nil {
 		return err
 	}
 	bodyCopy, statusCopy := body, status
+	values := db.Values{"response_body": &bodyCopy, "response_status": &statusCopy}
+	var remoteID *string
+	if remoteExecutionID != "" {
+		remoteID = &remoteExecutionID
+	}
+	if remoteID != nil {
+		values["remote_execution_id"] = remoteID
+	}
 
-	return model.Update(ctx, &rec, db.Values{"response_body": &bodyCopy, "response_status": &statusCopy})
+	return model.Update(ctx, &rec, values)
 }
 
 // recordAudit writes one outcome through the injected Writer. Auditing is
