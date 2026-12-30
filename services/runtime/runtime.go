@@ -42,8 +42,9 @@ type ExecuteActionInput struct {
 // ExecuteActionResult is the outcome of an action call, replayable verbatim
 // under an idempotency key.
 type ExecuteActionResult struct {
-	Status int
-	Body   string
+	Status            int
+	Body              string
+	RemoteExecutionID string
 }
 
 // Runtime is the action and proxy execution pipeline. Its collaborators are
@@ -54,6 +55,12 @@ type Runtime struct {
 	Files       FileTransit
 	Runs        runs.Writer
 	Credentials CredentialResolver
+	// SaaS executes hosted connections remotely. It is nil in local-only
+	// test runtimes, which makes hosted connections fail explicitly instead of
+	// falling back to a local executor.
+	SaaS SaaSExecutor
+	// Marketplace resolves configured Marketplace actions.
+	Marketplace *catalog.Marketplace
 }
 
 // NewRuntime builds the runtime pipeline over a catalog, file transit, Run
@@ -106,6 +113,7 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
+	applyErrorMetadata(&outcome, runErr)
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
 	rt.recordAudit(ctx, outcome)
 
@@ -113,6 +121,12 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	body, err := json.Marshal(outcome.Output)
 	if err != nil {
 		return ExecuteActionResult{}, err
+	}
+	if runErr != nil {
+		body, err = json.Marshal(failureBody(runErr))
+		if err != nil {
+			return ExecuteActionResult{}, err
+		}
 	}
 
 	if in.IdempotencyKey != "" {
@@ -122,10 +136,34 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 
 	if runErr != nil {
-		return ExecuteActionResult{}, runErr
+		return ExecuteActionResult{Status: status, Body: string(body)}, runErr
 	}
 
-	return ExecuteActionResult{Status: status, Body: string(body)}, nil
+	return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, nil
+}
+
+func failureBody(err error) map[string]any {
+	body := map[string]any{"errorCode": "internal_error", "error": err.Error()}
+	var runtimeErr *contract.RuntimeError
+	if !errors.As(err, &runtimeErr) {
+		return body
+	}
+	body["errorCode"] = runtimeErr.Code
+	body["error"] = runtimeErr.Message
+	if runtimeErr.RemoteExecutionID != "" {
+		body["remoteExecutionId"] = runtimeErr.RemoteExecutionID
+	}
+	if runtimeErr.FailureKind != "" {
+		body["failureKind"] = runtimeErr.FailureKind
+	}
+	if runtimeErr.RetryAfter != "" {
+		body["retryAfter"] = runtimeErr.RetryAfter
+	}
+	if runtimeErr.Details != nil {
+		body["data"] = runtimeErr.Details
+	}
+
+	return body
 }
 
 func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToken, in ExecuteActionInput) (runs.Outcome, error) {
@@ -146,13 +184,47 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return out, err
 	}
 
-	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
+	target, err := rt.resolveTarget(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
 	if err != nil {
 		return out, err
 	}
 	out.Provider = provider.Service
-	out.Connection = conn
+	out.Connection = target.connection
 
+	switch target.kind {
+	case targetSaas:
+		if rt.SaaS == nil {
+			return out, contract.RemoteError("oauth_source_unavailable", "SaaS execution is unavailable.", http.StatusServiceUnavailable, "unavailable", "", "")
+		}
+		output, remoteID, err := rt.SaaS.ExecuteAction(ctx, target.connection, def.ID, in.Input)
+		if err != nil {
+			return out, err
+		}
+		out.Action = def.ID
+		out.Input = in.Input
+		out.Output = output
+		out.Status = 200
+		out.RemoteExecutionID = remoteID
+
+		return out, nil
+	case targetMarketplace:
+		if rt.Marketplace == nil || !rt.Marketplace.SupportsAction(def.ID) {
+			return out, &contract.RuntimeError{Code: "connection_not_found", Status: http.StatusNotFound, Message: "The selected Marketplace connection does not support this action."}
+		}
+		output, err := rt.Marketplace.Execute(ctx, def.ID, in.Input)
+		if err != nil {
+			return out, marketplaceRuntimeError(err)
+		}
+		out.Action = def.ID
+		out.Connection = nil
+		out.Input = in.Input
+		out.Output = output
+		out.Status = 200
+
+		return out, nil
+	}
+
+	conn := target.connection
 	if provider.Executor == nil {
 		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}

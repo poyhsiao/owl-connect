@@ -23,6 +23,12 @@ type connectedApp struct {
 	AccountLabel      string                    `json:"accountLabel,omitempty"`
 	ProviderAccountID string                    `json:"providerAccountId,omitempty"`
 	IsDefault         bool                      `json:"isDefault"`
+	Marketplace       *marketplaceIdentity      `json:"marketplace,omitempty"`
+}
+
+type marketplaceIdentity struct {
+	ID      string `json:"id"`
+	Pricing string `json:"pricing"`
 }
 
 func publicApp(c models.Connection, p *contract.Provider) connectedApp {
@@ -65,12 +71,58 @@ func workspaceApps(r *web.Request, scope *runtimesvc.Scope) ([]connectedApp, err
 	}
 
 	apps := make([]connectedApp, 0, len(rows))
+	connectedServices := map[string]bool{}
 	for _, c := range rows {
 		if c.AuthType != models.AuthNoAuth && scope.CheckConnection(c.Name) != nil {
 			continue
 		}
+		connectedServices[c.Provider] = true
 		p, _ := svc.Catalog.Provider(c.Provider)
 		apps = append(apps, publicApp(c, p))
+	}
+	marketplaceApps, err := marketplaceConnectedApps(r, scope, token.WorkspaceID, connectedServices)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(apps, marketplaceApps...), nil
+}
+
+func marketplaceConnectedApps(r *web.Request, scope *runtimesvc.Scope, workspaceID int64, storedServices map[string]bool) ([]connectedApp, error) {
+	marketplace := services.From(r).Marketplace
+	if marketplace == nil {
+		return nil, nil
+	}
+	virtual, err := marketplace.VirtualConnections(r, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if len(virtual) == 0 {
+		return nil, nil
+	}
+	marketplaceID, _ := marketplace.MarketplaceID()
+	apps := make([]connectedApp, 0, len(virtual))
+	for _, item := range virtual {
+		if scope.CheckConnection(item.Alias) != nil {
+			continue
+		}
+		provider, _ := services.From(r).Catalog.Provider(item.Service)
+		displayName := ""
+		if provider != nil {
+			displayName = provider.DisplayName
+		}
+		apps = append(apps, connectedApp{
+			ID:                item.ID,
+			Service:           item.Service,
+			Alias:             item.Alias,
+			Status:            string(models.ConnectionActive),
+			AuthType:          models.ConnectionAuthType("marketplace"),
+			DisplayName:       displayName,
+			AccountLabel:      item.DisplayName,
+			ProviderAccountID: item.ID,
+			IsDefault:         !storedServices[item.Service],
+			Marketplace:       &marketplaceIdentity{ID: marketplaceID, Pricing: item.Pricing},
+		})
 	}
 
 	return apps, nil

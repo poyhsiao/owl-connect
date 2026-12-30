@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/catalog"
 )
 
 // ErrSaasNotConfigured reports that this deployment has no managed project, so
@@ -23,10 +24,14 @@ var ErrSaasNotConfigured = errors.New("saas: no managed project configured")
 // Error is a failure at the managed SaaS boundary. Code is stable and is
 // recorded on Connection Requests and cleanup rows.
 type Error struct {
-	Code       string
-	Message    string
-	StatusCode int
-	RetryAfter time.Duration
+	Code              string
+	Message           string
+	StatusCode        int
+	RetryAfter        time.Duration
+	RetryAfterHeader  string
+	Reason            string
+	FailureKind       string
+	RemoteExecutionID string
 }
 
 func (e *Error) Error() string {
@@ -37,14 +42,25 @@ func (e *Error) Error() string {
 // The managed project and its key are deployment configuration; every
 // Connection and Connection Request it touches is scoped to one Workspace.
 type Service struct {
-	// Remote is the managed SaaS boundary. A nil Remote uses the HTTP adapter.
+	// Remote is the managed OAuth boundary. A nil Remote uses the HTTP adapter.
 	Remote Remote
+	// Client is the discovery and execution boundary. A nil Client uses the
+	// HTTP adapter.
+	Client Client
+	// Catalog resolves provider capabilities for source selection and
+	// execution validation.
+	Catalog *catalog.Catalog
 }
 
 // NewSaasService returns a Service that talks to the managed project over
 // HTTP.
-func NewSaasService() *Service {
-	return &Service{Remote: httpSaasRemote{}}
+func NewSaasService(catalogs ...*catalog.Catalog) *Service {
+	service := &Service{Remote: httpSaasRemote{}}
+	if len(catalogs) > 0 {
+		service.Catalog = catalogs[0]
+	}
+
+	return service
 }
 
 func (s *Service) remote() Remote {

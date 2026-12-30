@@ -6,8 +6,10 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	markethandler "app/handlers/marketplace"
 	runtimehandler "app/handlers/runtime"
 	"app/handlers/runtimepolicy"
+	"app/handlers/saasproject"
 	"app/handlers/triggers"
 )
 
@@ -18,6 +20,19 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/actions/{actionId}", runtimehandler.GetAction)
 		route.Get("/actions/{actionId}/agent.md", runtimehandler.AgentMarkdown)
 		route.Get("/runtime-policy", runtimepolicy.ReadAPI)
+		route.Get("/oauth/managed-project", saasproject.Show)
+		route.Put("/oauth/managed-project", saasproject.Update)
+		route.Delete("/oauth/managed-project", saasproject.Destroy)
+		route.Get("/oauth/managed-project/provider-configs", saasproject.ProviderConfigs)
+		route.Get("/oauth/sources/{service}", saasproject.SourceShow)
+		route.Put("/oauth/sources/{service}", saasproject.SourceUpdate)
+		route.Get("/marketplace", markethandler.Show)
+		route.Get("/marketplace/discovery", markethandler.Discovery)
+		route.Put("/marketplace", markethandler.Store)
+		route.Patch("/marketplace", markethandler.Store)
+		route.Delete("/marketplace", markethandler.Destroy)
+		route.Get("/provider-preferences", markethandler.Preferences)
+		route.Patch("/provider-preferences/{service}", markethandler.UpdatePreference)
 		route.Get("/runs", runtimehandler.ListRuns)
 		route.Get("/runs/{id}", runtimehandler.GetRun)
 		route.Get("/trigger-subscriptions", triggers.ListSubscriptions)

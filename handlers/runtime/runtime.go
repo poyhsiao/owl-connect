@@ -16,6 +16,7 @@ import (
 	"app/services/catalog"
 	"app/services/contract"
 	runtimesvc "app/services/runtime"
+	"app/services/saas"
 )
 
 // Guard authenticates /v1 callers by Bearer runtime token. The token's
@@ -88,6 +89,9 @@ func ExecuteAction(r *web.Request) *web.Response {
 	resp := web.Text(result.Body)
 	resp.Status = result.Status
 	resp.Header.Set("Content-Type", "application/json")
+	if result.RemoteExecutionID != "" {
+		resp.Header.Set("X-Owl-Remote-Execution-Id", result.RemoteExecutionID)
+	}
 
 	return resp
 }
@@ -153,17 +157,36 @@ func GetProviderSetup(r *web.Request) *web.Response {
 
 	payload := map[string]any{"service": service, "auth": p.Auth}
 	if p.OAuth2 != nil {
-		summary, err := svc.Connections.OAuthProviderSummaryFor(r, token.WorkspaceID, service)
+		source, err := svc.Saas.GetSource(r, service)
 		if err != nil {
-			return failRuntime(err)
+			return failRuntime(saas.RuntimeError(err))
 		}
-		if summary != nil {
+		if source.Mode == "saas" {
+			_, config, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
+			if err != nil {
+				return failRuntime(saas.RuntimeError(err))
+			}
 			payload["oauthClient"] = map[string]any{
-				"configured":          summary.Configured,
-				"expectedRedirectUri": summary.ExpectedRedirectURI,
-				"missingFields":       summary.MissingFields,
-				"secretConfigured":    summary.SecretConfigured,
-				"requestedScopes":     summary.RequestedScopes,
+				"configured":            true,
+				"customClientAvailable": false,
+				"expectedRedirectUri":   config.CallbackURL,
+				"missingFields":         []string{},
+				"secretConfigured":      false,
+				"requestedScopes":       []string{},
+			}
+		} else {
+			summary, err := svc.Connections.OAuthProviderSummaryFor(r, token.WorkspaceID, service)
+			if err != nil {
+				return failRuntime(err)
+			}
+			if summary != nil {
+				payload["oauthClient"] = map[string]any{
+					"configured":          summary.Configured,
+					"expectedRedirectUri": summary.ExpectedRedirectURI,
+					"missingFields":       summary.MissingFields,
+					"secretConfigured":    summary.SecretConfigured,
+					"requestedScopes":     summary.RequestedScopes,
+				}
 			}
 		}
 	}
@@ -235,9 +258,15 @@ func SearchActions(r *web.Request) *web.Response {
 
 	items := make([]searchResult, 0, len(found))
 	for _, item := range found {
+		isAuthenticated := authenticated[item.Service]
+		if !isAuthenticated && services.From(r).Marketplace != nil {
+			if available, err := services.From(r).Marketplace.ProviderAvailable(r, token.WorkspaceID, item.Service); err == nil && available {
+				isAuthenticated = true
+			}
+		}
 		items = append(items, searchResult{
 			ActionSearchResult: item,
-			Authenticated:      authenticated[item.Service],
+			Authenticated:      isAuthenticated,
 		})
 	}
 
@@ -247,11 +276,27 @@ func SearchActions(r *web.Request) *web.Response {
 func failRuntime(err error) *web.Response {
 	var re *contract.RuntimeError
 	if errors.As(err, &re) {
-		resp := web.JSON(map[string]any{
+		body := map[string]any{
 			"errorCode": re.Code,
 			"error":     re.Message,
-		})
+		}
+		if re.RemoteExecutionID != "" {
+			body["remoteExecutionId"] = re.RemoteExecutionID
+		}
+		if re.FailureKind != "" {
+			body["failureKind"] = re.FailureKind
+		}
+		if re.RetryAfter != "" {
+			body["retryAfter"] = re.RetryAfter
+		}
+		if re.Details != nil {
+			body["data"] = re.Details
+		}
+		resp := web.JSON(body)
 		resp.Status = re.Status
+		if re.RetryAfter != "" && (re.Status == http.StatusTooManyRequests || re.Status == http.StatusServiceUnavailable) {
+			resp.Header.Set("Retry-After", re.RetryAfter)
+		}
 
 		return resp
 	}

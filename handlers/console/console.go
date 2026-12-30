@@ -19,8 +19,10 @@ import (
 	"app/policies"
 	"app/services"
 	"app/services/catalog"
+	connectionsvc "app/services/connections"
 	"app/services/contract"
 	"app/services/runtime"
+	"app/services/saas"
 	"app/services/workspace"
 )
 
@@ -404,9 +406,30 @@ func actionData(r *web.Request) (inertia.Props, error) {
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	providers, err := services.From(r).Connections.ListOAuthProviders(r, workspaceID)
+	svc := services.From(r)
+	providers, err := svc.Connections.ListOAuthProviders(r, workspaceID)
 	if err != nil {
 		return nil, err
+	}
+	sources, err := svc.Saas.ListSources(r)
+	if err != nil {
+		return nil, err
+	}
+	byService := make(map[string]saas.SourceState, len(sources))
+	for _, source := range sources {
+		byService[source.Service] = source
+	}
+	for index := range providers {
+		source, ok := byService[providers[index].Service]
+		if !ok {
+			continue
+		}
+		providers[index].OAuthSource = &connectionsvc.OAuthSourceSummary{
+			Mode:             source.Mode,
+			ManagedProjectID: source.ManagedProjectID,
+			ProjectID:        source.ProjectID,
+			ProviderConfigID: source.ProviderConfigID,
+		}
 	}
 	return inertia.Props{"oauthProviders": providers}, nil
 }

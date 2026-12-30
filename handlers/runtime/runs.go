@@ -16,37 +16,41 @@ import (
 )
 
 type runView struct {
-	ID             string           `json:"id"`
-	Service        string           `json:"service"`
-	ActionID       string           `json:"actionId"`
-	Caller         models.RunCaller `json:"caller"`
-	StartedAt      time.Time        `json:"startedAt"`
-	CompletedAt    *time.Time       `json:"completedAt,omitempty"`
-	DurationMs     *int             `json:"durationMs,omitempty"`
-	OK             bool             `json:"ok"`
-	ConnectionID   *int64           `json:"connectionId,omitempty"`
-	RuntimeTokenID *int64           `json:"runtimeTokenId,omitempty"`
-	Policy         json.RawMessage  `json:"policy,omitempty"`
-	InputSummary   *string          `json:"inputSummary,omitempty"`
-	OutputSummary  *string          `json:"outputSummary,omitempty"`
-	ErrorCode      string           `json:"errorCode,omitempty"`
-	ErrorMessage   *string          `json:"errorMessage,omitempty"`
+	ID                string           `json:"id"`
+	Service           string           `json:"service"`
+	ActionID          string           `json:"actionId"`
+	Caller            models.RunCaller `json:"caller"`
+	StartedAt         time.Time        `json:"startedAt"`
+	CompletedAt       *time.Time       `json:"completedAt,omitempty"`
+	DurationMs        *int             `json:"durationMs,omitempty"`
+	OK                bool             `json:"ok"`
+	ConnectionID      *int64           `json:"connectionId,omitempty"`
+	RuntimeTokenID    *int64           `json:"runtimeTokenId,omitempty"`
+	Policy            json.RawMessage  `json:"policy,omitempty"`
+	InputSummary      *string          `json:"inputSummary,omitempty"`
+	OutputSummary     *string          `json:"outputSummary,omitempty"`
+	ErrorCode         string           `json:"errorCode,omitempty"`
+	ErrorMessage      *string          `json:"errorMessage,omitempty"`
+	RemoteExecutionID *string          `json:"remoteExecutionId,omitempty"`
+	FailureKind       *string          `json:"failureKind,omitempty"`
 }
 
 func toRunView(run models.Run) runView {
 	view := runView{
-		ID:             strconv.FormatInt(run.ID, 10),
-		Service:        run.Service,
-		ActionID:       run.Action,
-		Caller:         run.Caller,
-		StartedAt:      run.CreatedAt,
-		DurationMs:     run.DurationMs,
-		OK:             run.Status == models.RunSuccess,
-		ConnectionID:   run.ConnectionID,
-		RuntimeTokenID: run.RuntimeTokenID,
-		InputSummary:   run.InputSummary,
-		OutputSummary:  run.OutputSummary,
-		ErrorMessage:   run.ErrorMessage,
+		ID:                strconv.FormatInt(run.ID, 10),
+		Service:           run.Service,
+		ActionID:          run.Action,
+		Caller:            run.Caller,
+		StartedAt:         run.CreatedAt,
+		DurationMs:        run.DurationMs,
+		OK:                run.Status == models.RunSuccess,
+		ConnectionID:      run.ConnectionID,
+		RuntimeTokenID:    run.RuntimeTokenID,
+		InputSummary:      run.InputSummary,
+		OutputSummary:     run.OutputSummary,
+		ErrorMessage:      run.ErrorMessage,
+		RemoteExecutionID: run.RemoteExecutionID,
+		FailureKind:       run.FailureKind,
 	}
 	if view.Service == "" {
 		view.Service = run.Provider

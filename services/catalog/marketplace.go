@@ -57,6 +57,5 @@ func SetProviderPreference(ctx context.Context, workspaceID int64, service strin
 		preference = models.ProviderPreference{WorkspaceID: workspaceID, Service: service, Enabled: enabled}
 		return model.Create(ctx, &preference)
 	}
-	preference.Enabled = enabled
 	return model.Update(ctx, &preference, db.Values{"enabled": enabled})
 }

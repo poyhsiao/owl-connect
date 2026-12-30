@@ -19,11 +19,11 @@
 |---|---|---|
 | connection-lifecycle | 已整合 | #19（PR #34）；本機 OAuth2 授權流程與 OAuth App 管理已補齊（#293） |
 | runtime-access | 部分整合 | #20（PR #35）；Workspace policy 只能讀、無寫入路由；policy 拒絕無 decision evidence（#289） |
-| proxy-files | 部分整合 | #21（PR #36）；`source=saas` connection 沒有遠端路徑（ADR-0014/#290） |
+| proxy-files | 已整合 | #21（PR #36）；`source=saas` connection 遠端 Proxy 路徑已補齊（#290） |
 | trigger-subscriptions | 部分整合 | #22（PR #37）；只有 subscribe/execute/poll/generic webhook，沒有事件來源與訂閱生命週期（#288） |
 | run-audit | 已整合 | #23（PR #34）；run log API（篩選/分頁/detail）缺（#289） |
-| marketplace | 部分整合 | #24（PR #34）只有 allowlist 與 preference；discovery/configure/remote 依 ADR-0014 延後（#290） |
-| saas-hosting | 部分整合 | #25、#26（PR #40）交付 hosted OAuth 與 cleanup；遠端執行與 project 管理依 ADR-0014 延後（#290）；Console 頁面依 ADR-0010 延後 |
+| marketplace | 已整合（Phase 0，不含專頁 UI） | #24（PR #34）allowlist 與 preference；#290 補齊 discovery/API key 驗證/snapshot/configure/remove/remote execute；Marketplace 專頁 UI 仍依 ADR-0010 延後 |
+| saas-hosting | 已整合（Phase 0，不含 Console 設定頁 UI） | #25、#26（PR #40）交付 hosted OAuth 與 cleanup；#290 補齊遠端執行（executeAction/executeProxy）、discover、managed project 設定與 source 選擇；Console 專頁 UI 依 ADR-0010 延後 |
 | misc-services | 已整合（mail） | #27（PR #34）、#29、#31；web/deploy 介面決策見 `spec/mail-console-scope.md`（#32）；寄信附件延後，主機網路篩選缺（#291） |
 
 ## 2. Upstream migration 對照
@@ -41,7 +41,7 @@
 | 0009_runtime_token_proxy | runtime-access | 已整合 | Token proxy grant；執行路徑於 #21 |
 | 0010_connection_revision | connection-lifecycle | 已整合 | Revision 與 Run 參照（#19） |
 | 0011_runtime_token_connection_scope | runtime-access | 已整合 | allowed_connections（#20） |
-| 0012_marketplace | marketplace | 已整合 | marketplace_config、provider_preferences（#24）；遠端 marketplace 服務依 ADR-0014 延後（#290） |
+| 0012_marketplace | marketplace | 已整合 | marketplace_config、provider_preferences（#24）；遠端 marketplace 服務（#290） |
 | 0013_connection_requests | connection-lifecycle | 已整合 | Connection Request（#19） |
 | 0014_saas_project | saas-hosting | 已整合 | #25（PR #40）（ADR-0012） |
 | 0015_saas_cleanup_runtime | saas-hosting | 已整合 | #25/#26（PR #40）（ADR-0012） |
@@ -55,8 +55,8 @@
 |---|---|---|
 | `src/mail/imap-smtp` | 部分整合 | #27：IMAP/SMTP、STARTTLS；其餘 10 個 action 在 #29，真伺服器冒煙在 #31，web/deploy 介面在 #32。寄信附件依 `spec/mail-imap-decision.md` 延後；IMAP/SMTP 主機網路篩選缺（#291） |
 | `src/oauth`、`src/credential-resolver.ts` | 已整合 | hosted SaaS OAuth（ADR-0012）；本機 OAuth App 管理、授權流程、token refresh/reauth、revocation 已補齊（#293） |
-| `src/marketplace` | 部分整合 | #24 後端設定（allowlist + preference）；discovery/configure/remote execute 依 ADR-0014 延後（#290）；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
-| `src/saas` | 部分整合 | #25/#26 hosted OAuth 與 cleanup 已整合（ADR-0012）；遠端執行與 project 管理依 ADR-0014 延後（#290） |
+| `src/marketplace` | 已整合（Phase 0 後端） | #24 後端設定（allowlist + preference）；#290 補齊 discovery/API key 驗證/snapshot/configure/remove/remote execute；marketplace 專頁 UI 不在 ADR-0010 的 Phase 0 七頁範圍 |
+| `src/saas` | 已整合（Phase 0 後端） | #25/#26 hosted OAuth 與 cleanup 已整合（ADR-0012）；#290 補齊遠端執行與 project 管理 |
 | `src/triggers` | 部分整合 | 只有 `services/triggers/triggers.go` 的 subscribe/execute/poll/generic webhook；事件來源與生命週期缺（#288） |
 | `web/`（Console） | 已整合（Phase 0，唯讀為主） | ADR-0010 七頁 + 成員/角色/設定；SaaS 設定頁延後。**範圍增補**：`/console/connections`（`resources/js/pages/connections/Connections.tsx`）不在 ADR-0010 的 Phase 0 七頁之內，但是 connection-lifecycle 交付、有測試的營運頁面，明確保留為本次整合的增補範圍。互動缺口見 §6.3 |
 | `deploy/helm`、`fly.toml`、`wrangler*` | 不適用 | ADR-0003：單機 Docker Compose 為唯一正式部署，K8s 只預留 |
@@ -135,11 +135,11 @@
 
 本機 OAuth2（#287）已由 #293（#294–#300）補齊：OAuth App 管理、授權流程、refresh/reauth、revocation 與 56 個 oauth2-only providers 恢復 ready（ready 1680 / pending 0 / blocked 0）。
 
-### 6.2 明確延後（ADR-0014）
+### 6.2 明確延後（ADR-0014，已由 #290 補齊）
 
-- SaaS 遠端執行（executeAction/executeProxy）、managed project 設定/探索/來源選擇
-- Marketplace discovery / API key 驗證 / snapshot / configure / remote execute
-- 追蹤：#290
+- SaaS 遠端執行（executeAction/executeProxy）、managed project 設定/探索/來源選擇 → #290 已實作（`services/saas/saas_client.go`、`saas_project.go`、`saas_execution.go`；API `/api/oauth/managed-project`、`/api/oauth/sources/{service}`）
+- Marketplace discovery / API key 驗證 / snapshot / configure / remote execute → #290 已實作（`services/catalog/marketplace_service.go`；API `/api/marketplace`、`/api/marketplace/discovery`、`/api/provider-preferences`；Runtime 虛擬 Marketplace connection）
+- Console 專頁 UI 仍依 ADR-0010 延後；OAuth apps 頁顯示 hosted OAuth source。
 
 ### 6.3 Console 互動缺口（未開票）
 

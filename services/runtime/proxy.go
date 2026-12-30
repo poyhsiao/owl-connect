@@ -38,9 +38,10 @@ type ProxyInput struct {
 
 // ProxyResult is the upstream reply forwarded to the caller.
 type ProxyResult struct {
-	Status      int
-	ContentType string
-	Body        []byte
+	Status            int
+	ContentType       string
+	Body              []byte
+	RemoteExecutionID string
 }
 
 // ExecuteProxy runs one provider proxy call for a workspace under a runtime
@@ -55,6 +56,7 @@ func (rt *Runtime) ExecuteProxy(ctx context.Context, token *models.RuntimeToken,
 	}
 	outcome.Caller = in.Caller
 	outcome.Err = runErr
+	applyErrorMetadata(&outcome, runErr)
 	outcome.DurationMs = int(time.Since(started).Milliseconds())
 	rt.recordAudit(ctx, outcome)
 	if runErr != nil {
@@ -88,10 +90,11 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 
-	conn, err := resolveConnection(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
+	target, err := rt.resolveTarget(ctx, token, scope, provider.Service, in.ConnectionName, in.ConnectionID)
 	if err != nil {
 		return ProxyResult{}, out, err
 	}
+	conn := target.connection
 	out.Connection = conn
 
 	method := strings.ToUpper(strings.TrimSpace(in.Method))
@@ -105,6 +108,37 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	}
 	if _, err := contract.NormalizeProxyEndpoint(in.Endpoint); err != nil {
 		return ProxyResult{}, out, err
+	}
+	switch target.kind {
+	case targetMarketplace:
+		return ProxyResult{}, out, contract.RemoteError("proxy_not_supported", "Marketplace connections do not support proxy execution.", http.StatusNotImplemented, "unsupported", "", "")
+	case targetSaas:
+		if in.FileID > 0 {
+			return ProxyResult{}, out, contract.RemoteError("invalid_input", "SaaS proxy does not support file inputs.", http.StatusBadRequest, "invalid_input", "", "")
+		}
+		if rt.SaaS == nil {
+			return ProxyResult{}, out, contract.RemoteError("oauth_source_unavailable", "SaaS execution is unavailable.", http.StatusServiceUnavailable, "unavailable", "", "")
+		}
+		query, err := singleValueMap(in.Query)
+		if err != nil {
+			return ProxyResult{}, out, err
+		}
+		headers, err := singleValueMap(in.Headers)
+		if err != nil {
+			return ProxyResult{}, out, err
+		}
+		remote, err := rt.SaaS.ExecuteProxy(ctx, conn, provider.Service, in.Endpoint, method, query, headers, in.Body, in.ContentType)
+		if err != nil {
+			return ProxyResult{}, out, err
+		}
+		if int64(len(remote.Body)) > contract.DefaultProxyMaxResponseBytes {
+			return ProxyResult{}, out, contract.Errorf(contract.ErrProxyResponseTooLarge, "Provider response exceeded the %d byte limit.", contract.DefaultProxyMaxResponseBytes)
+		}
+		out.Output = map[string]any{"status": remote.Status, "bytes": len(remote.Body)}
+		out.Status = remote.Status
+		out.RemoteExecutionID = remote.RemoteExecutionID
+
+		return ProxyResult{Status: remote.Status, ContentType: remote.ContentType, Body: remote.Body, RemoteExecutionID: remote.RemoteExecutionID}, out, nil
 	}
 	if provider.Proxy == nil {
 		return ProxyResult{}, out, contract.Errorf(contract.ErrProxyNotSupported, "Proxy execution is not supported for %s.", provider.Service)
@@ -167,6 +201,24 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	out.Status = resp.Status
 
 	return ProxyResult{Status: resp.Status, ContentType: resp.ContentType, Body: resp.Body}, out, nil
+}
+
+func singleValueMap(values map[string][]string) (map[string]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(values))
+	for key, list := range values {
+		if len(list) == 0 {
+			continue
+		}
+		if len(list) > 1 {
+			return nil, contract.RemoteError("invalid_input", "SaaS proxy supports only single string query values and headers.", http.StatusBadRequest, "invalid_input", "", "")
+		}
+		out[key] = list[0]
+	}
+
+	return out, nil
 }
 
 // endpointPath drops the query and fragment so the Run summary never stores

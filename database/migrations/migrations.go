@@ -46,4 +46,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_000001_add_policy_to_runs", Run: addPolicyToRuns},
 	{Name: "2026_12_30_000002_add_blocked_actions_to_runtime_tokens", Run: addBlockedActionsToRuntimeTokens},
 	{Name: "2026_12_30_000003_add_allowed_connections_to_runtime_policies", Run: addAllowedConnectionsToRuntimePolicies},
+	{Name: "2026_12_30_000004_add_remote_metadata_to_runs", Run: addRemoteMetadataToRuns},
 }
