@@ -39,6 +39,28 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v4
 
+            # pull_request_target 的 checkout 是 base 分支，因此從 PR head 只讀取設定 Blob；
+            # 不執行 PR 內的任何程式碼。
+            - name: Load PR OCR config
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  set -e
+                  mkdir -p "$RUNNER_TEMP/ocr-config"
+                  echo '{"rules": []}' > "$RUNNER_TEMP/ocr-config/rule.json"
+                  echo '{"suppressions": []}' > "$RUNNER_TEMP/ocr-config/false-positives.json"
+                  for name in rule.json false-positives.json; do
+                    payload=$(curl -fsSL \
+                      -H "Authorization: Bearer $GH_TOKEN" \
+                      -H "Accept: application/vnd.github+json" \
+                      "https://api.github.com/repos/$HEAD_REPO/contents/.opencodereview/$name?ref=$HEAD_SHA" || true)
+                    if [ -n "$payload" ]; then
+                      echo "$payload" | jq -r '.content // empty' | base64 -d > "$RUNNER_TEMP/ocr-config/$name"
+                    fi
+                  done
+
             - name: Run OpenCodeReview
               # v1.15.0
               uses: alibaba/open-code-review@b4f617a60f22ba6f158e41b7a3884681cac18ce0
@@ -63,7 +85,7 @@ jobs:
                   review_task_timeout: ${{ vars.OCR_REVIEW_TASK_TIMEOUT || secrets.OCR_REVIEW_TASK_TIMEOUT || '15' }}
                   max_tokens_budget: ${{ vars.OCR_MAX_TOKENS_BUDGET || secrets.OCR_MAX_TOKENS_BUDGET }}
                   background: ${{ vars.OCR_BACKGROUND || secrets.OCR_BACKGROUND }}
-                  rule: ${{ vars.OCR_RULE || secrets.OCR_RULE }}
+                  rule: ${{ vars.OCR_RULE || secrets.OCR_RULE || format('{0}/ocr-config/rule.json', runner.temp) }}
                   full_review: ${{ vars.OCR_FULL_REVIEW || secrets.OCR_FULL_REVIEW || 'false' }}
                   checkpoint_range: ${{ vars.OCR_CHECKPOINT_RANGE || secrets.OCR_CHECKPOINT_RANGE || 'true' }}
 
@@ -100,20 +122,23 @@ jobs:
             - name: Filter disproven OCR findings
               if: ${{ !cancelled() && env.OCR_FAIL_ON_SEVERITY != '' }}
               run: |
+                  set -e
                   file="ocr-result/ocr-result.json"
                   if [ ! -f "$file" ]; then
                     exit 0
                   fi
-                  jq --slurpfile fp .opencodereview/false-positives.json '
+                  jq --slurpfile fp "$RUNNER_TEMP/ocr-config/false-positives.json" '
                     .comments |= map(
                       . as $c
                       | select(
-                          ([ $fp[0].suppressions[] as $s
-                             | select($c.path == $s.path and ($c.content | test($s.pattern)))
+                          ([ ($fp[0].suppressions // [])[] as $s
+                             | select(($c.path // "") == $s.path and (($c.content // "") | tostring | test($s.pattern)))
                            ] | length) == 0
                         )
                     )
-                  ' "$file" > ocr-result/ocr-result.filtered.json
+                  ' "$file" > ocr-result/ocr-result.filtered.json || {
+                    echo "::error::Failed to filter OCR result"; exit 1
+                  }
                   mv ocr-result/ocr-result.filtered.json "$file"
                   echo "Comments after false-positive filter: $(jq '.comments | length' "$file")"
 
