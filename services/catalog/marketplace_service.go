@@ -346,6 +346,14 @@ func (m *Marketplace) Remove(ctx context.Context) (MarketplaceState, error) {
 	return state, nil
 }
 
+func virtualConnectionAlias(id string) string {
+	return "marketplace_" + id
+}
+
+func virtualConnectionID(id, service string) string {
+	return "marketplace:" + id + ":" + service
+}
+
 // ConnectionAlias returns the virtual Marketplace connection alias.
 func (m *Marketplace) ConnectionAlias() (string, bool) {
 	m.mu.Lock()
@@ -354,7 +362,7 @@ func (m *Marketplace) ConnectionAlias() (string, bool) {
 		return "", false
 	}
 
-	return "marketplace_" + m.snapshot.definition.ID, true
+	return virtualConnectionAlias(m.snapshot.definition.ID), true
 }
 
 // AcceptsConnectionID reports whether id is the virtual connection ID for
@@ -362,7 +370,7 @@ func (m *Marketplace) ConnectionAlias() (string, bool) {
 func (m *Marketplace) AcceptsConnectionID(id, service string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.snapshot != nil && id == "marketplace:"+m.snapshot.definition.ID+":"+service
+	return m.snapshot != nil && id == virtualConnectionID(m.snapshot.definition.ID, service)
 }
 
 // MarketplaceID returns the active Marketplace identity.
@@ -429,8 +437,8 @@ func (m *Marketplace) VirtualConnections(ctx context.Context, workspaceID int64)
 			continue
 		}
 		out = append(out, MarketplaceVirtualConnection{
-			ID:          "marketplace:" + snapshot.definition.ID + ":" + service,
-			Alias:       "marketplace_" + snapshot.definition.ID,
+			ID:          virtualConnectionID(snapshot.definition.ID, service),
+			Alias:       virtualConnectionAlias(snapshot.definition.ID),
 			Service:     service,
 			DisplayName: snapshot.definition.Name,
 			Pricing:     snapshot.definition.Pricing,
@@ -495,17 +503,36 @@ func (m *Marketplace) SetProviderEnabled(ctx context.Context, workspaceID int64,
 	return &MarketplacePreferenceView{Service: service, Enabled: enabled}, nil
 }
 
-// Execute runs one compatible Marketplace action against the snapshot that
-// authorized the connection alias.
-func (m *Marketplace) Execute(ctx context.Context, actionID, alias string, input any) (any, error) {
+// Execute runs one compatible Marketplace action for a Workspace against the
+// snapshot that authorized the connection alias. Alias, snapshot membership,
+// platform allowlist and Workspace preference are all enforced here.
+func (m *Marketplace) Execute(ctx context.Context, workspaceID int64, actionID, alias string, input any) (any, error) {
 	if err := m.Load(ctx); err != nil {
 		return nil, err
 	}
 	m.mu.Lock()
 	snapshot := m.snapshot
 	m.mu.Unlock()
-	if snapshot == nil || alias != "marketplace_"+snapshot.definition.ID || !snapshot.actions[actionID] {
-		return nil, &MarketplaceError{Code: "connection_not_found", Message: "Marketplace connection is unavailable.", Status: http.StatusNotFound}
+	unavailable := &MarketplaceError{Code: "connection_not_found", Message: "Marketplace connection is unavailable.", Status: http.StatusNotFound}
+	if snapshot == nil || alias != virtualConnectionAlias(snapshot.definition.ID) {
+		return nil, unavailable
+	}
+	var service string
+	for candidate, actions := range snapshot.actionsBySvc {
+		if actions[actionID] {
+			service = candidate
+			break
+		}
+	}
+	if service == "" || (snapshot.allowlistActive && !snapshot.allowlist[service]) {
+		return nil, unavailable
+	}
+	enabled, err := workspaceProviderEnabled(ctx, workspaceID, service)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, unavailable
 	}
 	parsedBase, err := url.Parse(snapshot.discoveryURL)
 	if err != nil {

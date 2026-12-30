@@ -255,7 +255,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		if rt.Marketplace == nil {
 			return out, &contract.RuntimeError{Code: "connection_not_found", Status: http.StatusNotFound, Message: "The selected Marketplace connection does not support this action."}
 		}
-		output, err := rt.Marketplace.Execute(ctx, def.ID, target.marketplaceKey, in.Input)
+		output, err := rt.Marketplace.Execute(ctx, token.WorkspaceID, def.ID, target.marketplaceKey, in.Input)
 		if err != nil {
 			return out, marketplaceRuntimeError(err)
 		}

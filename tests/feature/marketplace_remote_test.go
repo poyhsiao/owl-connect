@@ -7,6 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services"
 	"app/services/runtime"
 	"app/tests"
 
@@ -357,4 +358,33 @@ func TestMarketplaceExecutionPreservesBusinessFailure(t *testing.T) {
 	if strings.Contains(resp.Body, "provider-secret") {
 		t.Fatalf("marketplace business failure leaked upstream data: %s", resp.Body)
 	}
+}
+
+func TestMarketplaceExecuteEnforcesWorkspacePreference(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	ws := client.Create(factories.Workspace)
+	adminUser := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	admin := client.ActingAs(&adminUser)
+	_, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue runtime token: %v", err)
+	}
+	auth := client.WithToken(plain)
+	fake := httpclienttest.New(client).
+		Respond("marketplace.example/discovery", httpclienttest.JSON(marketplaceDiscovery())).
+		Respond("marketplace.example/validate", httpclienttest.Status(204)).
+		Respond("marketplace.example/actions/example.echo", httpclienttest.JSON(map[string]any{"success": true, "data": map[string]any{"value": "remote"}})).
+		PreventStrayRequests()
+
+	admin.PutJSON("/api/marketplace", map[string]any{
+		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "market-secret",
+	}).AssertStatus(200)
+	auth.PatchJSON("/api/provider-preferences/example", map[string]any{"enabled": false}).AssertStatus(200)
+
+	_, err = services.From(client.Context()).Marketplace.Execute(client.Context(), ws.ID, "example.echo", "marketplace_test", map[string]any{"x": 1})
+	if err == nil {
+		t.Fatal("Execute allowed a Provider the Workspace disabled")
+	}
+	fake.AssertNotSent(func(req *httpclienttest.Request) bool { return strings.HasSuffix(req.URL, "/actions/example.echo") })
 }
