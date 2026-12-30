@@ -24,16 +24,15 @@ type mauticCredential struct {
 // mauticExecutor implements the Mautic contact and segment actions, the user
 // identity query, and the Mautic proxy.
 type mauticExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewMauticExecutor() *mauticExecutor {
-	return &mauticExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mauticExecutor{client: http.DefaultClient}
 }
 
 func (e *mauticExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +134,7 @@ func (e *mauticExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 
 // QueryIdentity reads the current user to prove the credential works.
 func (e *mauticExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	parsed, err := e.readCredential(credential)
+	parsed, err := e.readCredential(ctx, credential)
 	if err != nil {
 		return "", err
 	}
@@ -163,7 +162,7 @@ func (e *mauticExecutor) QueryIdentity(ctx context.Context, credential string) (
 	return "mautic:" + parsed.BaseURL + ":" + id, nil
 }
 
-func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, error) {
+func (e *mauticExecutor) readCredential(ctx context.Context, credentials string) (mauticCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return mauticCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential is required.")
 	}
@@ -171,7 +170,7 @@ func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, e
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return mauticCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return mauticCredential{}, err
 	}
@@ -185,7 +184,7 @@ func (e *mauticExecutor) readCredential(credentials string) (mauticCredential, e
 }
 
 // normalizeBaseURL returns the Mautic API root, always ending in /api/.
-func (e *mauticExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *mauticExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection credential needs baseUrl.")
@@ -200,7 +199,7 @@ func (e *mauticExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mautic Connection baseUrl must not target a private address.")
 		}
@@ -424,7 +423,7 @@ func NewMauticProxy() *mauticProxy {
 }
 
 func (p *mauticProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	credential, err := p.executor.readCredential(req.Credentials)
+	credential, err := p.executor.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

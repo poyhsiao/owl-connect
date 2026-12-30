@@ -12,12 +12,11 @@ import (
 )
 
 type thehive5Executor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewTheHive5Executor() *thehive5Executor {
-	return &thehive5Executor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &thehive5Executor{client: http.DefaultClient}
 }
 
 func (e *thehive5Executor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -29,7 +28,7 @@ func (e *thehive5Executor) Execute(ctx context.Context, req contract.ExecuteRequ
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The TheHive 5 Connection credential must be JSON with an apiKey and baseUrl.")
 	}
 	secret := strings.TrimSpace(credential.APIKey)
-	baseURL, err := thehive5BaseURLValue(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := thehive5BaseURLValue(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}

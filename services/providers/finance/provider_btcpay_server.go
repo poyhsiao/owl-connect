@@ -29,12 +29,11 @@ type btcpayServerContext struct {
 // btcpayServerExecutor implements the BTCPay Server store and invoice
 // actions against a self-hosted instance.
 type btcpayServerExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewBtcpayServerExecutor() *btcpayServerExecutor {
-	return &btcpayServerExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &btcpayServerExecutor{client: http.DefaultClient}
 }
 
 func (e *btcpayServerExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -42,7 +41,7 @@ func (e *btcpayServerExecutor) Execute(ctx context.Context, req contract.Execute
 	if err != nil {
 		return nil, err
 	}
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +265,7 @@ func btcpayArray(value any, field string) ([]any, error) {
 
 // redirectClient re-checks every redirect target unless private networks are
 // explicitly allowed, so a public instance cannot bounce into a private host.
-func (e *btcpayServerExecutor) redirectClient() *http.Client {
+func (e *btcpayServerExecutor) redirectClient(ctx context.Context) *http.Client {
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -278,7 +277,7 @@ func (e *btcpayServerExecutor) redirectClient() *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if providers.AllowPrivateNetworkForContext(ctx) {
 			return nil
 		}
 
@@ -297,7 +296,7 @@ func (e *btcpayServerExecutor) call(ctx context.Context, credential btcpayServer
 	if body != nil {
 		headers["content-type"] = "application/json"
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method:  method,
 		URL:     target,
 		Body:    body,
@@ -353,7 +352,7 @@ func btcpayErrorStatus(status int, notFoundAsInvalidInput bool) int {
 	return status
 }
 
-func (e *btcpayServerExecutor) readCredential(credentials string) (btcpayServerContext, error) {
+func (e *btcpayServerExecutor) readCredential(ctx context.Context, credentials string) (btcpayServerContext, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return btcpayServerContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The BTCPay Server Connection credential is required.")
 	}
@@ -361,7 +360,7 @@ func (e *btcpayServerExecutor) readCredential(credentials string) (btcpayServerC
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return btcpayServerContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The BTCPay Server Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return btcpayServerContext{}, err
 	}
@@ -371,7 +370,7 @@ func (e *btcpayServerExecutor) readCredential(credentials string) (btcpayServerC
 
 // normalizeBaseURL validates the instance URL, strips the Greenfield /api/v1
 // suffix and any trailing slash, and returns the instance root.
-func (e *btcpayServerExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *btcpayServerExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl is required")
@@ -383,7 +382,7 @@ func (e *btcpayServerExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must use http or https")
 	}
-	if err := e.checkHost(parsed.Hostname()); err != nil {
+	if err := e.checkHost(ctx, parsed.Hostname()); err != nil {
 		return "", err
 	}
 	parsed.RawQuery = ""
@@ -402,18 +401,19 @@ func (e *btcpayServerExecutor) normalizeBaseURL(value string) (string, error) {
 	return parsed.Scheme + "://" + parsed.Host + path, nil
 }
 
-func (e *btcpayServerExecutor) checkHost(host string) error {
+func (e *btcpayServerExecutor) checkHost(ctx context.Context, host string) error {
 	if host == "" {
 		return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must include a host")
 	}
 	if strings.Contains(host, ":") {
 		return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target IPv6 addresses")
 	}
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	if ip := net.ParseIP(host); ip != nil {
 		if ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
 			return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target private or reserved IP addresses")
 		}
-		if !e.AllowPrivateNetwork && (ip.IsLoopback() || ip.IsPrivate()) {
+		if !allowPrivate && (ip.IsLoopback() || ip.IsPrivate()) {
 			return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target private or reserved IP addresses")
 		}
 
@@ -423,7 +423,7 @@ func (e *btcpayServerExecutor) checkHost(host string) error {
 	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") || lower == "metadata.google.internal" || lower == "metadata" {
 		return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target local hosts")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(host); err != nil {
 			return contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target private or reserved IP addresses")
 		}

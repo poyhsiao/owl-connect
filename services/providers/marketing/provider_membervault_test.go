@@ -1,7 +1,6 @@
 package marketing
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -26,11 +25,11 @@ func TestMembervaultExecutorActions(t *testing.T) {
 	})
 
 	executor := NewMembervaultExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 	execute := func(action string, credentials string, input map[string]any) (any, error) {
 		t.Helper()
 
-		return executor.Execute(context.Background(), contract.ExecuteRequest{
+		return executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: credentials,

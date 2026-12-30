@@ -31,11 +31,11 @@ func TestMetabaseExecutorRESTActions(t *testing.T) {
 	})
 
 	executor := NewMetabaseExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL+"/api", true
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api"
 	execute := func(action string, creds string, input map[string]any) (any, error) {
 		t.Helper()
 
-		return executor.Execute(context.Background(), contract.ExecuteRequest{
+		return executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: creds,
@@ -164,12 +164,12 @@ func TestMetabaseExecutorMCPActions(t *testing.T) {
 	t.Cleanup(httpServer.Close)
 
 	executor := NewMetabaseExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = httpServer.Client(), httpServer.URL+"/api", true
+	executor.client, executor.baseURL = httpServer.Client(), httpServer.URL+"/api"
 	credentials := `{"apiKey":"mb-secret","instanceUrl":"` + httpServer.URL + `"}`
 	execute := func(action string, input map[string]any) (any, error) {
 		t.Helper()
 
-		return executor.Execute(context.Background(), contract.ExecuteRequest{
+		return executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: credentials,

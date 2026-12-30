@@ -16,13 +16,12 @@ import (
 const cloudinaryBaseURL = "https://api.cloudinary.com/v1_1"
 
 type cloudinaryExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewCloudinaryExecutor() *cloudinaryExecutor {
-	return &cloudinaryExecutor{client: http.DefaultClient, baseURL: cloudinaryBaseURL, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &cloudinaryExecutor{client: http.DefaultClient, baseURL: cloudinaryBaseURL}
 }
 
 func (e *cloudinaryExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -49,7 +48,7 @@ func (e *cloudinaryExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		if err != nil {
 			return nil, err
 		}
-		source, err := e.uploadSource(req.Input)
+		source, err := e.uploadSource(ctx, req.Input)
 		if err != nil {
 			return nil, err
 		}
@@ -211,7 +210,7 @@ func (e *cloudinaryExecutor) request(ctx context.Context, authorization, secret,
 	return payload, nil
 }
 
-func (e *cloudinaryExecutor) uploadSource(input map[string]any) (string, error) {
+func (e *cloudinaryExecutor) uploadSource(ctx context.Context, input map[string]any) (string, error) {
 	fileURL := providers.ProviderOptionalString(input, "fileUrl")
 	fileDataURI := providers.ProviderOptionalString(input, "fileDataUri")
 	count := 0
@@ -225,7 +224,7 @@ func (e *cloudinaryExecutor) uploadSource(input map[string]any) (string, error) 
 		return "", contract.Errorf(contract.ErrInvalidInput, "exactly one of fileUrl or fileDataUri is required.")
 	}
 	if strings.TrimSpace(fileURL) != "" {
-		return e.publicURL(strings.TrimSpace(fileURL), "fileUrl")
+		return e.publicURL(ctx, strings.TrimSpace(fileURL), "fileUrl")
 	}
 	value := strings.TrimSpace(fileDataURI)
 	if !cloudinaryValidDataURI(value) {
@@ -252,12 +251,12 @@ func cloudinaryValidDataURI(value string) bool {
 }
 
 // publicURL validates the remote upload URL, blocking private targets.
-func (e *cloudinaryExecutor) publicURL(value, field string) (string, error) {
+func (e *cloudinaryExecutor) publicURL(ctx context.Context, value, field string) (string, error) {
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be an absolute http(s) URL.", field)
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "%s must not target a private address.", field)
 		}

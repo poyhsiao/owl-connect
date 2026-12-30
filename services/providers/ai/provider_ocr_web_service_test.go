@@ -29,9 +29,9 @@ func TestOcrWebServiceAccountInformation(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"AvailablePages":42,"MaxPages":100,"LastProcessingTime":" 2026-01-02 ","SubcriptionPlan":" Basic ","ExpirationDate":""}`)
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Input:       map[string]any{},
 		Credentials: ocrWebServiceTestCredentials,
@@ -56,9 +56,9 @@ func TestOcrWebServiceAccountInformationOmitsOptionalFields(t *testing.T) {
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"SubscriptionPlan":"Pro","LastProcessingTime":null,"ExpirationDate":"2027-01-01"}`)
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Input:       map[string]any{},
 		Credentials: ocrWebServiceTestCredentials,
@@ -116,9 +116,9 @@ func TestOcrWebServiceProcessDocumentFromURL(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"OCRText":[["Hello","World"],"Solo",[null]],"AvailablePages":5,"ProcessedPages":2,"OutputFileUrl":"https://out.test/file","TaskDescription":"desc"}`)
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "ocr_web_service.process_document_from_url",
 		Input: map[string]any{
 			"fileUrl":         server.URL + "/file",
@@ -165,7 +165,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 	fileURL := server.URL + "/file"
 
 	cases := []map[string]any{
@@ -176,7 +176,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		{"fileUrl": fileURL, "outputFormats": []any{"pdf"}, "zones": []any{map[string]any{"top": "x", "left": float64(1), "height": float64(1), "width": float64(1)}}},
 	}
 	for index, input := range cases {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID:    "ocr_web_service.process_document_from_url",
 			Input:       input,
 			Credentials: ocrWebServiceTestCredentials,
@@ -187,7 +187,7 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.process_document_from_url",
 		Input:       map[string]any{"fileUrl": server.URL + "/missing", "returnText": true},
 		Credentials: ocrWebServiceTestCredentials,
@@ -197,10 +197,10 @@ func TestOcrWebServiceProcessDocumentValidation(t *testing.T) {
 
 func TestOcrWebServiceCredentialValidation(t *testing.T) {
 	t.Parallel()
-	executor := &ocrWebServiceExecutor{client: http.DefaultClient, baseURL: "https://example.test/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: http.DefaultClient, baseURL: "https://example.test/restservices"}
 
 	for _, credential := range []string{"", `{}`, `{"username":"user"}`, `{"licenseCode":"license"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID:    "ocr_web_service.get_account_information",
 			Credentials: credential,
 		})
@@ -216,7 +216,7 @@ func TestOcrWebServiceErrorMapping(t *testing.T) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 	request := contract.ExecuteRequest{
 		ActionID:    "ocr_web_service.get_account_information",
 		Credentials: ocrWebServiceTestCredentials,
@@ -257,9 +257,9 @@ func TestOcrWebServiceQueryIdentity(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"AvailablePages":1}`)
 	})
-	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices", AllowPrivateNetwork: true}
+	executor := &ocrWebServiceExecutor{client: server.Client(), baseURL: server.URL + "/restservices"}
 
-	identity, err := executor.QueryIdentity(context.Background(), ocrWebServiceTestCredentials)
+	identity, err := executor.QueryIdentity(aiPrivateNetworkContext(), ocrWebServiceTestCredentials)
 	if err != nil {
 		t.Fatalf("query identity: %v", err)
 	}
@@ -268,7 +268,7 @@ func TestOcrWebServiceQueryIdentity(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), ocrWebServiceTestCredentials)
+	_, err = executor.QueryIdentity(aiPrivateNetworkContext(), ocrWebServiceTestCredentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 

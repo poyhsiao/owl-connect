@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -18,7 +17,7 @@ func newCoolifyTestExecutor(t *testing.T, handler http.HandlerFunc) *coolifyExec
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCoolifyExecutor()
-	executor.client, executor.baseURL, executor.allowPrivate = server.Client(), server.URL+"/api/v1", true
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/v1"
 
 	return executor
 }
@@ -69,7 +68,7 @@ func TestCoolifyActions(t *testing.T) {
 		{"coolify.get_deployment", map[string]any{"uuid": "dep-1"}, "deployment"},
 		{"coolify.deploy_resource", map[string]any{"uuid": "app-1"}, "message"},
 	} {
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: coolifyTestCredentials,
 		})
 		if err != nil {
@@ -104,19 +103,19 @@ func TestCoolifyValidationCredentialsAndErrors(t *testing.T) {
 		{"coolify.list_applications", nil, `{"apiKey":"coolify-secret"}`, "connection_credential_invalid", http.StatusUnprocessableEntity},
 		{"coolify.list_applications", nil, "", "connection_credential_invalid", http.StatusUnprocessableEntity},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: test.credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, test.code, test.status)
 	}
 
 	blocked := NewCoolifyExecutor()
-	_, err := blocked.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := blocked.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID: "coolify.list_applications", Credentials: coolifyTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "coolify.list_applications", Credentials: coolifyTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

@@ -184,10 +184,21 @@ func DoProviderCall(ctx context.Context, client *http.Client, call ProviderCall)
 	return raw, response.StatusCode, nil
 }
 
-// allowPrivateNetwork reports whether the deployment opts into private-network
+// AllowPrivateNetwork reports whether the deployment opts into private-network
 // provider endpoints (OOMOL_CONNECT_ALLOW_PRIVATE_NETWORK).
 func AllowPrivateNetwork() bool {
 	return contract.ParsePrivateNetworkAccessFlag(os.Getenv(contract.EnvAllowPrivateNetwork))
+}
+
+// AllowPrivateNetworkForContext returns the context-bound Egress Policy when
+// present and otherwise falls back to the deployment opt-in. Executors use it
+// instead of storing a per-executor private-network flag.
+func AllowPrivateNetworkForContext(ctx context.Context) bool {
+	if policy, ok := contract.NetworkPolicyFromContext(ctx); ok {
+		return policy.AllowPrivateNetwork
+	}
+
+	return AllowPrivateNetwork()
 }
 
 // ProviderStatusError maps an upstream HTTP status onto the /v1 error codes.

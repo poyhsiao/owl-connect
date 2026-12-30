@@ -22,7 +22,6 @@ func newLitellmTestExecutor(t *testing.T, handler http.HandlerFunc) (*litellmExe
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewLitellmExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 	return executor, server.URL
 }
 
@@ -75,7 +74,7 @@ func TestLitellmActions(t *testing.T) {
 		case "litellm.get_model_info":
 			input["model"] = "gpt-4"
 		}
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID: action, Input: input, Credentials: litellmTestCredentials(baseURL),
 		})
 		if err != nil {
@@ -95,14 +94,14 @@ func TestLitellmInputCredentialAndUpstreamErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"message":"llm-secret leaked"}}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "litellm.create_chat_completion",
 		Input:       map[string]any{"model": "gpt-4", "messages": []any{}, "stream": true},
 		Credentials: litellmTestCredentials(baseURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "litellm.list_models", Credentials: `{"apiKey":"llm-secret"}`,
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -113,7 +112,7 @@ func TestLitellmInputCredentialAndUpstreamErrors(t *testing.T) {
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "litellm.list_models", Credentials: litellmTestCredentials(baseURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

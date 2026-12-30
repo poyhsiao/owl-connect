@@ -22,7 +22,7 @@ func newEspocrmTestExecutor(t *testing.T, handler http.HandlerFunc) (*espocrmExe
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewEspocrmExecutor()
-	executor.client, executor.AllowPrivateNetwork = server.Client(), true
+	executor.client = server.Client()
 
 	return executor, espocrmTestCredentials(server.URL)
 }
@@ -41,7 +41,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"1","name":"Ada"}`)
 	})
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "espocrm.list_records",
 		Input:       map[string]any{"entityType": "Contact", "maxSize": float64(5), "offset": float64(2)},
 		Credentials: credentials,
@@ -53,7 +53,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		t.Errorf("list_records request = %s %s %v key=%q", gotMethod, gotPath, gotQuery, gotAPIKey)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.get_record", Input: map[string]any{"entityType": "Contact", "recordId": "1"}, Credentials: credentials,
 	}); err != nil {
 		t.Fatalf("get_record: %v", err)
@@ -62,7 +62,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		t.Errorf("get_record path = %q", gotPath)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "espocrm.create_record",
 		Input:       map[string]any{"entityType": "Contact", "data": map[string]any{"name": "Ada"}},
 		Credentials: credentials,
@@ -73,7 +73,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		t.Errorf("create_record = %s %#v", gotMethod, gotBody)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "espocrm.update_record",
 		Input:       map[string]any{"entityType": "Contact", "recordId": "1", "data": map[string]any{"name": "Ada2"}},
 		Credentials: credentials,
@@ -84,7 +84,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		t.Errorf("update_record = %s %s", gotMethod, gotPath)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.delete_record", Input: map[string]any{"entityType": "Contact", "recordId": "1"}, Credentials: credentials,
 	}); err != nil {
 		t.Fatalf("delete_record: %v", err)
@@ -93,7 +93,7 @@ func TestEspocrmRecordActions(t *testing.T) {
 		t.Errorf("delete_record method = %q", gotMethod)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.get_metadata", Input: map[string]any{"key": "entityDefs"}, Credentials: credentials,
 	}); err != nil {
 		t.Fatalf("get_metadata: %v", err)
@@ -110,22 +110,22 @@ func TestEspocrmValidationCredentialErrorsAndRedaction(t *testing.T) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.list_records", Input: map[string]any{}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.get_app_user", Credentials: `{}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.get_app_user", Credentials: `{"apiKey":"k"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
@@ -134,7 +134,7 @@ func TestEspocrmValidationCredentialErrorsAndRedaction(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"errorMessage":"invalid secret-espo-key"}`)
 	})
-	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = bad.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "espocrm.get_app_user", Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

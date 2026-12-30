@@ -29,12 +29,11 @@ type odooSession struct {
 // odooExecutor implements the Odoo JSON-RPC model actions and the session
 // identity query.
 type odooExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewOdooExecutor() *odooExecutor {
-	return &odooExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &odooExecutor{client: http.DefaultClient}
 }
 
 func (e *odooExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -209,7 +208,7 @@ func (e *odooExecutor) QueryIdentity(ctx context.Context, credential string) (st
 }
 
 func (e *odooExecutor) authenticate(ctx context.Context, credentials string, validate bool) (*odooSession, error) {
-	credential, err := e.readCredential(credentials)
+	credential, err := e.readCredential(ctx, credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +313,7 @@ func (e *odooExecutor) rpcResult(raw []byte, status int, validate bool) (any, er
 	return result, nil
 }
 
-func (e *odooExecutor) readCredential(credentials string) (odooCredential, error) {
+func (e *odooExecutor) readCredential(ctx context.Context, credentials string) (odooCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return odooCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential is required.")
 	}
@@ -322,7 +321,7 @@ func (e *odooExecutor) readCredential(credentials string) (odooCredential, error
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return odooCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return odooCredential{}, err
 	}
@@ -338,7 +337,7 @@ func (e *odooExecutor) readCredential(credentials string) (odooCredential, error
 
 // normalizeBaseURL validates the instance URL and strips trailing slashes. The
 // /jsonrpc path is appended per request.
-func (e *odooExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *odooExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection credential needs baseUrl.")
@@ -347,7 +346,8 @@ func (e *odooExecutor) normalizeBaseURL(value string) (string, error) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must be an absolute URL.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must use HTTPS.")
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
@@ -356,7 +356,7 @@ func (e *odooExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must not contain credentials, a query, or a fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Odoo Connection baseUrl must not target a private address.")
 		}

@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -609,12 +608,12 @@ func TestElasticsearchActions(t *testing.T) {
 				}
 				testCase.handle(t, w, r)
 			})
-			executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
+			executor := &elasticsearchExecutor{client: server.Client()}
 			credential := testCase.credential
 			if credential == "" {
 				credential = elasticsearchTestCredential(server.URL, `,"apiKey":"test-key"`)
 			}
-			output, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			output, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID:    testCase.action,
 				Input:       testCase.input,
 				Credentials: credential,
@@ -635,8 +634,8 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			w.WriteHeader(http.StatusTooManyRequests)
 			elasticsearchWriteJSON(w, `{"error":{"type":"rate_limit","reason":"too many requests"}}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		executor := &elasticsearchExecutor{client: server.Client()}
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -648,8 +647,8 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 			elasticsearchWriteJSON(w, `{"error":{"type":"illegal_argument_exception","reason":"bad query"}}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		executor := &elasticsearchExecutor{client: server.Client()}
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.query_index", Input: map[string]any{"indexName": "books"},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -661,8 +660,8 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			elasticsearchWriteJSON(w, `{"error":"unauthorized"}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		executor := &elasticsearchExecutor{client: server.Client()}
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -674,8 +673,8 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			elasticsearchWriteJSON(w, `{"error":"forbidden"}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		executor := &elasticsearchExecutor{client: server.Client()}
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "elasticsearch.ping_cluster", Input: map[string]any{},
 			Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 		})
@@ -687,8 +686,8 @@ func TestElasticsearchErrorMapping(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			elasticsearchWriteJSON(w, `{"error":"unauthorized"}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		_, err := executor.QueryIdentity(context.Background(), elasticsearchTestCredential(server.URL, `,"apiKey":"k"`))
+		executor := &elasticsearchExecutor{client: server.Client()}
+		_, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), elasticsearchTestCredential(server.URL, `,"apiKey":"k"`))
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	})
 }
@@ -697,7 +696,7 @@ func TestElasticsearchValidation(t *testing.T) {
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		elasticsearchWriteJSON(w, `{"acknowledged":true}`)
 	})
-	executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &elasticsearchExecutor{client: server.Client()}
 	credential := elasticsearchTestCredential(server.URL, `,"apiKey":"k"`)
 
 	cases := []struct {
@@ -718,7 +717,7 @@ func TestElasticsearchValidation(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID: testCase.action, Input: testCase.input, Credentials: credential,
 			})
 			providertest.AssertRuntimeCode(t, err, testCase.code)
@@ -747,7 +746,7 @@ func TestElasticsearchCredential(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			credential, err := executor.readCredential(testCase.credentials)
+			credential, err := executor.readCredential(devtoolsBlockPrivateContext(), testCase.credentials)
 			if testCase.wantCode != "" {
 				providertest.AssertRuntimeCode(t, err, testCase.wantCode)
 				return
@@ -762,8 +761,8 @@ func TestElasticsearchCredential(t *testing.T) {
 	}
 
 	t.Run("private network allowed", func(t *testing.T) {
-		permissive := &elasticsearchExecutor{client: http.DefaultClient, AllowPrivateNetwork: true}
-		credential, err := permissive.readCredential(`{"baseUrl":"http://127.0.0.1:9200/","apiKey":"k"}`)
+		permissive := &elasticsearchExecutor{client: http.DefaultClient}
+		credential, err := permissive.readCredential(devtoolsAllowPrivateContext(), `{"baseUrl":"http://127.0.0.1:9200/","apiKey":"k"}`)
 		if err != nil || credential.baseURL != "http://127.0.0.1:9200" {
 			t.Fatalf("credential = %#v, %v", credential, err)
 		}
@@ -779,8 +778,8 @@ func TestElasticsearchQueryIdentity(t *testing.T) {
 			elasticsearchAssertAuth(t, r, "ApiKey k")
 			elasticsearchWriteJSON(w, `{"username":"elastic","full_name":"Elastic User","api_key":{"id":"kid","name":"my-key"}}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		identity, err := executor.QueryIdentity(context.Background(), elasticsearchTestCredential(server.URL, `,"apiKey":"k"`))
+		executor := &elasticsearchExecutor{client: server.Client()}
+		identity, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), elasticsearchTestCredential(server.URL, `,"apiKey":"k"`))
 		if err != nil {
 			t.Fatalf("identity: %v", err)
 		}
@@ -795,8 +794,8 @@ func TestElasticsearchQueryIdentity(t *testing.T) {
 			elasticsearchAssertAuth(t, r, "Basic dXNlcjpwYXNz")
 			elasticsearchWriteJSON(w, `{"username":"authenticated"}`)
 		})
-		executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-		identity, err := executor.QueryIdentity(context.Background(), elasticsearchTestCredential(server.URL+"/proxy", `,"username":"user","password":"pass"`))
+		executor := &elasticsearchExecutor{client: server.Client()}
+		identity, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), elasticsearchTestCredential(server.URL+"/proxy", `,"username":"user","password":"pass"`))
 		if err != nil {
 			t.Fatalf("identity: %v", err)
 		}
@@ -812,8 +811,8 @@ func TestElasticsearchMissingTask(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		elasticsearchWriteJSON(w, `{"error":{"type":"resource_not_found_exception","reason":"task not found"}}`)
 	})
-	executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-	output, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	executor := &elasticsearchExecutor{client: server.Client()}
+	output, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.get_task", Input: map[string]any{"taskId": "node:9"},
 		Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 	})
@@ -834,8 +833,8 @@ func TestElasticsearchReindexWithoutTask(t *testing.T) {
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		elasticsearchWriteJSON(w, `{"acknowledged":true}`)
 	})
-	executor := &elasticsearchExecutor{client: server.Client(), AllowPrivateNetwork: true}
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	executor := &elasticsearchExecutor{client: server.Client()}
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.reindex", Input: map[string]any{"sourceIndex": "a", "destIndex": "b"},
 		Credentials: elasticsearchTestCredential(server.URL, `,"apiKey":"k"`),
 	})
@@ -843,8 +842,8 @@ func TestElasticsearchReindexWithoutTask(t *testing.T) {
 }
 
 func TestElasticsearchUnknownAction(t *testing.T) {
-	executor := &elasticsearchExecutor{client: http.DefaultClient, AllowPrivateNetwork: true}
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	executor := &elasticsearchExecutor{client: http.DefaultClient}
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "elasticsearch.nope", Input: map[string]any{},
 		Credentials: `{"baseUrl":"http://127.0.0.1:9200","apiKey":"k"}`,
 	})

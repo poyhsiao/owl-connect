@@ -82,7 +82,7 @@ func (e *kingdeeExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		parsed.Hostname() == "open.kingdee.com" || parsed.Hostname() == "openapi.open.kingdee.com" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must be an HTTPS enterprise instance URL without credentials, query or fragment.")
 	}
-	if !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must resolve to a public address.")
 		}

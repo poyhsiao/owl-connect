@@ -20,16 +20,15 @@ type triliumCredential struct {
 }
 
 type triliumExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewTriliumExecutor() *triliumExecutor {
-	return &triliumExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &triliumExecutor{client: http.DefaultClient}
 }
 
 func (e *triliumExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, baseURL, err := e.resolveCredential(req.Credentials)
+	credential, baseURL, err := e.resolveCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +263,7 @@ func (e *triliumExecutor) uploadAttachment(ctx context.Context, credential trili
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must not target a private address.")
 		}
@@ -304,7 +303,7 @@ func (e *triliumExecutor) uploadAttachment(ctx context.Context, credential trili
 		triliumSingleObject("get uploaded attachment", "attachment"))
 }
 
-func (e *triliumExecutor) resolveCredential(credentials string) (triliumCredential, string, error) {
+func (e *triliumExecutor) resolveCredential(ctx context.Context, credentials string) (triliumCredential, string, error) {
 	var credential triliumCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return credential, "", contract.Errorf(contract.ErrCredentialInvalid, "The Trilium Connection credential must be JSON with an apiKey and baseUrl.")
@@ -313,7 +312,7 @@ func (e *triliumExecutor) resolveCredential(credentials string) (triliumCredenti
 	if credential.APIKey == "" {
 		return credential, "", contract.Errorf(contract.ErrCredentialInvalid, "The Trilium Connection credential requires an apiKey.")
 	}
-	baseURL, err := triliumNormalizeBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := triliumNormalizeBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return credential, "", contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}

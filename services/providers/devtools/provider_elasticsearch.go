@@ -53,16 +53,15 @@ type elasticsearchContext struct {
 // cluster, alias and task actions, the _security/_authenticate identity query,
 // and the Elasticsearch proxy.
 type elasticsearchExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewElasticsearchExecutor() *elasticsearchExecutor {
-	return &elasticsearchExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &elasticsearchExecutor{client: http.DefaultClient}
 }
 
 func (e *elasticsearchExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +117,7 @@ func (e *elasticsearchExecutor) Execute(ctx context.Context, req contract.Execut
 // QueryIdentity authenticates with /_security/_authenticate and reports the
 // Elasticsearch instance plus the API key id or authenticated username.
 func (e *elasticsearchExecutor) QueryIdentity(ctx context.Context, credentials string) (string, error) {
-	credential, err := e.readCredential(credentials)
+	credential, err := e.readCredential(ctx, credentials)
 	if err != nil {
 		return "", err
 	}
@@ -156,7 +155,7 @@ func (e *elasticsearchExecutor) QueryIdentity(ctx context.Context, credentials s
 	return "elasticsearch:" + instance + ":" + username, nil
 }
 
-func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearchContext, error) {
+func (e *elasticsearchExecutor) readCredential(ctx context.Context, credentials string) (elasticsearchContext, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return elasticsearchContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential is required.")
 	}
@@ -164,7 +163,7 @@ func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearc
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return elasticsearchContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return elasticsearchContext{}, err
 	}
@@ -187,7 +186,8 @@ func (e *elasticsearchExecutor) readCredential(credentials string) (elasticsearc
 // normalizeBaseURL accepts an http(s) Elasticsearch endpoint without embedded
 // credentials, keeping any proxy path, and blocks private addresses unless the
 // deployment opts in.
-func (e *elasticsearchExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *elasticsearchExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection credential needs baseUrl.")
@@ -199,13 +199,13 @@ func (e *elasticsearchExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use http or https.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must use HTTPS.")
 	}
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Elasticsearch Connection baseUrl must not target a private address.")
 		}
@@ -1282,7 +1282,7 @@ func NewElasticsearchProxy() *elasticsearchProxy {
 }
 
 func (p *elasticsearchProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	credential, err := p.executor.readCredential(req.Credentials)
+	credential, err := p.executor.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

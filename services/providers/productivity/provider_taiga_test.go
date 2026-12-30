@@ -13,7 +13,7 @@ import (
 )
 
 func taigaTestExecutor(server *httptest.Server) *taigaExecutor {
-	return &taigaExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	return &taigaExecutor{client: server.Client()}
 }
 
 func TestTaigaNormalizesBaseURL(t *testing.T) {
@@ -39,8 +39,12 @@ func TestTaigaNormalizesBaseURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			executor := &taigaExecutor{AllowPrivateNetwork: tt.private}
-			got, err := executor.normalizeBaseURL(tt.value)
+			ctx := context.Background()
+			if tt.private {
+				ctx = allowPrivateTestContext(ctx)
+			}
+			executor := &taigaExecutor{}
+			got, err := executor.normalizeBaseURL(ctx, tt.value)
 			if tt.wantErr {
 				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
@@ -81,7 +85,7 @@ func TestTaigaActions(t *testing.T) {
 
 	response = `[{"id":1},{"id":2}]`
 	header = http.Header{"X-Paginated-By": {"50"}, "X-Pagination-Count": {"51"}, "X-Pagination-Current": {"2"}}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "taiga.list_projects",
 		Input:       map[string]any{"page": float64(2), "pageSize": float64(50), "member": float64(7)},
 		Credentials: credentials,
@@ -100,7 +104,7 @@ func TestTaigaActions(t *testing.T) {
 
 	response = `{"id":7,"name":"project"}`
 	header = http.Header{}
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "taiga.update_project",
 		Input:       map[string]any{"projectId": float64(7), "name": "renamed"},
 		Credentials: credentials,
@@ -122,7 +126,7 @@ func TestTaigaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "taiga.get_project",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -148,7 +152,7 @@ func TestTaigaIdentityAndErrors(t *testing.T) {
 	executor := taigaTestExecutor(server)
 	credentials := `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(allowPrivateTestContext(context.Background()), credentials)
 	if err != nil {
 		t.Fatalf("identity: %v", err)
 	}
@@ -157,11 +161,11 @@ func TestTaigaIdentityAndErrors(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(allowPrivateTestContext(context.Background()), credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusNotFound
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "taiga.get_project",
 		Input:       map[string]any{"projectId": float64(7)},
 		Credentials: credentials,

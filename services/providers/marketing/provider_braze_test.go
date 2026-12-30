@@ -17,7 +17,6 @@ func newBrazeTestExecutor(t *testing.T, handler http.HandlerFunc) (*brazeExecuto
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBrazeExecutor()
-	executor.AllowPrivateNetwork = true
 	executor.baseURL = server.URL
 
 	return executor, `{"apiKey":"test-key","restEndpoint":"https://rest.iad-01.braze.com"}`
@@ -37,7 +36,7 @@ func TestBrazeListCampaigns(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"ok","campaigns":[{"id":"c1","name":"Launch","last_edited":"2026-01-01","is_api_campaign":true,"tags":["a"]}]}`)
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "braze.list_campaigns",
 		Input: map[string]any{
 			"page": float64(2), "includeArchived": true, "sortDirection": "desc", "lastEditedAfter": "2026-01-01T00:00:00",
@@ -85,7 +84,7 @@ func TestBrazeDetails(t *testing.T) {
 		}
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID:    "braze.get_campaign_details",
 		Input:       map[string]any{"campaignId": "c9", "postLaunchDraftVersion": true},
 		Credentials: credentials,
@@ -104,7 +103,7 @@ func TestBrazeDetails(t *testing.T) {
 		t.Fatalf("channels = %#v", channels)
 	}
 
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID:    "braze.get_canvas_details",
 		Input:       map[string]any{"canvasId": "v9", "includeHasTranslatableContent": true},
 		Credentials: credentials,
@@ -142,7 +141,7 @@ func TestBrazeInvalidInput(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: test.action, Input: test.input, Credentials: credentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -171,7 +170,7 @@ func TestBrazeUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: "braze.list_campaigns", Input: map[string]any{}, Credentials: credentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
@@ -183,7 +182,7 @@ func TestBrazeRedirectClientRechecksTargets(t *testing.T) {
 	t.Parallel()
 
 	executor := NewBrazeExecutor()
-	client := executor.redirectClient()
+	client := executor.redirectClient(context.Background())
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
 	if err := client.CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
@@ -192,8 +191,7 @@ func TestBrazeRedirectClientRechecksTargets(t *testing.T) {
 	if err := client.CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
-	executor.AllowPrivateNetwork = true
-	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+	if err := executor.redirectClient(marketingPrivateTestContext()).CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
@@ -205,7 +203,7 @@ func TestBrazeUpstreamErrorsRedactSecret(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"invalid test-key"}`)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "braze.list_campaigns", Input: map[string]any{}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -229,7 +227,7 @@ func TestBrazeCredentialErrors(t *testing.T) {
 		`{"apiKey":"key","restEndpoint":"http://rest.iad-01.braze.com"}`,
 		`{"apiKey":"key","restEndpoint":"https://rest.iad-01.braze.com/api"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: "braze.list_campaigns", Input: map[string]any{}, Credentials: credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)

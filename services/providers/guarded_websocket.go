@@ -20,12 +20,9 @@ import (
 
 // GuardedWebSocketOptions configures one guarded WebSocket handshake.
 type GuardedWebSocketOptions struct {
-	// AllowPrivateNetwork keeps the provider's legacy self-hosted opt-in: the
-	// host policy is skipped entirely, matching CheckPublicProviderTarget guards.
-	AllowPrivateNetwork bool
-	Resolve             func(string) ([]net.IP, error)
-	Subprotocols        []string
-	Timeout             time.Duration
+	Resolve      func(string) ([]net.IP, error)
+	Subprotocols []string
+	Timeout      time.Duration
 }
 
 // GuardedWebSocket is an upgraded WebSocket connection.
@@ -60,33 +57,17 @@ func DialGuardedWebSocket(ctx context.Context, rawURL string, options GuardedWeb
 	}
 	dialer := &net.Dialer{Timeout: timeout}
 	var conn net.Conn
-	if options.AllowPrivateNetwork {
+	if AllowPrivateNetworkForContext(ctx) {
 		conn, err = dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, port))
 	} else {
 		policy := contract.EnvNetworkPolicy()
 		if bound, ok := contract.NetworkPolicyFromContext(ctx); ok {
 			policy = bound
 		}
-		ips, resolveErr := contract.ResolveEgressHost(host, policy, options.Resolve)
-		if resolveErr != nil {
-			return nil, resolveErr
-		}
-		var lastErr error
-		for _, ip := range ips {
-			conn, lastErr = dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
-			if lastErr == nil {
-				break
-			}
-		}
-		if conn == nil {
-			if lastErr == nil {
-				lastErr = contract.ErrEgressBlocked
-			}
-			return nil, lastErr
-		}
+		conn, err = contract.DialEgress(ctx, "tcp", host, port, policy, dialer, options.Resolve)
 	}
-	if conn == nil {
-		return nil, contract.Errorf(contract.ErrProviderRequest, "WebSocket connection failed.")
+	if err != nil {
+		return nil, err
 	}
 	if options.Timeout > 0 {
 		_ = conn.SetDeadline(time.Now().Add(options.Timeout))

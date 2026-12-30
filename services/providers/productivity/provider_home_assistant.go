@@ -573,8 +573,7 @@ type homeAssistantSocket struct {
 
 func homeAssistantWSDial(ctx context.Context, wsURL string) (*homeAssistantSocket, error) {
 	socket, err := providers.DialGuardedWebSocket(ctx, wsURL, providers.GuardedWebSocketOptions{
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
-		Timeout:             homeAssistantRequestTimeout,
+		Timeout: homeAssistantRequestTimeout,
 	})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Home Assistant WebSocket connection failed: %s.", err)

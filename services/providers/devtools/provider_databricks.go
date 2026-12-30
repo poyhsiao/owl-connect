@@ -23,16 +23,14 @@ const (
 )
 
 type databricksExecutor struct {
-	client              *http.Client
-	baseURL             string
-	allowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewDatabricksExecutor() *databricksExecutor {
 	return &databricksExecutor{
-		client:              http.DefaultClient,
-		baseURL:             "https://example.cloud.databricks.com",
-		allowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: "https://example.cloud.databricks.com",
 	}
 }
 
@@ -91,7 +89,7 @@ func (e *databricksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	if err != nil {
 		return nil, err
 	}
-	host, err := e.host(req.Credentials)
+	host, err := e.host(ctx, req.Credentials)
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, secret)
 	}
@@ -110,7 +108,7 @@ func (e *databricksExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 		target += "?" + call.query.Encode()
 	}
 	var responseHeaders http.Header
-	raw, status, err := providers.DoProviderCall(ctx, providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, providers.ProviderPolicyClientForContext(ctx, e.client, providers.AllowPrivateNetworkForContext(ctx)), providers.ProviderCall{
 		Method:         call.method,
 		URL:            target,
 		Headers:        headers,
@@ -161,17 +159,18 @@ var databricksIdentitySpec = credentials.IdentitySpec{
 
 // QueryIdentity validates the workspace token before a Connection is saved.
 func (e *databricksExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	host, err := e.host(credential)
+	host, err := e.host(ctx, credential)
 	if err != nil {
 		return "", err
 	}
 
 	return providers.NewIdentityRunner(
-		providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork), host, databricksIdentitySpec,
+		providers.ProviderPolicyClientForContext(ctx, e.client, providers.AllowPrivateNetworkForContext(ctx)), host, databricksIdentitySpec,
 	).QueryIdentity(ctx, credential)
 }
 
-func (e *databricksExecutor) host(credentials string) (string, error) {
+func (e *databricksExecutor) host(ctx context.Context, credentials string) (string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	var credential struct {
 		Host string `json:"host"`
 	}
@@ -186,12 +185,12 @@ func (e *databricksExecutor) host(credentials string) (string, error) {
 		raw = "https://" + raw
 	}
 	parsed, err := url.Parse(raw)
-	schemeOK := parsed != nil && parsed.Scheme == "https" || (e.allowPrivateNetwork && parsed != nil && parsed.Scheme == "http")
+	schemeOK := parsed != nil && parsed.Scheme == "https" || (allowPrivate && parsed != nil && parsed.Scheme == "http")
 	if err != nil || parsed.Host == "" || !schemeOK || parsed.User != nil ||
 		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrInvalidInput, "host must be an HTTPS workspace origin without credentials or a path.")
 	}
-	if !e.allowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "host must target a public address.")
 		}

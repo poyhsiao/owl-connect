@@ -1,6 +1,7 @@
 package comms
 
 import (
+	"context"
 	"encoding/json"
 	"net/netip"
 	"strconv"
@@ -27,7 +28,7 @@ func NewGenericIMAPExecutor() *mailProviderExecutor {
 	}
 }
 
-func readGenericIMAPCredential(raw string) (mail.Credential, error) {
+func readGenericIMAPCredential(ctx context.Context, raw string) (mail.Credential, error) {
 	var parsed genericIMAPCredential
 	if strings.TrimSpace(raw) == "" {
 		return mail.Credential{}, contract.Errorf(contract.ErrCredentialInvalid, "The generic_imap Connection credential is required.")
@@ -46,7 +47,7 @@ func readGenericIMAPCredential(raw string) (mail.Credential, error) {
 	if parsed.Password == "" {
 		return mail.Credential{}, contract.Errorf(contract.ErrCredentialInvalid, "IMAP mailbox password must not be empty.")
 	}
-	allowPrivate := providers.AllowPrivateNetwork()
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	imapHost, err := validateMailHost(parsed.IMAPHost, "IMAP host", allowPrivate)
 	if err != nil {
 		return mail.Credential{}, err

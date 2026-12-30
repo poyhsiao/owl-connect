@@ -12,13 +12,12 @@ import (
 )
 
 type mailwizzExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMailwizzExecutor() *mailwizzExecutor {
-	return &mailwizzExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mailwizzExecutor{client: http.DefaultClient}
 }
 
 type mailwizzCredential struct {
@@ -26,7 +25,7 @@ type mailwizzCredential struct {
 	baseURL string
 }
 
-func (e *mailwizzExecutor) resolveCredential(credentials string) (mailwizzCredential, error) {
+func (e *mailwizzExecutor) resolveCredential(ctx context.Context, credentials string) (mailwizzCredential, error) {
 	apiKey, err := providers.ParseAPIKeyCredential(credentials, "MailWizz")
 	if err != nil {
 		return mailwizzCredential{}, err
@@ -37,7 +36,7 @@ func (e *mailwizzExecutor) resolveCredential(credentials string) (mailwizzCreden
 	if err := json.Unmarshal([]byte(credentials), &parsed); err != nil {
 		return mailwizzCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The MailWizz Connection credential must be JSON with an apiKey and baseUrl.")
 	}
-	baseURL, err := e.normalizeBaseURL(parsed.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, parsed.BaseURL)
 	if err != nil {
 		return mailwizzCredential{}, err
 	}
@@ -48,7 +47,7 @@ func (e *mailwizzExecutor) resolveCredential(credentials string) (mailwizzCreden
 	return mailwizzCredential{apiKey: apiKey, baseURL: baseURL}, nil
 }
 
-func (e *mailwizzExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *mailwizzExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The MailWizz Connection credential needs baseUrl.")
@@ -60,7 +59,7 @@ func (e *mailwizzExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The MailWizz Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The MailWizz Connection baseUrl must not target a private address.")
 		}
@@ -71,7 +70,7 @@ func (e *mailwizzExecutor) normalizeBaseURL(value string) (string, error) {
 }
 
 func (e *mailwizzExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.resolveCredential(req.Credentials)
+	credential, err := e.resolveCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

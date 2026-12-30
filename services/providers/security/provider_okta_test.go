@@ -53,9 +53,9 @@ func TestOktaActions(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	executor := &oktaExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &oktaExecutor{client: server.Client()}
 	credentials := `{"orgUrl":"` + server.URL + `","apiToken":"token"}`
-	ctx := context.Background()
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 
 	out, err := executor.Execute(ctx, contract.ExecuteRequest{ActionID: "okta.list_users", Input: map[string]any{"search": "acme"}, Credentials: credentials})
 	if err != nil {
@@ -126,10 +126,11 @@ func TestOktaIdentity(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"u1","profile":{"email":"a@example.com"}}`)
 	}))
 	t.Cleanup(server.Close)
-	executor := &oktaExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &oktaExecutor{client: server.Client()}
 	credentials := `{"orgUrl":"` + server.URL + `","apiToken":"token"}`
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(ctx, credentials)
 	if err != nil {
 		t.Fatalf("identity: %v", err)
 	}
@@ -138,6 +139,6 @@ func TestOktaIdentity(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(ctx, credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }

@@ -23,12 +23,11 @@ type cuboxCredential struct {
 
 // cuboxExecutor implements the Cubox save action.
 type cuboxExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewCuboxExecutor() *cuboxExecutor {
-	return &cuboxExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &cuboxExecutor{client: http.DefaultClient}
 }
 
 func (e *cuboxExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -38,7 +37,7 @@ func (e *cuboxExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	}
 	switch req.ActionID {
 	case "cubox.save_url":
-		contentURL, err := e.publicURL(req.Input["url"])
+		contentURL, err := e.publicURL(ctx, req.Input["url"])
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +149,7 @@ func normalizeCuboxAPIURL(value string) (string, error) {
 }
 
 // publicURL validates the page URL before saving it, blocking private targets.
-func (e *cuboxExecutor) publicURL(value any) (string, error) {
+func (e *cuboxExecutor) publicURL(ctx context.Context, value any) (string, error) {
 	text, ok := value.(string)
 	text = strings.TrimSpace(text)
 	if !ok || text == "" {
@@ -160,7 +159,7 @@ func (e *cuboxExecutor) publicURL(value any) (string, error) {
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address")
 		}

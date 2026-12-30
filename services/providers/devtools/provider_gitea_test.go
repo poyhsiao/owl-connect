@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -17,7 +16,6 @@ func newGiteaTestExecutor(t *testing.T, handler http.HandlerFunc) (*giteaExecuto
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewGiteaExecutor()
 	executor.client = server.Client()
-	executor.allowPrivateNet = true
 	return executor, `{"apiKey":"test-key","baseUrl":"` + server.URL + `/api/v1"}`
 }
 
@@ -37,7 +35,7 @@ func TestGiteaActions(t *testing.T) {
 		}
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "gitea.create_issue",
 		Input:       map[string]any{"owner": "org/name", "repo": "my repo", "title": "Fix it", "labelIds": []any{float64(2)}},
 		Credentials: credentials,
@@ -55,7 +53,7 @@ func TestGiteaActions(t *testing.T) {
 		t.Fatalf("out = %#v", out)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "gitea.create_file",
 		Input:       map[string]any{"owner": "org", "repo": "repo", "filePath": "docs/read me.md", "content": "hello", "authorName": "Alice"},
 		Credentials: credentials,
@@ -71,7 +69,7 @@ func TestGiteaActions(t *testing.T) {
 		t.Fatalf("body = %s", gotBody)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "gitea.list_repository_issues",
 		Input:       map[string]any{"owner": "org", "repo": "repo", "labels": []any{"bug", "urgent"}, "page": float64(2)},
 		Credentials: credentials,
@@ -83,7 +81,7 @@ func TestGiteaActions(t *testing.T) {
 		t.Fatalf("query = %q", gotQuery)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "gitea.check_pull_request_merged",
 		Input: map[string]any{
 			"owner":             "org",
@@ -103,7 +101,7 @@ func TestGiteaValidationCredentialAndUpstreamError(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"message":"bad key test-key"}`))
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "gitea.get_current_user", Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -119,20 +117,19 @@ func TestGiteaValidationCredentialAndUpstreamError(t *testing.T) {
 		{"gitea.merge_pull_request", map[string]any{"owner": "org", "repo": "repo", "pullRequestNumber": float64(1), "do": "invalid"}},
 		{"gitea.create_file", map[string]any{"owner": "org", "repo": "repo", "filePath": "../secret"}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, creds := range []string{"", "not json", `{"apiKey":" "}`, `{"apiKey":"test-key"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "gitea.get_current_user", Credentials: creds})
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "gitea.get_current_user", Credentials: creds})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 	publicOnly := NewGiteaExecutor()
-	publicOnly.allowPrivateNet = false
-	_, err = publicOnly.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = publicOnly.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "gitea.get_current_user",
 		Credentials: `{"apiKey":"test-key","baseUrl":"http://127.0.0.1:8080"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "gitea.nope"})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "gitea.nope"})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

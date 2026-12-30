@@ -30,13 +30,12 @@ type moxieCredential struct {
 }
 
 type moxieExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMoxieExecutor() *moxieExecutor {
-	return &moxieExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &moxieExecutor{client: http.DefaultClient}
 }
 
 func (e *moxieExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -44,7 +43,7 @@ func (e *moxieExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	if !ok {
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-	cred, err := e.parseCredential(req.Credentials)
+	cred, err := e.parseCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +78,7 @@ func (e *moxieExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	return map[string]any{action.key: items}, nil
 }
 
-func (e *moxieExecutor) parseCredential(credentials string) (moxieCredential, error) {
+func (e *moxieExecutor) parseCredential(ctx context.Context, credentials string) (moxieCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return moxieCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Moxie Connection has no api_key credential.")
 	}
@@ -95,12 +94,13 @@ func (e *moxieExecutor) parseCredential(credentials string) (moxieCredential, er
 	if apiKey == "" || baseURL == "" {
 		return moxieCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Moxie Connection credential needs apiKey and baseUrl.")
 	}
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	parsed, err := url.Parse(baseURL)
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
-		(parsed.Scheme != "https" && !(parsed.Scheme == "http" && e.AllowPrivateNetwork)) {
+		(parsed.Scheme != "https" && !(parsed.Scheme == "http" && allowPrivate)) {
 		return moxieCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Moxie Connection baseUrl must be a valid HTTPS URL without credentials, query or fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return moxieCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Moxie Connection baseUrl must not target a private address.")
 		}

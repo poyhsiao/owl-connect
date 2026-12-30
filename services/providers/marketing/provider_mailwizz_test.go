@@ -1,7 +1,6 @@
 package marketing
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,7 +17,7 @@ func newMailwizzTestExecutor(t *testing.T, handler http.HandlerFunc) *mailwizzEx
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMailwizzExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 
 	return executor
 }
@@ -52,7 +51,7 @@ func TestMailwizzActions(t *testing.T) {
 		{"mailwizz.unsubscribe_subscriber", map[string]any{"listUid": "l1", "subscriberUid": "s1"}},
 	}
 	for _, tc := range cases {
-		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		if _, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: mailwizzCredentials,
 		}); err != nil {
 			t.Fatalf("%s: %v", tc.action, err)
@@ -84,13 +83,13 @@ func TestMailwizzValidationAndCredentialErrors(t *testing.T) {
 		{ActionID: "mailwizz.create_or_update_subscriber", Input: map[string]any{"listUid": "l1"}},
 	} {
 		request.Credentials = mailwizzCredentials
-		_, err := executor.Execute(context.Background(), request)
+		_, err := executor.Execute(marketingPrivateTestContext(), request)
 		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailwizz.unknown", Credentials: mailwizzCredentials})
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{ActionID: "mailwizz.unknown", Credentials: mailwizzCredentials})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 	for _, credentials := range []string{`{}`, `{"apiKey":"wizz-secret"}`} {
-		_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailwizz.list_lists", Credentials: credentials})
+		_, err = executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{ActionID: "mailwizz.list_lists", Credentials: credentials})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
@@ -116,7 +115,7 @@ func TestMailwizzUpstreamErrorsAndRedaction(t *testing.T) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: "mailwizz.list_lists", Credentials: mailwizzCredentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)

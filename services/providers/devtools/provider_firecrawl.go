@@ -73,13 +73,12 @@ var firecrawlRoutes = map[string]firecrawlRoute{
 }
 
 type firecrawlExecutor struct {
-	client              *http.Client
-	baseURL             string
-	allowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewFirecrawlExecutor() *firecrawlExecutor {
-	return &firecrawlExecutor{client: http.DefaultClient, baseURL: firecrawlDefaultBaseURL, allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &firecrawlExecutor{client: http.DefaultClient, baseURL: firecrawlDefaultBaseURL}
 }
 
 func (e *firecrawlExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -97,7 +96,7 @@ func (e *firecrawlExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	}
 	apiBase := firecrawlDefaultBaseURL
 	if base := strings.TrimSpace(credential.BaseURL); base != "" {
-		apiBase, err = firecrawlNormalizeBaseURL(base, e.allowPrivateNetwork)
+		apiBase, err = firecrawlNormalizeBaseURL(base, providers.AllowPrivateNetworkForContext(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -132,7 +131,7 @@ func (e *firecrawlExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 				return err
 			}
 		}
-		if !e.allowPrivateNetwork {
+		if !providers.AllowPrivateNetworkForContext(ctx) {
 			return providers.CheckPublicProviderTarget(request.URL.Hostname())
 		}
 

@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -60,7 +59,7 @@ func TestKomariExecutor(t *testing.T) {
 	})
 	serverURL = server.URL
 	executor := NewKomariExecutor()
-	executor.client, executor.AllowPrivateNetwork = server.Client(), true
+	executor.client = server.Client()
 	credentials := `{"apiKey":"km-secret","baseUrl":"` + serverURL + `/api/rpc2"}`
 
 	for _, tc := range []struct {
@@ -80,7 +79,7 @@ func TestKomariExecutor(t *testing.T) {
 		{"komari.get_load_history", "public:getRecordsByUUID", "", map[string]any{"uuid": "n1", "hours": float64(12)}},
 	} {
 		last = rpcRequest{}
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credentials, Input: tc.input,
 		})
 		if err != nil {
@@ -101,7 +100,7 @@ func TestKomariExecutor(t *testing.T) {
 		t.Fatalf("stringifyFields params = %#v", last.Params)
 	}
 
-	sessionsOut, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	sessionsOut, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "komari.list_sessions", Credentials: credentials,
 	})
 	if err != nil {
@@ -115,21 +114,21 @@ func TestKomariExecutor(t *testing.T) {
 	}
 
 	for _, action := range []string{"komari.get_client", "komari.get_clipboard", "komari.get_recent_metrics"} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: action, Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "komari.get_version"})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "komari.get_version"})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "komari.get_version", Credentials: `{"apiKey":"km-secret"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "komari.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
@@ -139,7 +138,7 @@ func TestKomariExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"error":{"code":-32040,"message":"bad km-secret"}}`)
 	})
 	executor.client = rpcErrorServer.Client()
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "komari.get_version", Credentials: `{"apiKey":"km-secret","baseUrl":"` + rpcErrorServer.URL + `/api/rpc2"}`,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

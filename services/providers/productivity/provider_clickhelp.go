@@ -20,17 +20,15 @@ const clickhelpRequestTimeout = 60 * time.Second
 type clickhelpExecutor struct {
 	client  *http.Client
 	baseURL string
-	// AllowPrivateNetwork disables the public-target check for portalUrl.
-	AllowPrivateNetwork bool
 }
 
 func NewClickhelpExecutor() *clickhelpExecutor {
-	return &clickhelpExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &clickhelpExecutor{client: http.DefaultClient}
 }
 
 // redirectClient re-checks every redirect target unless private networks are
 // explicitly allowed, so a public ClickHelp portal cannot bounce into a private host.
-func (e *clickhelpExecutor) redirectClient() *http.Client {
+func (e *clickhelpExecutor) redirectClient(ctx context.Context) *http.Client {
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -42,7 +40,7 @@ func (e *clickhelpExecutor) redirectClient() *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if providers.AllowPrivateNetworkForContext(ctx) {
 			return nil
 		}
 
@@ -61,7 +59,7 @@ func (e *clickhelpExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if err != nil {
 		return nil, err
 	}
-	normalized, err := clickhelpNormalizeBaseURL(portalURL, e.AllowPrivateNetwork)
+	normalized, err := clickhelpNormalizeBaseURL(portalURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +213,7 @@ func (e *clickhelpExecutor) request(ctx context.Context, baseURL, authorization,
 	if body != nil {
 		requestBody = body
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method:  method,
 		URL:     target,
 		Body:    requestBody,

@@ -13,13 +13,12 @@ import (
 )
 
 type prtgClassicExecutor struct {
-	client              *http.Client
-	baseURL             string
-	allowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewPrtgClassicExecutor() *prtgClassicExecutor {
-	return &prtgClassicExecutor{client: http.DefaultClient, allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &prtgClassicExecutor{client: http.DefaultClient}
 }
 
 var prtgClassicActionNames = map[string]bool{
@@ -55,7 +54,7 @@ func (e *prtgClassicExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if secret == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The PRTG Classic Connection credential needs an apiKey.")
 	}
-	baseURL, err := e.resolveBaseURL(credential)
+	baseURL, err := e.resolveBaseURL(ctx, credential)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +109,7 @@ func (e *prtgClassicExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	return result, nil
 }
 
-func (e *prtgClassicExecutor) resolveBaseURL(credential prtgClassicCredential) (string, error) {
+func (e *prtgClassicExecutor) resolveBaseURL(ctx context.Context, credential prtgClassicCredential) (string, error) {
 	raw := strings.TrimSpace(credential.APIBaseURL)
 	instance := strings.TrimSpace(credential.InstanceURL)
 	if raw == "" && instance == "" {
@@ -130,7 +129,7 @@ func (e *prtgClassicExecutor) resolveBaseURL(credential prtgClassicCredential) (
 		if parsed.Scheme != "https" {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The PRTG Classic instanceUrl must use https.")
 		}
-		if !e.allowPrivateNetwork {
+		if !providers.AllowPrivateNetworkForContext(ctx) {
 			if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 				return "", contract.Errorf(contract.ErrCredentialInvalid, "The PRTG Classic instanceUrl must point to a public host.")
 			}

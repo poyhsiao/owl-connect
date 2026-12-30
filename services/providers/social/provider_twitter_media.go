@@ -103,7 +103,7 @@ func (e *twitterExecutor) uploadLargeMedia(ctx context.Context, token string, in
 	if err != nil || parsedMediaURL.Host == "" || (parsedMediaURL.Scheme != "http" && parsedMediaURL.Scheme != "https") {
 		return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be an absolute http(s) URL")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsedMediaURL.Hostname()); err != nil {
 			return nil, true, contract.Errorf(contract.ErrInvalidInput, "mediaUrl must not target a private address")
 		}

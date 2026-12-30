@@ -18,15 +18,14 @@ func cloudconvertTestExecutor(t *testing.T, handler http.HandlerFunc) *cloudconv
 
 	server := providertest.NewProviderTestServer(t, handler)
 	return &cloudconvertExecutor{
-		client:              server.Client(),
-		baseURL:             server.URL + "/v2",
-		syncBaseURL:         server.URL + "/sync/v2",
-		AllowPrivateNetwork: true,
+		client:      server.Client(),
+		baseURL:     server.URL + "/v2",
+		syncBaseURL: server.URL + "/sync/v2",
 	}
 }
 
 func cloudconvertExecute(executor *cloudconvertExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+	return executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
 }
 
 func TestCloudconvertRequests(t *testing.T) {
@@ -74,7 +73,7 @@ func TestCloudconvertRequests(t *testing.T) {
 			t.Errorf("request = %s %s", method, path)
 		}
 	})
-	executor := &cloudconvertExecutor{client: server.Client(), baseURL: server.URL + "/v2", syncBaseURL: server.URL + "/sync/v2", AllowPrivateNetwork: true}
+	executor := &cloudconvertExecutor{client: server.Client(), baseURL: server.URL + "/v2", syncBaseURL: server.URL + "/sync/v2"}
 
 	out, err := cloudconvertExecute(executor, "cloudconvert.get_current_user", nil, cloudconvertTestCredentials)
 	if err != nil || out.(map[string]any)["user"].(map[string]any)["id"] != "u1" {
@@ -161,7 +160,7 @@ func TestCloudconvertRequests(t *testing.T) {
 
 func TestCloudconvertInvalidInput(t *testing.T) {
 	t.Parallel()
-	executor := &cloudconvertExecutor{client: http.DefaultClient, baseURL: cloudconvertBaseURL, syncBaseURL: cloudconvertSyncBaseURL, AllowPrivateNetwork: true}
+	executor := &cloudconvertExecutor{client: http.DefaultClient, baseURL: cloudconvertBaseURL, syncBaseURL: cloudconvertSyncBaseURL}
 
 	for _, tc := range []struct {
 		name   string

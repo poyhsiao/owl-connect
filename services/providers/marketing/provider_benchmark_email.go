@@ -19,12 +19,11 @@ type benchmarkEmailCredential struct {
 // benchmarkEmailExecutor implements the Benchmark Email contact list actions
 // against the account's regional XMLAPI base URL.
 type benchmarkEmailExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewBenchmarkEmailExecutor() *benchmarkEmailExecutor {
-	return &benchmarkEmailExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &benchmarkEmailExecutor{client: http.DefaultClient}
 }
 
 func (e *benchmarkEmailExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -39,7 +38,7 @@ func (e *benchmarkEmailExecutor) Execute(ctx context.Context, req contract.Execu
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := e.baseURL(req.Credentials)
+	baseURL, err := e.baseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -130,16 +129,16 @@ func (e *benchmarkEmailExecutor) Execute(ctx context.Context, req contract.Execu
 	return record, nil
 }
 
-func (e *benchmarkEmailExecutor) baseURL(credentials string) (string, error) {
+func (e *benchmarkEmailExecutor) baseURL(ctx context.Context, credentials string) (string, error) {
 	var credential benchmarkEmailCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Benchmark Email Connection credential must be JSON with a baseUrl.")
 	}
 
-	return e.normalizeBaseURL(credential.BaseURL)
+	return e.normalizeBaseURL(ctx, credential.BaseURL)
 }
 
-func (e *benchmarkEmailExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *benchmarkEmailExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl is required.")
@@ -151,7 +150,7 @@ func (e *benchmarkEmailExecutor) normalizeBaseURL(value string) (string, error) 
 	if parsed.Scheme != "https" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must use https.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target a private address.")
 		}
@@ -225,7 +224,7 @@ func (p *benchmarkEmailProxy) Proxy(ctx context.Context, req contract.ProxyReque
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := p.executor.baseURL(req.Credentials)
+	baseURL, err := p.executor.baseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

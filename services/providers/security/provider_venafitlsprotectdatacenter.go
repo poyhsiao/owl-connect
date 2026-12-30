@@ -22,9 +22,8 @@ type venafiCredential struct {
 }
 
 type venafiExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
-	baseURL             string
+	client  *http.Client
+	baseURL string
 }
 
 func (e *venafiExecutor) endpoint(domain, path string) string {
@@ -36,11 +35,11 @@ func (e *venafiExecutor) endpoint(domain, path string) string {
 }
 
 func NewVenafiTLSProtectDatacenterExecutor() *venafiExecutor {
-	return &venafiExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &venafiExecutor{client: http.DefaultClient}
 }
 
 func (e *venafiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +126,7 @@ func strconvVenafi(value float64) string {
 	return fmt.Sprintf("%v", value)
 }
 
-func (e *venafiExecutor) readCredential(raw string) (venafiCredential, error) {
+func (e *venafiExecutor) readCredential(ctx context.Context, raw string) (venafiCredential, error) {
 	var credential venafiCredential
 	if strings.TrimSpace(raw) == "" {
 		return credential, contract.Errorf(contract.ErrCredentialInvalid, "The Venafi TLS Protect Datacenter Connection credential is required.")
@@ -145,7 +144,7 @@ func (e *venafiExecutor) readCredential(raw string) (venafiCredential, error) {
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return credential, contract.Errorf(contract.ErrCredentialInvalid, "domain must be an HTTPS origin without credentials, query, or fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return credential, contract.Errorf(contract.ErrCredentialInvalid, "domain must be a public HTTPS address.")
 		}

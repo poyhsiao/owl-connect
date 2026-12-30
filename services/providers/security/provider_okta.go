@@ -30,16 +30,15 @@ type oktaAuth struct {
 // oktaExecutor implements the Okta user, group, and membership actions, the
 // /users/me identity query, and the Okta proxy.
 type oktaExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewOktaExecutor() *oktaExecutor {
-	return &oktaExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &oktaExecutor{client: http.DefaultClient}
 }
 
 func (e *oktaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	auth, err := e.readAuthority(req.Credentials)
+	auth, err := e.readAuthority(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +318,7 @@ func (e *oktaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 
 // QueryIdentity reads /users/me to prove the org URL and token work.
 func (e *oktaExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	auth, err := e.readAuthority(credential)
+	auth, err := e.readAuthority(ctx, credential)
 	if err != nil {
 		return "", err
 	}
@@ -344,7 +343,7 @@ func (e *oktaExecutor) QueryIdentity(ctx context.Context, credential string) (st
 	return "okta:" + host + ":" + userID, nil
 }
 
-func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
+func (e *oktaExecutor) readAuthority(ctx context.Context, credentials string) (oktaAuth, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return oktaAuth{}, contract.Errorf(contract.ErrCredentialInvalid, "The Okta Connection credential is required.")
 	}
@@ -352,7 +351,7 @@ func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return oktaAuth{}, contract.Errorf(contract.ErrCredentialInvalid, "The Okta Connection credential must be a JSON object.")
 	}
-	orgURL, err := e.normalizeOrgURL(credential.OrgURL)
+	orgURL, err := e.normalizeOrgURL(ctx, credential.OrgURL)
 	if err != nil {
 		return oktaAuth{}, err
 	}
@@ -366,7 +365,7 @@ func (e *oktaExecutor) readAuthority(credentials string) (oktaAuth, error) {
 
 // normalizeOrgURL accepts an org URL with or without a scheme and returns its
 // https origin.
-func (e *oktaExecutor) normalizeOrgURL(value string) (string, error) {
+func (e *oktaExecutor) normalizeOrgURL(ctx context.Context, value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl is required")
@@ -385,7 +384,7 @@ func (e *oktaExecutor) normalizeOrgURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must not include credentials")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "orgUrl must not target a private address")
 		}
@@ -683,7 +682,7 @@ func NewOktaProxy() *oktaProxy {
 }
 
 func (p *oktaProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	auth, err := p.executor.readAuthority(req.Credentials)
+	auth, err := p.executor.readAuthority(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

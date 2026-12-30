@@ -51,7 +51,7 @@ func (e *jumpServerExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	if credential.Token == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "JumpServer token is required.")
 	}
-	endpoint, err := normalizeJumpServerEndpoint(credential.Endpoint)
+	endpoint, err := normalizeJumpServerEndpoint(ctx, credential.Endpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (e *jumpServerExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	return out, providers.ProviderRedactError(err, credential.Token)
 }
 
-func normalizeJumpServerEndpoint(raw string) (string, error) {
+func normalizeJumpServerEndpoint(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "mcpEndpoint must be a valid HTTP or HTTPS URL.")
@@ -102,7 +102,7 @@ func normalizeJumpServerEndpoint(raw string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "mcpEndpoint must not include credentials.")
 	}
-	allowPrivate := providers.AllowPrivateNetwork()
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "mcpEndpoint must resolve to a public address.")

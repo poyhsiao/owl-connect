@@ -21,13 +21,13 @@ func filesComTestExecutor(t *testing.T, handler http.HandlerFunc) *filesComExecu
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewFilesComExecutor(nil)
-	executor.client, executor.baseURL, executor.allowPrivateDownload = server.Client(), server.URL+"/api/rest/v1", true
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/rest/v1"
 
 	return executor
 }
 
 func filesComExecute(executor *filesComExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{
+	return executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -119,7 +119,7 @@ func TestFilesComExecutorDownloadFile(t *testing.T) {
 		uploadName, uploaded = filename, body
 		return &models.FileRecord{ID: 7, Size: int64(len(body)), Filename: filename}, nil
 	})
-	executor.client, executor.baseURL, executor.allowPrivateDownload = server.Client(), server.URL+"/api/rest/v1", true
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/rest/v1"
 
 	out, err := filesComExecute(executor, "files_com.download_file", map[string]any{"path": "/docs/a.txt"}, filesComTestCredentials)
 	if err != nil {

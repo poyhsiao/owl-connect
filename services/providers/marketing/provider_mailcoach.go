@@ -12,13 +12,12 @@ import (
 )
 
 type mailcoachExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMailcoachExecutor() *mailcoachExecutor {
-	return &mailcoachExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mailcoachExecutor{client: http.DefaultClient}
 }
 
 type mailcoachCredential struct {
@@ -26,7 +25,7 @@ type mailcoachCredential struct {
 	baseURL string
 }
 
-func (e *mailcoachExecutor) resolveCredential(credentials string) (mailcoachCredential, error) {
+func (e *mailcoachExecutor) resolveCredential(ctx context.Context, credentials string) (mailcoachCredential, error) {
 	apiKey, err := providers.ParseAPIKeyCredential(credentials, "Mailcoach")
 	if err != nil {
 		return mailcoachCredential{}, err
@@ -37,7 +36,7 @@ func (e *mailcoachExecutor) resolveCredential(credentials string) (mailcoachCred
 	if err := json.Unmarshal([]byte(credentials), &parsed); err != nil {
 		return mailcoachCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Mailcoach Connection credential must be JSON with an apiKey and baseUrl.")
 	}
-	baseURL, err := e.normalizeBaseURL(parsed.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, parsed.BaseURL)
 	if err != nil {
 		return mailcoachCredential{}, err
 	}
@@ -48,7 +47,7 @@ func (e *mailcoachExecutor) resolveCredential(credentials string) (mailcoachCred
 	return mailcoachCredential{apiKey: apiKey, baseURL: baseURL}, nil
 }
 
-func (e *mailcoachExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *mailcoachExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mailcoach Connection credential needs baseUrl.")
@@ -66,7 +65,7 @@ func (e *mailcoachExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mailcoach Connection baseUrl must not include credentials, query, or fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Mailcoach Connection baseUrl must not target a private address.")
 		}
@@ -83,7 +82,7 @@ func (e *mailcoachExecutor) normalizeBaseURL(value string) (string, error) {
 }
 
 func (e *mailcoachExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.resolveCredential(req.Credentials)
+	credential, err := e.resolveCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

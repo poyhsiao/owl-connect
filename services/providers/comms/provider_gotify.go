@@ -11,12 +11,11 @@ import (
 )
 
 type gotifyExecutor struct {
-	client          *http.Client
-	allowPrivateNet bool
+	client *http.Client
 }
 
 func NewGotifyExecutor() *gotifyExecutor {
-	return &gotifyExecutor{client: http.DefaultClient, allowPrivateNet: providers.AllowPrivateNetwork()}
+	return &gotifyExecutor{client: http.DefaultClient}
 }
 
 var gotifyActionSpecs = map[string]providers.ActionSpec{
@@ -55,7 +54,7 @@ func (e *gotifyExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	if strings.TrimSpace(credential.BaseURL) == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Gotify Connection credential needs a baseUrl.")
 	}
-	baseURL, err := providers.ResolveProviderBaseURL(credential.BaseURL, "Gotify", e.allowPrivateNet)
+	baseURL, err := providers.ResolveProviderBaseURL(credential.BaseURL, "Gotify", providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}

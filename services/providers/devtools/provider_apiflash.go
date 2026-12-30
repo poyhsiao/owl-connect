@@ -23,13 +23,12 @@ const (
 // apiflashExecutor implements the ApiFlash screenshot, quota and screenshot
 // metadata actions.
 type apiflashExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewApiflashExecutor() *apiflashExecutor {
-	return &apiflashExecutor{client: http.DefaultClient, baseURL: apiflashBaseURL, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &apiflashExecutor{client: http.DefaultClient, baseURL: apiflashBaseURL}
 }
 
 func (e *apiflashExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -159,13 +158,13 @@ func (e *apiflashExecutor) metadata(ctx context.Context, input map[string]any) (
 	if !ok || strings.TrimSpace(target) == "" {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "url is required.")
 	}
-	publicURL, err := e.publicURL(target)
+	publicURL, err := e.publicURL(target, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}
 
 	header := http.Header{}
-	raw, status, err := providers.DoProviderCall(ctx, e.metadataClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.metadataClient(ctx), providers.ProviderCall{
 		Method:         http.MethodHead,
 		URL:            publicURL,
 		ResponseHeader: &header,
@@ -196,7 +195,7 @@ func (e *apiflashExecutor) metadata(ctx context.Context, input map[string]any) (
 
 // metadataClient clones the HTTP client with a redirect policy that re-checks
 // every redirect target, so a public URL cannot bounce into a private address.
-func (e *apiflashExecutor) metadataClient() *http.Client {
+func (e *apiflashExecutor) metadataClient(ctx context.Context) *http.Client {
 	client := *e.client
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -208,7 +207,7 @@ func (e *apiflashExecutor) metadataClient() *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if providers.AllowPrivateNetworkForContext(ctx) {
 			return nil
 		}
 
@@ -218,12 +217,12 @@ func (e *apiflashExecutor) metadataClient() *http.Client {
 	return &client
 }
 
-func (e *apiflashExecutor) publicURL(value string) (string, error) {
+func (e *apiflashExecutor) publicURL(value string, allowPrivate bool) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 		}

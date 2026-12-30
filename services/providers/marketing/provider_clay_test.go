@@ -25,13 +25,12 @@ func clayTestExecutor(t *testing.T, handler http.HandlerFunc) *clayExecutor {
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewClayExecutor(nil)
 	executor.client, executor.baseURL = server.Client(), server.URL
-	executor.AllowPrivateNetwork = true
 
 	return executor
 }
 
-func clayExecute(executor *clayExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{
+func clayExecute(ctx context.Context, executor *clayExecutor, action string, input map[string]any, credentials string) (any, error) {
+	return executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -52,7 +51,7 @@ func TestClayExecutorIdentityAndSearch(t *testing.T) {
 		_, _ = io.WriteString(w, `{"search_id":"s1","source_type":"people"}`)
 	})
 
-	out, err := clayExecute(executor, "clay.get_me", nil, `{"apiKey":"secret"}`)
+	out, err := clayExecute(marketingPrivateTestContext(), executor, "clay.get_me", nil, `{"apiKey":"secret"}`)
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -63,7 +62,7 @@ func TestClayExecutorIdentityAndSearch(t *testing.T) {
 		t.Fatalf("output = %#v", out)
 	}
 
-	_, err = clayExecute(executor, "clay.create_search", map[string]any{"query": "industry: saas"}, `{"apiKey":"secret"}`)
+	_, err = clayExecute(marketingPrivateTestContext(), executor, "clay.create_search", map[string]any{"query": "industry: saas"}, `{"apiKey":"secret"}`)
 	if err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -93,7 +92,7 @@ func TestClayExecutorRoutinePaths(t *testing.T) {
 		_, _ = io.WriteString(w, `{"routine_run_id":"r1","status":"in_progress"}`)
 	})
 
-	_, err := clayExecute(executor, "clay.run_routine", map[string]any{
+	_, err := clayExecute(marketingPrivateTestContext(), executor, "clay.run_routine", map[string]any{
 		"routine_id": "function:t1",
 		"items":      []any{map[string]any{"id": "i1", "inputs": map[string]any{"email": "a@b.co"}}},
 	}, `{"apiKey":"secret"}`)
@@ -107,7 +106,7 @@ func TestClayExecutorRoutinePaths(t *testing.T) {
 		t.Fatalf("body = %s", lastBody)
 	}
 
-	_, err = clayExecute(executor, "clay.get_routine_results", map[string]any{
+	_, err = clayExecute(marketingPrivateTestContext(), executor, "clay.get_routine_results", map[string]any{
 		"routine_run_id": "r1", "cursor": "c1", "limit": float64(10),
 	}, `{"apiKey":"secret"}`)
 	if err != nil {
@@ -135,11 +134,11 @@ func TestClayExecutorInputValidation(t *testing.T) {
 		{"clay.get_routine_results", map[string]any{"routine_run_id": ".."}},
 		{"clay.run_routine_batch", map[string]any{"routine_id": "r1", "fileUrl": "https://example.com/input.jsonl"}},
 	} {
-		_, err := clayExecute(executor, test.action, test.input, `{"apiKey":"secret"}`)
+		_, err := clayExecute(marketingPrivateTestContext(), executor, test.action, test.input, `{"apiKey":"secret"}`)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := clayExecute(executor, "clay.unknown", nil, `{"apiKey":"secret"}`)
+	_, err := clayExecute(marketingPrivateTestContext(), executor, "clay.unknown", nil, `{"apiKey":"secret"}`)
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -164,7 +163,7 @@ func TestClayExecutorUpstreamErrors(t *testing.T) {
 				_, _ = io.WriteString(w, test.body)
 			})
 
-			_, err := clayExecute(executor, "clay.get_credit_balance", nil, `{"apiKey":"secret"}`)
+			_, err := clayExecute(marketingPrivateTestContext(), executor, "clay.get_credit_balance", nil, `{"apiKey":"secret"}`)
 			providertest.AssertRuntimeCode(t, err, test.code)
 		})
 	}
@@ -177,7 +176,7 @@ func TestClayExecutorCredentialValidation(t *testing.T) {
 	})
 
 	for _, credentials := range []string{"", "not-json", `{}`, `{"apiKey":"  "}`} {
-		_, err := clayExecute(executor, "clay.get_me", nil, credentials)
+		_, err := clayExecute(marketingPrivateTestContext(), executor, "clay.get_me", nil, credentials)
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }
@@ -218,7 +217,7 @@ func TestClayExecutorRunRoutineBatch(t *testing.T) {
 		return &models.FileRecord{ID: 1}, nil
 	}
 
-	out, err := clayExecute(executor, "clay.run_routine_batch", map[string]any{
+	out, err := clayExecute(marketingPrivateTestContext(), executor, "clay.run_routine_batch", map[string]any{
 		"routine_id": "r1",
 		"fileUrl":    executor.baseURL + "/input.jsonl",
 		"webhook_id": "w1",
@@ -245,7 +244,7 @@ func TestClayExecutorRunRoutineBatchWebhookValidation(t *testing.T) {
 	}
 
 	for _, webhookID := range []any{"", strings.Repeat("w", 65), float64(123), nil} {
-		_, err := clayExecute(executor, "clay.run_routine_batch", map[string]any{
+		_, err := clayExecute(marketingPrivateTestContext(), executor, "clay.run_routine_batch", map[string]any{
 			"routine_id": "r1",
 			"fileUrl":    "https://93.184.216.34/input.jsonl",
 			"webhook_id": webhookID,
@@ -268,7 +267,6 @@ func TestClayExecutorRejectsPrivateUploadTarget(t *testing.T) {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 	})
-	executor.AllowPrivateNetwork = false
 	transport := executor.client.Transport
 	if transport == nil {
 		transport = http.DefaultTransport
@@ -290,7 +288,7 @@ func TestClayExecutorRejectsPrivateUploadTarget(t *testing.T) {
 		return &models.FileRecord{ID: 1}, nil
 	}
 
-	_, err := clayExecute(executor, "clay.run_routine_batch", map[string]any{
+	_, err := clayExecute(contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false}), executor, "clay.run_routine_batch", map[string]any{
 		"routine_id": "r1",
 		"fileUrl":    "https://93.184.216.34/input.jsonl",
 	}, `{"apiKey":"secret"}`)
@@ -307,27 +305,27 @@ func TestClayRedirectClientRechecksTargets(t *testing.T) {
 	t.Parallel()
 
 	executor := NewClayExecutor(nil)
-	executor.AllowPrivateNetwork = false
+	blocked := context.Background()
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
-	if err := executor.redirectClient().CheckRedirect(private, nil); err == nil {
+	if err := executor.redirectClient(blocked).CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
 	}
 	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/file", nil)
-	if err := executor.redirectClient().CheckRedirect(public, nil); err != nil {
+	if err := executor.redirectClient(blocked).CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
-	if err := executor.uploadRedirectClient().CheckRedirect(public, nil); err == nil {
+	if err := executor.uploadRedirectClient(blocked).CheckRedirect(public, nil); err == nil {
 		t.Fatal("non-HTTPS upload redirect was allowed")
 	}
 	secure := httptest.NewRequest(http.MethodPut, "https://93.184.216.34/upload", nil)
-	if err := executor.uploadRedirectClient().CheckRedirect(secure, nil); err != nil {
+	if err := executor.uploadRedirectClient(blocked).CheckRedirect(secure, nil); err != nil {
 		t.Fatalf("HTTPS upload redirect failed: %v", err)
 	}
-	executor.AllowPrivateNetwork = true
-	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+	allowed := marketingPrivateTestContext()
+	if err := executor.redirectClient(allowed).CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
-	if err := executor.uploadRedirectClient().CheckRedirect(public, nil); err != nil {
+	if err := executor.uploadRedirectClient(allowed).CheckRedirect(public, nil); err != nil {
 		t.Fatalf("private network upload redirect should be allowed: %v", err)
 	}
 }

@@ -16,13 +16,12 @@ import (
 const memosAttachmentMaxBytes = 20 << 20
 
 type memosExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMemosExecutor() *memosExecutor {
-	return &memosExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &memosExecutor{client: http.DefaultClient}
 }
 
 func (e *memosExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -39,7 +38,7 @@ func (e *memosExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := e.memosBaseURL(req.Credentials)
+	baseURL, err := e.memosBaseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +273,7 @@ func (e *memosExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	}
 }
 
-func (e *memosExecutor) memosBaseURL(credentials string) (string, error) {
+func (e *memosExecutor) memosBaseURL(ctx context.Context, credentials string) (string, error) {
 	var credential struct {
 		BaseURL string `json:"baseUrl"`
 	}
@@ -285,7 +284,8 @@ func (e *memosExecutor) memosBaseURL(credentials string) (string, error) {
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Memos Connection credential needs a baseUrl.")
 	}
-	if e.baseURL != "" && e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if e.baseURL != "" && allowPrivate {
 		base := strings.TrimRight(e.baseURL, "/")
 		if !strings.HasSuffix(base, "/api/v1") {
 			base += "/api/v1"
@@ -296,7 +296,7 @@ func (e *memosExecutor) memosBaseURL(credentials string) (string, error) {
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must be an http(s) URL without credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must be a public http(s) URL.")
 		}
@@ -315,7 +315,7 @@ func (e *memosExecutor) downloadAttachment(ctx context.Context, fileURL, mimeTyp
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
 		return nil, "", contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an http(s) URL without credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, "", contract.Errorf(contract.ErrInvalidInput, "fileUrl must be a public http(s) URL.")
 		}

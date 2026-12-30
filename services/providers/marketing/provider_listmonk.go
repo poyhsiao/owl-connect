@@ -14,12 +14,11 @@ import (
 )
 
 type listmonkExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewListmonkExecutor() *listmonkExecutor {
-	return &listmonkExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &listmonkExecutor{client: http.DefaultClient}
 }
 
 type listmonkCredential struct {
@@ -51,7 +50,7 @@ func (e *listmonkExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
 	credential.APIUser = strings.TrimSpace(credential.APIUser)
-	baseURL, err := listmonkNormalizeBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := listmonkNormalizeBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}

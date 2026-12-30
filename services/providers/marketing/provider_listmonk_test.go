@@ -1,7 +1,6 @@
 package marketing
 
 import (
-	"context"
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -22,7 +21,6 @@ func newListmonkTestExecutor(t *testing.T, handler http.HandlerFunc) (*listmonkE
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewListmonkExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 	return executor, server.URL
 }
 
@@ -133,7 +131,7 @@ func TestListmonkActions(t *testing.T) {
 			input["from"] = "2026-01-01"
 			input["to"] = "2026-12-31"
 		}
-		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		if _, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: action, Input: input, Credentials: listmonkTestCredentials(baseURL),
 		}); err != nil {
 			t.Errorf("%s: %v", action, err)
@@ -154,15 +152,15 @@ func TestListmonkInputCredentialAndUpstreamErrors(t *testing.T) {
 		{ActionID: "listmonk.create_subscriber", Input: map[string]any{"email": "a@example.com"}, Credentials: listmonkTestCredentials(baseURL)},
 		{ActionID: "listmonk.manage_subscriber_lists", Input: map[string]any{"action": "add", "subscriberIds": []any{1}, "targetListIds": []any{1}}, Credentials: listmonkTestCredentials(baseURL)},
 	} {
-		_, err := executor.Execute(context.Background(), req)
+		_, err := executor.Execute(marketingPrivateTestContext(), req)
 		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "listmonk.get_profile", Credentials: `{"apiKey":"lm-token","apiUser":"api-bot"}`,
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "listmonk.get_profile", Credentials: listmonkTestCredentials(baseURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

@@ -18,7 +18,6 @@ func newEasy8TestExecutor(t *testing.T, handler http.HandlerFunc) (*easy8Executo
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewEasy8Executor()
-	executor.AllowPrivateNetwork = true
 	executor.client = server.Client()
 
 	return executor, server.URL
@@ -82,7 +81,7 @@ func TestEasy8Actions(t *testing.T) {
 	}
 	credentials := easy8TestCredential(serverURL)
 	for _, tc := range cases {
-		result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		result, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: credentials,
 		})
 		if err != nil {
@@ -123,28 +122,28 @@ func TestEasy8ValidationAndErrors(t *testing.T) {
 
 	credentials := easy8TestCredential(serverURL)
 	for _, invalid := range []string{"", "not-json", `{"apiKey":""}`, `{"apiKey":"k","baseUrl":"ftp://example.easy8.com"}`, `{"apiKey":"k","baseUrl":"https://example.easy8.com/subpath"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 			ActionID: "easy8.list_projects", Credentials: invalid,
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "easy8.get_project", Credentials: credentials, Input: map[string]any{"projectId": 0},
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "easy8.update_project", Credentials: credentials, Input: map[string]any{"projectId": 1},
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "easy8.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "easy8.list_projects", Credentials: easy8TestCredential(serverURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", 502)
@@ -152,7 +151,7 @@ func TestEasy8ValidationAndErrors(t *testing.T) {
 		t.Fatalf("API key was not redacted from error: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "easy8.get_issue", Credentials: easy8TestCredential(serverURL), Input: map[string]any{"issueId": 1},
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", 429)
@@ -169,9 +168,8 @@ func TestEasy8Proxy(t *testing.T) {
 		_, _ = io.WriteString(w, `{"key":"s3cr3t-key"}`)
 	})
 	proxy := NewEasy8Proxy()
-	proxy.AllowPrivateNetwork = true
 
-	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
+	response, err := proxy.Proxy(allowPrivateTestContext(providertest.ProxyTestContext(t)), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/projects.json",
 		Credentials: easy8TestCredential(strings.Replace(server.URL, "127.0.0.1", "localhost", 1)),
 	})

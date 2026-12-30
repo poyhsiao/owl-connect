@@ -17,12 +17,10 @@ const mattermostAPIPathPrefix = "/api/v4"
 type mattermostExecutor struct {
 	client  *http.Client
 	baseURL string
-	// AllowPrivateNetwork permits self-hosted Mattermost instances on private networks.
-	AllowPrivateNetwork bool
 }
 
 func NewMattermostExecutor() *mattermostExecutor {
-	return &mattermostExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mattermostExecutor{client: http.DefaultClient}
 }
 
 func (e *mattermostExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -38,7 +36,7 @@ func (e *mattermostExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := mattermostBaseURL(req.Credentials, e.baseURL, e.AllowPrivateNetwork)
+	baseURL, err := mattermostBaseURL(ctx, req.Credentials, e.baseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +217,7 @@ func (e *mattermostExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 	}
 }
 
-func mattermostBaseURL(credentials, override string, allowPrivate bool) (string, error) {
+func mattermostBaseURL(ctx context.Context, credentials, override string) (string, error) {
 	var credential struct {
 		InstanceURL string `json:"instanceUrl"`
 	}
@@ -237,7 +235,7 @@ func mattermostBaseURL(credentials, override string, allowPrivate bool) (string,
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "instanceUrl must be a public https URL without credentials.")
 	}
-	if !allowPrivate {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "instanceUrl must be a public https URL.")
 		}

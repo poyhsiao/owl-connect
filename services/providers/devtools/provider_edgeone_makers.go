@@ -18,29 +18,26 @@ const (
 )
 
 type edgeOneMakersCredential struct {
-	APIKey              string `json:"apiKey"`
-	Region              string `json:"region"`
-	AllowPrivateNetwork bool
+	APIKey string `json:"apiKey"`
+	Region string `json:"region"`
 }
 
 type edgeOneMakersExecutor struct {
-	client              *http.Client
-	chinaURL            string
-	globalURL           string
-	AllowPrivateNetwork bool
+	client    *http.Client
+	chinaURL  string
+	globalURL string
 }
 
 func NewEdgeOneMakersExecutor() *edgeOneMakersExecutor {
 	return &edgeOneMakersExecutor{
-		client:              http.DefaultClient,
-		chinaURL:            edgeOneMakersChinaBaseURL,
-		globalURL:           edgeOneMakersGlobalBaseURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:    http.DefaultClient,
+		chinaURL:  edgeOneMakersChinaBaseURL,
+		globalURL: edgeOneMakersGlobalBaseURL,
 	}
 }
 
 func (e *edgeOneMakersExecutor) resolveCredential(credentials string) (edgeOneMakersCredential, error) {
-	credential := edgeOneMakersCredential{AllowPrivateNetwork: e.AllowPrivateNetwork}
+	var credential edgeOneMakersCredential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return edgeOneMakersCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The EdgeOne Makers Connection credential must be JSON with an apiKey and region.")
 	}
@@ -445,7 +442,7 @@ func (e *edgeOneMakersExecutor) Execute(ctx context.Context, req contract.Execut
 		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "webhookUrl must be a valid http(s) URL.")
 		}
-		if !e.AllowPrivateNetwork {
+		if !providers.AllowPrivateNetworkForContext(ctx) {
 			if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "webhookUrl must resolve to a public host.")
 			}

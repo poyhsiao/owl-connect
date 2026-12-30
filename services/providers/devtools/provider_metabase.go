@@ -17,13 +17,12 @@ import (
 const metabaseAPIPathPrefix = "/api"
 
 type metabaseExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMetabaseExecutor() *metabaseExecutor {
-	return &metabaseExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &metabaseExecutor{client: http.DefaultClient}
 }
 
 func (e *metabaseExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -45,7 +44,7 @@ func (e *metabaseExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := e.metabaseBaseURL(req.Credentials)
+	baseURL, err := e.metabaseBaseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +121,8 @@ func (e *metabaseExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	return e.mcp(ctx, baseURL, auth.HeaderValue, secret, req.ActionID, req.Input)
 }
 
-func (e *metabaseExecutor) metabaseBaseURL(credentials string) (string, error) {
+func (e *metabaseExecutor) metabaseBaseURL(ctx context.Context, credentials string) (string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	var credential struct {
 		InstanceURL string `json:"instanceUrl"`
 	}
@@ -133,7 +133,7 @@ func (e *metabaseExecutor) metabaseBaseURL(credentials string) (string, error) {
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Metabase Connection credential needs an instanceUrl.")
 	}
-	if e.baseURL != "" && e.AllowPrivateNetwork {
+	if e.baseURL != "" && allowPrivate {
 		return strings.TrimRight(e.baseURL, "/"), nil
 	}
 	if !strings.Contains(raw, "://") {
@@ -143,7 +143,7 @@ func (e *metabaseExecutor) metabaseBaseURL(credentials string) (string, error) {
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "instanceUrl must be a public https URL without credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "instanceUrl must be a public https URL.")
 		}

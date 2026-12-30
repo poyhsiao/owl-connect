@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -17,7 +16,6 @@ func liveagentTestExecutor(t *testing.T, handler http.HandlerFunc) *liveagentExe
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewLiveagentExecutor()
 	executor.client, executor.apiBaseURL = server.Client(), server.URL+"/api/v3"
-	executor.AllowPrivateNetwork = true
 
 	return executor
 }
@@ -77,7 +75,7 @@ func TestLiveagentExecutorActions(t *testing.T) {
 		{"liveagent.get_department", map[string]any{"departmentId": "d1"}},
 	}
 	for _, test := range cases {
-		if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		if _, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: `{"apiKey":"secret","baseUrl":"https://demo.ladesk.com"}`,
 		}); err != nil {
 			t.Fatalf("%s: %v", test.action, err)
@@ -97,7 +95,7 @@ func TestLiveagentExecutorValidationAndErrors(t *testing.T) {
 	for _, credentials := range []string{
 		"", "bad", `{}`, `{"apiKey":"secret"}`, `{"apiKey":"secret","baseUrl":"https://demo.ladesk.com/path"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID: "liveagent.list_groups", Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
@@ -114,7 +112,7 @@ func TestLiveagentExecutorValidationAndErrors(t *testing.T) {
 		{"liveagent.create_contact", map[string]any{"gender": "Z"}, "invalid_input"},
 		{"liveagent.unknown", nil, "action_not_found"},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: `{"apiKey":"secret","baseUrl":"https://demo.ladesk.com"}`,
 		})
 		providertest.AssertRuntimeCode(t, err, test.code)
@@ -124,7 +122,7 @@ func TestLiveagentExecutorValidationAndErrors(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"error":"slow down secret"}`)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "liveagent.list_groups", Credentials: `{"apiKey":"secret","baseUrl":"https://demo.ladesk.com"}`,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

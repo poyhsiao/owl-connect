@@ -23,13 +23,12 @@ type flowiseaiCredential struct {
 }
 
 type flowiseaiExecutor struct {
-	client              *http.Client
-	allowPrivateNetwork bool
-	baseURL             string
+	client  *http.Client
+	baseURL string
 }
 
 func NewFlowiseAIExecutor() *flowiseaiExecutor {
-	return &flowiseaiExecutor{client: http.DefaultClient, allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &flowiseaiExecutor{client: http.DefaultClient}
 }
 
 func (e *flowiseaiExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -41,7 +40,7 @@ func (e *flowiseaiExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The FlowiseAI Connection credential must be JSON with baseUrl.")
 	}
-	baseURL, err := flowiseaiBaseURL(credential.BaseURL, e.allowPrivateNetwork)
+	baseURL, err := flowiseaiBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +108,7 @@ func (e *flowiseaiExecutor) request(ctx context.Context, baseURL, path, secret, 
 				return err
 			}
 		}
-		if !e.allowPrivateNetwork {
+		if !providers.AllowPrivateNetworkForContext(ctx) {
 			return providers.CheckPublicProviderTarget(request.URL.Hostname())
 		}
 

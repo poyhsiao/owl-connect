@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -17,7 +16,7 @@ func newDiscourseTestExecutor(t *testing.T, handler http.HandlerFunc) *discourse
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
-	return &discourseExecutor{client: server.Client(), baseURL: server.URL, AllowPrivateNetwork: true}
+	return &discourseExecutor{client: server.Client(), baseURL: server.URL}
 }
 
 func TestDiscourseActions(t *testing.T) {
@@ -61,7 +60,7 @@ func TestDiscourseActions(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, test.response)
 			})
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 				ActionID: test.action, Credentials: discourseTestCredentials, Input: test.input,
 			})
 			if err != nil {
@@ -81,7 +80,7 @@ func TestDiscourseValidationCredentialAndUpstreamErrors(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"errors":["bad dc-secret"]}`)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "discourse.list_latest_topics", Credentials: discourseTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
@@ -89,12 +88,12 @@ func TestDiscourseValidationCredentialAndUpstreamErrors(t *testing.T) {
 		t.Errorf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "discourse.get_topic", Credentials: discourseTestCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "discourse.list_latest_topics", Credentials: `{"apiKey":"dc-secret"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)

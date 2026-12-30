@@ -21,15 +21,14 @@ const (
 )
 
 type datalustExecutor struct {
-	client              *http.Client
-	baseURL             string
-	serverURL           string
-	allowPrivateNetwork bool
-	resolve             func(string) ([]net.IP, error)
+	client    *http.Client
+	baseURL   string
+	serverURL string
+	resolve   func(string) ([]net.IP, error)
 }
 
 func NewDatalustExecutor() *datalustExecutor {
-	return &datalustExecutor{client: http.DefaultClient, allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &datalustExecutor{client: http.DefaultClient}
 }
 
 var datalustActionNames = map[string]bool{
@@ -65,12 +64,12 @@ func (e *datalustExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Datalust Seq Connection credential must be JSON with an apiKey and baseUrl.")
 	}
-	base, err := e.validateBaseURL(credential.BaseURL)
+	base, err := e.validateBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, providers.ProviderRedactError(err, secret)
 	}
 
-	client := providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork, e.resolve)
+	client := providers.ProviderPolicyClientForContext(ctx, e.client, providers.AllowPrivateNetworkForContext(ctx), e.resolve)
 	call := func(method, path string, query url.Values, body any, rawBody, contentType string) (int, []byte, error) {
 		target := base + path
 		if len(query) > 0 {
@@ -373,17 +372,18 @@ func (e *datalustExecutor) QueryIdentity(ctx context.Context, credential string)
 	if err := json.Unmarshal([]byte(credential), &config); err != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Datalust Seq Connection credential must be JSON with an apiKey and baseUrl.")
 	}
-	base, err := e.validateBaseURL(config.BaseURL)
+	base, err := e.validateBaseURL(ctx, config.BaseURL)
 	if err != nil {
 		return "", err
 	}
 
 	return providers.NewIdentityRunner(
-		providers.ProviderPolicyClientForContext(ctx, e.client, e.allowPrivateNetwork, e.resolve), base, datalustIdentitySpec,
+		providers.ProviderPolicyClientForContext(ctx, e.client, providers.AllowPrivateNetworkForContext(ctx), e.resolve), base, datalustIdentitySpec,
 	).QueryIdentity(ctx, credential)
 }
 
-func (e *datalustExecutor) validateBaseURL(value string) (string, error) {
+func (e *datalustExecutor) validateBaseURL(ctx context.Context, value string) (string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl is required for Datalust Seq connections.")
@@ -393,10 +393,10 @@ func (e *datalustExecutor) validateBaseURL(value string) (string, error) {
 		(parsed.Path != "" && parsed.Path != "/") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must be a Seq instance root URL without credentials, query or fragment.")
 	}
-	if parsed.Scheme != "https" && !(e.allowPrivateNetwork && parsed.Scheme == "http") {
+	if parsed.Scheme != "https" && !(allowPrivate && parsed.Scheme == "http") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must use HTTPS.")
 	}
-	if err := providers.CheckProviderTarget(parsed.Hostname(), e.allowPrivateNetwork, e.resolve); err != nil {
+	if err := providers.CheckProviderTarget(parsed.Hostname(), allowPrivate, e.resolve); err != nil {
 		return "", contract.Errorf(contract.ErrInvalidInput, "baseUrl must not target a blocked address.")
 	}
 

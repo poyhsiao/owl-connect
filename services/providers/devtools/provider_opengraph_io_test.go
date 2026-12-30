@@ -18,7 +18,6 @@ func newOpengraphIOTestExecutor(t *testing.T, handler http.HandlerFunc) *opengra
 	executor := NewOpengraphIOExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
-	executor.allowPrivate = true
 
 	return executor
 }
@@ -52,7 +51,7 @@ func TestOpengraphIOActions(t *testing.T) {
 		{"opengraph_io.scrape_url", map[string]any{"url": "https://example.com", "fullRender": true}},
 		{"opengraph_io.capture_screenshot", map[string]any{"url": "https://example.com", "format": "png", "quality": 90, "fullPage": true}},
 	} {
-		out, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: opengraphIOCredentials,
 		})
 		if err != nil || out == nil {
@@ -60,7 +59,7 @@ func TestOpengraphIOActions(t *testing.T) {
 		}
 	}
 
-	out, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "opengraph_io.extract_site", Input: map[string]any{"site": "https://example.com"}, Credentials: opengraphIOCredentials,
 	})
 	if err != nil || out.(map[string]any)["hybridGraph"].(map[string]any)["title"] != "Example" {
@@ -85,20 +84,20 @@ func TestOpengraphIOValidationAndErrors(t *testing.T) {
 		{"opengraph_io.scrape_url", map[string]any{}},
 		{"opengraph_io.capture_screenshot", map[string]any{}},
 	} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: opengraphIOCredentials,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 	}
 
 	for _, bad := range []string{"", "not-json", `{"apiKey":""}`} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "opengraph_io.extract_site", Input: map[string]any{"site": "https://example.com"}, Credentials: bad,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 	}
 
-	_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "opengraph_io.extract_site", Input: map[string]any{"site": "https://example.com"}, Credentials: opengraphIOCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -106,7 +105,7 @@ func TestOpengraphIOValidationAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "opengraph_io.unknown", Credentials: opengraphIOCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
@@ -115,7 +114,7 @@ func TestOpengraphIOValidationAndErrors(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(`{"error":"slow down"}`))
 	})
-	_, err = limited.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = limited.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "opengraph_io.extract_site", Input: map[string]any{"site": "https://example.com"}, Credentials: opengraphIOCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

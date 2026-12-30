@@ -1,7 +1,6 @@
 package marketing
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,7 +17,7 @@ func newMailcoachTestExecutor(t *testing.T, handler http.HandlerFunc) *mailcoach
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMailcoachExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 
 	return executor
 }
@@ -58,7 +57,7 @@ func TestMailcoachActions(t *testing.T) {
 		{"mailcoach.resend_subscriber_confirmation", map[string]any{"subscriber_uuid": "s1"}},
 	}
 	for _, tc := range cases {
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: mailcoachCredentials,
 		})
 		if err != nil {
@@ -95,10 +94,10 @@ func TestMailcoachValidationAndCredentialErrors(t *testing.T) {
 		{ActionID: "mailcoach.confirm_subscriber"},
 	} {
 		request.Credentials = mailcoachCredentials
-		_, err := executor.Execute(context.Background(), request)
+		_, err := executor.Execute(marketingPrivateTestContext(), request)
 		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 	}
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailcoach.unknown", Credentials: mailcoachCredentials})
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{ActionID: "mailcoach.unknown", Credentials: mailcoachCredentials})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 	for _, credentials := range []string{
 		`{}`,
@@ -106,7 +105,7 @@ func TestMailcoachValidationAndCredentialErrors(t *testing.T) {
 		`{"apiKey":"coach-secret","baseUrl":"http://demo.mailcoach.app"}`,
 		`{"apiKey":"coach-secret","baseUrl":"https://user:pass@demo.mailcoach.app"}`,
 	} {
-		_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mailcoach.list_email_lists", Credentials: credentials})
+		_, err = executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{ActionID: "mailcoach.list_email_lists", Credentials: credentials})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
@@ -133,7 +132,7 @@ func TestMailcoachUpstreamErrorsAndRedaction(t *testing.T) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: "mailcoach.list_email_lists", Credentials: mailcoachCredentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)

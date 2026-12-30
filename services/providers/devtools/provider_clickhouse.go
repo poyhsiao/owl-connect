@@ -37,17 +37,16 @@ type clickhouseContext struct {
 // clickhouseExecutor implements the ClickHouse HTTP query actions, the
 // currentDatabase()/version() identity query, and the ClickHouse proxy.
 type clickhouseExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
-	timeout             time.Duration
+	client  *http.Client
+	timeout time.Duration
 }
 
 func NewClickhouseExecutor() *clickhouseExecutor {
-	return &clickhouseExecutor{client: http.DefaultClient, timeout: 30 * time.Second, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &clickhouseExecutor{client: http.DefaultClient, timeout: 30 * time.Second}
 }
 
 func (e *clickhouseExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +123,7 @@ func (e *clickhouseExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 
 // QueryIdentity runs the validation query and reports baseUrl:username.
 func (e *clickhouseExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	parsed, err := e.readCredential(credential)
+	parsed, err := e.readCredential(ctx, credential)
 	if err != nil {
 		return "", err
 	}
@@ -142,7 +141,7 @@ func (e *clickhouseExecutor) QueryIdentity(ctx context.Context, credential strin
 	return "clickhouse:" + parsed.baseURL + ":" + parsed.username, nil
 }
 
-func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseContext, error) {
+func (e *clickhouseExecutor) readCredential(ctx context.Context, credentials string) (clickhouseContext, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return clickhouseContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential is required.")
 	}
@@ -150,7 +149,7 @@ func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseConte
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return clickhouseContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return clickhouseContext{}, err
 	}
@@ -169,7 +168,7 @@ func (e *clickhouseExecutor) readCredential(credentials string) (clickhouseConte
 
 // normalizeBaseURL accepts an http(s) endpoint without embedded credentials,
 // blocking private addresses unless explicitly allowed.
-func (e *clickhouseExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *clickhouseExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl is required.")
@@ -184,7 +183,7 @@ func (e *clickhouseExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The ClickHouse Connection baseUrl must not target a private address.")
 		}
@@ -750,7 +749,7 @@ func NewClickhouseProxy() *clickhouseProxy {
 
 func (p *clickhouseProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
 	executor := p.executor
-	credential, err := executor.readCredential(req.Credentials)
+	credential, err := executor.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

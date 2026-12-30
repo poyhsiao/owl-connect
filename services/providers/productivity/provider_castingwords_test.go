@@ -11,19 +11,22 @@ import (
 	"app/services/providers/providertest"
 )
 
+func allowPrivateTestContext(ctx context.Context) context.Context {
+	return contract.WithNetworkPolicy(ctx, contract.NetworkPolicy{AllowPrivateNetwork: true})
+}
+
 func castingwordsTestExecutor(t *testing.T, handler http.HandlerFunc) *castingwordsExecutor {
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCastingWordsExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
-	executor.AllowPrivateNetwork = true
 
 	return executor
 }
 
 func castingwordsExecute(executor *castingwordsExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+	return executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
 }
 
 func TestCastingWordsExecutorPrepayBalance(t *testing.T) {
@@ -122,7 +125,6 @@ func TestCastingWordsRejectsPrivateMediaURL(t *testing.T) {
 		reachedUpstream = true
 		_, _ = io.WriteString(w, `{"order":"o1","audiofiles":[123],"message":"ok"}`)
 	})
-	executor.AllowPrivateNetwork = false
 
 	for _, mediaURL := range []string{
 		"http://127.0.0.1/internal",
@@ -132,9 +134,11 @@ func TestCastingWordsRejectsPrivateMediaURL(t *testing.T) {
 		"file:///etc/passwd",
 		"/relative/a.mp3",
 	} {
-		_, err := castingwordsExecute(executor, "castingwords.submit_transcription", map[string]any{
-			"mediaUrl": mediaURL, "serviceTier": "TRANS2",
-		}, `{"apiKey":"secret"}`)
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID:    "castingwords.submit_transcription",
+			Input:       map[string]any{"mediaUrl": mediaURL, "serviceTier": "TRANS2"},
+			Credentials: `{"apiKey":"secret"}`,
+		})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	if reachedUpstream {

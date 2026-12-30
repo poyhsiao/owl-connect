@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -17,7 +16,7 @@ func newEdgeOneMakersTestExecutor(t *testing.T, handler http.HandlerFunc) *edgeO
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewEdgeOneMakersExecutor()
-	executor.AllowPrivateNetwork = true
+	executor.client = server.Client()
 	executor.globalURL = server.URL
 	executor.chinaURL = server.URL
 
@@ -79,7 +78,7 @@ func TestEdgeOneMakersActions(t *testing.T) {
 		{"edgeone_makers.delete_environment_variables", map[string]any{"projectId": "proj_1", "keys": []any{"A"}}},
 	}
 	for _, tc := range cases {
-		result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		result, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credential, Input: tc.input,
 		})
 		if err != nil {
@@ -106,7 +105,7 @@ func TestEdgeOneMakersWebhookAndErrors(t *testing.T) {
 	})
 	credential := edgeOneMakersTestCredential("http://localhost")
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "edgeone_makers.get_project", Credentials: credential, Input: map[string]any{"projectId": "proj_1"},
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", 429)
@@ -114,7 +113,7 @@ func TestEdgeOneMakersWebhookAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 	for _, invalid := range []string{"", "not-json", `{"apiKey":"k","region":"mars"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "edgeone_makers.get_project", Credentials: invalid, Input: map[string]any{"projectId": "proj_1"},
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
@@ -129,12 +128,12 @@ func TestEdgeOneMakersWebhookAndErrors(t *testing.T) {
 		{"edgeone_makers.delete_environment_variables", map[string]any{"projectId": "p", "keys": []any{"A", "A"}}},
 		{"edgeone_makers.trigger_deployment_webhook", map[string]any{"webhookUrl": "file:///etc/passwd"}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credential, Input: tc.input,
 		})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "edgeone_makers.unknown", Credentials: credential,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")

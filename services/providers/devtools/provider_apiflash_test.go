@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/url"
@@ -25,7 +24,7 @@ func newApiflashTestExecutor(t *testing.T, handler http.HandlerFunc) *apiflashEx
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewApiflashExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 
 	return executor
 }
@@ -43,7 +42,7 @@ func TestApiflashCaptureWebsiteScreenshot(t *testing.T) {
 		_, _ = w.Write([]byte(`{"url":"https://cdn.example/shot.png","extracted_html":"https://cdn.example/page.html"}`))
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "apiflash.capture_website_screenshot",
 		Input: map[string]any{
 			"url":       "https://example.com",
@@ -85,7 +84,7 @@ func TestApiflashGetQuotaInformation(t *testing.T) {
 		_, _ = w.Write([]byte(`{"limit":10,"remaining":7,"reset":123}`))
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "apiflash.get_quota_information",
 		Credentials: apiflashTestCredentials,
 	})
@@ -110,7 +109,7 @@ func TestApiflashGetScreenshotMetadata(t *testing.T) {
 	})
 	target := executor.baseURL + "/shot.png"
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "apiflash.get_screenshot_metadata",
 		Input:    map[string]any{"url": target},
 	})
@@ -131,7 +130,6 @@ func TestApiflashMetadataRedirectToPrivateBlocked(t *testing.T) {
 
 	var reachedPrivate bool
 	executor := NewApiflashExecutor()
-	executor.AllowPrivateNetwork = false
 	executor.client = &http.Client{Transport: apiflashRoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Hostname() != "public.example" {
 			reachedPrivate = true
@@ -145,7 +143,7 @@ func TestApiflashMetadataRedirectToPrivateBlocked(t *testing.T) {
 		}, nil
 	})}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID: "apiflash.get_screenshot_metadata",
 		Input:    map[string]any{"url": "https://public.example/start"},
 	})
@@ -171,7 +169,7 @@ func TestApiflashInvalidInput(t *testing.T) {
 		{"apiflash.capture_website_screenshot", map[string]any{"url": "https://example.com", "element_overlap": true}},
 		{"apiflash.get_screenshot_metadata", map[string]any{"url": "ftp://example.com"}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID:    test.action,
 			Input:       test.input,
 			Credentials: apiflashTestCredentials,
@@ -188,7 +186,7 @@ func TestApiflashUpstreamError(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"boom"}`))
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "apiflash.capture_website_screenshot",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: apiflashTestCredentials,
@@ -201,7 +199,7 @@ func TestApiflashCredentialError(t *testing.T) {
 
 	executor := newApiflashTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "apiflash.get_quota_information",
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)

@@ -14,13 +14,12 @@ import (
 const mineruAPIBaseURL = "https://mineru.net"
 
 type mineruExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMineruExecutor() *mineruExecutor {
-	return &mineruExecutor{client: http.DefaultClient, baseURL: mineruAPIBaseURL, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mineruExecutor{client: http.DefaultClient, baseURL: mineruAPIBaseURL}
 }
 
 func (e *mineruExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -42,7 +41,7 @@ func (e *mineruExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	switch req.ActionID {
 	case "mineru.create_extract_task":
 		path, method = "/api/v4/extract/task", http.MethodPost
-		docURL, err := e.mineruDocumentURL(req.Input, "url")
+		docURL, err := e.mineruDocumentURL(ctx, req.Input, "url")
 		if err != nil {
 			return nil, err
 		}
@@ -87,7 +86,7 @@ func (e *mineruExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 			if !ok {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "mineru files[%d] must be an object.", index)
 			}
-			docURL, err := e.mineruDocumentURL(file, "url")
+			docURL, err := e.mineruDocumentURL(ctx, file, "url")
 			if err != nil {
 				return nil, err
 			}
@@ -234,7 +233,7 @@ func (e *mineruExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	return out, nil
 }
 
-func (e *mineruExecutor) mineruDocumentURL(input map[string]any, field string) (string, error) {
+func (e *mineruExecutor) mineruDocumentURL(ctx context.Context, input map[string]any, field string) (string, error) {
 	raw, err := providers.ProviderInputString(input, field)
 	if err != nil {
 		return "", contract.Errorf(contract.ErrInvalidInput, "%s is required.", field)
@@ -243,7 +242,7 @@ func (e *mineruExecutor) mineruDocumentURL(input map[string]any, field string) (
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a public http(s) URL.", field)
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "%s must be a public http(s) URL.", field)
 		}

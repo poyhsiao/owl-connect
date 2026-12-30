@@ -14,13 +14,12 @@ import (
 const metasoAPIBaseURL = "https://metaso.cn/api/v1"
 
 type metasoExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMetasoExecutor() *metasoExecutor {
-	return &metasoExecutor{client: http.DefaultClient, baseURL: metasoAPIBaseURL, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &metasoExecutor{client: http.DefaultClient, baseURL: metasoAPIBaseURL}
 }
 
 func (e *metasoExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -85,7 +84,7 @@ func (e *metasoExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "url must be a public http(s) URL.")
 		}
-		if !e.AllowPrivateNetwork {
+		if !providers.AllowPrivateNetworkForContext(ctx) {
 			if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "url must be a public http(s) URL.")
 			}

@@ -23,16 +23,15 @@ type rocketChatCredential struct {
 // rocketChatExecutor implements the Rocket.Chat message and room actions, the
 // /me identity query, and the Rocket.Chat proxy.
 type rocketChatExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewRocketChatExecutor() *rocketChatExecutor {
-	return &rocketChatExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &rocketChatExecutor{client: http.DefaultClient}
 }
 
 func (e *rocketChatExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +57,7 @@ func (e *rocketChatExecutor) Execute(ctx context.Context, req contract.ExecuteRe
 // QueryIdentity reads the authenticated profile, proving the credential works
 // and reporting the workspace host with the account id.
 func (e *rocketChatExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	parsed, err := e.readCredential(credential)
+	parsed, err := e.readCredential(ctx, credential)
 	if err != nil {
 		return "", err
 	}
@@ -82,7 +81,7 @@ func (e *rocketChatExecutor) QueryIdentity(ctx context.Context, credential strin
 	return "rocket_chat:" + host + ":" + id, nil
 }
 
-func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCredential, error) {
+func (e *rocketChatExecutor) readCredential(ctx context.Context, credentials string) (rocketChatCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return rocketChatCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential is required.")
 	}
@@ -90,7 +89,7 @@ func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCrede
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return rocketChatCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential must be a JSON object.")
 	}
-	baseURL, apiBaseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, apiBaseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return rocketChatCredential{}, err
 	}
@@ -107,7 +106,8 @@ func (e *rocketChatExecutor) readCredential(credentials string) (rocketChatCrede
 
 // normalizeBaseURL accepts an http(s) workspace URL, strips any query, hash or
 // trailing /api/v1, and returns both the workspace URL and its /api/v1 API root.
-func (e *rocketChatExecutor) normalizeBaseURL(value string) (string, string, error) {
+func (e *rocketChatExecutor) normalizeBaseURL(ctx context.Context, value string) (string, string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection credential needs baseUrl.")
@@ -119,13 +119,13 @@ func (e *rocketChatExecutor) normalizeBaseURL(value string) (string, string, err
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use http or https.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must use HTTPS.")
 	}
 	if parsed.User != nil {
 		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Rocket.Chat Connection baseUrl must not target a private address.")
 		}
@@ -350,7 +350,7 @@ func NewRocketChatProxy() *rocketChatProxy {
 }
 
 func (p *rocketChatProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	credential, err := p.executor.readCredential(req.Credentials)
+	credential, err := p.executor.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

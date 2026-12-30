@@ -69,8 +69,12 @@ func TestOdooNormalizesBaseURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			executor := &odooExecutor{AllowPrivateNetwork: tt.private}
-			got, err := executor.normalizeBaseURL(tt.value)
+			ctx := context.Background()
+			if tt.private {
+				ctx = allowPrivateTestContext(ctx)
+			}
+			executor := &odooExecutor{}
+			got, err := executor.normalizeBaseURL(ctx, tt.value)
 			if tt.wantCode != "" {
 				providertest.AssertRuntimeCode(t, err, tt.wantCode)
 				return
@@ -110,9 +114,9 @@ func TestOdooActions(t *testing.T) {
 		}
 		return results[method], nil
 	})
-	executor := &odooExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &odooExecutor{client: server.Client()}
 	credentials := `{"baseUrl":"` + server.URL + `","database":"db","username":"user","password":"pass"}`
-	ctx := context.Background()
+	ctx := allowPrivateTestContext(context.Background())
 
 	run := func(action string, input map[string]any) any {
 		t.Helper()
@@ -170,10 +174,11 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 		return nil, nil
 	}
 	server := odooTestServer(t, authenticate)
-	executor := &odooExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &odooExecutor{client: server.Client()}
 	credentials := `{"baseUrl":"` + server.URL + `","database":"db","username":"user","password":"pass"}`
+	ctx := allowPrivateTestContext(context.Background())
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(ctx, credentials)
 	if err != nil {
 		t.Fatalf("identity: %v", err)
 	}
@@ -182,9 +187,9 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 	}
 
 	badAuth := odooTestServer(t, func(odooRPC) (any, error) { return false, nil })
-	badExecutor := &odooExecutor{client: badAuth.Client(), AllowPrivateNetwork: true}
+	badExecutor := &odooExecutor{client: badAuth.Client()}
 	badCredentials := `{"baseUrl":"` + badAuth.URL + `","database":"db","username":"user","password":"bad"}`
-	_, err = badExecutor.QueryIdentity(context.Background(), badCredentials)
+	_, err = badExecutor.QueryIdentity(ctx, badCredentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	errorServer := odooTestServer(t, func(rpc odooRPC) (any, error) {
@@ -193,9 +198,9 @@ func TestOdooIdentityAndErrors(t *testing.T) {
 		}
 		return nil, errOdooUserError
 	})
-	errorExecutor := &odooExecutor{client: errorServer.Client(), AllowPrivateNetwork: true}
+	errorExecutor := &odooExecutor{client: errorServer.Client()}
 	errorCredentials := `{"baseUrl":"` + errorServer.URL + `","database":"db","username":"user","password":"pass"}`
-	_, err = errorExecutor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = errorExecutor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "odoo.unlink",
 		Input:       map[string]any{"model": "res.partner", "ids": []any{float64(1)}},
 		Credentials: errorCredentials,

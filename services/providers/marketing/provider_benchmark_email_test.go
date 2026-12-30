@@ -13,6 +13,11 @@ import (
 	"app/services/providers/providertest"
 )
 
+func marketingPrivateTestContext() context.Context {
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+	return contract.WithEgressResolve(ctx, providertest.PublicResolve)
+}
+
 func newBenchmarkEmailTestExecutor(t *testing.T, handler http.HandlerFunc) (*benchmarkEmailExecutor, string) {
 	t.Helper()
 
@@ -20,7 +25,6 @@ func newBenchmarkEmailTestExecutor(t *testing.T, handler http.HandlerFunc) (*ben
 	t.Cleanup(server.Close)
 	executor := NewBenchmarkEmailExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 
 	return executor, server.URL
 }
@@ -53,7 +57,7 @@ func TestBenchmarkEmailActions(t *testing.T) {
 	})
 	credentials := benchmarkEmailTestCredentials(baseURL)
 
-	summary, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	summary, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_account_summary", Credentials: credentials,
 	})
 	if err != nil {
@@ -66,7 +70,7 @@ func TestBenchmarkEmailActions(t *testing.T) {
 		t.Fatalf("summary = %#v", summary)
 	}
 
-	contacts, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	contacts, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_contacts_in_list", Credentials: credentials,
 		Input: map[string]any{
 			"list_id": "list-1", "language": "en", "filter": "2", "order_by": "email",
@@ -90,7 +94,7 @@ func TestBenchmarkEmailActions(t *testing.T) {
 		t.Fatalf("contacts = %#v", contacts)
 	}
 
-	details, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	details, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_contact_details", Credentials: credentials,
 		Input: map[string]any{"list_id": "list-1", "email": "ada@example.com"},
 	})
@@ -98,7 +102,7 @@ func TestBenchmarkEmailActions(t *testing.T) {
 		t.Fatalf("get_contact_details = %#v, %v", details, err)
 	}
 
-	listSummary, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	listSummary, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_contact_list_summary", Credentials: credentials,
 		Input: map[string]any{"list_id": "list-1"},
 	})
@@ -126,7 +130,7 @@ func TestBenchmarkEmailInputErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: credentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -154,7 +158,7 @@ func TestBenchmarkEmailUpstreamErrors(t *testing.T) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: "benchmark_email.get_account_summary", Credentials: benchmarkEmailTestCredentials(baseURL),
 			})
 			providertest.RequireRuntimeStatus(t, err, tc.code, tc.want)
@@ -168,7 +172,7 @@ func TestBenchmarkEmailStatusMinusOne(t *testing.T) {
 	executor, baseURL := newBenchmarkEmailTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"Status":"-1","Error":"invalid method"}`)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_account_summary", Credentials: benchmarkEmailTestCredentials(baseURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -188,14 +192,13 @@ func TestBenchmarkEmailCredentialErrors(t *testing.T) {
 		`{"apiKey":"secret","baseUrl":"http://example.com"}`,
 		`{"apiKey":"secret","baseUrl":"not a url"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: "benchmark_email.get_account_summary", Credentials: credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 
-	executor.AllowPrivateNetwork = false
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false}), contract.ExecuteRequest{
 		ActionID: "benchmark_email.get_account_summary", Credentials: benchmarkEmailTestCredentials(baseURL),
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -205,6 +208,6 @@ func TestBenchmarkEmailUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := NewBenchmarkEmailExecutor()
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "benchmark_email.nope"})
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{ActionID: "benchmark_email.nope"})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

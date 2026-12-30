@@ -15,7 +15,7 @@ import (
 )
 
 func rocketChatTestExecutor(server *httptest.Server) *rocketChatExecutor {
-	return &rocketChatExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	return &rocketChatExecutor{client: server.Client()}
 }
 
 func TestRocketChatNormalizesBaseURL(t *testing.T) {
@@ -43,8 +43,9 @@ func TestRocketChatNormalizesBaseURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			executor := &rocketChatExecutor{AllowPrivateNetwork: tt.private}
-			base, api, err := executor.normalizeBaseURL(tt.value)
+			executor := &rocketChatExecutor{}
+			ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: tt.private})
+			base, api, err := executor.normalizeBaseURL(ctx, tt.value)
 			if tt.wantErr {
 				providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 				return
@@ -200,7 +201,7 @@ func TestRocketChatActions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			response = tt.response
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 				ActionID:    tt.actionID,
 				Input:       tt.input,
 				Credentials: credentials,
@@ -265,7 +266,7 @@ func TestRocketChatInputValidation(t *testing.T) {
 		{actionID: "rocket_chat.unknown", input: map[string]any{}},
 	}
 	for _, tt := range tests {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID:    tt.actionID,
 			Input:       tt.input,
 			Credentials: credentials,
@@ -283,7 +284,7 @@ func TestRocketChatInputValidation(t *testing.T) {
 		`{"baseUrl":"` + server.URL + `","userId":"u1"}`,
 		`{"userId":"u1","authToken":"token"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID:    "rocket_chat.get_me",
 			Input:       map[string]any{},
 			Credentials: credential,
@@ -303,7 +304,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 	executor := rocketChatTestExecutor(server)
 	credentials := `{"baseUrl":"` + server.URL + `","userId":"fallback","authToken":"token"}`
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(commsPrivateNetworkTestContext(), credentials)
 	if err != nil {
 		t.Fatalf("identity: %v", err)
 	}
@@ -312,15 +313,15 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(commsPrivateNetworkTestContext(), credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusForbidden
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(commsPrivateNetworkTestContext(), credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusUnauthorized
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "rocket_chat.get_me",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -328,7 +329,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "rocket_chat.get_me",
 		Input:       map[string]any{},
 		Credentials: credentials,
@@ -337,7 +338,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusBadRequest
 	response = `{"error":"invalid room"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "rocket_chat.get_message",
 		Input:       map[string]any{"msgId": "m1"},
 		Credentials: credentials,
@@ -346,7 +347,7 @@ func TestRocketChatIdentityAndErrors(t *testing.T) {
 
 	status = http.StatusOK
 	response = `not json`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "rocket_chat.get_me",
 		Input:       map[string]any{},
 		Credentials: credentials,

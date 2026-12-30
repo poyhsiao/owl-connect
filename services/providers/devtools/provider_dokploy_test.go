@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -18,9 +17,8 @@ func newDokployTestExecutor(t *testing.T, handler http.HandlerFunc) *DokployExec
 
 	server := providertest.NewProviderTestServer(t, handler)
 	return &DokployExecutor{
-		Client:              server.Client(),
-		AllowPrivateNetwork: true,
-		BaseURL:             server.URL,
+		Client:  server.Client(),
+		BaseURL: server.URL,
 	}
 }
 
@@ -102,7 +100,7 @@ func TestDokployActions(t *testing.T) {
 			})
 
 			credentials := `{"apiKey":"dokploy-secret","baseUrl":"` + executor.BaseURL + `"}`
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Credentials: credentials, Input: tc.input,
 			})
 			if err != nil {
@@ -150,7 +148,7 @@ func TestDokployValidationAndErrors(t *testing.T) {
 		{"dokploy.docker-uploadFileToContainer", map[string]any{"containerId": "c1", "destinationPath": "/tmp"}},
 		{"dokploy.project-create", map[string]any{"description": "Demo"}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credentials, Input: tc.input,
 		})
 		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -161,19 +159,19 @@ func TestDokployValidationAndErrors(t *testing.T) {
 		`{"apiKey":"dokploy-secret"}`,
 		`{"apiKey":"dokploy-secret","baseUrl":"https://user:pass@example.com"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "dokploy.project-one", Credentials: cred,
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 
 	blocked := &DokployExecutor{Client: executor.Client}
-	_, err := blocked.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := blocked.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID: "dokploy.project-one", Credentials: credentials, Input: map[string]any{"projectId": "p1"},
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "dokploy.project-one", Credentials: credentials, Input: map[string]any{"projectId": "p1"},
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)
@@ -181,7 +179,7 @@ func TestDokployValidationAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "dokploy.project-all", Credentials: credentials, Input: map[string]any{"projectId": "p1"},
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -189,6 +187,6 @@ func TestDokployValidationAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "dokploy.unknown"})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "dokploy.unknown"})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

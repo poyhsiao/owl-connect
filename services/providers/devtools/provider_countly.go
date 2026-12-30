@@ -14,9 +14,8 @@ import (
 const countlyDefaultBaseURL = "https://countly.example.com"
 
 type countlyExecutor struct {
-	client       *http.Client
-	baseURL      string
-	allowPrivate bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewCountlyExecutor() *countlyExecutor {
@@ -34,7 +33,7 @@ func (e *countlyExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if err != nil {
 		return nil, err
 	}
-	if err := countlyCheckBaseURL(req.Credentials, e.allowPrivate || providers.AllowPrivateNetwork()); err != nil {
+	if err := countlyCheckBaseURL(req.Credentials, providers.AllowPrivateNetworkForContext(ctx)); err != nil {
 		return nil, err
 	}
 

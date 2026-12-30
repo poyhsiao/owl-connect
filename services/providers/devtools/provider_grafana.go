@@ -31,12 +31,11 @@ var (
 )
 
 type grafanaExecutor struct {
-	client          *http.Client
-	allowPrivateNet bool
+	client *http.Client
 }
 
 func NewGrafanaExecutor() *grafanaExecutor {
-	return &grafanaExecutor{client: http.DefaultClient, allowPrivateNet: providers.AllowPrivateNetwork()}
+	return &grafanaExecutor{client: http.DefaultClient}
 }
 
 type grafanaCredential struct {
@@ -56,7 +55,7 @@ func (e *grafanaExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := providers.ResolveProviderBaseURL(credential.BaseURL, "Grafana", e.allowPrivateNet)
+	baseURL, err := providers.ResolveProviderBaseURL(credential.BaseURL, "Grafana", providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}

@@ -52,9 +52,9 @@ func TestMauticActions(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	executor := &mauticExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &mauticExecutor{client: server.Client()}
 	credentials := `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`
-	ctx := context.Background()
+	ctx := marketingPrivateTestContext()
 
 	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "mautic.list_contacts",
@@ -131,10 +131,10 @@ func TestMauticIdentity(t *testing.T) {
 		_, _ = io.WriteString(w, `{"user":{"id":7}}`)
 	}))
 	t.Cleanup(server.Close)
-	executor := &mauticExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &mauticExecutor{client: server.Client()}
 	credentials := `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(marketingPrivateTestContext(), credentials)
 	if err != nil {
 		t.Fatalf("identity: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestMauticIdentity(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(marketingPrivateTestContext(), credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
@@ -151,12 +151,12 @@ func TestMauticBaseURLPolicy(t *testing.T) {
 	t.Parallel()
 
 	blocked := &mauticExecutor{}
-	if _, err := blocked.normalizeBaseURL("https://localhost"); err == nil {
+	if _, err := blocked.normalizeBaseURL(context.Background(), "https://localhost"); err == nil {
 		t.Fatal("loopback hostname must be rejected by default")
 	}
 
-	allowed := &mauticExecutor{AllowPrivateNetwork: true}
-	if got, err := allowed.normalizeBaseURL("https://localhost/"); err != nil || got != "https://localhost/api/" {
+	allowed := &mauticExecutor{}
+	if got, err := allowed.normalizeBaseURL(marketingPrivateTestContext(), "https://localhost/"); err != nil || got != "https://localhost/api/" {
 		t.Fatalf("normalizeBaseURL() = %q, %v", got, err)
 	}
 }

@@ -15,13 +15,12 @@ import (
 const oomnitzaValidationPath = "/api/v3/assets"
 
 type oomnitzaExecutor struct {
-	client       *http.Client
-	baseURL      string
-	allowPrivate bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewOomnitzaExecutor() *oomnitzaExecutor {
-	return &oomnitzaExecutor{client: http.DefaultClient, allowPrivate: providers.AllowPrivateNetwork()}
+	return &oomnitzaExecutor{client: http.DefaultClient}
 }
 
 type oomnitzaCredential struct {
@@ -41,7 +40,7 @@ func (e *oomnitzaExecutor) Execute(ctx context.Context, req contract.ExecuteRequ
 	if apiKey == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Oomnitza Connection credential needs an apiKey.")
 	}
-	baseURL, host, err := oomnitzaBaseURL(credential.BaseURL, e.allowPrivate, e.baseURL)
+	baseURL, host, err := oomnitzaBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx), e.baseURL)
 	if err != nil {
 		return nil, err
 	}

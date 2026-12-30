@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +17,6 @@ func newGrafanaTestExecutor(t *testing.T, handler http.HandlerFunc) (*grafanaExe
 	t.Cleanup(server.Close)
 	executor := NewGrafanaExecutor()
 	executor.client = server.Client()
-	executor.allowPrivateNet = true
 	return executor, `{"apiKey":"test-key","baseUrl":"` + server.URL + `"}`
 }
 
@@ -48,7 +46,7 @@ func TestGrafanaActions(t *testing.T) {
 		}
 	})
 
-	folders, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	folders, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "grafana.list_folders",
 		Input:       map[string]any{"limit": float64(5), "continueToken": "tok"},
 		Credentials: credentials,
@@ -64,7 +62,7 @@ func TestGrafanaActions(t *testing.T) {
 		t.Fatalf("folders = %#v", folders)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "grafana.create_dashboard",
 		Input:       map[string]any{"spec": map[string]any{"title": "Overview"}, "folderUid": "f1", "namespace": "my org"},
 		Credentials: credentials,
@@ -79,7 +77,7 @@ func TestGrafanaActions(t *testing.T) {
 		t.Fatalf("body = %s", gotBody)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "grafana.search_dashboards",
 		Input:       map[string]any{"tags": []any{"prod", "ops"}, "starred": true, "type": "dash-db"},
 		Credentials: credentials,
@@ -92,7 +90,7 @@ func TestGrafanaActions(t *testing.T) {
 		t.Fatalf("path=%q query=%q", gotPath, gotQuery)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "grafana.create_data_source",
 		Input:       map[string]any{"dataSource": map[string]any{"name": "Prom", "type": "prometheus"}},
 		Credentials: credentials,
@@ -112,7 +110,7 @@ func TestGrafanaValidationCredentialAndUpstreamError(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"message":"bad key test-key"}`))
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "grafana.list_data_sources", Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)
@@ -128,13 +126,13 @@ func TestGrafanaValidationCredentialAndUpstreamError(t *testing.T) {
 		{"grafana.create_dashboard", map[string]any{}},
 		{"grafana.create_data_source", map[string]any{}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: tc.action, Input: tc.input, Credentials: credentials})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	for _, creds := range []string{"", "not json", `{"apiKey":" "}`, `{"apiKey":"test-key"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "grafana.list_data_sources", Credentials: creds})
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "grafana.list_data_sources", Credentials: creds})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "grafana.nope"})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "grafana.nope"})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

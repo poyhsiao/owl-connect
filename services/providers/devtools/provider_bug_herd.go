@@ -15,13 +15,12 @@ import (
 const bugHerdBaseURL = "https://www.bugherd.com"
 
 type bugHerdExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewBugHerdExecutor() *bugHerdExecutor {
-	return &bugHerdExecutor{client: http.DefaultClient, baseURL: bugHerdBaseURL, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &bugHerdExecutor{client: http.DefaultClient, baseURL: bugHerdBaseURL}
 }
 
 func (e *bugHerdExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -168,7 +167,7 @@ func (e *bugHerdExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 		if err != nil {
 			return nil, err
 		}
-		target, err = e.publicURL(target)
+		target, err = e.publicURL(target, providers.AllowPrivateNetworkForContext(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -215,12 +214,12 @@ func (e *bugHerdExecutor) request(ctx context.Context, auth providers.APIKeyAuth
 	return record, nil
 }
 
-func (e *bugHerdExecutor) publicURL(value string) (string, error) {
+func (e *bugHerdExecutor) publicURL(value string, allowPrivate bool) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 		}

@@ -17,12 +17,10 @@ const membervaultDefaultRootDomain = "mvsite.app"
 type membervaultExecutor struct {
 	client  *http.Client
 	baseURL string
-	// AllowPrivateNetwork permits custom MemberVault hosts on private networks.
-	AllowPrivateNetwork bool
 }
 
 func NewMembervaultExecutor() *membervaultExecutor {
-	return &membervaultExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &membervaultExecutor{client: http.DefaultClient}
 }
 
 func (e *membervaultExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -36,7 +34,7 @@ func (e *membervaultExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := e.membervaultBaseURL(req.Credentials)
+	baseURL, err := e.membervaultBaseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +134,7 @@ func (e *membervaultExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	}
 }
 
-func (e *membervaultExecutor) membervaultBaseURL(credentials string) (string, error) {
+func (e *membervaultExecutor) membervaultBaseURL(ctx context.Context, credentials string) (string, error) {
 	var credential struct {
 		AccountURL string `json:"accountUrl"`
 	}
@@ -173,7 +171,7 @@ func (e *membervaultExecutor) membervaultBaseURL(credentials string) (string, er
 	if !strings.HasSuffix(host, "."+membervaultDefaultRootDomain) && !strings.HasSuffix(host, ".vipmembervault.com") {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "accountUrl must be a MemberVault mvsite.app or vipmembervault.com URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(host); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "accountUrl must be a public MemberVault URL.")
 		}

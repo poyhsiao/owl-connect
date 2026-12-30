@@ -14,12 +14,11 @@ import (
 )
 
 type giteaExecutor struct {
-	client          *http.Client
-	allowPrivateNet bool
+	client *http.Client
 }
 
 func NewGiteaExecutor() *giteaExecutor {
-	return &giteaExecutor{client: http.DefaultClient, allowPrivateNet: providers.AllowPrivateNetwork()}
+	return &giteaExecutor{client: http.DefaultClient}
 }
 
 var giteaActionSpecs = map[string]providers.ActionSpec{
@@ -134,7 +133,7 @@ func (e *giteaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := giteaBaseURL(credential.BaseURL, e.allowPrivateNet)
+	baseURL, err := giteaBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}

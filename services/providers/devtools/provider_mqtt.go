@@ -35,12 +35,10 @@ type mqttCredential struct {
 	AliyunDeviceAccessKeySec string `json:"aliyunDeviceAccessKeySecret"`
 }
 
-type mqttExecutor struct {
-	allowPrivateNetwork bool
-}
+type mqttExecutor struct{}
 
 func NewMqttExecutor() *mqttExecutor {
-	return &mqttExecutor{allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &mqttExecutor{}
 }
 
 func (e *mqttExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -151,9 +149,8 @@ func mqttParseWebsocketURL(raw string) (*url.URL, error) {
 
 func (e *mqttExecutor) dial(ctx context.Context, parsed *url.URL, cred mqttCredential) (*mqttConn, error) {
 	socket, err := providers.DialGuardedWebSocket(ctx, parsed.String(), providers.GuardedWebSocketOptions{
-		AllowPrivateNetwork: e.allowPrivateNetwork,
-		Subprotocols:        []string{"mqtt"},
-		Timeout:             mqttRequestTimeout,
+		Subprotocols: []string{"mqtt"},
+		Timeout:      mqttRequestTimeout,
 	})
 	if err != nil {
 		if errors.Is(err, contract.ErrEgressBlocked) {

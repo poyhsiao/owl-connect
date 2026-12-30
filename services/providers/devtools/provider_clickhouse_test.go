@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,8 +29,8 @@ func TestClickhouseExecuteQuery(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"x":1}],"meta":[{"name":"x","type":"UInt8"}],"rows":"1","statistics":{"elapsed":0.1,"rows_read":1,"bytes_read":10}}`)
 	}))
 	t.Cleanup(server.Close)
-	executor := &clickhouseExecutor{client: server.Client(), AllowPrivateNetwork: true}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	executor := &clickhouseExecutor{client: server.Client()}
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "clickhouse.execute_query",
 		Input: map[string]any{
 			"query": "SELECT {pattern:String}", "database": "analytics",
@@ -83,8 +82,8 @@ func TestClickhouseListTables(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	executor := &clickhouseExecutor{client: server.Client(), AllowPrivateNetwork: true}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	executor := &clickhouseExecutor{client: server.Client()}
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "clickhouse.list_tables",
 		Input:       map[string]any{"includeColumns": true, "includePrimaryKey": true, "includeViews": false},
 		Credentials: `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`,
@@ -133,15 +132,15 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	executor := &clickhouseExecutor{client: server.Client(), AllowPrivateNetwork: true}
+	executor := &clickhouseExecutor{client: server.Client()}
 	credentials := `{"baseUrl":"` + server.URL + `","username":"user","password":"pass"}`
 
-	identity, err := executor.QueryIdentity(context.Background(), credentials)
+	identity, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), credentials)
 	if err != nil || identity != "clickhouse:"+server.URL+":user" {
 		t.Fatalf("identity = %q, %v", identity, err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "clickhouse.get_table_schema", Input: map[string]any{"table": "events"}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
@@ -150,7 +149,7 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 	}
 
 	tableFound = true
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "clickhouse.get_table_schema", Input: map[string]any{"table": "events"}, Credentials: credentials,
 	})
 	if err != nil {
@@ -158,11 +157,11 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 	}
 
 	status = http.StatusUnauthorized
-	_, err = executor.QueryIdentity(context.Background(), credentials)
+	_, err = executor.QueryIdentity(devtoolsAllowPrivateContext(), credentials)
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	status = http.StatusTooManyRequests
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "clickhouse.execute_query", Input: map[string]any{"query": "SELECT 1"}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "rate_limited")
@@ -171,18 +170,17 @@ func TestClickhouseSchemaAndIdentity(t *testing.T) {
 func TestClickhouseBaseURLPolicy(t *testing.T) {
 	t.Parallel()
 	executor := &clickhouseExecutor{}
-	if _, err := executor.normalizeBaseURL("http://127.0.0.1:8123"); err == nil {
+	if _, err := executor.normalizeBaseURL(devtoolsBlockPrivateContext(), "http://127.0.0.1:8123"); err == nil {
 		t.Fatal("private address must be rejected by default")
 	}
-	if _, err := executor.normalizeBaseURL("http://localhost:8123"); err == nil {
+	if _, err := executor.normalizeBaseURL(devtoolsBlockPrivateContext(), "http://localhost:8123"); err == nil {
 		t.Fatal("loopback hostname must be rejected by default")
 	}
-	allowed := &clickhouseExecutor{AllowPrivateNetwork: true}
-	if got, err := allowed.normalizeBaseURL("http://127.0.0.1:8123/"); err != nil || got != "http://127.0.0.1:8123/" {
+	if got, err := executor.normalizeBaseURL(devtoolsAllowPrivateContext(), "http://127.0.0.1:8123/"); err != nil || got != "http://127.0.0.1:8123/" {
 		t.Fatalf("normalize = %q, %v", got, err)
 	}
 	for _, bad := range []string{"", "ftp://example.com", "https://user:pass@example.com"} {
-		if _, err := allowed.normalizeBaseURL(bad); err == nil {
+		if _, err := executor.normalizeBaseURL(devtoolsAllowPrivateContext(), bad); err == nil {
 			t.Fatalf("%q: want error", bad)
 		}
 	}

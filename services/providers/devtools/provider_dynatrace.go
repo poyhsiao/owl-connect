@@ -15,9 +15,8 @@ import (
 
 // DynatraceExecutor implements Dynatrace problem and entity read actions.
 type DynatraceExecutor struct {
-	Client              *http.Client
-	EnvironmentURL      string
-	AllowPrivateNetwork bool
+	Client         *http.Client
+	EnvironmentURL string
 }
 
 func NewDynatraceExecutor() *DynatraceExecutor { return &DynatraceExecutor{} }
@@ -51,7 +50,7 @@ func (e *DynatraceExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if apiKey == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Dynatrace Connection credential needs an apiKey.")
 	}
-	environmentURL, err := dynatraceNormalizeEnvironment(credential.EnvironmentURL, e.AllowPrivateNetwork || providers.AllowPrivateNetwork() || e.EnvironmentURL != "")
+	environmentURL, err := dynatraceNormalizeEnvironment(credential.EnvironmentURL, providers.AllowPrivateNetworkForContext(ctx) || e.EnvironmentURL != "")
 	if err != nil {
 		return nil, err
 	}

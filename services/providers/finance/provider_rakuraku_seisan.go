@@ -16,9 +16,8 @@ import (
 )
 
 type rakurakuSeisanExecutor struct {
-	client              *http.Client
-	upload              providers.TransitUploader
-	AllowPrivateNetwork bool
+	client *http.Client
+	upload providers.TransitUploader
 }
 
 func NewRakurakuSeisanExecutor(upload providers.TransitUploader) *rakurakuSeisanExecutor {
@@ -26,9 +25,8 @@ func NewRakurakuSeisanExecutor(upload providers.TransitUploader) *rakurakuSeisan
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	return &rakurakuSeisanExecutor{
-		client:              &client,
-		upload:              upload,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client: &client,
+		upload: upload,
 	}
 }
 
@@ -42,7 +40,7 @@ func (e *rakurakuSeisanExecutor) Execute(ctx context.Context, req contract.Execu
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil || strings.TrimSpace(credential.APIKey) == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Rakuraku Seisan Connection credential needs an apiKey.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +196,7 @@ func (e *rakurakuSeisanExecutor) Execute(ctx context.Context, req contract.Execu
 	}
 }
 
-func (e *rakurakuSeisanExecutor) normalizeBaseURL(raw string) (string, error) {
+func (e *rakurakuSeisanExecutor) normalizeBaseURL(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must be an HTTPS company URL with one account path and no credentials, query, or fragment.")
@@ -207,7 +205,7 @@ func (e *rakurakuSeisanExecutor) normalizeBaseURL(raw string) (string, error) {
 	if len(segments) != 1 || segments[0] == "" || strings.Contains(segments[0], "%") {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must be an HTTPS company URL with one account path.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target a private address.")
 		}

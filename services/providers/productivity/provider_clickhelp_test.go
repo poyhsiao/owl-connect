@@ -19,11 +19,11 @@ func clickhelpTestExecutor(t *testing.T, handler http.HandlerFunc) *clickhelpExe
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
-	return &clickhelpExecutor{AllowPrivateNetwork: true, client: server.Client(), baseURL: server.URL + "/api/v2/"}
+	return &clickhelpExecutor{client: server.Client(), baseURL: server.URL + "/api/v2/"}
 }
 
 func clickhelpExecute(executor *clickhelpExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+	return executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
 }
 
 func TestClickhelpRequests(t *testing.T) {
@@ -60,7 +60,7 @@ func TestClickhelpRequests(t *testing.T) {
 			t.Errorf("request = %s %s", method, path)
 		}
 	})
-	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: server.Client(), baseURL: server.URL + "/api/v2/"}
+	executor := &clickhelpExecutor{client: server.Client(), baseURL: server.URL + "/api/v2/"}
 
 	out, err := clickhelpExecute(executor, "clickhelp.list_projects", map[string]any{"type": "Project", "parentId": "p0"}, clickhelpTestCredentials)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestClickhelpRequests(t *testing.T) {
 
 func TestClickhelpInvalidInput(t *testing.T) {
 	t.Parallel()
-	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
+	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
 
 	for _, tc := range []struct {
 		name   string
@@ -152,7 +152,7 @@ func TestClickhelpUpstreamErrors(t *testing.T) {
 
 func TestClickhelpCredentialErrors(t *testing.T) {
 	t.Parallel()
-	executor := &clickhelpExecutor{AllowPrivateNetwork: true, client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
+	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
 
 	for _, credentials := range []string{
 		"",
@@ -172,7 +172,10 @@ func TestClickhelpRejectsPrivatePortal(t *testing.T) {
 	t.Parallel()
 	executor := &clickhelpExecutor{client: http.DefaultClient, baseURL: "https://portal.clickhelp.co/api/v2/"}
 
-	_, err := clickhelpExecute(executor, "clickhelp.list_projects", nil, `{"apiKey":"key","login":"login","portalUrl":"https://127.0.0.1"}`)
+	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID:    "clickhelp.list_projects",
+		Credentials: `{"apiKey":"key","login":"login","portalUrl":"https://127.0.0.1"}`,
+	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 }
 
@@ -181,15 +184,14 @@ func TestClickhelpRedirectClientRechecksTargets(t *testing.T) {
 
 	executor := NewClickhelpExecutor()
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
-	if err := executor.redirectClient().CheckRedirect(private, nil); err == nil {
+	if err := executor.redirectClient(context.Background()).CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
 	}
 	public := httptest.NewRequest(http.MethodGet, "http://93.184.216.34/api/v2/projects", nil)
-	if err := executor.redirectClient().CheckRedirect(public, nil); err != nil {
+	if err := executor.redirectClient(context.Background()).CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
-	executor.AllowPrivateNetwork = true
-	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+	if err := executor.redirectClient(allowPrivateTestContext(context.Background())).CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }

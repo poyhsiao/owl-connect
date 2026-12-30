@@ -11,14 +11,18 @@ import (
 	"app/services/providers/providertest"
 )
 
+func aiPrivateNetworkContext() context.Context {
+	return contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+}
+
 func flowiseaiTestExecutor(t *testing.T, handler http.HandlerFunc) *flowiseaiExecutor {
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
-	return &flowiseaiExecutor{client: server.Client(), allowPrivateNetwork: true, baseURL: server.URL}
+	return &flowiseaiExecutor{client: server.Client(), baseURL: server.URL}
 }
 
 func flowiseaiExecute(e *flowiseaiExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return e.Execute(context.Background(), contract.ExecuteRequest{
+	return e.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: action, Input: input, Credentials: credentials,
 	})
 }
@@ -85,7 +89,9 @@ func TestFlowiseAIExecutorValidation(t *testing.T) {
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 	blocked := &flowiseaiExecutor{client: http.DefaultClient}
-	_, err = flowiseaiExecute(blocked, "flowiseai.get_chatflow", nil, credentials)
+	_, err = blocked.Execute(context.Background(), contract.ExecuteRequest{
+		ActionID: "flowiseai.get_chatflow", Credentials: credentials,
+	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }
 

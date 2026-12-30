@@ -15,7 +15,7 @@ func newTriliumTestExecutor(t *testing.T, handler http.HandlerFunc) (*triliumExe
 	t.Helper()
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewTriliumExecutor()
-	executor.client, executor.AllowPrivateNetwork = server.Client(), true
+	executor.client = server.Client()
 	return executor, server.URL
 }
 
@@ -78,7 +78,7 @@ func TestTriliumActions(t *testing.T) {
 				_, _ = w.Write([]byte(`{"note":{"noteId":"n1"},"branch":{"branchId":"b1"},"attribute":{"attributeId":"a1"},"attachment":{"attachmentId":"att1"}}`))
 			})
 			creds := fmt.Sprintf(`{"apiKey":"trilium-secret","baseUrl":%q}`, baseURL)
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 				ActionID: "trilium." + tc.action, Credentials: creds, Input: tc.input,
 			})
 			if err != nil {
@@ -115,7 +115,7 @@ func TestTriliumContentAndAttachments(t *testing.T) {
 	})
 	creds := fmt.Sprintf(`{"apiKey":"trilium-secret","baseUrl":%q}`, baseURL)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "trilium.get_note_content", Credentials: creds, Input: map[string]any{"noteId": "n1"},
 	})
 	if err != nil || out.(map[string]any)["content"] != "hello world" {
@@ -137,7 +137,7 @@ func TestTriliumContentAndAttachments(t *testing.T) {
 	sourceServer := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("file content"))
 	})
-	uploaded, err := uploadExecutor.Execute(context.Background(), contract.ExecuteRequest{
+	uploaded, err := uploadExecutor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "trilium.upload_attachment",
 		Credentials: fmt.Sprintf(`{"apiKey":"trilium-secret","baseUrl":%q}`, uploadBaseURL),
 		Input:       map[string]any{"ownerId": "n1", "fileUrl": sourceServer.URL + "/file.txt", "role": "file"},
@@ -156,24 +156,24 @@ func TestTriliumValidationAndErrors(t *testing.T) {
 	})
 	creds := fmt.Sprintf(`{"apiKey":"trilium-secret","baseUrl":%q}`, baseURL)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: "bad"})
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: "bad"})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: `{"apiKey":"trilium-secret"}`})
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: `{"apiKey":"trilium-secret"}`})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: creds})
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: creds})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.update_note", Credentials: creds, Input: map[string]any{"noteId": "n1"}})
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.update_note", Credentials: creds, Input: map[string]any{"noteId": "n1"}})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: creds, Input: map[string]any{"noteId": "n1"}})
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.get_note", Credentials: creds, Input: map[string]any{"noteId": "n1"}})
 	providertest.AssertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
 	if !strings.Contains(err.Error(), "[REDACTED]") || strings.Contains(err.Error(), "trilium-secret") {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "trilium.unknown", Credentials: creds})
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "trilium.unknown", Credentials: creds})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 }

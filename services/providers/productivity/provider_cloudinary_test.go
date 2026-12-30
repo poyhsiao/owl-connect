@@ -17,11 +17,11 @@ func cloudinaryTestExecutor(t *testing.T, handler http.HandlerFunc) *cloudinaryE
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
-	return &cloudinaryExecutor{client: server.Client(), baseURL: server.URL + "/v1_1", AllowPrivateNetwork: true}
+	return &cloudinaryExecutor{client: server.Client(), baseURL: server.URL + "/v1_1"}
 }
 
 func cloudinaryExecute(executor *cloudinaryExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
+	return executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: action, Input: input, Credentials: credentials})
 }
 
 func TestCloudinaryRequests(t *testing.T) {
@@ -46,7 +46,7 @@ func TestCloudinaryRequests(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(cloudinaryTestAsset))
 	})
-	executor := &cloudinaryExecutor{client: server.Client(), baseURL: server.URL + "/v1_1", AllowPrivateNetwork: true}
+	executor := &cloudinaryExecutor{client: server.Client(), baseURL: server.URL + "/v1_1"}
 
 	out, err := cloudinaryExecute(executor, "cloudinary.upload_asset", map[string]any{
 		"fileDataUri": "  data:text/plain;base64,aGk=  ", "publicId": "p1", "tags": []any{"a", "b"},
@@ -90,7 +90,7 @@ func TestCloudinaryRequests(t *testing.T) {
 
 func TestCloudinaryInvalidInput(t *testing.T) {
 	t.Parallel()
-	executor := &cloudinaryExecutor{client: http.DefaultClient, baseURL: cloudinaryBaseURL, AllowPrivateNetwork: true}
+	executor := &cloudinaryExecutor{client: http.DefaultClient, baseURL: cloudinaryBaseURL}
 
 	for _, tc := range []struct {
 		name   string
