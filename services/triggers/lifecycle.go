@@ -2,7 +2,6 @@ package triggers
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"time"
 
@@ -63,15 +62,11 @@ func (s *Service) CancelSubscription(ctx context.Context, token *models.RuntimeT
 		return nil
 	}
 	now := time.Now()
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, trigger.ID, now)
 	if err != nil {
 		return err
 	}
-	if !claimed {
-		return &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	defer release()
 	trigger.Status = models.TriggerDeleting
 	trigger.ReconcileAt = &now
 	if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
@@ -97,15 +92,11 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 		return nil
 	}
 	now := time.Now()
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, trigger.ID, now)
 	if err != nil {
 		return err
 	}
-	if !claimed {
-		return &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	defer release()
 	if trigger.Mode == models.TriggerModeResource {
 		if _, provider, ok := s.Catalog.Trigger(trigger.TriggerID); ok && provider.Service == trigger.Provider {
 			if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
@@ -198,24 +189,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 			return s.saveSubscription(ctx, trigger, owner, now)
 		}
 	}
-	state := &contract.TriggerState{
-		Checkpoint:   parseCheckpoint(trigger),
-		Subscription: cloneMap(trigger.Subscription.V),
-		SaveCheckpoint: func(value any) error {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			text := string(encoded)
-			trigger.Checkpoint = &text
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
-			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
-			trigger.ReconcileAt = &reconcileAt
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-	}
+	state := s.triggerState(ctx, trigger, owner, now)
 	active := false
 	callbackURL := derefString(trigger.EndpointURL)
 	if trigger.CallbackNonce != nil && callbackURL != "" {
@@ -308,11 +282,11 @@ func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limi
 
 func (s *Service) maintainOne(ctx context.Context, trigger *models.Trigger, now time.Time) error {
 	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	claimed, err := s.claimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
 	if err != nil || !claimed {
 		return err
 	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	defer func() { _ = s.releaseSubscription(ctx, trigger.ID, owner) }()
 	if trigger.Status == models.TriggerActive && s.subscriptionStillAllowed(ctx, trigger) {
 		maintenance := now.Add(time.Minute)
 		trigger.MaintenanceAt = &maintenance

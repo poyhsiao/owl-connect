@@ -24,7 +24,6 @@ import (
 	"app/database/factories"
 	"app/jobs"
 	"app/models"
-	"app/services"
 	"app/services/runtime"
 	"app/tests"
 )
@@ -270,19 +269,18 @@ func TestTriggerSubscriptionLifecycleListCancelAbandonAndMaintenance(t *testing.
 		t.Fatalf("foreign workspace saw subscription: %s", foreignList.Body)
 	}
 
-	// Lease claim is exclusive until released.
-	service := services.From(client.Context()).Triggers
-	now := time.Now()
-	claimed, err := service.ClaimSubscription(client.Context(), sub.ID, "owner-a", now, now.Add(time.Minute))
-	if err != nil || !claimed {
-		t.Fatalf("first claim = %v err=%v", claimed, err)
+	// A held lease makes cancellation fail with 409 until it is released.
+	if _, err := model.Query[models.Trigger]().WhereEq("id", sub.ID).Update(client.Context(), db.Values{
+		"lease_owner": "owner-a", "lease_until": time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatalf("set lease: %v", err)
 	}
-	again, err := service.ClaimSubscription(client.Context(), sub.ID, "owner-b", now, now.Add(time.Minute))
-	if err != nil || again {
-		t.Fatalf("second claim = %v err=%v", again, err)
-	}
-	if err := service.ReleaseSubscription(client.Context(), sub.ID, "owner-a"); err != nil {
-		t.Fatalf("release: %v", err)
+	busy := client.WithToken(plain).PostJSON(fmt.Sprintf("/api/trigger-subscriptions/%d/cancel", sub.ID), map[string]any{})
+	busy.AssertStatus(409)
+	if _, err := model.Query[models.Trigger]().WhereEq("id", sub.ID).Update(client.Context(), db.Values{
+		"lease_owner": nil, "lease_until": nil,
+	}); err != nil {
+		t.Fatalf("release lease: %v", err)
 	}
 
 	cancelled := client.WithToken(plain).PostJSON(fmt.Sprintf("/api/trigger-subscriptions/%d/cancel", sub.ID), map[string]any{})

@@ -85,15 +85,11 @@ func (s *Service) executeSharedResource(
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Resource subscription is being deleted")
 		}
 	}
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, consumer.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, consumer.ID, now)
 	if err != nil {
 		return nil, err
 	}
-	if !claimed {
-		return nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, consumer.ID, owner) }()
+	defer release()
 	if !active && consumer.Status != models.TriggerDeleting && consumer.Status != models.TriggerDeleted {
 		consumer.Status = models.TriggerDeleting
 		consumer.ReconcileAt = &now
@@ -160,15 +156,11 @@ func (s *Service) applySharedResource(
 			return err
 		}
 	}
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, shared.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, shared.ID, now)
 	if err != nil {
 		return err
 	}
-	if !claimed {
-		return &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, shared.ID, owner) }()
+	defer release()
 	if shared.Status == models.TriggerAbandoned && active {
 		shared.Status = models.TriggerActive
 		shared.Subscription = db.JSON[map[string]any]{V: map[string]any{"members": []any{}, "ready": false, "attempted": true}}
@@ -269,7 +261,7 @@ func (s *Service) releaseSharedResourceMember(ctx context.Context, trigger *mode
 			return err
 		}
 		owner := randomToken(16)
-		claimed, err := s.ClaimSubscription(ctx, shared.ID, owner, now, now.Add(time.Minute))
+		claimed, err := s.claimSubscription(ctx, shared.ID, owner, now, now.Add(time.Minute))
 		if err != nil {
 			return err
 		}
@@ -297,34 +289,34 @@ func (s *Service) releaseSharedResourceMember(ctx context.Context, trigger *mode
 				shared.Status = models.TriggerAbandoned
 			}
 			if err := s.saveSubscription(ctx, shared, owner, now); err != nil {
-				_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+				_ = s.releaseSubscription(ctx, shared.ID, owner)
 				return err
 			}
-			_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+			_ = s.releaseSubscription(ctx, shared.ID, owner)
 			continue
 		}
 		if len(members) == 0 && attempted {
 			shared.Subscription = db.JSON[map[string]any]{V: map[string]any{"members": []any{}, "ready": false, "attempted": true}}
 			if err := s.saveSubscription(ctx, shared, owner, now); err != nil {
-				_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+				_ = s.releaseSubscription(ctx, shared.ID, owner)
 				return err
 			}
 			if _, err := resourceExecutor.ExecuteResourceCall(ctx, base, subscription.Unsubscribe); err != nil {
-				_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+				_ = s.releaseSubscription(ctx, shared.ID, owner)
 				return err
 			}
 			shared.Subscription = db.JSON[map[string]any]{V: map[string]any{"members": []any{}, "ready": false, "attempted": false}}
 			if err := s.saveSubscription(ctx, shared, owner, now); err != nil {
-				_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+				_ = s.releaseSubscription(ctx, shared.ID, owner)
 				return err
 			}
 		} else {
 			if err := s.saveSubscription(ctx, shared, owner, now); err != nil {
-				_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+				_ = s.releaseSubscription(ctx, shared.ID, owner)
 				return err
 			}
 		}
-		_ = s.ReleaseSubscription(ctx, shared.ID, owner)
+		_ = s.releaseSubscription(ctx, shared.ID, owner)
 	}
 	return nil
 }
