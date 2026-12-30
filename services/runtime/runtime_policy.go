@@ -159,29 +159,17 @@ func (s *Scope) check(kind string, label, subject string) error {
 	return nil
 }
 
-// DecideAction evaluates an action id with layer-by-layer evidence and a
-// specific denial code for discovery, guides and run audit.
-func (s *Scope) DecideAction(id string) contract.PolicyDecision {
-	return s.decidePolicy("Action", id, id, s.allLayers(),
-		func(l scopeLayer) []string { return l.allowedActions },
-		func(l scopeLayer) []string { return l.blockedActions }, false, matchesRule)
+func (s *Scope) CheckAction(id string) error     { return s.check("action", id, id) }
+func (s *Scope) CheckProxy(service string) error { return s.check("proxy", service, service) }
+func (s *Scope) CheckTrigger(id string) error    { return s.check("trigger", id, id) }
+func (s *Scope) CheckConnection(name string) error {
+	return s.check("connection", fmt.Sprintf("%q", name), name)
 }
-
-// DecideProxy evaluates proxy access to a service with evidence.
+func (s *Scope) DecideAction(id string) contract.PolicyDecision { return s.decide("action", id, id) }
 func (s *Scope) DecideProxy(service string) contract.PolicyDecision {
-	return s.decidePolicy("Proxy", service, service, s.allLayers(),
-		func(l scopeLayer) []string { return l.allowedProxies },
-		func(l scopeLayer) []string { return l.blockedProxies }, true, matchesProxyRule)
+	return s.decide("proxy", service, service)
 }
-
-// DecideTrigger evaluates trigger management access with evidence.
-func (s *Scope) DecideTrigger(id string) contract.PolicyDecision {
-	return s.decidePolicy("Trigger", id, id, s.allLayers(),
-		func(l scopeLayer) []string { return l.allowedTriggers },
-		func(l scopeLayer) []string { return l.blockedTriggers }, true, matchesRule)
-}
-
-// DecideConnection evaluates connection name access with evidence.
+func (s *Scope) DecideTrigger(id string) contract.PolicyDecision { return s.decide("trigger", id, id) }
 func (s *Scope) DecideConnection(name string) contract.PolicyDecision {
 	return s.decide("connection", name, name)
 }
