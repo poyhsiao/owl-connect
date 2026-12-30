@@ -64,7 +64,7 @@ func (s *Service) ExecuteProxy(ctx context.Context, connection *models.Connectio
 	if !config.ProxyAvailable {
 		return contract.RemoteProxyResult{}, contract.RemoteError("proxy_not_supported", "This SaaS connection does not support proxy execution.", http.StatusNotImplemented, "unsupported", "", "")
 	}
-	result, err := s.client().ExecuteProxy(ctx, project, selector, service, request)
+	result, err := s.client().ExecuteProxy(ctx, project, selector, configService, request)
 	if err != nil {
 		return contract.RemoteProxyResult{}, runtimeError(err)
 	}
@@ -86,6 +86,12 @@ func (s *Service) executionSelector(ctx context.Context, connection *models.Conn
 	if connection == nil || connection.Source != models.ConnectionSourceSaas || !connection.UsesHostedCredentials() ||
 		connection.ProviderConfigID == nil || connection.ExternalUserID == nil || connection.RemoteAccountID == nil {
 		return nil, AccountSelector{}, &Error{Code: "oauth_source_not_configured", Message: "SaaS execution requires a configured hosted connection.", StatusCode: http.StatusServiceUnavailable}
+	}
+	if connection.Status != models.ConnectionActive {
+		if connection.Status == models.ConnectionReauthRequired && connection.AuthType == models.AuthOAuth2 {
+			return nil, AccountSelector{}, contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", connection.Provider)
+		}
+		return nil, AccountSelector{}, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", connection.Name, string(connection.Status))
 	}
 	project, err := s.requireProject(ctx, *connection.ManagedProjectID)
 	if err != nil {

@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -126,8 +124,22 @@ func (s *Service) ExternalUserID(ctx context.Context) (string, error) {
 	return "open-connector:" + identity.InstanceID, nil
 }
 
-func completionURI(ctx context.Context, state string) string {
-	origin := strings.TrimRight(config.From(ctx).App.URL, "/")
+func (s *Service) completionURI(ctx context.Context, state string) (string, error) {
+	origin, err := s.requireOrigin(ctx)
+	if err != nil {
+		return "", err
+	}
 
-	return origin + "/oauth/saas/complete?request=" + url.QueryEscape(state)
+	return origin + "/oauth/saas/complete?request=" + url.QueryEscape(state), nil
+}
+
+// ExpectedRedirectURI returns the local completion callback origin used by the
+// hosted OAuth flow.
+func (s *Service) ExpectedRedirectURI(ctx context.Context) (string, error) {
+	origin, err := s.requireOrigin(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return origin + "/oauth/saas/complete", nil
 }

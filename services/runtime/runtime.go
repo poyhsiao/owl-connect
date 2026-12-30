@@ -105,6 +105,9 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 			if rec.RemoteExecutionID != nil {
 				result.RemoteExecutionID = *rec.RemoteExecutionID
 			}
+			if result.Status >= http.StatusBadRequest {
+				return result, replayedRuntimeError(result.Status, result.Body)
+			}
 			return result, nil
 		}
 	}
@@ -140,10 +143,35 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	}
 
 	if runErr != nil {
-		return ExecuteActionResult{Status: status, Body: string(body)}, runErr
+		return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, runErr
 	}
 
 	return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, nil
+}
+
+func replayedRuntimeError(status int, body string) error {
+	var payload struct {
+		ErrorCode         string `json:"errorCode"`
+		Error             string `json:"error"`
+		RemoteExecutionID string `json:"remoteExecutionId"`
+		FailureKind       string `json:"failureKind"`
+		RetryAfter        string `json:"retryAfter"`
+		Data              any    `json:"data"`
+	}
+	_ = json.Unmarshal([]byte(body), &payload)
+	if payload.ErrorCode == "" {
+		payload.ErrorCode = "internal_error"
+	}
+
+	return &contract.RuntimeError{
+		Code:              payload.ErrorCode,
+		Status:            status,
+		Message:           payload.Error,
+		FailureKind:       payload.FailureKind,
+		RetryAfter:        payload.RetryAfter,
+		RemoteExecutionID: payload.RemoteExecutionID,
+		Details:           payload.Data,
+	}
 }
 
 func failureBody(err error) map[string]any {
@@ -212,10 +240,10 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 
 		return out, nil
 	case targetMarketplace:
-		if rt.Marketplace == nil || !rt.Marketplace.SupportsAction(def.ID) {
+		if rt.Marketplace == nil {
 			return out, &contract.RuntimeError{Code: "connection_not_found", Status: http.StatusNotFound, Message: "The selected Marketplace connection does not support this action."}
 		}
-		output, err := rt.Marketplace.Execute(ctx, def.ID, in.Input)
+		output, err := rt.Marketplace.Execute(ctx, def.ID, target.marketplaceKey, in.Input)
 		if err != nil {
 			return out, marketplaceRuntimeError(err)
 		}

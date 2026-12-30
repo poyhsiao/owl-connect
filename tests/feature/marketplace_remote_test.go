@@ -138,6 +138,19 @@ func TestMarketplaceAPIConfigurationAndRemoteExecution(t *testing.T) {
 	if !strings.Contains(byID.Body, `"value":"remote"`) {
 		t.Fatalf("marketplace action by id = %s", byID.Body)
 	}
+	sent := len(fake.Sent())
+	conflict := auth.PostJSON("/v1/actions/example.echo", map[string]any{
+		"input":          map[string]any{"x": 1},
+		"connectionId":   "marketplace:test:example",
+		"connectionName": "work",
+	})
+	conflict.AssertStatus(400)
+	if !strings.Contains(conflict.Body, "invalid_input") {
+		t.Fatalf("conflicting marketplace selector = %s", conflict.Body)
+	}
+	if len(fake.Sent()) != sent {
+		t.Fatal("conflicting marketplace selector sent a request")
+	}
 	fake.AssertSent(func(req *httpclienttest.Request) bool {
 		return req.Method == "POST" && strings.HasSuffix(req.URL, "/actions/example.echo") &&
 			req.HasHeader("Authorization", "Bearer market-secret")
@@ -185,7 +198,7 @@ func TestMarketplaceAPIRejectsInvalidDiscoveryAndBadKey(t *testing.T) {
 		Respond("marketplace.example/validate", httpclienttest.Status(401)).
 		PreventStrayRequests()
 
-	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery"} {
+	for _, discoveryURL := range []string{"http://127.0.0.1/discovery", "http://marketplace.example/discovery", "https://localhost/discovery", "https://user:secret@marketplace.example/discovery"} {
 		blocked := admin.PutJSON("/api/marketplace", map[string]any{
 			"discoveryUrl": discoveryURL, "apiKey": "secret",
 		})

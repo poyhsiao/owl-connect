@@ -162,14 +162,18 @@ func GetProviderSetup(r *web.Request) *web.Response {
 			return failRuntime(saas.RuntimeError(err))
 		}
 		if source.Mode == "saas" {
-			_, config, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
+			_, _, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
+			if err != nil {
+				return failRuntime(saas.RuntimeError(err))
+			}
+			redirectURI, err := svc.Saas.ExpectedRedirectURI(r)
 			if err != nil {
 				return failRuntime(saas.RuntimeError(err))
 			}
 			payload["oauthClient"] = map[string]any{
 				"configured":            true,
 				"customClientAvailable": false,
-				"expectedRedirectUri":   config.CallbackURL,
+				"expectedRedirectUri":   redirectURI,
 				"missingFields":         []string{},
 				"secretConfigured":      false,
 				"requestedScopes":       []string{},
@@ -294,7 +298,10 @@ func failRuntime(err error) *web.Response {
 		}
 		resp := web.JSON(body)
 		resp.Status = re.Status
-		if re.RetryAfter != "" && (re.Status == http.StatusTooManyRequests || re.Status == http.StatusServiceUnavailable) {
+		if re.RemoteExecutionID != "" {
+			resp.Header.Set("X-Owl-Remote-Execution-Id", re.RemoteExecutionID)
+		}
+		if re.RetryAfter != "" && (re.Status == http.StatusTooManyRequests || re.Status == http.StatusServiceUnavailable || re.Status == http.StatusBadGateway) {
 			resp.Header.Set("Retry-After", re.RetryAfter)
 		}
 

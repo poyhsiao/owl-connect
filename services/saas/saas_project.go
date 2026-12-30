@@ -182,32 +182,34 @@ func (s *Service) Configure(ctx context.Context, input ProjectConfigInput) (*Pro
 // Remove deletes the managed project only when no source, Connection,
 // pending request or cleanup task still references it.
 func (s *Service) Remove(ctx context.Context) error {
-	project, err := s.Project(ctx)
-	if errors.Is(err, ErrSaasNotConfigured) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	result, err := db.From(ctx).Exec(ctx, `delete from managed_project
-		where managed_project_id = ?
-		and not exists (select 1 from oauth_sources where managed_project_id = ?)
-		and not exists (select 1 from connections where managed_project_id = ?)
-		and not exists (select 1 from connection_requests where managed_project_id = ? and kind = 'saas' and status = 'initiated')
-		and not exists (select 1 from saas_cleanup where managed_project_id = ?)`,
-		project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
-		return &Error{Code: "oauth_source_in_use", Message: "Clear service defaults, connections, pending requests and cleanup tasks before removing this project.", StatusCode: http.StatusConflict}
-	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		project, err := model.Query[models.ManagedProject]().OrderBy("id").LockForUpdate().First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		result, err := db.From(ctx).Exec(ctx, `delete from managed_project
+			where managed_project_id = ?
+			and not exists (select 1 from oauth_sources where managed_project_id = ?)
+			and not exists (select 1 from connections where managed_project_id = ?)
+			and not exists (select 1 from connection_requests where managed_project_id = ? and kind = 'saas' and status = 'initiated')
+			and not exists (select 1 from saas_cleanup where managed_project_id = ?)`,
+			project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID, project.ManagedProjectID)
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return &Error{Code: "oauth_source_in_use", Message: "Clear service defaults, connections, pending requests and cleanup tasks before removing this project.", StatusCode: http.StatusConflict}
+		}
 
-	return nil
+		return nil
+	})
 }
 
 // CleanupStats returns pending/manual cleanup counts and pause status.
@@ -421,7 +423,7 @@ func (s *Service) ResolveExecutionConfig(ctx context.Context, service, configID,
 func (s *Service) requireProject(ctx context.Context, managedProjectID string) (*models.ManagedProject, error) {
 	project, err := s.Project(ctx)
 	if errors.Is(err, ErrSaasNotConfigured) {
-		return nil, &Error{Code: "oauth_source_not_configured", Message: "Configure a SaaS project first.", StatusCode: http.StatusBadRequest}
+		return nil, &Error{Code: "oauth_source_not_configured", Message: "Configure a SaaS project first.", StatusCode: http.StatusServiceUnavailable}
 	}
 	if err != nil {
 		return nil, err

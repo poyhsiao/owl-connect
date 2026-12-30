@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -220,23 +221,10 @@ func (httpClient) ExecuteProxy(ctx context.Context, project *models.ManagedProje
 }
 
 func executeRequest(ctx context.Context, project *models.ManagedProject, method, path string, body any, timeout time.Duration) (envelope, error) {
-	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Timeout(timeout).CheckRedirect(blockRedirects)
-	if body != nil {
-		client = client.JSON(body)
-	}
-	response, err := client.Send(ctx, method, strings.TrimRight(project.BaseURL, "/")+"/v1/saas"+path)
+	response, err := sendSaaSRequest(ctx, project, method, path, body, timeout, 64*1024*1024,
+		&Error{Code: "oauth_source_response_too_large", Message: "SaaS execution response exceeds the 64 MiB JSON limit.", StatusCode: http.StatusBadGateway})
 	if err != nil {
-		if ctx.Err() != nil {
-			return envelope{}, ctx.Err()
-		}
-		var connErr *httpclient.ConnectionError
-		if errors.As(err, &connErr) && connErr.Timeout() {
-			return envelope{}, &Error{Code: "oauth_source_unavailable", Message: "SaaS request timed out.", StatusCode: http.StatusGatewayTimeout, Reason: "timeout"}
-		}
-		return envelope{}, &Error{Code: "oauth_source_unavailable", Message: "SaaS request failed. Check connectivity, proxy settings and TLS certificates.", StatusCode: http.StatusBadGateway, Reason: "network"}
-	}
-	if len(response.Body) > 64*1024*1024 {
-		return envelope{}, &Error{Code: "oauth_source_response_too_large", Message: "SaaS execution response exceeds the 64 MiB JSON limit.", StatusCode: http.StatusBadGateway}
+		return envelope{}, err
 	}
 	parsed, decodeErr := decodeEnvelope(response.Body)
 	if failure := executionFailure(response, parsed, decodeErr); failure != nil {
@@ -256,23 +244,10 @@ func executeRequest(ctx context.Context, project *models.ManagedProject, method,
 }
 
 func requestJSON(ctx context.Context, project *models.ManagedProject, method, path string, body any, timeout time.Duration, target any) error {
-	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Timeout(timeout).CheckRedirect(blockRedirects)
-	if body != nil {
-		client = client.JSON(body)
-	}
-	response, err := client.Send(ctx, method, strings.TrimRight(project.BaseURL, "/")+"/v1/saas"+path)
+	response, err := sendSaaSRequest(ctx, project, method, path, body, timeout, 4*1024*1024,
+		&Error{Code: "oauth_source_unavailable", Message: "SaaS returned a response exceeding the 4 MiB limit for project and account requests.", StatusCode: http.StatusBadGateway, Reason: "too_large"})
 	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		var connErr *httpclient.ConnectionError
-		if errors.As(err, &connErr) && connErr.Timeout() {
-			return &Error{Code: "oauth_source_unavailable", Message: "SaaS request timed out.", StatusCode: http.StatusGatewayTimeout, Reason: "timeout"}
-		}
-		return &Error{Code: "oauth_source_unavailable", Message: "SaaS request failed. Check connectivity, proxy settings and TLS certificates.", StatusCode: http.StatusBadGateway, Reason: "network"}
-	}
-	if len(response.Body) > 4*1024*1024 {
-		return &Error{Code: "oauth_source_unavailable", Message: "SaaS returned a response exceeding the 4 MiB limit for project and account requests.", StatusCode: http.StatusBadGateway, Reason: "too_large"}
+		return err
 	}
 	parsed, decodeErr := decodeEnvelope(response.Body)
 	if !response.Successful() {
@@ -299,6 +274,39 @@ type envelope struct {
 	executionID  string
 	meta         map[string]any
 	parsedObject bool
+}
+
+func sendSaaSRequest(ctx context.Context, project *models.ManagedProject, method, path string, body any, timeout time.Duration, limit int64, tooLarge *Error) (*httpclient.Response, error) {
+	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Timeout(timeout).CheckRedirect(blockRedirects)
+	if body != nil {
+		client = client.JSON(body)
+	}
+	stream, err := client.Stream(ctx, method, strings.TrimRight(project.BaseURL, "/")+"/v1/saas"+path)
+	if err != nil {
+		return nil, saasRequestError(ctx, err)
+	}
+	defer stream.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(stream.Body, limit+1))
+	if err != nil {
+		return nil, saasRequestError(ctx, err)
+	}
+	if int64(len(raw)) > limit {
+		return nil, tooLarge
+	}
+
+	return &httpclient.Response{Status: stream.StatusCode, Header: stream.Header, Body: raw}, nil
+}
+
+func saasRequestError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	var connErr *httpclient.ConnectionError
+	if errors.As(err, &connErr) && connErr.Timeout() {
+		return &Error{Code: "oauth_source_unavailable", Message: "SaaS request timed out.", StatusCode: http.StatusGatewayTimeout, Reason: "timeout"}
+	}
+
+	return &Error{Code: "oauth_source_unavailable", Message: "SaaS request failed. Check connectivity, proxy settings and TLS certificates.", StatusCode: http.StatusBadGateway, Reason: "network"}
 }
 
 func decodeEnvelope(body []byte) (envelope, error) {

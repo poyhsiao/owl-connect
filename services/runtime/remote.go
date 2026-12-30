@@ -39,6 +39,12 @@ func (rt *Runtime) resolveTarget(ctx context.Context, token *models.RuntimeToken
 		}
 	}
 	if rt.Marketplace != nil && connectionID != "" && rt.Marketplace.AcceptsConnectionID(connectionID, service) {
+		if alias, ok := rt.Marketplace.ConnectionAlias(); ok && name != "" && name != alias {
+			return nil, &contract.RuntimeError{
+				Code: "invalid_input", Status: http.StatusBadRequest,
+				Message: "Connection alias and connection id identify different connections.",
+			}
+		}
 		return rt.marketplaceTarget(ctx, token, scope, service)
 	}
 	if rt.Marketplace != nil && connectionID == "" {

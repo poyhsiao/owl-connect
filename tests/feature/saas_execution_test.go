@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -251,6 +252,43 @@ func TestSaasProxyExecutesRemotely(t *testing.T) {
 }
 
 // BDD saas-hosting.feature scenario 9
+func TestSaasActionFailureReplayPreservesStatusAndHeaders(t *testing.T) {
+	client, fake, plain, _ := setupSaasExecution(t, saasDiscovery([]string{"example.echo"}, true))
+	fake.Respond("saas.example/v1/saas/actions/example.echo", httpclienttest.JSON(map[string]any{
+		"success":   false,
+		"errorCode": "rate_limited",
+		"message":   "Slow down",
+		"meta":      map[string]any{"executionId": "remote-failure"},
+	}).WithStatus(429).WithHeader("Retry-After", "9"))
+
+	request := client.WithToken(plain).WithHeader("Idempotency-Key", "saas-failure-replay")
+	body := map[string]any{
+		"input":          map[string]any{"value": "hello"},
+		"connectionName": "work",
+	}
+	first := request.PostJSON("/v1/actions/example.echo", body)
+	first.AssertStatus(429)
+	if first.Header.Get("Retry-After") != "9" || first.Header.Get("X-Owl-Remote-Execution-Id") != "remote-failure" {
+		t.Fatalf("first failure headers = %v", first.Header)
+	}
+	replayed := request.PostJSON("/v1/actions/example.echo", body)
+	replayed.AssertStatus(429)
+	var firstPayload, replayPayload map[string]any
+	if err := json.Unmarshal([]byte(first.Body), &firstPayload); err != nil {
+		t.Fatalf("decode first body: %v", err)
+	}
+	if err := json.Unmarshal([]byte(replayed.Body), &replayPayload); err != nil {
+		t.Fatalf("decode replay body: %v", err)
+	}
+	if !reflect.DeepEqual(firstPayload, replayPayload) {
+		t.Fatalf("replay body = %s, want %s", replayed.Body, first.Body)
+	}
+	if replayed.Header.Get("Retry-After") != "9" || replayed.Header.Get("X-Owl-Remote-Execution-Id") != "remote-failure" {
+		t.Fatalf("replay headers = %v", replayed.Header)
+	}
+	fake.AssertSentCount(2)
+}
+
 func TestSaasActionFailureClassificationAndAudit(t *testing.T) {
 	client, fake, plain, _ := setupSaasExecution(t, saasDiscovery([]string{"example.echo"}, true))
 	fake.Respond("saas.example/v1/saas/actions/example.echo", httpclienttest.JSON(map[string]any{
