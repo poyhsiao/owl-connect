@@ -804,7 +804,29 @@ func newMarketplaceTransport() *http.Transport {
 }
 
 func isPublicMarketplaceIP(ip net.IP) bool {
-	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast())
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		switch {
+		case v4[0] == 0, // 0.0.0.0/8
+			v4[0] == 100 && v4[1]&0xc0 == 64,             // 100.64.0.0/10 shared address space
+			v4[0] == 192 && v4[1] == 0 && v4[2] == 0,     // 192.0.0.0/24
+			v4[0] == 192 && v4[1] == 0 && v4[2] == 2,     // 192.0.2.0/24 documentation
+			v4[0] == 198 && (v4[1] == 18 || v4[1] == 19), // 198.18.0.0/15 benchmarking
+			v4[0] == 198 && v4[1] == 51 && v4[2] == 100,  // 198.51.100.0/24 documentation
+			v4[0] == 203 && v4[1] == 0 && v4[2] == 113,   // 203.0.113.0/24 documentation
+			v4[0] >= 240: // 240.0.0.0/4 reserved
+			return false
+		default:
+			return true
+		}
+	}
+	if len(ip) == net.IPv6len && ip[0] == 0x20 && ip[1] == 0x01 && ip[2] == 0x0d && ip[3] == 0xb8 {
+		return false // 2001:db8::/32 documentation
+	}
+	return true
 }
 
 func unsafeMarketplaceHost(host string) bool {
