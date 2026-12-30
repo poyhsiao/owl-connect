@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -85,8 +86,10 @@ func (rt *Runtime) marketplaceTarget(ctx context.Context, token *models.RuntimeT
 	if !available {
 		return nil, contract.Errorf(contract.ErrConnectionNotFound, "Connection %q for provider %s does not exist.", alias, service)
 	}
-	if err := scope.CheckConnection(alias); err != nil {
-		return nil, err
+	// The virtual Marketplace alias is subject to the same connection policy
+	// as stored connections; a token allowlist rule may grant the alias or *.
+	if decision := scope.DecideConnection(alias); !decision.Allowed {
+		return nil, contract.Errorf(contract.ErrPolicyDenied, "%s", decision.Message)
 	}
 
 	return &executionTarget{kind: targetMarketplace, marketplaceKey: alias}, nil
@@ -144,7 +147,27 @@ func marketplaceRuntimeError(err error) error {
 		Message:     marketplaceErr.Message,
 		FailureKind: kind,
 		RetryAfter:  marketplaceErr.RetryAfter,
-		Details:     marketplaceErr.Details,
+		Details:     safeMarketplaceDetails(marketplaceErr.Details),
+	}
+}
+
+// safeMarketplaceDetails forwards only the bounded retry hint from an
+// upstream failure; arbitrary Marketplace error data is never exposed to /v1
+// callers or stored in idempotency records.
+func safeMarketplaceDetails(details any) any {
+	values, ok := details.(map[string]any)
+	if !ok {
+		return nil
+	}
+	retryAfter, ok := values["retryAfterSeconds"]
+	if !ok {
+		return nil
+	}
+	switch retryAfter.(type) {
+	case json.Number, float64:
+		return map[string]any{"retryAfterSeconds": retryAfter}
+	default:
+		return nil
 	}
 }
 

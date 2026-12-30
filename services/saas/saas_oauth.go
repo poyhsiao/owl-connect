@@ -54,7 +54,6 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 	var callbackURI string
 	state := uuid.NewString()
 	leaseID := uuid.NewString()
-	now := time.Now()
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		storedProject, err := model.Query[models.ManagedProject]().OrderBy("id").LockForUpdate().First(ctx)
 		if db.IsNotFound(err) {
@@ -81,7 +80,7 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 		if err != nil {
 			return err
 		}
-		now = time.Now()
+		now := time.Now()
 		created := &models.ConnectionRequest{
 			WorkspaceID:      in.WorkspaceID,
 			Provider:         in.Provider,
@@ -129,7 +128,7 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 	if parsed, parseErr := time.Parse(time.RFC3339, remote.ExpiresAt); parseErr == nil {
 		expiresAt = parsed
 	}
-	advanced, err := connections.NewHostedFlow().LinkCreated(ctx, request, leaseID, remote.ID, expiresAt, now.Add(2*time.Second))
+	advanced, err := connections.NewHostedFlow().LinkCreated(ctx, request, leaseID, remote.ID, expiresAt, time.Now().Add(2*time.Second))
 	if err != nil {
 		return nil, err
 	}

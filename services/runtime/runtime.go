@@ -40,7 +40,8 @@ type ExecuteActionInput struct {
 }
 
 // ExecuteActionResult is the outcome of an action call, replayable verbatim
-// under an idempotency key.
+// under an idempotency key. A failed replayed response returns Status >= 400
+// with a nil error; HTTP callers restore the failure via ReplayedRuntimeError.
 type ExecuteActionResult struct {
 	Status            int
 	Body              string
@@ -105,9 +106,6 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 			if rec.RemoteExecutionID != nil {
 				result.RemoteExecutionID = *rec.RemoteExecutionID
 			}
-			if result.Status >= http.StatusBadRequest {
-				return result, replayedRuntimeError(result.Status, result.Body)
-			}
 			return result, nil
 		}
 	}
@@ -149,7 +147,9 @@ func (rt *Runtime) ExecuteAction(ctx context.Context, token *models.RuntimeToken
 	return ExecuteActionResult{Status: status, Body: string(body), RemoteExecutionID: outcome.RemoteExecutionID}, nil
 }
 
-func replayedRuntimeError(status int, body string) error {
+// ReplayedRuntimeError reconstructs a stored failed response so HTTP callers
+// can restore the original status, Retry-After and remote execution headers.
+func ReplayedRuntimeError(status int, body string) error {
 	var payload struct {
 		ErrorCode         string `json:"errorCode"`
 		Error             string `json:"error"`
@@ -158,7 +158,9 @@ func replayedRuntimeError(status int, body string) error {
 		RetryAfter        string `json:"retryAfter"`
 		Data              any    `json:"data"`
 	}
-	_ = json.Unmarshal([]byte(body), &payload)
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	_ = decoder.Decode(&payload)
 	if payload.ErrorCode == "" {
 		payload.ErrorCode = "internal_error"
 	}

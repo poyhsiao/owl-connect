@@ -294,7 +294,7 @@ func TestMarketplaceExecutionPreservesBusinessFailure(t *testing.T) {
 			"success":   false,
 			"errorCode": "rate_limited",
 			"message":   "Slow down",
-			"data":      map[string]any{"retryAfterSeconds": 12},
+			"data":      map[string]any{"retryAfterSeconds": 12, "secret": "provider-secret"},
 		}).WithStatus(429).WithHeader("Retry-After", "9")).
 		PreventStrayRequests()
 
@@ -311,5 +311,8 @@ func TestMarketplaceExecutionPreservesBusinessFailure(t *testing.T) {
 		if !strings.Contains(resp.Body, want) {
 			t.Fatalf("marketplace business failure = %s, want %s", resp.Body, want)
 		}
+	}
+	if strings.Contains(resp.Body, "provider-secret") {
+		t.Fatalf("marketplace business failure leaked upstream data: %s", resp.Body)
 	}
 }

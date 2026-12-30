@@ -135,7 +135,6 @@ type Marketplace struct {
 	state    MarketplaceState
 
 	writeMu sync.Mutex
-	loadMu  sync.Mutex
 	retryAt time.Time
 }
 
@@ -156,8 +155,8 @@ func (m *Marketplace) Load(ctx context.Context) error {
 	if m.loadedOrBackingOff(ctx) {
 		return nil
 	}
-	m.loadMu.Lock()
-	defer m.loadMu.Unlock()
+	m.writeMu.Lock()
+	defer m.writeMu.Unlock()
 	if m.loadedOrBackingOff(ctx) {
 		return nil
 	}
@@ -246,9 +245,6 @@ func (m *Marketplace) DefaultDiscovery(ctx context.Context) (*MarketplaceDiscove
 
 // Configure validates and stores the Marketplace configuration.
 func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInput) (MarketplaceState, error) {
-	if err := m.Load(ctx); err != nil {
-		return MarketplaceState{}, err
-	}
 	m.writeMu.Lock()
 	defer m.writeMu.Unlock()
 	previous, err := currentMarketplaceSetting(ctx)

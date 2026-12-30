@@ -41,4 +41,5 @@ Feature: Marketplace 設定與 Provider 偏好
   Scenario: Marketplace 遠端執行保留商業錯誤
     Given Marketplace 已設定且 Action 回應失敗 envelope
     When 使用者呼叫該 Action
-    Then 系統保留遠端 errorCode、message 與 data
+    Then 系統保留遠端 errorCode、message 與 retryAfterSeconds 重試提示
+    And 不回傳其他上游 data 內容

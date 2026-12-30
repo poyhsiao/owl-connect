@@ -82,6 +82,9 @@ func ExecuteAction(r *web.Request) *web.Response {
 		Input:          body.Input,
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
 	})
+	if err == nil && result.Status >= http.StatusBadRequest {
+		err = runtimesvc.ReplayedRuntimeError(result.Status, result.Body)
+	}
 	if err != nil {
 		return failRuntime(err)
 	}
