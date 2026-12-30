@@ -398,10 +398,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *S
 	}
 
 	if c.Status != models.ConnectionActive {
-		if c.Status == models.ConnectionReauthRequired && c.AuthType == models.AuthOAuth2 {
-			return nil, contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", c.Provider)
-		}
-		return nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
+		return nil, contract.ConnectionStatusError(c)
 	}
 
 	return c, nil

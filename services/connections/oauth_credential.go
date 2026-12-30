@@ -40,10 +40,7 @@ func (s *Service) ResolveCredential(ctx context.Context, connection *models.Conn
 		return connection, "", contract.Errorf(contract.ErrOAuthSourceUnavailable, "SaaS credentials are not available locally.")
 	}
 	if connection.Status != models.ConnectionActive {
-		if connection.Status == models.ConnectionReauthRequired && connection.AuthType == models.AuthOAuth2 {
-			return connection, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", connection.Provider)
-		}
-		return connection, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", connection.Name, string(connection.Status))
+		return connection, "", contract.ConnectionStatusError(connection)
 	}
 	if connection.AuthType != models.AuthOAuth2 {
 		return connection, connection.CredentialJSON(), nil

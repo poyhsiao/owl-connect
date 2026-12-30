@@ -3,13 +3,10 @@ package connections
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -97,10 +94,9 @@ func requestOAuthToken(ctx context.Context, input oauthTokenRequest) (*OAuthToke
 	}
 
 	requestFields := auth.TokenRequestFields
-	var clientIDField, clientSecretField *contract.OAuthFieldName
+	var clientIDField *contract.OAuthFieldName
 	if requestFields != nil {
 		clientIDField = requestFields.ClientID
-		clientSecretField = requestFields.ClientSecret
 	}
 	if auth.TokenEndpointAuthMethod != "client_secret_basic" || (requestFields != nil && requestFields.ClientID != nil) {
 		if name, ok := clientIDField.Resolve("client_id"); ok {
@@ -108,69 +104,30 @@ func requestOAuthToken(ctx context.Context, input oauthTokenRequest) (*OAuthToke
 		}
 	}
 
-	headers := map[string]string{
-		"accept":     "application/json",
-		"user-agent": "Owl Connect",
-	}
-	contentType := "application/x-www-form-urlencoded"
-	var body io.Reader
-	switch auth.TokenEndpointAuthMethod {
-	case "client_secret_basic":
-		credential := url.QueryEscape(input.clientID) + ":" + url.QueryEscape(input.secret)
-		headers["authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(credential))
-	case "client_secret_post":
-		if name, ok := clientSecretField.Resolve("client_secret"); ok {
-			fields[name] = input.secret
+	if auth.TokenEndpointAuthMethod == "client_secret_basic" && requestFields != nil && requestFields.ClientID != nil {
+		if name, ok := clientIDField.Resolve("client_id"); ok {
+			fields[name] = input.clientID
 		}
 	}
 
-	if auth.TokenRequestFormat == "json" {
-		raw, err := json.Marshal(fields)
-		if err != nil {
-			return nil, contract.Errorf(contract.ErrOAuthTokenExchangeFailed, "OAuth token request fields are not JSON serializable.")
-		}
-		body = bytes.NewReader(raw)
-		contentType = "application/json"
-	} else {
-		form := url.Values{}
-		for key, value := range fields {
-			form.Set(key, value)
-		}
-		body = strings.NewReader(form.Encode())
-	}
-
-	requestCtx, cancel := context.WithTimeout(ctx, oauthTokenRequestTimeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, input.tokenURL, body)
-	if err != nil {
+	status, raw, err := doOAuthEndpointRequest(
+		ctx, input.tokenURL, auth, input.clientID, input.secret, fields,
+		auth.TokenRequestFormat == "json", oauthTokenRequestTimeout, oauthTokenResponseMaxBytes,
+	)
+	switch {
+	case errors.Is(err, errOAuthInvalidURL):
 		return nil, &OAuthTokenError{Message: "OAuth token request URL is invalid."}
-	}
-	request.Header.Set("content-type", contentType)
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
-
-	client := *http.DefaultClient
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	response, err := client.Do(request)
-	if err != nil {
-		if requestCtx.Err() != nil {
-			return nil, &OAuthTokenError{Message: "OAuth token request timed out."}
-		}
-
+	case errors.Is(err, errOAuthTimeout):
+		return nil, &OAuthTokenError{Message: "OAuth token request timed out."}
+	case errors.Is(err, errOAuthTransport):
 		return nil, &OAuthTokenError{Message: "OAuth token request failed without an HTTP response."}
-	}
-	defer response.Body.Close()
-
-	raw, err := io.ReadAll(io.LimitReader(response.Body, oauthTokenResponseMaxBytes+1))
-	if err != nil {
-		return nil, &OAuthTokenError{Status: response.StatusCode, Message: fmt.Sprintf("OAuth token request failed (HTTP %d, response body could not be read).", response.StatusCode)}
-	}
-	if len(raw) > oauthTokenResponseMaxBytes {
-		return nil, &OAuthTokenError{Status: response.StatusCode, Message: fmt.Sprintf("OAuth token response exceeds %d bytes", oauthTokenResponseMaxBytes)}
+	case errors.Is(err, errOAuthResponseTooLarge):
+		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token response exceeds %d bytes", oauthTokenResponseMaxBytes)}
+	case err != nil:
+		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token request failed (HTTP %d, response body could not be read).", status)}
 	}
 
-	return parseOAuthTokenResponse(ctx, auth, input, response.StatusCode, raw)
+	return parseOAuthTokenResponse(ctx, auth, input, status, raw)
 }
 
 func authorizationCodeTokenFields(auth *contract.OAuth2AuthDefinition, code, redirectURI, state, codeVerifier string, callbackParams map[string]string) map[string]string {

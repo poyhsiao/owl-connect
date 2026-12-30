@@ -241,10 +241,7 @@ func (s *Service) resolveOperationConnection(
 		return nil, "", err
 	}
 	if conn.Status != models.ConnectionActive {
-		if conn.Status == models.ConnectionReauthRequired && conn.AuthType == models.AuthOAuth2 {
-			return nil, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", conn.Provider)
-		}
-		return nil, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
+		return nil, "", contract.ConnectionStatusError(&conn)
 	}
 	credentials := conn.CredentialJSON()
 	if s.Credentials != nil {
