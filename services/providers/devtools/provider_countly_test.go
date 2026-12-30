@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -18,7 +17,7 @@ func newCountlyTestExecutor(t *testing.T, handler http.HandlerFunc) *countlyExec
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewCountlyExecutor()
-	executor.client, executor.baseURL, executor.allowPrivate = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 
 	return executor
 }
@@ -63,7 +62,7 @@ func TestCountlyActions(t *testing.T) {
 		{"countly.list_session_analytics", map[string]any{"appId": "a1"}, "sessions"},
 		{"countly.list_event_analytics", map[string]any{"appId": "a1", "event": "login"}, "events"},
 	} {
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: countlyTestCredentials,
 		})
 		if err != nil {
@@ -98,19 +97,19 @@ func TestCountlyValidationCredentialsAndErrors(t *testing.T) {
 		{"countly.get_current_user", nil, `{"apiKey":"countly-secret"}`, "connection_credential_invalid", http.StatusUnprocessableEntity},
 		{"countly.get_current_user", nil, "", "connection_credential_invalid", http.StatusUnprocessableEntity},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: test.credentials,
 		})
 		providertest.RequireRuntimeStatus(t, err, test.code, test.status)
 	}
 
 	blocked := NewCountlyExecutor()
-	_, err := blocked.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := blocked.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID: "countly.get_current_user", Credentials: countlyTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "countly.get_current_user", Credentials: countlyTestCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

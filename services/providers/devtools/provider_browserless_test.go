@@ -26,7 +26,7 @@ func newBrowserlessTestExecutor(t *testing.T, handler http.HandlerFunc, upload *
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBrowserlessExecutor(nil)
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 	if upload != nil {
 		executor.upload = func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.filename, upload.body, upload.mimeType = filename, body, mimeType
@@ -58,7 +58,7 @@ func TestBrowserlessFetchContent(t *testing.T) {
 		_, _ = io.WriteString(w, "<html>ok</html>")
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "browserless.fetch_content",
 		Input: map[string]any{
 			"url":                 "https://example.com",
@@ -99,7 +99,7 @@ func TestBrowserlessBinaryActions(t *testing.T) {
 				_, _ = w.Write([]byte("artifact-bytes"))
 			}, upload)
 
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID:    action,
 				Input:       map[string]any{"html": "<h1>hi</h1>"},
 				Credentials: browserlessTestCredentials,
@@ -127,7 +127,6 @@ func TestBrowserlessRejectsPrivateURL(t *testing.T) {
 		reachedUpstream = true
 		_, _ = io.WriteString(w, "<html>ok</html>")
 	}, nil)
-	executor.AllowPrivateNetwork = false
 
 	for _, target := range []string{
 		"http://127.0.0.1/internal",
@@ -137,7 +136,7 @@ func TestBrowserlessRejectsPrivateURL(t *testing.T) {
 		"ftp://example.com/file",
 		"/relative/path",
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 			ActionID:    "browserless.fetch_content",
 			Input:       map[string]any{"url": target},
 			Credentials: browserlessTestCredentials,
@@ -160,27 +159,27 @@ func TestBrowserlessErrors(t *testing.T) {
 	}, &browserlessUpload{})
 
 	status, body = http.StatusTooManyRequests, `{"message":"slow down"}`
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status, body = http.StatusUnauthorized, `{"message":"bad token"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, body = http.StatusBadRequest, `{"message":"bad request"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}, Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Credentials: browserlessTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com", "html": "<p>x</p>"}, Credentials: browserlessTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com", "html": "<p>x</p>"}, Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.fetch_content", Input: map[string]any{"url": "https://example.com"}})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "browserless.unknown", Credentials: browserlessTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "browserless.unknown", Credentials: browserlessTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }
 
@@ -192,7 +191,7 @@ func TestBrowserlessRequiresTransitStorage(t *testing.T) {
 		_, _ = w.Write([]byte("png"))
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "browserless.take_screenshot",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: browserlessTestCredentials,

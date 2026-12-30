@@ -66,13 +66,17 @@ func ValidateTokenGrantInput(in TokenGrantInput) error {
 		BlockedActions:     in.BlockedActions,
 		AllowedProxies:     in.AllowedProxies,
 		AllowedTriggers:    in.AllowedTriggers,
-		BlockedConnections: in.AllowedConnections,
+		AllowedConnections: in.AllowedConnections,
 	})
 }
 
 // ValidatePolicyRules checks rule count, bytes, whitespace, duplicates and
 // shape for one kind of policy rule.
 func ValidatePolicyRules(kind string, rules []string) error {
+	policyKind, ok := policyKinds[kind]
+	if !ok {
+		return invalidPolicyInput("unknown policy rule kind " + kind)
+	}
 	if len(rules) > maxPolicyRules {
 		return invalidPolicyInput("too many rules (max 128)")
 	}
@@ -89,7 +93,7 @@ func ValidatePolicyRules(kind string, rules []string) error {
 		if strings.ContainsAny(rule, " \t\r\n") {
 			return invalidPolicyInput("policy rules cannot contain whitespace")
 		}
-		if err := validateRuleShape(kind, rule); err != nil {
+		if err := policyKind.validateShape(rule); err != nil {
 			return err
 		}
 	}
@@ -97,32 +101,39 @@ func ValidatePolicyRules(kind string, rules []string) error {
 	return nil
 }
 
-func validateRuleShape(kind, rule string) error {
-	switch kind {
-	case "action":
-		if rule == "*" {
-			return nil
-		}
-		parts := strings.Split(rule, ".")
-		if len(parts) < 2 {
+func validateActionRuleShape(rule string) error {
+	if rule == "*" {
+		return nil
+	}
+	parts := strings.Split(rule, ".")
+	if len(parts) < 2 {
+		return invalidPolicyInput("action rules must be * or dot-separated segments with * only as the final segment")
+	}
+	for i, part := range parts {
+		if part == "" || (strings.Contains(part, "*") && !(i == len(parts)-1 && part == "*")) {
 			return invalidPolicyInput("action rules must be * or dot-separated segments with * only as the final segment")
 		}
-		for i, part := range parts {
-			if part == "" || (strings.Contains(part, "*") && !(i == len(parts)-1 && part == "*")) {
-				return invalidPolicyInput("action rules must be * or dot-separated segments with * only as the final segment")
-			}
-		}
-	case "proxy", "trigger":
+	}
+
+	return nil
+}
+
+func validateServiceRuleShape(kind string) func(string) error {
+	return func(rule string) error {
 		if rule == "*" || (strings.HasSuffix(rule, ".*") && !strings.Contains(strings.TrimSuffix(rule, ".*"), "*")) {
 			return nil
 		}
 		if strings.Contains(rule, "*") {
 			return invalidPolicyInput(kind + " rules only allow * or <service>.* wildcards")
 		}
-	case "connection":
-		if rule != "*" && !validConnectionName(rule) {
-			return invalidPolicyInput("connection rules must be * or a valid connection name")
-		}
+
+		return nil
+	}
+}
+
+func validateConnectionRuleShape(rule string) error {
+	if rule != "*" && !validConnectionName(rule) {
+		return invalidPolicyInput("connection rules must be * or a valid connection name")
 	}
 
 	return nil

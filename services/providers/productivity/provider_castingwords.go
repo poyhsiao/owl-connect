@@ -48,16 +48,14 @@ var castingwordsRunningStatuses = map[string]struct{}{
 // castingwordsExecutor implements the CastingWords transcription order, status,
 // transcript and balance actions.
 type castingwordsExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewCastingWordsExecutor() *castingwordsExecutor {
 	return &castingwordsExecutor{
-		client:              http.DefaultClient,
-		baseURL:             castingwordsAPIBaseURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: castingwordsAPIBaseURL,
 	}
 }
 
@@ -88,7 +86,7 @@ func (e *castingwordsExecutor) run(ctx context.Context, req contract.ExecuteRequ
 
 	switch req.ActionID {
 	case "castingwords.submit_transcription":
-		mediaURL, err := e.validateMediaURL(input["mediaUrl"])
+		mediaURL, err := e.validateMediaURL(ctx, input["mediaUrl"])
 		if err != nil {
 			return nil, err
 		}
@@ -390,7 +388,7 @@ func castingwordsPositiveInt(value any) (int, error) {
 
 // validateMediaURL ensures CastingWords only fetches public http(s) media on
 // behalf of callers, never caller-controlled internal or non-HTTP targets.
-func (e *castingwordsExecutor) validateMediaURL(value any) (string, error) {
+func (e *castingwordsExecutor) validateMediaURL(ctx context.Context, value any) (string, error) {
 	text, ok := value.(string)
 	if !ok {
 		return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be a non-empty string.")
@@ -399,7 +397,7 @@ func (e *castingwordsExecutor) validateMediaURL(value any) (string, error) {
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must be an absolute http(s) URL without credentials.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "mediaUrl must not target a private address.")
 		}

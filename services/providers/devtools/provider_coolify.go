@@ -13,9 +13,8 @@ import (
 )
 
 type coolifyExecutor struct {
-	client       *http.Client
-	baseURL      string
-	allowPrivate bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewCoolifyExecutor() *coolifyExecutor {
@@ -34,7 +33,7 @@ func (e *coolifyExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if err != nil {
 		return nil, err
 	}
-	base, err := coolifyResolveBaseURL(req.Credentials, e.allowPrivate || providers.AllowPrivateNetwork(), e.baseURL)
+	base, err := coolifyResolveBaseURL(req.Credentials, providers.AllowPrivateNetworkForContext(ctx), e.baseURL)
 	if err != nil {
 		return nil, err
 	}

@@ -20,9 +20,8 @@ var dokploySensitiveQuery = regexp.MustCompile(`(?i)([?&](?:api[-_]?key|authoriz
 // DokployExecutor implements Dokploy's generated API operations against a
 // self-hosted instance configured in the Connection credential.
 type DokployExecutor struct {
-	Client              *http.Client
-	BaseURL             string
-	AllowPrivateNetwork bool
+	Client  *http.Client
+	BaseURL string
 }
 
 func NewDokployExecutor() *DokployExecutor { return &DokployExecutor{} }
@@ -55,7 +54,7 @@ func (e *DokployExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if apiKey == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Dokploy Connection credential needs an apiKey.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +117,7 @@ func (e *DokployExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	return payload, nil
 }
 
-func (e *DokployExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *DokployExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Dokploy Connection credential needs a baseUrl.")
@@ -130,7 +129,7 @@ func (e *DokployExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Dokploy Connection baseUrl must not include credentials.")
 	}
-	if !e.AllowPrivateNetwork && !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Dokploy Connection baseUrl must be a public address.")
 		}

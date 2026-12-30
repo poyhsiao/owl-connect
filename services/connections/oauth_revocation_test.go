@@ -47,6 +47,25 @@ func TestOAuthRevocationUsesBasicAuthHeader(t *testing.T) {
 	}
 }
 
+func TestOAuthRevocationOmitsClientIDWhenAppHasNone(t *testing.T) {
+	var gotForm url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		gotForm, _ = url.ParseQuery(string(body))
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "client_secret_post"}
+	err := requestOAuthTokenRevocation(context.Background(), auth, &models.OAuthApp{}, server.URL, "refresh-token", "refresh_token")
+	if err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	if gotForm.Has("client_id") || gotForm.Has("client_secret") {
+		t.Fatalf("form = %v, want no client credentials", gotForm)
+	}
+}
+
 func TestOAuthRevocationTimesOut(t *testing.T) {
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

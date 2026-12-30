@@ -175,7 +175,6 @@ func TestChecklyProxyOverridesAccountHeader(t *testing.T) {
 	})
 	proxy := NewChecklyProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Path:        "/v1/checks",

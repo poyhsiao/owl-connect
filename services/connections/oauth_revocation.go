@@ -2,11 +2,9 @@ package connections
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -66,65 +64,52 @@ func requestOAuthTokenRevocation(ctx context.Context, auth *contract.OAuth2AuthD
 		"token":           {token},
 		"token_type_hint": {tokenTypeHint},
 	}
-	headers := map[string]string{
-		"accept":     "application/json",
-		"user-agent": "Owl Connect",
+	form := make(map[string]string, len(fields))
+	for key, values := range fields {
+		if len(values) > 0 {
+			form[key] = values[0]
+		}
 	}
-	var clientIDField, clientSecretField *contract.OAuthFieldName
-	if auth.TokenRequestFields != nil {
-		clientIDField = auth.TokenRequestFields.ClientID
-		clientSecretField = auth.TokenRequestFields.ClientSecret
-	}
+	clientID, secret := "", ""
 	if app != nil && app.ClientID != "" {
-		if auth.TokenEndpointAuthMethod == "client_secret_basic" {
-			credential := url.QueryEscape(app.ClientID) + ":" + url.QueryEscape(app.SecretValue())
-			headers["authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(credential))
-		} else {
+		clientID, secret = app.ClientID, app.SecretValue()
+		if auth.TokenEndpointAuthMethod != "client_secret_basic" {
+			var clientIDField *contract.OAuthFieldName
+			if auth.TokenRequestFields != nil {
+				clientIDField = auth.TokenRequestFields.ClientID
+			}
 			if name, ok := clientIDField.Resolve("client_id"); ok {
-				fields.Set(name, app.ClientID)
-			}
-			if auth.TokenEndpointAuthMethod == "client_secret_post" && app.SecretValue() != "" {
-				if name, ok := clientSecretField.Resolve("client_secret"); ok {
-					fields.Set(name, app.SecretValue())
-				}
+				form[name] = clientID
 			}
 		}
 	}
 
-	requestCtx, cancel := context.WithTimeout(ctx, oauthRevocationTimeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, revocationURL, strings.NewReader(fields.Encode()))
-	if err != nil {
+	status, raw, err := doOAuthEndpointRequest(
+		ctx, revocationURL, auth, clientID, secret, form,
+		false, oauthRevocationTimeout, oauthTokenResponseMaxBytes,
+	)
+	switch {
+	case errors.Is(err, errOAuthInvalidURL):
 		return fmt.Errorf("OAuth token revocation URL is invalid.")
-	}
-	request.Header.Set("content-type", "application/x-www-form-urlencoded")
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
-	client := *http.DefaultClient
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	response, err := client.Do(request)
-	if err != nil {
-		if requestCtx.Err() != nil {
-			return fmt.Errorf("OAuth token revocation timed out.")
-		}
+	case errors.Is(err, errOAuthTimeout):
+		return fmt.Errorf("OAuth token revocation timed out.")
+	case errors.Is(err, errOAuthTransport):
 		return fmt.Errorf("OAuth token revocation failed without an HTTP response.")
+	case errors.Is(err, errOAuthReadBody):
+		return fmt.Errorf("OAuth token revocation failed (HTTP %d, response body could not be read).", status)
+	case err != nil:
+		return fmt.Errorf("OAuth token revocation failed (HTTP %d).", status)
 	}
-	defer response.Body.Close()
-
-	if response.StatusCode >= 200 && response.StatusCode < 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, oauthTokenResponseMaxBytes))
-
+	if status >= 200 && status < 300 {
 		return nil
 	}
-	raw, _ := io.ReadAll(io.LimitReader(response.Body, oauthTokenResponseMaxBytes))
 	code := ""
 	if payload := decodeOAuthJSONObject(raw); payload != nil {
 		code = optionalString(payload["error"])
 	}
 	if code != "" {
-		return fmt.Errorf("OAuth token revocation failed (HTTP %d, %s).", response.StatusCode, code)
+		return fmt.Errorf("OAuth token revocation failed (HTTP %d, %s).", status, code)
 	}
 
-	return fmt.Errorf("OAuth token revocation failed (HTTP %d).", response.StatusCode)
+	return fmt.Errorf("OAuth token revocation failed (HTTP %d).", status)
 }

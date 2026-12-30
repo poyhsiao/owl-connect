@@ -16,7 +16,6 @@ func newOomnitzaTestExecutor(t *testing.T, handler http.HandlerFunc) *oomnitzaEx
 	executor := NewOomnitzaExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
-	executor.allowPrivate = true
 
 	return executor
 }
@@ -57,7 +56,7 @@ func TestOomnitzaActions(t *testing.T) {
 				}
 				_, _ = w.Write([]byte(tc.output))
 			})
-			out, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+			out, err := executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: oomnitzaCredentials("https://oomnitza.example.com"),
 			})
 			if err != nil {
@@ -72,7 +71,7 @@ func TestOomnitzaActions(t *testing.T) {
 	executor := newOomnitzaTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("identify must not call upstream")
 	})
-	out, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 		ActionID: "oomnitza.identify", Credentials: oomnitzaCredentials("https://oomnitza.example.com"),
 	})
 	if err != nil {
@@ -100,7 +99,7 @@ func TestOomnitzaValidationAndErrors(t *testing.T) {
 		{"oomnitza.get_asset", map[string]any{}},
 		{"oomnitza.get_user", map[string]any{}},
 	} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
@@ -111,13 +110,13 @@ func TestOomnitzaValidationAndErrors(t *testing.T) {
 		`{"apiKey":"oomnitza-secret","baseUrl":"http://oomnitza.example.com"}`,
 		`{"apiKey":"oomnitza-secret","baseUrl":"https://user:pass@oomnitza.example.com"}`,
 	} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 			ActionID: "oomnitza.list_assets", Credentials: bad,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 	}
 
-	_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 		ActionID: "oomnitza.list_assets", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -125,7 +124,7 @@ func TestOomnitzaValidationAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 		ActionID: "oomnitza.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
@@ -134,7 +133,7 @@ func TestOomnitzaValidationAndErrors(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(`{"message":"slow down"}`))
 	})
-	_, err = limited.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = limited.Execute(allowPrivateTestContext(t.Context()), contract.ExecuteRequest{
 		ActionID: "oomnitza.list_assets", Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

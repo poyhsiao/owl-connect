@@ -32,7 +32,7 @@ func NewHomeAssistantExecutor() *homeAssistantExecutor {
 }
 
 func (e *homeAssistantExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	apiKey, baseURL, err := homeAssistantCredential(req.Credentials)
+	apiKey, baseURL, err := homeAssistantCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ var homeAssistantWSActions = map[string]bool{
 	"execute_script": true, "validate_config": true,
 }
 
-func homeAssistantCredential(credentials string) (string, string, error) {
+func homeAssistantCredential(ctx context.Context, credentials string) (string, string, error) {
 	var raw struct {
 		APIKey string            `json:"apiKey"`
 		Base   string            `json:"baseUrl"`
@@ -74,7 +74,7 @@ func homeAssistantCredential(credentials string) (string, string, error) {
 		parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Home Assistant Connection baseUrl must be a clean HTTP(S) instance root URL.")
 	}
-	if !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", "", contract.Errorf(contract.ErrCredentialInvalid, "The Home Assistant Connection baseUrl host is not allowed.")
 		}
@@ -573,8 +573,7 @@ type homeAssistantSocket struct {
 
 func homeAssistantWSDial(ctx context.Context, wsURL string) (*homeAssistantSocket, error) {
 	socket, err := providers.DialGuardedWebSocket(ctx, wsURL, providers.GuardedWebSocketOptions{
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
-		Timeout:             homeAssistantRequestTimeout,
+		Timeout: homeAssistantRequestTimeout,
 	})
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Home Assistant WebSocket connection failed: %s.", err)

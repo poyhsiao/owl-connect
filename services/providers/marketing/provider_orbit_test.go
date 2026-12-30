@@ -20,7 +20,6 @@ func newOrbitTestExecutor(t *testing.T, handler http.HandlerFunc) *orbitExecutor
 	executor := NewOrbitExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
-	executor.allowPrivate = true
 
 	return executor
 }
@@ -131,7 +130,7 @@ func TestOrbitActions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
-			out, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+			out, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: orbitCredentials,
 			})
 			if err != nil || out == nil {
@@ -163,20 +162,20 @@ func TestOrbitValidationAndErrors(t *testing.T) {
 		{"orbit.detect_faces", map[string]any{}},
 		{"orbit.search_face_index", map[string]any{}},
 	} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: orbitCredentials,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 	}
 
 	for _, bad := range []string{"", "not-json", `{"apiKey":""}`} {
-		_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+		_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 			ActionID: "orbit.list_webhooks", Credentials: bad,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 	}
 
-	_, err := executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err := executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "orbit.list_webhooks", Credentials: orbitCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -184,7 +183,7 @@ func TestOrbitValidationAndErrors(t *testing.T) {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = executor.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "orbit.unknown", Credentials: orbitCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
@@ -193,7 +192,7 @@ func TestOrbitValidationAndErrors(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(`{"error":{"code":"rate_limit","message":"slow down"}}`))
 	})
-	_, err = limited.Execute(t.Context(), contract.ExecuteRequest{
+	_, err = limited.Execute(marketingPrivateTestContext(), contract.ExecuteRequest{
 		ActionID: "orbit.list_webhooks", Credentials: orbitCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

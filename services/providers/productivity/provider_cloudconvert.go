@@ -23,18 +23,16 @@ var cloudconvertReservedConvertOptions = map[string]bool{
 }
 
 type cloudconvertExecutor struct {
-	client              *http.Client
-	baseURL             string
-	syncBaseURL         string
-	AllowPrivateNetwork bool
+	client      *http.Client
+	baseURL     string
+	syncBaseURL string
 }
 
 func NewCloudconvertExecutor() *cloudconvertExecutor {
 	return &cloudconvertExecutor{
-		client:              http.DefaultClient,
-		baseURL:             cloudconvertBaseURL,
-		syncBaseURL:         cloudconvertSyncBaseURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:      http.DefaultClient,
+		baseURL:     cloudconvertBaseURL,
+		syncBaseURL: cloudconvertSyncBaseURL,
 	}
 }
 
@@ -73,7 +71,7 @@ func (e *cloudconvertExecutor) Execute(ctx context.Context, req contract.Execute
 		}
 		return map[string]any{"conversionTypes": items}, nil
 	case "cloudconvert.create_url_conversion_job":
-		body, err := e.conversionJobPayload(req.Input)
+		body, err := e.conversionJobPayload(ctx, req.Input)
 		if err != nil {
 			return nil, err
 		}
@@ -83,7 +81,7 @@ func (e *cloudconvertExecutor) Execute(ctx context.Context, req contract.Execute
 		}
 		return cloudconvertJobWithFiles(job), nil
 	case "cloudconvert.create_url_conversion_job_and_wait":
-		body, err := e.conversionJobPayload(req.Input)
+		body, err := e.conversionJobPayload(ctx, req.Input)
 		if err != nil {
 			return nil, err
 		}
@@ -266,12 +264,12 @@ func (e *cloudconvertExecutor) requestNoContent(ctx context.Context, apiKey, sec
 	return nil
 }
 
-func (e *cloudconvertExecutor) conversionJobPayload(input map[string]any) (map[string]any, error) {
+func (e *cloudconvertExecutor) conversionJobPayload(ctx context.Context, input map[string]any) (map[string]any, error) {
 	source, err := providers.ProviderInputString(input, "sourceUrl")
 	if err != nil {
 		return nil, err
 	}
-	sourceURL, err := e.sourceURL(source)
+	sourceURL, err := e.sourceURL(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -333,12 +331,12 @@ func (e *cloudconvertExecutor) conversionJobPayload(input map[string]any) (map[s
 
 // sourceURL validates the remote file URL CloudConvert imports, blocking
 // private targets unless the deployment allows them.
-func (e *cloudconvertExecutor) sourceURL(value string) (string, error) {
+func (e *cloudconvertExecutor) sourceURL(ctx context.Context, value string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "sourceUrl must be an absolute http(s) URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "sourceUrl must not target a private address.")
 		}

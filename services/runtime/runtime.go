@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"go.laravel.com/db"
@@ -62,8 +61,7 @@ type Runtime struct {
 	// falling back to a local executor.
 	SaaS SaaSExecutor
 	// Marketplace resolves configured Marketplace actions.
-	Marketplace     *catalog.Marketplace
-	resolvedSchemas sync.Map
+	Marketplace *catalog.Marketplace
 }
 
 // NewRuntime builds the runtime pipeline over a catalog, file transit, Run
@@ -229,7 +227,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 	if err != nil {
 		return out, err
 	}
-	if err := rt.validateActionInput(def.InputSchema, in.Input); err != nil {
+	if err := rt.validateActionInput(def.ID, in.Input); err != nil {
 		return out, err
 	}
 	out.Provider = provider.Service
@@ -255,7 +253,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		if rt.Marketplace == nil {
 			return out, &contract.RuntimeError{Code: "connection_not_found", Status: http.StatusNotFound, Message: "The selected Marketplace connection does not support this action."}
 		}
-		output, err := rt.Marketplace.Execute(ctx, def.ID, target.marketplaceKey, in.Input)
+		output, err := rt.Marketplace.Execute(ctx, token.WorkspaceID, def.ID, target.marketplaceKey, in.Input)
 		if err != nil {
 			return out, marketplaceRuntimeError(err)
 		}
@@ -313,10 +311,6 @@ func loadPolicy(ctx context.Context, wsID int64) (*models.RuntimePolicy, error) 
 	}
 
 	return &p, nil
-}
-
-func allowedPass(allowed []string, subject string) bool {
-	return len(allowed) == 0 || matchesRule(allowed, subject)
 }
 
 // matchesRule implements *, prefix.* and exact matching.
@@ -402,10 +396,7 @@ func resolveConnection(ctx context.Context, token *models.RuntimeToken, scope *S
 	}
 
 	if c.Status != models.ConnectionActive {
-		if c.Status == models.ConnectionReauthRequired && c.AuthType == models.AuthOAuth2 {
-			return nil, contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", c.Provider)
-		}
-		return nil, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", c.Name, string(c.Status))
+		return nil, contract.ConnectionStatusError(c)
 	}
 
 	return c, nil

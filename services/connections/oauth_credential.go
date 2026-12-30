@@ -40,10 +40,7 @@ func (s *Service) ResolveCredential(ctx context.Context, connection *models.Conn
 		return connection, "", contract.Errorf(contract.ErrOAuthSourceUnavailable, "SaaS credentials are not available locally.")
 	}
 	if connection.Status != models.ConnectionActive {
-		if connection.Status == models.ConnectionReauthRequired && connection.AuthType == models.AuthOAuth2 {
-			return connection, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", connection.Provider)
-		}
-		return connection, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", connection.Name, string(connection.Status))
+		return connection, "", contract.ConnectionStatusError(connection)
 	}
 	if connection.AuthType != models.AuthOAuth2 {
 		return connection, connection.CredentialJSON(), nil
@@ -165,10 +162,7 @@ func (s *Service) refreshOAuthCredential(ctx context.Context, connection *models
 		return connection, "", err
 	}
 	if current.Status != models.ConnectionActive {
-		if current.Status == models.ConnectionReauthRequired && current.AuthType == models.AuthOAuth2 {
-			return current, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", current.Provider)
-		}
-		return current, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", current.Name, string(current.Status))
+		return current, "", contract.ConnectionStatusError(current)
 	}
 	if current.AuthType != models.AuthOAuth2 {
 		return current, current.CredentialJSON(), nil

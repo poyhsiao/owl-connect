@@ -32,16 +32,13 @@ type imageTranslateAIExecutor struct {
 	baseURL string
 	// upload stores the translated PNG in transit storage; tests replace it.
 	upload providers.TransitUploader
-	// AllowPrivateNetwork disables the public-target check for imageUrl.
-	AllowPrivateNetwork bool
 }
 
 func NewImageTranslateAIExecutor(upload providers.TransitUploader) *imageTranslateAIExecutor {
 	return &imageTranslateAIExecutor{
-		client:              http.DefaultClient,
-		baseURL:             imagetranslateAIBaseURL,
-		upload:              upload,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: imagetranslateAIBaseURL,
+		upload:  upload,
 	}
 }
 
@@ -69,7 +66,7 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 	if err != nil {
 		return nil, err
 	}
-	imageURL, err = e.imageSourceURL(imageURL)
+	imageURL, err = e.imageSourceURL(ctx, imageURL)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +82,7 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 		return nil, err
 	}
 
-	source, status, err := providers.DoProviderCall(ctx, e.sourceClient(), providers.ProviderCall{
+	source, status, err := providers.DoProviderCall(ctx, e.sourceClient(ctx), providers.ProviderCall{
 		Method:           http.MethodGet,
 		URL:              imageURL,
 		Headers:          map[string]string{"accept": "image/jpeg, image/png, image/webp"},
@@ -207,7 +204,8 @@ func (e *imageTranslateAIExecutor) translateImage(ctx context.Context, req contr
 // sourceClient clones the HTTP client with a redirect policy that re-checks
 // every redirect target, so a public image URL cannot bounce into a private
 // address.
-func (e *imageTranslateAIExecutor) sourceClient() *http.Client {
+func (e *imageTranslateAIExecutor) sourceClient(ctx context.Context) *http.Client {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	client := *e.client
 	previousRedirect := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -219,7 +217,7 @@ func (e *imageTranslateAIExecutor) sourceClient() *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if allowPrivate {
 			return nil
 		}
 
@@ -231,12 +229,12 @@ func (e *imageTranslateAIExecutor) sourceClient() *http.Client {
 
 // imageSourceURL accepts an absolute http(s) image URL and, unless private
 // targets are allowed, rejects hosts that resolve to private addresses.
-func (e *imageTranslateAIExecutor) imageSourceURL(value string) (string, error) {
+func (e *imageTranslateAIExecutor) imageSourceURL(ctx context.Context, value string) (string, error) {
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute http(s) URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "imageUrl must not target a private address.")
 		}

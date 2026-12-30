@@ -1,7 +1,7 @@
 package feature_test
 
 import (
-	"net"
+	"context"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,8 +17,10 @@ import (
 	"app/models"
 	"app/services"
 	"app/services/catalog"
+	"app/services/contract"
 	"app/services/files"
 	"app/services/providers"
+	"app/services/providers/providertest"
 	"app/services/runtime"
 	"app/tests"
 )
@@ -31,12 +33,12 @@ func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laravel
 	services.From(client.Context()).Files = files.NewFileService(store)
 
 	provider := providers.ExampleProvider()
-	provider.Proxy = &providers.HTTPProxyExecutor{
-		MaxResponseBytes: maxBytes,
-		// The fake client never resolves provider.test; treat it as public.
-		Resolve: func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil },
-	}
+	provider.Proxy = &providers.HTTPProxyExecutor{MaxResponseBytes: maxBytes}
 	cat := catalog.NewCatalog(provider)
+	client = client.WithContext(func(ctx context.Context) context.Context {
+		// The fake client never resolves provider.test; treat it as public.
+		return contract.WithEgressResolve(ctx, providertest.PublicResolve)
+	})
 	svc := services.From(client.Context())
 	svc.Catalog = cat
 	svc.Runtime = runtime.NewRuntime(cat, svc.Files, svc.Runtime.Runs, svc.Connections)

@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,7 +17,6 @@ func newGotifyTestExecutor(t *testing.T, handler http.HandlerFunc) (*gotifyExecu
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewGotifyExecutor()
 	executor.client = server.Client()
-	executor.allowPrivateNet = true
 
 	return executor, `{"apiKey":"test-key","baseUrl":"` + server.URL + `"}`
 }
@@ -37,7 +35,7 @@ func TestGotifySendMessage(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":1,"appid":2,"message":"hello","date":"2026-01-01","title":"Hi","priority":5}`))
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "gotify.send_message",
 		Input:       map[string]any{"message": "hello", "title": "Hi", "priority": float64(5)},
 		Credentials: credentials,
@@ -75,7 +73,7 @@ func TestGotifyHealthAndVersion(t *testing.T) {
 	})
 
 	for _, action := range []string{"gotify.get_health", "gotify.get_version"} {
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: action, Credentials: credentials})
+		out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{ActionID: action, Credentials: credentials})
 		if err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -93,21 +91,21 @@ func TestGotifyValidationCredentialAndUpstreamError(t *testing.T) {
 		_, _ = w.Write([]byte(`{"errorDescription":"invalid token test-key"}`))
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "gotify.send_message", Input: map[string]any{"message": "hello"}, Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadRequest)
 	if strings.Contains(err.Error(), "test-key") || !strings.Contains(err.Error(), "[REDACTED]") {
 		t.Fatalf("message = %q", err.Error())
 	}
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID: "gotify.send_message", Input: map[string]any{"priority": "high"}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 	for _, creds := range []string{"", "not json", `{"apiKey":" "}`, `{"apiKey":"k"}`, `{"apiKey":"k","baseUrl":"https://user:pass@example.com"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "gotify.send_message", Credentials: creds})
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{ActionID: "gotify.send_message", Credentials: creds})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "gotify.nope"})
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{ActionID: "gotify.nope"})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

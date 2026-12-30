@@ -15,27 +15,25 @@ import (
 const easy8APIBaseURL = "https://www.easy8.com"
 
 type easy8Credential struct {
-	APIKey              string `json:"apiKey"`
-	BaseURL             string `json:"baseUrl"`
-	AllowPrivateNetwork bool
+	APIKey  string `json:"apiKey"`
+	BaseURL string `json:"baseUrl"`
 }
 
 type easy8Executor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewEasy8Executor() *easy8Executor {
-	return &easy8Executor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &easy8Executor{client: http.DefaultClient}
 }
 
-func (e *easy8Executor) resolveCredential(credentials string) (easy8Credential, error) {
-	credential := easy8Credential{AllowPrivateNetwork: e.AllowPrivateNetwork}
+func (e *easy8Executor) resolveCredential(ctx context.Context, credentials string) (easy8Credential, error) {
+	var credential easy8Credential
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil || strings.TrimSpace(credential.APIKey) == "" {
 		return easy8Credential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Easy8 Connection credential must be JSON with an apiKey and baseUrl.")
 	}
 	credential.APIKey = strings.TrimSpace(credential.APIKey)
-	base, err := easy8NormalizeBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	base, err := easy8NormalizeBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return easy8Credential{}, contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}
@@ -119,7 +117,7 @@ func easy8ErrorMessage(payload any, status int) string {
 }
 
 func (e *easy8Executor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.resolveCredential(req.Credentials)
+	credential, err := e.resolveCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -400,13 +398,11 @@ func easy8IssueBody(input map[string]any) (map[string]any, error) {
 
 type easy8Proxy struct {
 	providers.HTTPProxyExecutor
-	AllowPrivateNetwork bool
 }
 
 func NewEasy8Proxy() *easy8Proxy {
 	return &easy8Proxy{
-		HTTPProxyExecutor:   *providers.NewHTTPProxyExecutor(),
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		HTTPProxyExecutor: *providers.NewHTTPProxyExecutor(),
 	}
 }
 
@@ -415,7 +411,7 @@ func (p *easy8Proxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*con
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Easy8 Connection credential must be JSON with an apiKey and baseUrl.")
 	}
-	base, err := easy8NormalizeBaseURL(credential.BaseURL, p.AllowPrivateNetwork)
+	base, err := easy8NormalizeBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "%s", err.Error())
 	}

@@ -2,7 +2,6 @@ package devtools
 
 import (
 	"bufio"
-	"context"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
@@ -51,7 +50,6 @@ func mqttTestServer(t *testing.T, handler func(*mqttTestPeer)) (*mqttExecutor, s
 	}))
 	t.Cleanup(server.Close)
 	executor := NewMqttExecutor()
-	executor.allowPrivateNetwork = true
 	return executor, "ws" + strings.TrimPrefix(server.URL, "http") + "/mqtt"
 }
 
@@ -137,7 +135,7 @@ func TestMqttPublishAndReceive(t *testing.T) {
 			_, _, _, _ = p.readPacket() // DISCONNECT
 		})
 		creds := fmt.Sprintf(`{"websocketUrl":%q,"username":"broker-user","password":"broker-secret"}`, wsURL)
-		result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		result, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID:    "mqtt.publish_message",
 			Credentials: creds,
 			Input: map[string]any{
@@ -183,7 +181,7 @@ func TestMqttPublishAndReceive(t *testing.T) {
 			_, _, _, _ = p.readPacket() // DISCONNECT
 		})
 		creds := fmt.Sprintf(`{"websocketUrl":%q}`, wsURL)
-		result, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		result, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID:    "mqtt.receive_messages",
 			Credentials: creds,
 			Input:       map[string]any{"topicFilter": "sensor/#", "qos": 1, "timeoutSeconds": 2, "maxMessages": 1},
@@ -205,37 +203,35 @@ func TestMqttPublishAndReceive(t *testing.T) {
 func TestMqttValidationAndErrors(t *testing.T) {
 	t.Parallel()
 	executor := NewMqttExecutor()
-	executor.allowPrivateNetwork = true
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: "bad"})
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: "bad"})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{}`})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{}`})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{"websocketUrl":"http://example.com/mqtt"}`})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{"websocketUrl":"http://example.com/mqtt"}`})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{"websocketUrl":"ws://example.com/mqtt","password":"secret"}`})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "mqtt.publish_message", Credentials: `{"websocketUrl":"ws://example.com/mqtt","password":"secret"}`})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "mqtt.unknown", Credentials: mqttTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "mqtt.unknown", Credentials: mqttTestCredentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "mqtt.publish_message", Credentials: mqttTestCredentials,
 		Input: map[string]any{"topic": "a/#", "payload": "x"},
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "mqtt.publish_message", Credentials: mqttTestCredentials,
 		Input: map[string]any{"topic": "a/b", "payload": "x", "payloadEncoding": "base64"},
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "mqtt.receive_messages", Credentials: mqttTestCredentials,
 		Input: map[string]any{"topicFilter": "a/b", "timeoutSeconds": 31},
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
 	blocked := NewMqttExecutor()
-	blocked.allowPrivateNetwork = false
-	_, err = blocked.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = blocked.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID: "mqtt.publish_message", Credentials: mqttTestCredentials,
 		Input: map[string]any{"topic": "a/b", "payload": "x"},
 	})
@@ -245,7 +241,7 @@ func TestMqttValidationAndErrors(t *testing.T) {
 		_, _, _, _ = p.readPacket() // CONNECT
 		_ = p.writePacket(2, 0, []byte{0, 5})
 	})
-	_, err = rejected.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = rejected.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "mqtt.publish_message",
 		Credentials: fmt.Sprintf(`{"websocketUrl":%q,"username":"u","password":"broker-secret"}`, wsURL),
 		Input:       map[string]any{"topic": "a/b", "payload": "x"},

@@ -77,14 +77,14 @@ func TestCuboxSave(t *testing.T) {
 func TestCuboxBlocksPrivateTargets(t *testing.T) {
 	t.Parallel()
 	blocking := &cuboxExecutor{}
-	_, err := blocking.publicURL("http://127.0.0.1:8080/admin")
+	_, err := blocking.publicURL(context.Background(), "http://127.0.0.1:8080/admin")
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	allowed := &cuboxExecutor{AllowPrivateNetwork: true}
-	if _, err := allowed.publicURL("http://127.0.0.1:8080/admin"); err != nil {
+	allowed := &cuboxExecutor{}
+	if _, err := allowed.publicURL(allowPrivateTestContext(context.Background()), "http://127.0.0.1:8080/admin"); err != nil {
 		t.Fatalf("allowed: %v", err)
 	}
 
-	_, err = blocking.publicURL("ftp://example.com")
+	_, err = blocking.publicURL(context.Background(), "ftp://example.com")
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

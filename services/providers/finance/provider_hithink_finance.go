@@ -475,7 +475,7 @@ func (e *hithinkFinanceExecutor) exportDump(ctx context.Context, req contract.Ex
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Tonghuashun presigned_url must be a valid HTTPS URL.")
 	}
-	if !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrProviderRequest, "Tonghuashun presigned_url host is not allowed.")
 		}

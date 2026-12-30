@@ -18,12 +18,11 @@ type erpnextCredential struct {
 }
 
 type erpnextExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewErpnextExecutor() *erpnextExecutor {
-	return &erpnextExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &erpnextExecutor{client: http.DefaultClient}
 }
 
 var erpnextActions = map[string]bool{
@@ -55,7 +54,7 @@ func (e *erpnextExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if credential.APISecret == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection credential needs apiSecret.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +217,7 @@ func (e *erpnextExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	}
 }
 
-func (e *erpnextExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *erpnextExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection credential needs baseUrl.")
@@ -227,7 +226,8 @@ func (e *erpnextExecutor) normalizeBaseURL(value string) (string, error) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection baseUrl must be an absolute URL.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection baseUrl must use HTTPS.")
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
@@ -236,7 +236,7 @@ func (e *erpnextExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection baseUrl must not contain credentials, a query, or a fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The ERPNext Connection baseUrl must not target a private address.")
 		}

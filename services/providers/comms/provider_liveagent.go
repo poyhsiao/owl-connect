@@ -19,9 +19,8 @@ const (
 
 // liveagentExecutor implements the LiveAgent ticket, contact, group and department actions.
 type liveagentExecutor struct {
-	client              *http.Client
-	apiBaseURL          string
-	AllowPrivateNetwork bool
+	client     *http.Client
+	apiBaseURL string
 }
 
 func NewLiveagentExecutor() *liveagentExecutor {
@@ -33,7 +32,7 @@ func (e *liveagentExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if err != nil {
 		return nil, err
 	}
-	apiBase, err := e.resolveAPIBaseURL(req.Credentials)
+	apiBase, err := e.resolveAPIBaseURL(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +71,7 @@ func (e *liveagentExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	return liveagentShapeResponse(req.ActionID, value)
 }
 
-func (e *liveagentExecutor) resolveAPIBaseURL(credentials string) (string, error) {
+func (e *liveagentExecutor) resolveAPIBaseURL(ctx context.Context, credentials string) (string, error) {
 	var credential struct {
 		BaseURL string `json:"baseUrl"`
 	}
@@ -91,7 +90,7 @@ func (e *liveagentExecutor) resolveAPIBaseURL(credentials string) (string, error
 	if e.apiBaseURL != "" {
 		return e.apiBaseURL, nil
 	}
-	if !e.AllowPrivateNetwork && !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must target a public host.")
 		}

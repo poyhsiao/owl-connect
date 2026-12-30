@@ -16,8 +16,8 @@ func TestNeteaseEnterpriseMailActions(t *testing.T) {
 	executor := NewNeteaseEnterpriseMailExecutor()
 	executor.protocol = mail.NewIMAPSMTPProtocolOnPort(port)
 	translate := executor.translate
-	executor.translate = func(raw string) (mail.Credential, error) {
-		credential, err := translate(raw)
+	executor.translate = func(ctx context.Context, raw string) (mail.Credential, error) {
+		credential, err := translate(ctx, raw)
 		if err != nil {
 			return credential, err
 		}
@@ -81,7 +81,7 @@ func TestNeteaseEnterpriseMailActions(t *testing.T) {
 
 func TestNeteaseEnterpriseMailCredentials(t *testing.T) {
 	enterprise := NewNeteaseEnterpriseMailExecutor()
-	credential, err := enterprise.translate(`{"email":"user@corp.example.com","authorizationCode":"app-password"}`)
+	credential, err := enterprise.translate(context.Background(), `{"email":"user@corp.example.com","authorizationCode":"app-password"}`)
 	if err != nil || credential.IMAPHost != "imaphz.qiye.163.com" || credential.SMTPHost != "smtphz.qiye.163.com" ||
 		credential.SMTPPort != 994 || credential.SMTPSecure == nil || !*credential.SMTPSecure {
 		t.Fatalf("enterprise credential = %#v, %v", credential, err)

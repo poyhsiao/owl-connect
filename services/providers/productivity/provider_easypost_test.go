@@ -128,7 +128,6 @@ func TestEasypostProxy(t *testing.T) {
 	})
 	proxy := NewEasypostProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/carrier_types",

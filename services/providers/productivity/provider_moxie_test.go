@@ -18,7 +18,7 @@ func newMoxieTestExecutor(t *testing.T, handler http.HandlerFunc) *moxieExecutor
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMoxieExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL+"/api/public/", true
+	executor.client, executor.baseURL = server.Client(), server.URL+"/api/public/"
 
 	return executor
 }
@@ -46,7 +46,7 @@ func TestMoxieActions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.action, func(t *testing.T) {
 			creds := `{"apiKey":"moxie-secret","baseUrl":"` + executor.baseURL + `"}`
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: creds,
 			})
 			if err != nil {
@@ -70,7 +70,7 @@ func TestMoxieErrorsAndRedaction(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"bad moxie-secret"}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "moxie.list_clients", Credentials: `{"apiKey":"moxie-secret","baseUrl":"https://user:pass@pod00.withmoxie.dev/"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
@@ -81,18 +81,18 @@ func TestMoxieErrorsAndRedaction(t *testing.T) {
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "moxie.list_clients", Credentials: `not-json`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "moxie.unknown", Credentials: moxieTestCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 
 	creds := `{"apiKey":"moxie-secret","baseUrl":"` + executor.baseURL + `"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "moxie.list_clients", Credentials: creds,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")

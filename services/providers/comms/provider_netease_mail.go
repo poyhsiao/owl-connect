@@ -1,6 +1,7 @@
 package comms
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -27,7 +28,7 @@ func NewNeteaseMailExecutor() *mailProviderExecutor {
 	}
 }
 
-func readNeteaseMailCredential(raw string) (mail.Credential, error) {
+func readNeteaseMailCredential(_ context.Context, raw string) (mail.Credential, error) {
 	var parsed neteaseMailCredential
 	if strings.TrimSpace(raw) == "" {
 		return mail.Credential{}, contract.Errorf(contract.ErrCredentialInvalid, "The netease_mail Connection credential is required.")

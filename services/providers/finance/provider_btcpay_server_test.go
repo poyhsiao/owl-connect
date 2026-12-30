@@ -20,13 +20,13 @@ func btcpayTestExecutor(t *testing.T, handler http.HandlerFunc) (*btcpayServerEx
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBtcpayServerExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 
 	return executor, fmt.Sprintf(`{"apiKey":"test-key","baseUrl":%q}`, server.URL)
 }
 
 func btcpayExecute(executor *btcpayServerExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+	return executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -226,8 +226,8 @@ func TestBtcpayServerUpstreamErrors(t *testing.T) {
 func TestBtcpayServerCredentialErrors(t *testing.T) {
 	t.Parallel()
 	executor := NewBtcpayServerExecutor()
-	executor.AllowPrivateNetwork = false
 	executor.client = http.DefaultClient
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false})
 
 	for _, credentials := range []string{
 		"",
@@ -239,7 +239,9 @@ func TestBtcpayServerCredentialErrors(t *testing.T) {
 		`{"apiKey":"key","baseUrl":"http://[::1]/"}`,
 		`{"apiKey":"key","baseUrl":"https://localhost"}`,
 	} {
-		_, err := btcpayExecute(executor, "btcpay_server.list_stores", map[string]any{}, credentials)
+		_, err := executor.Execute(ctx, contract.ExecuteRequest{
+			ActionID: "btcpay_server.list_stores", Input: map[string]any{}, Credentials: credentials,
+		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }
@@ -248,7 +250,8 @@ func TestBtcpayServerRedirectClientRechecksTargets(t *testing.T) {
 	t.Parallel()
 
 	executor := NewBtcpayServerExecutor()
-	client := executor.redirectClient()
+	blockedCtx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false})
+	client := executor.redirectClient(blockedCtx)
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
 	if err := client.CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
@@ -257,8 +260,8 @@ func TestBtcpayServerRedirectClientRechecksTargets(t *testing.T) {
 	if err := client.CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
-	executor.AllowPrivateNetwork = true
-	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+	allowedCtx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+	if err := executor.redirectClient(allowedCtx).CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
@@ -266,21 +269,21 @@ func TestBtcpayServerRedirectClientRechecksTargets(t *testing.T) {
 func TestBtcpayServerNormalizeBaseURL(t *testing.T) {
 	t.Parallel()
 	executor := NewBtcpayServerExecutor()
+	blockedCtx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false})
+	allowedCtx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 
-	executor.AllowPrivateNetwork = false
-	if got, err := executor.normalizeBaseURL("https://8.8.8.8/api/v1/"); err != nil || got != "https://8.8.8.8" {
+	if got, err := executor.normalizeBaseURL(blockedCtx, "https://8.8.8.8/api/v1/"); err != nil || got != "https://8.8.8.8" {
 		t.Fatalf("normalize = %q, %v", got, err)
 	}
-	if _, err := executor.normalizeBaseURL("https://10.0.0.5"); err == nil {
+	if _, err := executor.normalizeBaseURL(blockedCtx, "https://10.0.0.5"); err == nil {
 		t.Fatal("expected a private-address error without the opt-in")
 	}
 
-	executor.AllowPrivateNetwork = true
-	if got, err := executor.normalizeBaseURL("https://10.0.0.5/api/v1"); err != nil || got != "https://10.0.0.5" {
+	if got, err := executor.normalizeBaseURL(allowedCtx, "https://10.0.0.5/api/v1"); err != nil || got != "https://10.0.0.5" {
 		t.Fatalf("normalize = %q, %v", got, err)
 	}
 	for _, value := range []string{"https://169.254.169.254", "http://[::ffff:169.254.169.254]/", "https://metadata.google.internal", "https://localhost"} {
-		if _, err := executor.normalizeBaseURL(value); err == nil {
+		if _, err := executor.normalizeBaseURL(allowedCtx, value); err == nil {
 			t.Fatalf("expected %q to be rejected", value)
 		}
 	}

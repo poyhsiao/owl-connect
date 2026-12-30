@@ -40,9 +40,6 @@ type HTTPProxyExecutor struct {
 	// body is read through io.LimitReader, so an oversized response never
 	// grows past this cap.
 	MaxResponseBytes int64
-	// Resolve resolves a target hostname for the private-address check. It is
-	// nil in production (net.LookupIP) and overridden by tests.
-	Resolve func(host string) ([]net.IP, error)
 	// Authorize derives the credential header from the apiKey. It defaults to
 	// "Authorization: Bearer <apiKey>"; providers with another scheme override it.
 	Authorize func(apiKey string) (name, value string)
@@ -70,7 +67,9 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Connection credential needs a valid baseUrl.")
 	}
-	if err := e.checkProxyTarget(base.Hostname()); err != nil {
+	ctx = contract.EnsureNetworkPolicy(ctx)
+	policy, _ := contract.NetworkPolicyFromContext(ctx)
+	if err := checkProviderTargetWithPolicy(base.Hostname(), policy, contract.EgressResolveFromContext(ctx)); err != nil {
 		return nil, ProxyTargetError(err)
 	}
 
@@ -91,7 +90,10 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 	}
 	u.RawQuery = query.Encode()
 
-	client := httpclient.Headers(ProxyRequestHeaders(req.Headers)).CheckRedirect(e.redirectPolicy)
+	guarded := ProviderHTTPClient(ctx, nil)
+	client := httpclient.Headers(ProxyRequestHeaders(req.Headers)).
+		Transport(guarded.Transport).
+		CheckRedirect(guarded.CheckRedirect)
 	if credential.APIKey != "" {
 		switch {
 		case e.Authorize != nil:
@@ -155,57 +157,13 @@ func (e *HTTPProxyExecutor) Proxy(ctx context.Context, req contract.ProxyRequest
 	}, nil
 }
 
-// checkProxyTarget resolves host and rejects loopback, private, link-local,
-// unspecified and multicast addresses. It fails closed: a host that cannot be
-// resolved is not requested.
-// checkPublicProviderTarget resolves host and rejects loopback, private, and
-// link-local targets for provider base URLs.
+// CheckPublicProviderTarget validates host as a public target under the
+// deployment egress policy without the private-network opt-in.
 func CheckPublicProviderTarget(host string) error {
 	policy := contract.EnvNetworkPolicy()
 	policy.AllowPrivateNetwork = false
 
 	return checkProviderTargetWithPolicy(host, policy)
-}
-
-func (e *HTTPProxyExecutor) checkProxyTarget(host string) error {
-	host = strings.TrimSpace(host)
-	if host == "" {
-		return ErrProxyTargetBlocked
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		if BlockedProxyIP(ip) {
-			return ErrProxyTargetBlocked
-		}
-		return nil
-	}
-	resolve := e.Resolve
-	if resolve == nil {
-		resolve = net.LookupIP
-	}
-	ips, err := resolve(host)
-	if err != nil {
-		return err
-	}
-	if len(ips) == 0 {
-		return ErrProxyTargetBlocked
-	}
-	for _, ip := range ips {
-		if BlockedProxyIP(ip) {
-			return ErrProxyTargetBlocked
-		}
-	}
-
-	return nil
-}
-
-// redirectPolicy re-checks every redirect target, so a public URL cannot
-// bounce the request into a private address.
-func (e *HTTPProxyExecutor) redirectPolicy(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
-		return errors.New("proxy: stopped after 10 redirects")
-	}
-
-	return e.checkProxyTarget(req.URL.Hostname())
 }
 
 func BlockedProxyIP(ip net.IP) bool {
@@ -320,17 +278,22 @@ func ProviderHTTPClient(ctx context.Context, client *http.Client) *http.Client {
 	if _, ok := client.Transport.(*providerPolicyTransport); ok {
 		return client
 	}
-	if policy, ok := contract.NetworkPolicyFromContext(ctx); ok {
-		return providerPolicyClient(client, policy, true)
+	resolve := contract.EgressResolveFromContext(ctx)
+	policy, ok := contract.NetworkPolicyFromContext(ctx)
+	if !ok {
+		return providerPolicyClient(client, contract.NetworkPolicy{}, false, resolve)
 	}
 
-	return providerPolicyClient(client, contract.NetworkPolicy{}, false)
+	return providerPolicyClient(client, policy, resolve == nil, resolve)
 }
 
 // ProviderPolicyClientForContext applies the context-bound runtime policy when
 // present and otherwise keeps the provider's explicit opt-in and resolver.
 func ProviderPolicyClientForContext(ctx context.Context, client *http.Client, allowPrivateNetwork bool, resolve ...func(string) ([]net.IP, error)) *http.Client {
 	if policy, ok := contract.NetworkPolicyFromContext(ctx); ok {
+		if len(resolve) == 0 {
+			resolve = []func(string) ([]net.IP, error){contract.EgressResolveFromContext(ctx)}
+		}
 		return providerPolicyClient(client, policy, true, resolve...)
 	}
 
@@ -429,7 +392,7 @@ func originPort(u *url.URL) string {
 }
 
 func ProxyTargetError(err error) error {
-	if errors.Is(err, ErrProxyTargetBlocked) {
+	if errors.Is(err, ErrProxyTargetBlocked) || errors.Is(err, contract.ErrEgressBlocked) {
 		return contract.Errorf(contract.ErrProxyTargetBlocked, "The provider address is not allowed.")
 	}
 

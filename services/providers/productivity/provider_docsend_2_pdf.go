@@ -25,16 +25,13 @@ type docsend2PdfExecutor struct {
 	convertURL string
 	// upload stores the converted PDF in transit storage; tests replace it.
 	upload providers.TransitUploader
-	// AllowPrivateNetwork disables the public-target check for the DocSend URL.
-	AllowPrivateNetwork bool
 }
 
 func NewDocsend2PdfExecutor(upload providers.TransitUploader) *docsend2PdfExecutor {
 	return &docsend2PdfExecutor{
-		client:              http.DefaultClient,
-		convertURL:          docsend2PdfConvertURL,
-		upload:              upload,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:     http.DefaultClient,
+		convertURL: docsend2PdfConvertURL,
+		upload:     upload,
 	}
 }
 
@@ -55,7 +52,7 @@ func (e *docsend2PdfExecutor) convert(ctx context.Context, req contract.ExecuteR
 		return nil, contract.Errorf(contract.ErrPolicyDenied, "Transit file storage is not enabled; set returnPdfBase64=true to return PDF bytes inline.")
 	}
 
-	target, err := e.docSendURL(req.Input["url"])
+	target, err := e.docSendURL(ctx, req.Input["url"])
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +118,7 @@ func (e *docsend2PdfExecutor) convert(ctx context.Context, req contract.ExecuteR
 }
 
 // docSendURL accepts only an https DocSend document URL without credentials.
-func (e *docsend2PdfExecutor) docSendURL(value any) (string, error) {
+func (e *docsend2PdfExecutor) docSendURL(ctx context.Context, value any) (string, error) {
 	text, _ := value.(string)
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -138,7 +135,7 @@ func (e *docsend2PdfExecutor) docSendURL(value any) (string, error) {
 	if host != "docsend.com" && !strings.HasSuffix(host, ".docsend.com") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "url must be a docsend.com URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(host); err != nil {
 			return "", contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 		}

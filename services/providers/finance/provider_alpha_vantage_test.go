@@ -3,7 +3,6 @@ package finance
 import (
 	"context"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -190,9 +189,9 @@ func TestAlphaVantageProxyInjectsAPIKeyQuery(t *testing.T) {
 
 	cfg := config.FromEnv(config.NewEnv(map[string]string{"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	ctx = contract.WithEgressResolve(ctx, providertest.PublicResolve)
 	proxy := NewAlphaVantageProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil }
 
 	if _, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Path:        "/query",

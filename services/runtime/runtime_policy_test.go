@@ -148,6 +148,74 @@ func TestRuntimeSyntheticJWTScopeRequiresExplicitAllowlist(t *testing.T) {
 	}
 }
 
+func TestScopeCheckAndDecideAgree(t *testing.T) {
+	cases := []struct {
+		name    string
+		scope   *Scope
+		action  string
+		proxy   string
+		trigger string
+		conn    string
+	}{
+		{
+			name:    "empty token grants",
+			scope:   newScope(&models.RuntimePolicy{}, &models.RuntimeToken{}),
+			action:  "example.echo",
+			proxy:   "github",
+			trigger: "example.event",
+			conn:    "default",
+		},
+		{
+			name: "token grants with workspace allowlists",
+			scope: newScope(
+				&models.RuntimePolicy{
+					AllowedActions:     db.NewJSON([]string{"example.*"}),
+					AllowedProxies:     db.NewJSON([]string{"github.*"}),
+					AllowedTriggers:    db.NewJSON([]string{"example.*"}),
+					AllowedConnections: db.NewJSON([]string{"default"}),
+				},
+				&models.RuntimeToken{
+					AllowedActions:     db.NewJSON([]string{"*"}),
+					AllowedProxies:     db.NewJSON([]string{"github"}),
+					AllowedTriggers:    db.NewJSON([]string{"*"}),
+					AllowedConnections: db.NewJSON([]string{"*"}),
+				},
+			),
+			action: "example.echo", proxy: "github", trigger: "example.event", conn: "default",
+		},
+		{
+			name: "workspace block beats token grant",
+			scope: newScope(
+				&models.RuntimePolicy{BlockedProxies: db.NewJSON([]string{"github"}), BlockedTriggers: db.NewJSON([]string{"example.event"})},
+				&models.RuntimeToken{AllowedProxies: db.NewJSON([]string{"*"}), AllowedTriggers: db.NewJSON([]string{"*"})},
+			),
+			action: "example.echo", proxy: "github", trigger: "example.event", conn: "default",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got, want := policyDenied(tc.scope.CheckAction(tc.action)), !tc.scope.DecideAction(tc.action).Allowed; got != want {
+				t.Errorf("CheckAction/DecideAction disagree: %v vs %v", got, want)
+			}
+			if got, want := policyDenied(tc.scope.CheckProxy(tc.proxy)), !tc.scope.DecideProxy(tc.proxy).Allowed; got != want {
+				t.Errorf("CheckProxy/DecideProxy disagree: %v vs %v", got, want)
+			}
+			if got, want := policyDenied(tc.scope.CheckTrigger(tc.trigger)), !tc.scope.DecideTrigger(tc.trigger).Allowed; got != want {
+				t.Errorf("CheckTrigger/DecideTrigger disagree: %v vs %v", got, want)
+			}
+			if got, want := policyDenied(tc.scope.CheckConnection(tc.conn)), !tc.scope.DecideConnection(tc.conn).Allowed; got != want {
+				t.Errorf("CheckConnection/DecideConnection disagree: %v vs %v", got, want)
+			}
+		})
+	}
+}
+
+func TestValidatePolicyRulesRejectsUnknownKind(t *testing.T) {
+	if err := ValidatePolicyRules("unknown", []string{"example"}); err == nil {
+		t.Fatal("ValidatePolicyRules(unknown) = nil, want invalid")
+	}
+}
+
 func TestValidatePolicyRulesAcceptsMultiSegmentActions(t *testing.T) {
 	for _, rule := range []string{"*", "example.*", "googledrive.files.*", "googledrive.files.get", "googledrive.about.get"} {
 		if err := ValidatePolicyRules("action", []string{rule}); err != nil {

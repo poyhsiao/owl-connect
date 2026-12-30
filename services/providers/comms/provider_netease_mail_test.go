@@ -17,8 +17,8 @@ func TestNeteaseMailActions(t *testing.T) {
 	executor := NewNeteaseMailExecutor()
 	executor.protocol = mail.NewIMAPSMTPProtocolOnPort(port)
 	translate := executor.translate
-	executor.translate = func(raw string) (mail.Credential, error) {
-		credential, err := translate(raw)
+	executor.translate = func(ctx context.Context, raw string) (mail.Credential, error) {
+		credential, err := translate(ctx, raw)
 		if err != nil {
 			return credential, err
 		}
@@ -83,12 +83,12 @@ func TestNeteaseMailActions(t *testing.T) {
 func TestNeteaseMailCredentials(t *testing.T) {
 	code := "1234567890abcdef"
 	personal := NewNeteaseMailExecutor()
-	credential, err := personal.translate(`{"email":"user@163.com","authorizationCode":"` + code + `"}`)
+	credential, err := personal.translate(context.Background(), `{"email":"user@163.com","authorizationCode":"`+code+`"}`)
 	if err != nil || credential.IMAPHost != "imap.163.com" || credential.SMTPHost != "smtp.163.com" || credential.AuthorizationCode != code {
 		t.Fatalf("personal credential = %#v, %v", credential, err)
 	}
 	for domain, server := range neteaseMailServers {
-		credential, err := personal.translate(`{"email":"user@` + domain + `","authorizationCode":"` + code + `"}`)
+		credential, err := personal.translate(context.Background(), `{"email":"user@`+domain+`","authorizationCode":"`+code+`"}`)
 		if err != nil || credential.IMAPHost != server.imap || credential.SMTPHost != server.smtp {
 			t.Fatalf("%s credential = %#v, %v", domain, credential, err)
 		}

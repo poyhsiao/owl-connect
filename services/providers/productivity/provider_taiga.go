@@ -22,16 +22,15 @@ type taigaCredential struct {
 // taigaExecutor implements the Taiga project, user story, task, and issue
 // actions, the /users/me identity query, and the Taiga proxy.
 type taigaExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewTaigaExecutor() *taigaExecutor {
-	return &taigaExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &taigaExecutor{client: http.DefaultClient}
 }
 
 func (e *taigaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +60,7 @@ func (e *taigaExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 // QueryIdentity signs in and reads the current user to prove the credential
 // works, reporting the instance host and user id.
 func (e *taigaExecutor) QueryIdentity(ctx context.Context, credential string) (string, error) {
-	parsed, err := e.readCredential(credential)
+	parsed, err := e.readCredential(ctx, credential)
 	if err != nil {
 		return "", err
 	}
@@ -96,7 +95,7 @@ func (e *taigaExecutor) QueryIdentity(ctx context.Context, credential string) (s
 	return "taiga:" + host + ":" + id, nil
 }
 
-func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, error) {
+func (e *taigaExecutor) readCredential(ctx context.Context, credentials string) (taigaCredential, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return taigaCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential is required.")
 	}
@@ -104,7 +103,7 @@ func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, err
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return taigaCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return taigaCredential{}, err
 	}
@@ -118,7 +117,7 @@ func (e *taigaExecutor) readCredential(credentials string) (taigaCredential, err
 }
 
 // normalizeBaseURL accepts an https instance URL and appends /api/v1.
-func (e *taigaExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *taigaExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection credential needs baseUrl.")
@@ -133,7 +132,7 @@ func (e *taigaExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must not include credentials, a query string, or a fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Taiga Connection baseUrl must not target a private address.")
 		}
@@ -350,13 +349,13 @@ type taigaProxy struct {
 
 func NewTaigaProxy() *taigaProxy {
 	return &taigaProxy{
-		executor: &taigaExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()},
+		executor: &taigaExecutor{client: http.DefaultClient},
 		forward:  &providers.HTTPProxyExecutor{MaxResponseBytes: contract.DefaultProxyMaxResponseBytes},
 	}
 }
 
 func (p *taigaProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*contract.ProxyResponse, error) {
-	credential, err := p.executor.readCredential(req.Credentials)
+	credential, err := p.executor.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

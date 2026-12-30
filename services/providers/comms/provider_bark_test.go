@@ -13,13 +13,16 @@ import (
 	"app/services/providers/providertest"
 )
 
+func commsPrivateNetworkTestContext() context.Context {
+	return contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+}
+
 func newBarkTestExecutor(t *testing.T, handler http.HandlerFunc) (*barkExecutor, string) {
 	t.Helper()
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewBarkExecutor()
 	executor.client = server.Client()
-	executor.allowPrivateNetwork = true
 
 	return executor, fmt.Sprintf(`{"apiKey":"device-key","baseUrl":%q}`, server.URL)
 }
@@ -36,7 +39,7 @@ func TestBarkPushNotifications(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":200,"message":"success","timestamp":123}`)
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "bark.send_notification",
 		Credentials: credentials,
 		Input: map[string]any{
@@ -58,7 +61,7 @@ func TestBarkPushNotifications(t *testing.T) {
 		t.Fatalf("payload = %#v", payload)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "bark.send_batch_notifications",
 		Credentials: credentials,
 		Input:       map[string]any{"device_keys": []any{"a", "b"}, "body": "batch"},
@@ -74,7 +77,7 @@ func TestBarkPushNotifications(t *testing.T) {
 		t.Fatalf("batch body = %#v", body)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "bark.send_encrypted_notification",
 		Credentials: credentials,
 		Input:       map[string]any{"ciphertext": "cipher"},
@@ -97,7 +100,7 @@ func TestBarkServerInfo(t *testing.T) {
 		_, _ = io.WriteString(w, `{"version":"2.0"}`)
 	})
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 		ActionID:    "bark.get_server_info",
 		Credentials: credentials,
 	})
@@ -123,7 +126,7 @@ func TestBarkInputErrors(t *testing.T) {
 		{"bark.send_encrypted_notification", map[string]any{}},
 		{"bark.send_batch_notifications", map[string]any{"device_keys": []any{}}},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID: test.action, Credentials: credentials, Input: test.input,
 		})
 		providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -151,7 +154,7 @@ func TestBarkUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 				ActionID: "bark.send_notification", Credentials: credentials, Input: map[string]any{"body": "hi"},
 			})
 			providertest.RequireRuntimeStatus(t, err, test.code, test.want)
@@ -166,7 +169,7 @@ func TestBarkCredentialErrors(t *testing.T) {
 		t.Errorf("unexpected request %s", r.URL.Path)
 	})
 	for _, credentials := range []string{"", "not json", `{"apiKey":" "}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID: "bark.send_notification", Credentials: credentials, Input: map[string]any{"body": "hi"},
 		})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
@@ -177,7 +180,7 @@ func TestBarkRedirectClientRechecksTargets(t *testing.T) {
 	t.Parallel()
 
 	executor := NewBarkExecutor()
-	client := executor.redirectClient()
+	client := executor.redirectClient(context.Background())
 	private := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/internal", nil)
 	if err := client.CheckRedirect(private, nil); err == nil {
 		t.Fatal("redirect to private address was allowed")
@@ -186,8 +189,7 @@ func TestBarkRedirectClientRechecksTargets(t *testing.T) {
 	if err := client.CheckRedirect(public, nil); err != nil {
 		t.Fatalf("redirect to public address failed: %v", err)
 	}
-	executor.allowPrivateNetwork = true
-	if err := executor.redirectClient().CheckRedirect(private, nil); err != nil {
+	if err := executor.redirectClient(commsPrivateNetworkTestContext()).CheckRedirect(private, nil); err != nil {
 		t.Fatalf("private network redirect should be allowed: %v", err)
 	}
 }
@@ -196,7 +198,7 @@ func TestBarkUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := NewBarkExecutor()
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "bark.nope"})
+	_, err := executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{ActionID: "bark.nope"})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }
 
@@ -204,7 +206,7 @@ func TestBarkProxyCredentialValidation(t *testing.T) {
 	t.Parallel()
 
 	for _, credentials := range []string{"", "not-json", `{"apiKey":" "}`} {
-		_, err := NewBarkProxy().Proxy(context.Background(), contract.ProxyRequest{Path: "/push", Credentials: credentials})
+		_, err := NewBarkProxy().Proxy(commsPrivateNetworkTestContext(), contract.ProxyRequest{Path: "/push", Credentials: credentials})
 		providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", http.StatusUnprocessableEntity)
 	}
 }

@@ -21,18 +21,16 @@ const (
 )
 
 type toriiImageTranslatorExecutor struct {
-	client              *http.Client
-	baseURL             string
-	upload              providers.TransitUploader
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
+	upload  providers.TransitUploader
 }
 
 func NewToriiImageTranslatorExecutor(upload providers.TransitUploader) *toriiImageTranslatorExecutor {
 	return &toriiImageTranslatorExecutor{
-		client:              http.DefaultClient,
-		baseURL:             toriiImageTranslatorBaseURL,
-		upload:              upload,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: toriiImageTranslatorBaseURL,
+		upload:  upload,
 	}
 }
 
@@ -343,17 +341,18 @@ func toriiImageTranslatorStatusError(status int, payload any) error {
 }
 
 func (e *toriiImageTranslatorExecutor) downloadSource(ctx context.Context, rawURL, fieldName string) (toriiSourceImage, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	parsed, err := url.Parse(rawURL)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return toriiSourceImage{}, contract.Errorf(contract.ErrInvalidInput, "%s must be an absolute http(s) URL.", fieldName)
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return toriiSourceImage{}, contract.Errorf(contract.ErrInvalidInput, "%s must not target a private address.", fieldName)
 		}
 	}
 	client := *e.client
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return contract.Errorf(contract.ErrProviderRequest, "%s stopped after 10 redirects.", fieldName)

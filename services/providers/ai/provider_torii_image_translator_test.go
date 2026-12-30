@@ -23,7 +23,7 @@ func newToriiImageTranslatorTestExecutor(t *testing.T, source, api http.HandlerF
 	sourceServer := providertest.NewProviderTestServer(t, source)
 	apiServer := providertest.NewProviderTestServer(t, api)
 	executor := NewToriiImageTranslatorExecutor(nil)
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = apiServer.Client(), apiServer.URL, true
+	executor.client, executor.baseURL = apiServer.Client(), apiServer.URL
 	executor.upload = func(_ context.Context, _ *models.RuntimeToken, _ string, body []byte, mimeType string) (*models.FileRecord, error) {
 		if mimeType != "image/png" {
 			t.Errorf("upload mimeType = %q", mimeType)
@@ -94,14 +94,14 @@ func TestToriiImageTranslatorActions(t *testing.T) {
 	var uploaded []byte
 	executor, sourceURL := newToriiImageTranslatorTestExecutor(t, sourceImage, apiHandler, &uploaded)
 
-	credits, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	credits, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.get_credits", Credentials: toriiImageTranslatorTestCredentials,
 	})
 	if err != nil || credits.(map[string]any)["credits"] != float64(42) {
 		t.Fatalf("get_credits = %v, %v", credits, err)
 	}
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.translate_image", Credentials: toriiImageTranslatorTestCredentials,
 		Input: map[string]any{"imageUrl": sourceURL + "/in.png", "targetLanguage": "zh-TW"},
 	})
@@ -116,7 +116,7 @@ func TestToriiImageTranslatorActions(t *testing.T) {
 		t.Fatalf("file = %#v", file)
 	}
 
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.extract_text", Credentials: toriiImageTranslatorTestCredentials,
 		Input: map[string]any{"imageUrl": sourceURL + "/in.png"},
 	})
@@ -124,7 +124,7 @@ func TestToriiImageTranslatorActions(t *testing.T) {
 		t.Fatalf("extract_text = %v, %v", out, err)
 	}
 
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.inpaint_image", Credentials: toriiImageTranslatorTestCredentials,
 		Input: map[string]any{"imageUrl": sourceURL + "/in.png", "maskUrl": sourceURL + "/mask.png"},
 	})
@@ -132,7 +132,7 @@ func TestToriiImageTranslatorActions(t *testing.T) {
 		t.Fatalf("inpaint_image = %v, %v", out, err)
 	}
 
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.typeset_image", Credentials: toriiImageTranslatorTestCredentials,
 		Input: map[string]any{"imageUrl": sourceURL + "/in.png", "textBoxes": []any{map[string]any{"x": 1, "textColor": "#000000"}}},
 	})
@@ -154,26 +154,26 @@ func TestToriiImageTranslatorValidationAndErrors(t *testing.T) {
 		}, new([]byte),
 	)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "torii_image_translator.get_credits", Credentials: "bad"})
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{ActionID: "torii_image_translator.get_credits", Credentials: "bad"})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.translate_image", Credentials: toriiImageTranslatorTestCredentials,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "torii_image_translator.typeset_image", Credentials: toriiImageTranslatorTestCredentials,
 		Input: map[string]any{"imageUrl": "http://127.0.0.1/in.png", "textBoxes": []any{}},
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "torii_image_translator.get_credits", Credentials: toriiImageTranslatorTestCredentials})
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{ActionID: "torii_image_translator.get_credits", Credentials: toriiImageTranslatorTestCredentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
 	if !strings.Contains(err.Error(), "[REDACTED]") || strings.Contains(err.Error(), "torii-translate-secret") {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "torii_image_translator.unknown", Credentials: toriiImageTranslatorTestCredentials})
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{ActionID: "torii_image_translator.unknown", Credentials: toriiImageTranslatorTestCredentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 }

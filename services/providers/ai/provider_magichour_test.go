@@ -17,7 +17,6 @@ func magichourTestExecutor(t *testing.T, handler http.HandlerFunc) *magichourExe
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewMagichourExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
-	executor.AllowPrivateNetwork = true
 
 	return executor
 }
@@ -56,7 +55,7 @@ func TestMagichourExecutorActions(t *testing.T) {
 		{"magichour.delete_audio_projects", map[string]any{"id": "a1"}, "DELETE /v1/audio-projects/a1"},
 	}
 	for _, test := range cases {
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID: test.action, Input: test.input, Credentials: `{"apiKey":"secret"}`,
 		})
 		if err != nil {
@@ -89,7 +88,7 @@ func TestMagichourExecutorUploadAsset(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "magichour.upload_asset",
 		Input:       map[string]any{"fileUrl": executor.baseURL + "/source.bin", "type": "image", "extension": "png"},
 		Credentials: `{"apiKey":"secret"}`,
@@ -113,7 +112,6 @@ func TestMagichourExecutorValidationAndErrors(t *testing.T) {
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
-	executor.AllowPrivateNetwork = false
 	for _, test := range []struct {
 		action string
 		input  map[string]any
@@ -135,7 +133,7 @@ func TestMagichourExecutorValidationAndErrors(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"code":"rate_limit","message":"slow down secret"}`)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "magichour.get_account", Credentials: `{"apiKey":"secret"}`,
 	})
 	providertest.RequireRuntimeStatus(t, err, "rate_limited", http.StatusTooManyRequests)

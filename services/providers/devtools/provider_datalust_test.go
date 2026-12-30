@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -32,8 +31,7 @@ func newDatalustTestExecutor(t *testing.T, handler http.HandlerFunc) *datalustEx
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDatalustExecutor()
 	executor.client = server.Client()
-	executor.serverURL = server.URL
-	executor.allowPrivateNetwork = true
+	executor.serverURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
 	executor.resolve = func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("10.0.0.5")}, nil
 	}
@@ -68,7 +66,7 @@ func TestDatalustEventsAndQueries(t *testing.T) {
 		}
 	})
 	// search_events
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "datalust.search_events",
 		Input:       map[string]any{"count": float64(5), "filter": "@Level = 'Error'", "variables": map[string]any{"a": 1}},
 		Credentials: datalustTestCreds(executor.serverURL),
@@ -83,7 +81,7 @@ func TestDatalustEventsAndQueries(t *testing.T) {
 	}
 
 	// get_event
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.get_event", Input: map[string]any{"eventId": "e1"},
 		Credentials: datalustTestCreds(executor.serverURL),
 	})
@@ -92,7 +90,7 @@ func TestDatalustEventsAndQueries(t *testing.T) {
 	}
 
 	// execute_query
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.execute_query", Input: map[string]any{"query": "select count(*)"},
 		Credentials: datalustTestCreds(executor.serverURL),
 	})
@@ -104,7 +102,7 @@ func TestDatalustEventsAndQueries(t *testing.T) {
 	}
 
 	// ingest_event
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "datalust.ingest_event",
 		Input:       map[string]any{"timestamp": "2026-01-01T00:00:00Z", "message": "hello", "properties": map[string]any{"User": "ada"}},
 		Credentials: datalustTestCreds(executor.serverURL),
@@ -117,7 +115,7 @@ func TestDatalustEventsAndQueries(t *testing.T) {
 	}
 
 	// ingest_events
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.ingest_events",
 		Input: map[string]any{"events": []any{
 			map[string]any{"timestamp": "2026-01-01T00:00:00Z", "message": "a"},
@@ -182,7 +180,7 @@ func TestDatalustSignalsAndSavedQueries(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			var input map[string]any
 			_ = json.Unmarshal([]byte(tc.input), &input)
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: input, Credentials: creds(),
 			})
 			if err != nil {
@@ -219,28 +217,28 @@ func TestDatalustValidationAndErrors(t *testing.T) {
 		{"datalust.get_saved_query", map[string]any{}},
 	}
 	for _, tc := range cases {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: creds,
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 	}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: `{"apiKey":"seq-secret"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: `{}`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.unknown", Credentials: creds,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: creds,
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -251,7 +249,7 @@ func TestDatalustValidationAndErrors(t *testing.T) {
 	templateExecutor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"Title":"Template"}`)
 	})
-	_, err = templateExecutor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = templateExecutor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.create_signal", Input: map[string]any{"title": "x", "grouping": "Invalid"},
 		Credentials: datalustTestCreds(templateExecutor.serverURL),
 	})
@@ -259,7 +257,7 @@ func TestDatalustValidationAndErrors(t *testing.T) {
 
 	strict := NewDatalustExecutor()
 	for _, baseURL := range []string{"http://seq.example.com", "https://seq.example.com/prefix", "https://user:pass@seq.example.com", "https://127.0.0.1"} {
-		_, err := strict.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := strict.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "datalust.list_signals", Credentials: datalustTestCreds(baseURL),
 		})
 		if err == nil {
@@ -279,10 +277,10 @@ func TestDatalustQueryIdentity(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `[]`)
 	})
-	if _, err := executor.QueryIdentity(context.Background(), datalustTestCreds(executor.serverURL)); err != nil {
+	if _, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), datalustTestCreds(executor.serverURL)); err != nil {
 		t.Fatalf("QueryIdentity: %v", err)
 	}
-	_, err := executor.QueryIdentity(context.Background(), `{"apiKey":"bad","baseUrl":"`+executor.serverURL+`"}`)
+	_, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), `{"apiKey":"bad","baseUrl":"`+executor.serverURL+`"}`)
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 }
 
@@ -290,9 +288,8 @@ func TestDatalustPrivateNetworkExclusions(t *testing.T) {
 	t.Parallel()
 
 	executor := NewDatalustExecutor()
-	executor.allowPrivateNetwork = true
 	for _, host := range []string{"127.0.0.1", "::1", "localhost", "169.254.169.254", "metadata.google.internal", "fd00:ec2::254"} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "datalust.list_signals", Credentials: datalustTestCreds("https://" + host),
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
@@ -311,7 +308,7 @@ func TestDatalustRedirectDestinationPolicy(t *testing.T) {
 	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -323,7 +320,7 @@ func TestDatalustQueryResultDefaults(t *testing.T) {
 	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{}`)
 	})
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.execute_query", Input: map[string]any{"query": "SELECT 1"},
 		Credentials: datalustTestCreds(executor.serverURL),
 	})
@@ -350,7 +347,7 @@ func TestDatalustNonObjectTemplates(t *testing.T) {
 		_, _ = io.WriteString(w, `null`)
 	})
 	for _, action := range []string{"datalust.create_signal", "datalust.create_saved_query"} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: action, Input: map[string]any{"title": "x"},
 			Credentials: datalustTestCreds(executor.serverURL),
 		})
@@ -371,9 +368,9 @@ func TestDatalustRedirectDoesNotForwardAPIKey(t *testing.T) {
 	t.Cleanup(target.Close)
 
 	executor := newDatalustTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, target.URL+"/api/signals", http.StatusFound)
+		http.Redirect(w, r, strings.Replace(target.URL, "127.0.0.1", "localhost", 1)+"/api/signals", http.StatusFound)
 	})
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "datalust.list_signals", Credentials: datalustTestCreds(executor.serverURL),
 	}); err != nil {
 		t.Fatalf("cross-origin redirect failed: %v", err)

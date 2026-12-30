@@ -33,7 +33,7 @@ func newImageTranslateAITestExecutor(t *testing.T, source, api http.HandlerFunc,
 	sourceServer := providertest.NewProviderTestServer(t, source)
 	apiServer := providertest.NewProviderTestServer(t, api)
 	executor := NewImageTranslateAIExecutor(nil)
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = apiServer.Client(), apiServer.URL, true
+	executor.client, executor.baseURL = apiServer.Client(), apiServer.URL
 	if upload != nil {
 		executor.upload = func(_ context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.token, upload.filename, upload.body, upload.mimeType = token, filename, body, mimeType
@@ -68,7 +68,7 @@ func TestImageTranslateAITranslateImage(t *testing.T) {
 		}, upload)
 
 	token := &models.RuntimeToken{}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "imagetranslate_ai.translate_image",
 		Input: map[string]any{
 			"imageUrl":       *sourceURL + "/image.png",
@@ -130,7 +130,7 @@ func TestImageTranslateAIInputErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 				ActionID: "imagetranslate_ai.translate_image", Input: test.input, Credentials: imagetranslateAITestCredentials,
 			})
 			providertest.RequireRuntimeStatus(t, err, "invalid_input", http.StatusUnprocessableEntity)
@@ -142,20 +142,19 @@ func TestImageTranslateAISourceRedirectRechecksTarget(t *testing.T) {
 	t.Parallel()
 
 	executor := NewImageTranslateAIExecutor(nil)
-	redirect := func() error {
+	redirect := func(ctx context.Context) error {
 		request, err := http.NewRequest(http.MethodGet, "http://169.254.169.254/latest/meta-data", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		return executor.sourceClient().CheckRedirect(request, []*http.Request{{}})
+		return executor.sourceClient(ctx).CheckRedirect(request, []*http.Request{{}})
 	}
 
-	if err := redirect(); err == nil {
+	if err := redirect(context.Background()); err == nil {
 		t.Fatal("redirect to a private address was allowed")
 	}
-	executor.AllowPrivateNetwork = true
-	if err := redirect(); err != nil {
+	if err := redirect(aiPrivateNetworkContext()); err != nil {
 		t.Fatalf("redirect with private targets allowed: %v", err)
 	}
 }
@@ -181,7 +180,7 @@ func TestImageTranslateAIInvalidSourceImage(t *testing.T) {
 				func(w http.ResponseWriter, _ *http.Request) {
 					t.Errorf("unexpected API request")
 				}, &imagetranslateAIUpload{})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 				ActionID:    "imagetranslate_ai.translate_image",
 				Input:       map[string]any{"imageUrl": *sourceURL, "targetLanguage": "en", "idempotencyKey": "k"},
 				Credentials: imagetranslateAITestCredentials,
@@ -209,7 +208,7 @@ func TestImageTranslateAIInvalidResult(t *testing.T) {
 				func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(imagetranslateAITestPNG) },
 				func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, test.body) },
 				&imagetranslateAIUpload{})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 				ActionID:    "imagetranslate_ai.translate_image",
 				Input:       map[string]any{"imageUrl": *sourceURL, "targetLanguage": "en", "idempotencyKey": "k"},
 				Credentials: imagetranslateAITestCredentials,
@@ -226,7 +225,7 @@ func TestImageTranslateAIMissingTransit(t *testing.T) {
 		func(w http.ResponseWriter, _ *http.Request) { t.Errorf("unexpected source request") },
 		func(w http.ResponseWriter, _ *http.Request) { t.Errorf("unexpected API request") }, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "imagetranslate_ai.translate_image",
 		Input:       map[string]any{"imageUrl": *sourceURL, "targetLanguage": "en", "idempotencyKey": "k"},
 		Credentials: imagetranslateAITestCredentials,
@@ -257,7 +256,7 @@ func TestImageTranslateAIUpstreamErrors(t *testing.T) {
 					w.WriteHeader(test.status)
 					_, _ = io.WriteString(w, test.body)
 				}, &imagetranslateAIUpload{})
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 				ActionID:    "imagetranslate_ai.translate_image",
 				Input:       map[string]any{"imageUrl": *sourceURL, "targetLanguage": "en", "idempotencyKey": "k"},
 				Credentials: imagetranslateAITestCredentials,
@@ -272,7 +271,7 @@ func TestImageTranslateAICredentialErrors(t *testing.T) {
 
 	executor := NewImageTranslateAIExecutor(nil)
 	for _, credentials := range []string{"", "not json", `{"apiKey":"wrong"}`, `{"apiKey":"sk_imagetranslate_"}`} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID:    "imagetranslate_ai.translate_image",
 			Input:       map[string]any{"imageUrl": "https://example.com/a.png", "targetLanguage": "en", "idempotencyKey": "k"},
 			Credentials: credentials,
@@ -285,6 +284,6 @@ func TestImageTranslateAIUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := NewImageTranslateAIExecutor(nil)
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "imagetranslate_ai.nope"})
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{ActionID: "imagetranslate_ai.nope"})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

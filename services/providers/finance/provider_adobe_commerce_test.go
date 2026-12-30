@@ -20,13 +20,13 @@ func adobeCommerceTestExecutor(t *testing.T, handler http.HandlerFunc) (*adobeCo
 	t.Cleanup(server.Close)
 	executor := NewAdobeCommerceExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 
 	return executor, fmt.Sprintf(`{"apiKey":"token","baseUrl":%q,"storeCode":"default"}`, server.URL)
 }
 
 func adobeCommerceExecute(executor *adobeCommerceExecutor, action string, input map[string]any, credentials string) (any, error) {
-	return executor.Execute(context.Background(), contract.ExecuteRequest{
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
+	return executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: credentials,
@@ -197,7 +197,9 @@ func TestAdobeCommerceCredentialErrors(t *testing.T) {
 		`{"apiKey":"token","baseUrl":"https://user:pass@shop.example.com"}`,
 		`{"apiKey":"token","baseUrl":"https://127.0.0.1"}`,
 	} {
-		_, err := adobeCommerceExecute(executor, "adobe_commerce.list_products", map[string]any{}, credentials)
+		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			ActionID: "adobe_commerce.list_products", Input: map[string]any{}, Credentials: credentials,
+		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 	}
 }

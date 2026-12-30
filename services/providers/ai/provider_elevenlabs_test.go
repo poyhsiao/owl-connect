@@ -158,7 +158,6 @@ func TestElevenLabsProxy(t *testing.T) {
 	})
 	proxy := NewElevenLabsProxy()
 	proxy.baseURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	response, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method: http.MethodGet, Path: "/v1/user", Credentials: `{"apiKey":"s3cr3t-key"}`,

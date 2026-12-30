@@ -27,12 +27,11 @@ type adobeCommerceContext struct {
 // adobeCommerceExecutor implements the Adobe Commerce product and category
 // search actions.
 type adobeCommerceExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewAdobeCommerceExecutor() *adobeCommerceExecutor {
-	return &adobeCommerceExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &adobeCommerceExecutor{client: http.DefaultClient}
 }
 
 func (e *adobeCommerceExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -40,7 +39,7 @@ func (e *adobeCommerceExecutor) Execute(ctx context.Context, req contract.Execut
 	if err != nil {
 		return nil, err
 	}
-	credential, err := e.readCredential(req.Credentials)
+	credential, err := e.readCredential(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +151,7 @@ func adobeCommerceWithStoreCode(credential adobeCommerceContext, input map[strin
 	return credential
 }
 
-func (e *adobeCommerceExecutor) readCredential(credentials string) (adobeCommerceContext, error) {
+func (e *adobeCommerceExecutor) readCredential(ctx context.Context, credentials string) (adobeCommerceContext, error) {
 	if strings.TrimSpace(credentials) == "" {
 		return adobeCommerceContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Adobe Commerce Connection credential is required.")
 	}
@@ -160,7 +159,7 @@ func (e *adobeCommerceExecutor) readCredential(credentials string) (adobeCommerc
 	if err := json.Unmarshal([]byte(credentials), &credential); err != nil {
 		return adobeCommerceContext{}, contract.Errorf(contract.ErrCredentialInvalid, "The Adobe Commerce Connection credential must be a JSON object.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return adobeCommerceContext{}, err
 	}
@@ -168,7 +167,7 @@ func (e *adobeCommerceExecutor) readCredential(credentials string) (adobeCommerc
 	return adobeCommerceContext{baseURL: baseURL, storeCode: strings.TrimSpace(credential.StoreCode)}, nil
 }
 
-func (e *adobeCommerceExecutor) normalizeBaseURL(rawValue string) (string, error) {
+func (e *adobeCommerceExecutor) normalizeBaseURL(ctx context.Context, rawValue string) (string, error) {
 	raw := strings.TrimSpace(rawValue)
 	if raw == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl is required")
@@ -187,7 +186,7 @@ func (e *adobeCommerceExecutor) normalizeBaseURL(rawValue string) (string, error
 	if parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not include credentials")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "baseUrl must not target a private address")
 		}

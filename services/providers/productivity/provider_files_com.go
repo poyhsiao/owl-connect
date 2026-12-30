@@ -15,10 +15,9 @@ import (
 const filesComDefaultBaseURL = "https://{subdomain}.files.com/api/rest/v1"
 
 type filesComExecutor struct {
-	client               *http.Client
-	baseURL              string
-	upload               providers.TransitUploader
-	allowPrivateDownload bool
+	client  *http.Client
+	baseURL string
+	upload  providers.TransitUploader
 }
 
 func NewFilesComExecutor(upload providers.TransitUploader) *filesComExecutor {
@@ -201,12 +200,13 @@ func (e *filesComExecutor) downloadFile(ctx context.Context, req contract.Execut
 	if err != nil {
 		return nil, providers.ProviderStatusError(http.StatusBadGateway, "Files.com download_uri is missing.")
 	}
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	parsed, err := url.Parse(downloadURI)
 	if err != nil || parsed.Host == "" || parsed.User != nil ||
-		(parsed.Scheme != "https" && !(e.allowPrivateDownload && parsed.Scheme == "http")) {
+		(parsed.Scheme != "https" && !(allowPrivate && parsed.Scheme == "http")) {
 		return nil, providers.ProviderStatusError(http.StatusBadGateway, "files_com returned an untrusted download URL.")
 	}
-	if !e.allowPrivateDownload {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, providers.ProviderStatusError(http.StatusBadGateway, "files_com returned an untrusted download URL.")
 		}

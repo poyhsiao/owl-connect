@@ -18,10 +18,13 @@ func newVenafiDatacenterTestExecutor(t *testing.T, handler http.HandlerFunc) *ve
 
 	server := providertest.NewProviderTestServer(t, handler)
 	return &venafiExecutor{
-		client:              server.Client(),
-		AllowPrivateNetwork: true,
-		baseURL:             server.URL,
+		client:  server.Client(),
+		baseURL: server.URL,
 	}
+}
+
+func venafiTestContext() context.Context {
+	return contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 }
 
 func TestVenafiActions(t *testing.T) {
@@ -57,14 +60,15 @@ func TestVenafiActions(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	ctx := venafiTestContext()
+	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.get_certificate", Credentials: venafiTestCredential,
 		Input: map[string]any{"certificateId": "cert/1"},
 	})
 	if err != nil || out.(map[string]any)["certificate"].(map[string]any)["CN"] != "example.com" {
 		t.Fatalf("get_certificate = %#v, %v", out, err)
 	}
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.list_certificates", Credentials: venafiTestCredential,
 		Input: map[string]any{"limit": 5},
 	})
@@ -75,7 +79,7 @@ func TestVenafiActions(t *testing.T) {
 	if len(result["certificates"].([]any)) != 1 || result["next"] != "https://venafi.example.com/vedsdk/Certificates?Limit=5" {
 		t.Fatalf("list = %#v", result)
 	}
-	out, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.check_policy", Credentials: venafiTestCredential,
 		Input: map[string]any{"policyDn": `\VED\Policy`},
 	})
@@ -91,7 +95,8 @@ func TestVenafiErrors(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"message":"bad password venafi-secret"}`))
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	ctx := venafiTestContext()
+	_, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.get_certificate", Credentials: venafiTestCredential,
 		Input: map[string]any{"certificateId": "cert/1"},
 	})
@@ -99,15 +104,15 @@ func TestVenafiErrors(t *testing.T) {
 	if strings.Contains(err.Error(), "venafi-secret") {
 		t.Fatalf("secret leaked: %v", err)
 	}
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.get_certificate", Credentials: `{"domain":"http://venafi.example.com","clientId":"c","username":"u","password":"p"}`,
 		Input: map[string]any{"certificateId": "cert/1"},
 	})
 	providertest.RequireRuntimeStatus(t, err, "connection_credential_invalid", 422)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID: "venafitlsprotectdatacenter.get_certificate", Credentials: venafiTestCredential,
 	})
 	providertest.RequireRuntimeStatus(t, err, "invalid_input", 422)
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "venafitlsprotectdatacenter.unknown", Credentials: venafiTestCredential})
+	_, err = executor.Execute(ctx, contract.ExecuteRequest{ActionID: "venafitlsprotectdatacenter.unknown", Credentials: venafiTestCredential})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

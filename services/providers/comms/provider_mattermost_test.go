@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -29,11 +28,11 @@ func TestMattermostExecutorActions(t *testing.T) {
 	})
 
 	executor := NewMattermostExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 	execute := func(action string, credentials string, input map[string]any) (any, error) {
 		t.Helper()
 
-		return executor.Execute(context.Background(), contract.ExecuteRequest{
+		return executor.Execute(commsPrivateNetworkTestContext(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: credentials,

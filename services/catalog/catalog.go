@@ -21,7 +21,8 @@ import (
 
 // Catalog is the set of migrated providers visible to callers.
 type Catalog struct {
-	providers map[string]*contract.Provider
+	providers      map[string]*contract.Provider
+	inputContracts sync.Map
 }
 
 // NewCatalog builds a catalog from providers; later duplicates win.

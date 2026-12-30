@@ -21,18 +21,16 @@ const clayMaxWebhookIDLength = 64
 
 // clayExecutor implements the Clay search, routine and table actions.
 type clayExecutor struct {
-	client              *http.Client
-	baseURL             string
-	upload              providers.TransitUploader
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
+	upload  providers.TransitUploader
 }
 
 func NewClayExecutor(upload providers.TransitUploader) *clayExecutor {
 	return &clayExecutor{
-		client:              http.DefaultClient,
-		baseURL:             clayBaseURL,
-		upload:              upload,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: clayBaseURL,
+		upload:  upload,
 	}
 }
 
@@ -164,17 +162,18 @@ func (e *clayExecutor) call(
 // redirectClient re-checks every redirect target unless private networks are
 // explicitly allowed, so an external fileUrl or upload URL cannot bounce into
 // a private host.
-func (e *clayExecutor) redirectClient() *http.Client {
-	return e.checkedClient(false)
+func (e *clayExecutor) redirectClient(ctx context.Context) *http.Client {
+	return e.checkedClient(ctx, false)
 }
 
 // uploadRedirectClient also enforces HTTPS on upload PUT redirects unless
 // private networks are explicitly allowed.
-func (e *clayExecutor) uploadRedirectClient() *http.Client {
-	return e.checkedClient(true)
+func (e *clayExecutor) uploadRedirectClient(ctx context.Context) *http.Client {
+	return e.checkedClient(ctx, true)
 }
 
-func (e *clayExecutor) checkedClient(requireHTTPS bool) *http.Client {
+func (e *clayExecutor) checkedClient(ctx context.Context, requireHTTPS bool) *http.Client {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -186,7 +185,7 @@ func (e *clayExecutor) checkedClient(requireHTTPS bool) *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if allowPrivate {
 			return nil
 		}
 		if requireHTTPS && request.URL.Scheme != "https" {
@@ -223,13 +222,14 @@ func (e *clayExecutor) runBatch(
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
 	}
-	if !e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must not target a private address")
 		}
 	}
 
-	body, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	body, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method:           http.MethodGet,
 		URL:              fileURL,
 		Timeout:          clayTransferTimeout,
@@ -262,15 +262,15 @@ func (e *clayExecutor) runBatch(
 		return nil, providers.ProviderStatusError(http.StatusBadGateway, "Clay batch upload response is missing upload_url or file_id")
 	}
 	target, err := url.Parse(uploadURL)
-	if err != nil || target.Host == "" || (target.Scheme != "https" && !(e.AllowPrivateNetwork && target.Scheme == "http")) {
+	if err != nil || target.Host == "" || (target.Scheme != "https" && !(allowPrivate && target.Scheme == "http")) {
 		return nil, providers.ProviderStatusError(http.StatusBadGateway, "Clay upload_url must use HTTPS")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(target.Hostname()); err != nil {
 			return nil, providers.ProviderStatusError(http.StatusBadGateway, "Clay upload_url must target a public address")
 		}
 	}
-	_, status, err = providers.DoProviderCall(ctx, e.uploadRedirectClient(), providers.ProviderCall{
+	_, status, err = providers.DoProviderCall(ctx, e.uploadRedirectClient(ctx), providers.ProviderCall{
 		Method:  http.MethodPut,
 		URL:     uploadURL,
 		Timeout: clayTransferTimeout,

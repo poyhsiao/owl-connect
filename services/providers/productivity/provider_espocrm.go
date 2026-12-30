@@ -17,12 +17,11 @@ type espocrmCredential struct {
 }
 
 type espocrmExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewEspocrmExecutor() *espocrmExecutor {
-	return &espocrmExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &espocrmExecutor{client: http.DefaultClient}
 }
 
 var espocrmActions = map[string]bool{
@@ -47,7 +46,7 @@ func (e *espocrmExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection credential must be JSON with apiKey and baseUrl.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +158,7 @@ func (e *espocrmExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	return value, nil
 }
 
-func (e *espocrmExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *espocrmExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection credential needs baseUrl.")
@@ -168,7 +167,8 @@ func (e *espocrmExecutor) normalizeBaseURL(value string) (string, error) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection baseUrl must be an absolute URL.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection baseUrl must use HTTPS.")
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
@@ -177,7 +177,7 @@ func (e *espocrmExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection baseUrl must not contain credentials, a query, or a fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The EspoCRM Connection baseUrl must not target a private address.")
 		}

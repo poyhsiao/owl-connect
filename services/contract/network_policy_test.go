@@ -86,6 +86,39 @@ func TestParseEgressPolicyFlags(t *testing.T) {
 	}
 }
 
+func TestValidateEgressHostLiteral(t *testing.T) {
+	policy := NetworkPolicy{}
+	cases := []struct {
+		host    string
+		blocked bool
+	}{
+		{host: "api.example.com"},
+		{host: "0xdeadbeef.example"},
+		{host: "93.184.216.34"},
+		{host: "2606:4700:4700::1111"},
+		{host: "127.0.0.1", blocked: true},
+		{host: "64:ff9b::7f00:1", blocked: true},
+		{host: "2130706433", blocked: true},
+		{host: "0x7f000001", blocked: true},
+		{host: "0x7f.0.0.1", blocked: true},
+		{host: "100.100.100.200", blocked: true},
+		{host: "metadata", blocked: true},
+		{host: "instance-data", blocked: true},
+		{host: "api.internal", blocked: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.host, func(t *testing.T) {
+			err := ValidateEgressHostLiteral(tc.host, policy)
+			if tc.blocked && !errors.Is(err, ErrEgressBlocked) {
+				t.Fatalf("ValidateEgressHostLiteral(%q) = %v, want blocked", tc.host, err)
+			}
+			if !tc.blocked && err != nil {
+				t.Fatalf("ValidateEgressHostLiteral(%q) error = %v", tc.host, err)
+			}
+		})
+	}
+}
+
 func TestResolveEgressHostTiers(t *testing.T) {
 	list := func(ips ...string) func(string) ([]net.IP, error) {
 		return func(string) ([]net.IP, error) {
@@ -108,6 +141,7 @@ func TestResolveEgressHostTiers(t *testing.T) {
 		{name: "private opt in", host: "api.example.com", policy: NetworkPolicy{AllowPrivateNetwork: true}, resolve: list("10.0.0.5")},
 		{name: "loopback opt in", host: "api.localhost", policy: NetworkPolicy{AllowPrivateNetwork: true}, resolve: list("127.0.0.1"), blocked: true},
 		{name: "metadata host", host: "metadata.google.internal", policy: NetworkPolicy{AllowPrivateNetwork: true}, blocked: true},
+		{name: "internal host with custom resolver", host: "instance-data.ec2.internal", resolve: list("93.184.216.34"), blocked: true},
 		{name: "IPv6 loopback", host: "api.example.com", resolve: list("::1"), blocked: true},
 		{name: "IPv6 ULA opt in", host: "api.example.com", policy: NetworkPolicy{AllowPrivateNetwork: true}, resolve: list("fd00::1")},
 		{name: "vpn mapped blocked by private opt in", host: "api.example.com", policy: NetworkPolicy{AllowPrivateNetwork: true}, resolve: list("198.18.0.196"), blocked: true},

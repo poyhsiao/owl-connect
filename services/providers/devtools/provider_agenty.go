@@ -35,11 +35,10 @@ var agentyActionNames = map[string]bool{
 // agentyExecutor implements the Agenty agent, list and job API plus the
 // browser page-processing endpoints.
 type agentyExecutor struct {
-	client              *http.Client
-	baseURL             string
-	browserURL          string
-	upload              providers.TransitUploader
-	allowPrivateNetwork bool
+	client     *http.Client
+	baseURL    string
+	browserURL string
+	upload     providers.TransitUploader
 }
 
 func NewAgentyExecutor(upload providers.TransitUploader) *agentyExecutor {
@@ -487,7 +486,7 @@ func (e *agentyExecutor) downloadJobResult(ctx context.Context, req contract.Exe
 	if err != nil {
 		return nil, err
 	}
-	target, err := agentyValidatePublicURL(link, e.allowPrivateNetwork, "downloadlink")
+	target, err := agentyValidatePublicURL(link, providers.AllowPrivateNetworkForContext(ctx), "downloadlink")
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +512,7 @@ func (e *agentyExecutor) downloadJobResult(ctx context.Context, req contract.Exe
 }
 
 func (e *agentyExecutor) browser(ctx context.Context, req contract.ExecuteRequest, path string, auth providers.APIKeyAuth) ([]byte, http.Header, error) {
-	target, err := agentyValidatePublicURL(agentyInputString(req.Input, "url"), e.allowPrivateNetwork, "url")
+	target, err := agentyValidatePublicURL(agentyInputString(req.Input, "url"), providers.AllowPrivateNetworkForContext(ctx), "url")
 	if err != nil {
 		return nil, nil, err
 	}

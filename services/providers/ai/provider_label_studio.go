@@ -14,12 +14,11 @@ import (
 
 // labelStudioExecutor implements the Label Studio project and task actions.
 type labelStudioExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewLabelStudioExecutor() *labelStudioExecutor {
-	return &labelStudioExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &labelStudioExecutor{client: http.DefaultClient}
 }
 
 func (e *labelStudioExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -33,7 +32,7 @@ func (e *labelStudioExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Label Studio Connection credential must be JSON with baseUrl.")
 	}
-	baseURL, err := labelStudioBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := labelStudioBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}

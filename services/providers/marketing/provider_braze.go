@@ -16,19 +16,19 @@ import (
 
 // brazeExecutor implements the Braze campaign and Canvas read actions.
 type brazeExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 	// baseURL overrides the credential REST endpoint; tests set it.
 	baseURL string
 }
 
 func NewBrazeExecutor() *brazeExecutor {
-	return &brazeExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &brazeExecutor{client: http.DefaultClient}
 }
 
 // redirectClient re-checks every redirect target unless private networks are
 // explicitly allowed, so a public REST endpoint cannot bounce into a private host.
-func (e *brazeExecutor) redirectClient() *http.Client {
+func (e *brazeExecutor) redirectClient(ctx context.Context) *http.Client {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -40,7 +40,7 @@ func (e *brazeExecutor) redirectClient() *http.Client {
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if allowPrivate {
 			return nil
 		}
 
@@ -55,7 +55,7 @@ func (e *brazeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 	if err != nil {
 		return nil, err
 	}
-	endpoint, err := e.restEndpoint(req.Credentials)
+	endpoint, err := e.restEndpoint(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (e *brazeExecutor) Execute(ctx context.Context, req contract.ExecuteRequest
 }
 
 // restEndpoint reads and validates the required Braze REST endpoint origin.
-func (e *brazeExecutor) restEndpoint(credentials string) (string, error) {
+func (e *brazeExecutor) restEndpoint(ctx context.Context, credentials string) (string, error) {
 	var values struct {
 		RestEndpoint string `json:"restEndpoint"`
 	}
@@ -132,7 +132,7 @@ func (e *brazeExecutor) restEndpoint(credentials string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || strings.TrimRight(parsed.Path, "/") != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "restEndpoint must be a clean HTTPS origin")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "restEndpoint must not target a private address")
 		}
@@ -146,7 +146,7 @@ func (e *brazeExecutor) request(ctx context.Context, auth providers.APIKeyAuth, 
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
-	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method:  http.MethodGet,
 		URL:     target,
 		Headers: map[string]string{"accept": "application/json", auth.HeaderName: auth.HeaderValue},

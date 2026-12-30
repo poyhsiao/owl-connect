@@ -43,7 +43,6 @@ func TestLabelStudioExecutor(t *testing.T) {
 	})
 	executor := NewLabelStudioExecutor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 	credentials := `{"apiKey":"ls-secret","baseUrl":"` + server.URL + `"}`
 
 	for _, tc := range []struct {
@@ -58,7 +57,7 @@ func TestLabelStudioExecutor(t *testing.T) {
 		{"label_studio.create_task", http.MethodPost, "/api/tasks/", "", "task", map[string]any{"data": map[string]any{"text": "hi"}}},
 	} {
 		last = recorded{}
-		out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		out, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credentials, Input: tc.input,
 		})
 		if err != nil {
@@ -85,23 +84,22 @@ func TestLabelStudioExecutor(t *testing.T) {
 		{"label_studio.create_project", nil},
 		{"label_studio.create_task", nil},
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Credentials: credentials, Input: tc.input,
 		})
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "label_studio.list_projects"})
+	_, err := executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{ActionID: "label_studio.list_projects"})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
 	publicOnly := NewLabelStudioExecutor()
-	publicOnly.AllowPrivateNetwork = false
 	_, err = publicOnly.Execute(context.Background(), contract.ExecuteRequest{
 		ActionID: "label_studio.list_projects", Credentials: `{"apiKey":"ls-secret","baseUrl":"https://127.0.0.1"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID: "label_studio.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
@@ -111,7 +109,7 @@ func TestLabelStudioExecutor(t *testing.T) {
 		_, _ = io.WriteString(w, `{"detail":"bad ls-secret"}`)
 	})
 	executor.client = errorServer.Client()
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 		ActionID:    "label_studio.list_projects",
 		Credentials: `{"apiKey":"ls-secret","baseUrl":"` + errorServer.URL + `"}`,
 	})

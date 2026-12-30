@@ -27,18 +27,16 @@ type twitterCredential struct {
 // read surface: users, posts, timelines, engagements, lists, spaces, archive
 // search, and compliance jobs.
 type twitterExecutor struct {
-	client              *http.Client
-	apiURL              string
-	mediaUploadURL      string
-	AllowPrivateNetwork bool
+	client         *http.Client
+	apiURL         string
+	mediaUploadURL string
 }
 
 func NewTwitterExecutor() *twitterExecutor {
 	return &twitterExecutor{
-		client:              http.DefaultClient,
-		apiURL:              twitterAPIBaseURL,
-		mediaUploadURL:      twitterMediaUploadURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:         http.DefaultClient,
+		apiURL:         twitterAPIBaseURL,
+		mediaUploadURL: twitterMediaUploadURL,
 	}
 }
 

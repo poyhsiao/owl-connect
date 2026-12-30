@@ -23,7 +23,7 @@ func newFastNoteSyncTestExecutor(t *testing.T, handler http.HandlerFunc) (*fastN
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewFastNoteSyncExecutor(nil)
-	executor.client, executor.AllowPrivateNetwork = server.Client(), true
+	executor.client = server.Client()
 
 	return executor, fastNoteSyncTestCredentials(server.URL)
 }
@@ -64,7 +64,7 @@ func TestFastNoteSyncActions(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, `{"code":200,"status":true,"data":{"ok":true},"rows":[],"pagination":{"page":1,"pageSize":10,"totalRows":0}}`)
 			})
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: credentials,
 			})
 			if err != nil {
@@ -119,7 +119,7 @@ func TestFastNoteSyncAttachments(t *testing.T) {
 	})
 	fileServerURL = fileServer.URL + "/a.png"
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "fast_note_sync.upload_attachment",
 		Input:       map[string]any{"vault": "Main", "path": "img/a.png", "fileUrl": fileServerURL},
 		Credentials: credentials,
@@ -139,7 +139,7 @@ func TestFastNoteSyncAttachments(t *testing.T) {
 		}
 		return &models.FileRecord{ID: 7, Filename: name, Size: int64(len(body))}, nil
 	}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "fast_note_sync.download_attachment",
 		Input:       map[string]any{"vault": "Main", "path": "img/a.png"},
 		Credentials: credentials,
@@ -163,17 +163,17 @@ func TestFastNoteSyncValidationCredentialErrorsAndRedaction(t *testing.T) {
 		_, _ = io.WriteString(w, `{"code":200,"status":true,"data":{}}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "fast_note_sync.search_notes", Input: map[string]any{"vault": "Main", "query": "q"}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "fast_note_sync.get_current_user", Credentials: `{"apiKey":"k"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "fast_note_sync.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
@@ -182,7 +182,7 @@ func TestFastNoteSyncValidationCredentialErrorsAndRedaction(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"invalid secret-fns-token"}`)
 	})
-	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = bad.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "fast_note_sync.get_current_user", Credentials: badCredentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

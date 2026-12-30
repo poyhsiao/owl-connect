@@ -27,9 +27,8 @@ type magichourRoute struct {
 
 // magichourExecutor implements the Magic Hour media generation, project, and asset actions.
 type magichourExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewMagichourExecutor() *magichourExecutor {
@@ -103,7 +102,7 @@ func (e *magichourExecutor) uploadAsset(ctx context.Context, input map[string]an
 	if err != nil {
 		return nil, err
 	}
-	if err := e.checkUploadTarget(fileURL); err != nil {
+	if err := e.checkUploadTarget(ctx, fileURL); err != nil {
 		return nil, err
 	}
 	rawFile, status, err := providers.DoProviderCall(ctx, e.client, providers.ProviderCall{
@@ -143,7 +142,7 @@ func (e *magichourExecutor) uploadAsset(ctx context.Context, input map[string]an
 	if uploadURL == "" || filePath == "" {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Magic Hour upload response is missing upload_url or file_path.")
 	}
-	if err := e.checkUploadTarget(uploadURL); err != nil {
+	if err := e.checkUploadTarget(ctx, uploadURL); err != nil {
 		return nil, err
 	}
 	contentType := mime.TypeByExtension("." + strings.TrimPrefix(extension, "."))
@@ -165,12 +164,12 @@ func (e *magichourExecutor) uploadAsset(ctx context.Context, input map[string]an
 	return map[string]any{"file_path": filePath}, nil
 }
 
-func (e *magichourExecutor) checkUploadTarget(target string) error {
+func (e *magichourExecutor) checkUploadTarget(ctx context.Context, target string) error {
 	parsed, err := url.Parse(target)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return contract.Errorf(contract.ErrInvalidInput, "fileUrl and upload_url must be absolute http(s) URLs.")
 	}
-	if !e.AllowPrivateNetwork && !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return contract.Errorf(contract.ErrInvalidInput, "fileUrl and upload_url must target a public host.")
 		}

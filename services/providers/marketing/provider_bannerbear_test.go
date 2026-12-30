@@ -252,7 +252,6 @@ func TestBannerbearProxyUsesSyncHostForSyncImages(t *testing.T) {
 	proxy := NewBannerbearProxy()
 	proxy.baseURL = strings.Replace(apiServer.URL, "127.0.0.1", "localhost", 1)
 	proxy.syncURL = strings.Replace(syncServer.URL, "127.0.0.1", "localhost", 1)
-	proxy.forward.Resolve = providertest.PublicResolve
 
 	_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 		Method:      http.MethodPost,
@@ -289,7 +288,6 @@ func TestBannerbearProxySyncBodyEdgeCases(t *testing.T) {
 			})
 			proxy := NewBannerbearProxy()
 			proxy.syncURL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-			proxy.forward.Resolve = providertest.PublicResolve
 
 			_, err := proxy.Proxy(providertest.ProxyTestContext(t), contract.ProxyRequest{
 				Method:      http.MethodPost,

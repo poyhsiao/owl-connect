@@ -61,9 +61,9 @@ func TestTwitterMediaActions(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	executor := &twitterExecutor{client: server.Client(), mediaUploadURL: server.URL + "/upload", AllowPrivateNetwork: true}
+	executor := &twitterExecutor{client: server.Client(), mediaUploadURL: server.URL + "/upload"}
 	credentials := `{"userAccessToken":"user"}`
-	ctx := context.Background()
+	ctx := contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 
 	out, err := executor.Execute(ctx, contract.ExecuteRequest{
 		ActionID:    "twitter.upload_media",
@@ -134,7 +134,7 @@ func TestTwitterMediaActions(t *testing.T) {
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
 	blocking := &twitterExecutor{client: server.Client(), mediaUploadURL: server.URL + "/upload"}
-	_, err = blocking.Execute(ctx, contract.ExecuteRequest{
+	_, err = blocking.Execute(contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: false}), contract.ExecuteRequest{
 		ActionID: "twitter.upload_large_media",
 		Input: map[string]any{
 			"mediaUrl": "http://127.0.0.1:9/video", "mimeType": "video/mp4", "mediaCategory": "tweet_video",

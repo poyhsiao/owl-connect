@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -297,13 +296,11 @@ func TestStackAiProxy(t *testing.T) {
 	}
 	proxy := NewStackAiProxy()
 	proxy.baseURL = "http://localhost:" + parsed.Port()
-	proxy.forward.Resolve = func(string) ([]net.IP, error) {
-		return []net.IP{net.ParseIP("93.184.216.34")}, nil
-	}
 	cfg := config.FromEnv(config.NewEnv(map[string]string{
 		"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 	}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	ctx = contract.WithEgressResolve(ctx, providertest.PublicResolve)
 
 	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     "stack_ai",

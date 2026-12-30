@@ -42,12 +42,12 @@ func (e *invoiceNinjaExecutor) Execute(ctx context.Context, req contract.Execute
 	if apiKey == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Invoice Ninja Connection credential needs an apiKey.")
 	}
-	if _, err := invoiceNinjaResolveInstanceURL(credential.InstanceURL); err != nil {
+	if _, err := invoiceNinjaResolveInstanceURL(ctx, credential.InstanceURL); err != nil {
 		return nil, err
 	}
 	baseURL := e.baseURL
 	if baseURL == "" {
-		baseURL, _ = invoiceNinjaResolveInstanceURL(credential.InstanceURL)
+		baseURL, _ = invoiceNinjaResolveInstanceURL(ctx, credential.InstanceURL)
 	}
 
 	action := strings.TrimPrefix(req.ActionID, "invoice_ninja.")
@@ -173,7 +173,7 @@ func (e *invoiceNinjaExecutor) Execute(ctx context.Context, req contract.Execute
 	return map[string]any{entityKey: entity}, nil
 }
 
-func invoiceNinjaResolveInstanceURL(value string) (string, error) {
+func invoiceNinjaResolveInstanceURL(ctx context.Context, value string) (string, error) {
 	raw := strings.TrimSpace(value)
 	if raw == "" {
 		raw = invoiceNinjaDefaultInstanceURL
@@ -182,7 +182,7 @@ func invoiceNinjaResolveInstanceURL(value string) (string, error) {
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Invoice Ninja instanceUrl must be an HTTPS URL without credentials, query, or fragment.")
 	}
-	if !providers.AllowPrivateNetwork() {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		host := parsed.Hostname()
 		if host == "localhost" || strings.HasSuffix(host, ".local") || isPrivateIPLiteral(host) {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Invoice Ninja instanceUrl must be a public host.")

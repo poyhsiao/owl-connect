@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -462,7 +461,6 @@ func blazeMeterOptionalEnum(input map[string]any, field string, allowed []string
 // connection's Basic credentials, reusing the bounded generic proxy.
 type blazeMeterProxy struct {
 	baseURL string
-	resolve func(host string) ([]net.IP, error)
 }
 
 func NewBlazeMeterPerformanceProxy() *blazeMeterProxy {
@@ -485,7 +483,6 @@ func (p *blazeMeterProxy) Proxy(ctx context.Context, req contract.ProxyRequest) 
 	req.Credentials = string(forwarded)
 	forward := &providers.HTTPProxyExecutor{
 		MaxResponseBytes: contract.DefaultProxyMaxResponseBytes,
-		Resolve:          p.resolve,
 		Headers: func(apiKey string) map[string]string {
 			return map[string]string{
 				"authorization": blazeMeterAuthorization(credential.APIKeyID, apiKey),

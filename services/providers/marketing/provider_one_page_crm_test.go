@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"reflect"
 	"strings"
@@ -436,6 +435,7 @@ func TestOnePageCrmProxy(t *testing.T) {
 		"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 	}))
 	ctx := laraveltest.New(t, laravel.Options{Config: cfg}).Context()
+	ctx = contract.WithEgressResolve(ctx, providertest.PublicResolve)
 	var gotBody []byte
 	server := providertest.NewProviderTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/contacts" {
@@ -459,9 +459,6 @@ func TestOnePageCrmProxy(t *testing.T) {
 	})
 	proxy := NewOnePageCrmProxy()
 	proxy.executor = &onePageCrmExecutor{client: server.Client(), baseURL: strings.Replace(server.URL, "127.0.0.1", "localhost", 1)}
-	proxy.forward.Resolve = func(string) ([]net.IP, error) {
-		return []net.IP{net.ParseIP("93.184.216.34")}, nil
-	}
 
 	response, err := proxy.Proxy(ctx, contract.ProxyRequest{
 		Service:     "one_page_crm",
@@ -486,6 +483,6 @@ func TestOnePageCrmProxy(t *testing.T) {
 	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "/contacts", Credentials: `{"apiKey":"key"}`})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = proxy.Proxy(context.Background(), contract.ProxyRequest{Method: http.MethodGet, Path: "contacts", Credentials: onePageCrmTestCredentials})
+	_, err = proxy.Proxy(ctx, contract.ProxyRequest{Method: http.MethodGet, Path: "contacts", Credentials: onePageCrmTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 }

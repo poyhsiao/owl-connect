@@ -29,7 +29,6 @@ func newAgentyTestExecutor(t *testing.T, handler http.HandlerFunc, upload *agent
 	executor.client = server.Client()
 	executor.baseURL = server.URL
 	executor.browserURL = server.URL
-	executor.allowPrivateNetwork = true
 	if upload != nil {
 		executor.upload = func(_ context.Context, _ *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.name, upload.body, upload.mime = filename, body, mimeType
@@ -55,7 +54,7 @@ func TestAgentyGetPageContent(t *testing.T) {
 		_, _ = io.WriteString(w, "<html>ok</html>")
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.get_page_content",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: agentyTestCredentials,
@@ -85,7 +84,7 @@ func TestAgentyListAgents(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"result":[{"agent_id":"a1","name":"One"}],"total":3,"limit":2,"offset":0,"returned":1}}`)
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "agenty.list_agents",
 		Input: map[string]any{
 			"limit": float64(2),
@@ -122,7 +121,7 @@ func TestAgentyCreateAndUpdateAgent(t *testing.T) {
 		}
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.create_agent",
 		Input:       map[string]any{"name": "New", "type": "scraping", "config": map[string]any{}},
 		Credentials: agentyTestCredentials,
@@ -131,7 +130,7 @@ func TestAgentyCreateAndUpdateAgent(t *testing.T) {
 		t.Fatalf("create_agent: %v", err)
 	}
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.update_agent",
 		Input:       map[string]any{"agent_id": "a1", "name": "Updated"},
 		Credentials: agentyTestCredentials,
@@ -160,7 +159,7 @@ func TestAgentyCaptureScreenshot(t *testing.T) {
 		_, _ = w.Write(png)
 	}, upload)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.capture_screenshot",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: agentyTestCredentials,
@@ -187,7 +186,7 @@ func TestAgentyDownloadListRows(t *testing.T) {
 		_, _ = io.WriteString(w, "id,name\n1,x")
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.download_list_rows",
 		Input:       map[string]any{"list_id": "L1"},
 		Credentials: agentyTestCredentials,
@@ -218,7 +217,7 @@ func TestAgentyDownloadJobResult(t *testing.T) {
 		}
 	}, nil)
 
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.download_job_result",
 		Input:       map[string]any{"job_id": float64(3), "format": "JSON", "modified": true},
 		Credentials: agentyTestCredentials,
@@ -248,7 +247,7 @@ func TestAgentyInvalidInput(t *testing.T) {
 	}
 	for _, req := range cases {
 		req.Credentials = agentyTestCredentials
-		_, err := executor.Execute(context.Background(), req)
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), req)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
 }
@@ -261,7 +260,7 @@ func TestAgentyCaptureScreenshotRequiresTransitStorage(t *testing.T) {
 		_, _ = w.Write([]byte{0x89})
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "agenty.capture_screenshot",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: agentyTestCredentials,
@@ -280,28 +279,28 @@ func TestAgentyErrors(t *testing.T) {
 	}, nil)
 
 	status, payload = http.StatusTooManyRequests, `{"error":"slow down"}`
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "rate_limited")
 
 	status, payload = http.StatusInternalServerError, `{"message":"boom"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, payload = http.StatusUnauthorized, `{"message":"bad key"}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, payload = http.StatusOK, `not json`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
 	status, payload = http.StatusOK, `{"data":{"result":[],"total":"x","limit":1,"offset":0,"returned":0}}`
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.list_agents"})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.list_agents"})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "agenty.unknown", Credentials: agentyTestCredentials})
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{ActionID: "agenty.unknown", Credentials: agentyTestCredentials})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
 }

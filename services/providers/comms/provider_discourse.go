@@ -13,13 +13,12 @@ import (
 )
 
 type discourseExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewDiscourseExecutor() *discourseExecutor {
-	return &discourseExecutor{AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &discourseExecutor{}
 }
 
 type discourseCredential struct {
@@ -38,7 +37,7 @@ func (e *discourseExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	if credential.APIKey == "" || credential.APIUsername == "" {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Discourse Connection credential needs apiKey and apiUsername.")
 	}
-	base, err := e.resolveBaseURL(credential.BaseURL)
+	base, err := e.resolveBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -173,9 +172,10 @@ func (e *discourseExecutor) Execute(ctx context.Context, req contract.ExecuteReq
 	}
 }
 
-func (e *discourseExecutor) resolveBaseURL(value string) (string, error) {
+func (e *discourseExecutor) resolveBaseURL(ctx context.Context, value string) (string, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	if strings.TrimSpace(value) == "" {
-		if e.baseURL != "" && e.AllowPrivateNetwork {
+		if e.baseURL != "" && allowPrivate {
 			return strings.TrimRight(e.baseURL, "/"), nil
 		}
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Discourse Connection credential needs a baseUrl.")
@@ -184,10 +184,10 @@ func (e *discourseExecutor) resolveBaseURL(value string) (string, error) {
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" || parsed.User != nil {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Discourse Connection baseUrl must be a valid http or https URL without credentials.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Discourse Connection baseUrl must use HTTPS.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Discourse Connection baseUrl must not target a private address.")
 		}

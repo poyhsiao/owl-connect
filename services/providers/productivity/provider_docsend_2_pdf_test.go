@@ -31,7 +31,7 @@ func newDocsend2PdfTestExecutor(t *testing.T, handler http.HandlerFunc, upload *
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDocsend2PdfExecutor(nil)
-	executor.client, executor.convertURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.convertURL = server.Client(), server.URL
 	if upload != nil {
 		executor.upload = func(_ context.Context, token *models.RuntimeToken, filename string, body []byte, mimeType string) (*models.FileRecord, error) {
 			upload.token, upload.filename, upload.body, upload.mimeType = token, filename, body, mimeType
@@ -60,7 +60,7 @@ func TestDocsend2PdfConvertInlineBase64(t *testing.T) {
 	}, nil)
 
 	token := &models.RuntimeToken{}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "docsend_2_pdf.convert",
 		Input: map[string]any{
 			"url":             " " + docsend2PdfTestURL + " ",
@@ -108,7 +108,7 @@ func TestDocsend2PdfConvertUploadsTransit(t *testing.T) {
 	}, upload)
 
 	token := &models.RuntimeToken{}
-	out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	out, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "docsend_2_pdf.convert",
 		Input:    map[string]any{"url": docsend2PdfTestURL, "outputName": "custom"},
 		Token:    token,
@@ -138,7 +138,7 @@ func TestDocsend2PdfMissingTransit(t *testing.T) {
 		t.Errorf("unexpected request")
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "docsend_2_pdf.convert",
 		Input:    map[string]any{"url": docsend2PdfTestURL},
 	})
@@ -164,7 +164,7 @@ func TestDocsend2PdfInputErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 				ActionID: "docsend_2_pdf.convert",
 				Input:    map[string]any{"url": test.url, "returnPdfBase64": true},
 			})
@@ -181,7 +181,7 @@ func TestDocsend2PdfUnexpectedContentType(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"no pdf"}`)
 	}, nil)
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "docsend_2_pdf.convert",
 		Input:    map[string]any{"url": docsend2PdfTestURL, "returnPdfBase64": true},
 	})
@@ -208,7 +208,7 @@ func TestDocsend2PdfUpstreamErrors(t *testing.T) {
 				w.WriteHeader(test.status)
 				_, _ = io.WriteString(w, test.body)
 			}, nil)
-			_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 				ActionID: "docsend_2_pdf.convert",
 				Input:    map[string]any{"url": docsend2PdfTestURL, "returnPdfBase64": true},
 			})
@@ -221,6 +221,6 @@ func TestDocsend2PdfUnknownAction(t *testing.T) {
 	t.Parallel()
 
 	executor := NewDocsend2PdfExecutor(nil)
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "docsend_2_pdf.nope"})
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{ActionID: "docsend_2_pdf.nope"})
 	providertest.RequireRuntimeStatus(t, err, "action_not_found", http.StatusNotFound)
 }

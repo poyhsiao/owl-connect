@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -61,7 +60,6 @@ func newDatabricksTestExecutor(t *testing.T, handler http.HandlerFunc) *databric
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewDatabricksExecutor()
 	executor.client, executor.baseURL = server.Client(), server.URL
-	executor.allowPrivateNetwork = true
 
 	return executor
 }
@@ -125,7 +123,7 @@ func TestDatabricksActions(t *testing.T) {
 				gotMethod, gotPath, gotAuth, gotQuery = r.Method, r.URL.Path, r.Header.Get("Authorization"), r.URL.Query()
 				_, _ = io.WriteString(w, tc.response)
 			})
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Input: tc.input, Credentials: databricksTestCreds(executor.baseURL),
 			})
 			if err != nil {
@@ -188,7 +186,7 @@ func TestDatabricksRepoIDAcceptsStringOrInteger(t *testing.T) {
 		if tc.action == "databricks.update_repo" {
 			input["branch"] = "main"
 		}
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: input, Credentials: databricksTestCreds(executor.baseURL),
 		})
 		if err != nil {
@@ -199,7 +197,7 @@ func TestDatabricksRepoIDAcceptsStringOrInteger(t *testing.T) {
 		}
 	}
 	for _, repoID := range []any{"", "  ", float64(0), float64(1.5), true} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "databricks.delete_repo", Input: map[string]any{"repoId": repoID},
 			Credentials: databricksTestCreds(executor.baseURL),
 		})
@@ -218,11 +216,11 @@ func TestDatabricksQueryIdentity(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"userName":"ada@example.com"}`)
 	})
-	identity, err := executor.QueryIdentity(context.Background(), databricksTestCreds(executor.baseURL))
+	identity, err := executor.QueryIdentity(devtoolsAllowPrivateContext(), databricksTestCreds(executor.baseURL))
 	if err != nil || identity != "ada@example.com" {
 		t.Fatalf("identity = %q, %v", identity, err)
 	}
-	_, err = executor.QueryIdentity(context.Background(), `{"apiKey":"bad","host":"`+executor.baseURL+`"}`)
+	_, err = executor.QueryIdentity(devtoolsAllowPrivateContext(), `{"apiKey":"bad","host":"`+executor.baseURL+`"}`)
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 }
 
@@ -232,7 +230,7 @@ func TestDatabricksRedirectDestinationPolicy(t *testing.T) {
 	executor := newDatabricksTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "databricks.get_current_user", Credentials: databricksTestCreds(executor.baseURL),
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -242,7 +240,6 @@ func TestDatabricksHostValidation(t *testing.T) {
 	t.Parallel()
 
 	executor := NewDatabricksExecutor()
-	executor.allowPrivateNetwork = false
 	for _, creds := range []string{
 		databricksTestCreds(""),
 		`{"apiKey":"db-secret","host":"http://example.com"}`,
@@ -250,7 +247,7 @@ func TestDatabricksHostValidation(t *testing.T) {
 		`{"apiKey":"db-secret","host":"https://example.com/api/2.0"}`,
 		`{"apiKey":"db-secret","host":"https://127.0.0.1"}`,
 	} {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 			ActionID: "databricks.get_current_user", Credentials: creds,
 		})
 		if err == nil {
@@ -278,23 +275,23 @@ func TestDatabricksValidationAndErrors(t *testing.T) {
 		{"databricks.workspace_import", map[string]any{"path": "/Shared/a"}},
 	}
 	for _, tc := range cases {
-		_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: tc.action, Input: tc.input, Credentials: databricksTestCreds(executor.baseURL),
 		})
 		providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 	}
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "databricks.get_current_user", Credentials: `{}`,
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "databricks.unknown", Credentials: databricksTestCreds(executor.baseURL),
 	})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "databricks.get_current_user", Credentials: databricksTestCreds(executor.baseURL),
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")
@@ -307,7 +304,7 @@ func TestDatabricksValidationAndErrors(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&gotBody)
 		_, _ = io.WriteString(w, `{}`)
 	})
-	_, err = okExecutor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = okExecutor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "databricks.edit_cluster",
 		Input:       map[string]any{"clusterId": "c1", "cluster": map[string]any{"cluster_id": "evil", "spark_version": "14.x"}},
 		Credentials: databricksTestCreds(okExecutor.baseURL),
@@ -335,7 +332,7 @@ func TestDatabricksRedirectDoesNotForwardCredential(t *testing.T) {
 	executor := newDatabricksTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, target.URL+databricksCurrentUserPath, http.StatusFound)
 	})
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID: "databricks.get_current_user", Credentials: databricksTestCreds(executor.baseURL),
 	})
 	providertest.AssertRuntimeCode(t, err, "provider_error")

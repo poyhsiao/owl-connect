@@ -19,16 +19,14 @@ type fastNoteSyncCredential struct {
 }
 
 type fastNoteSyncExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
-	upload              providers.TransitUploader
+	client *http.Client
+	upload providers.TransitUploader
 }
 
 func NewFastNoteSyncExecutor(upload providers.TransitUploader) *fastNoteSyncExecutor {
 	return &fastNoteSyncExecutor{
-		client:              http.DefaultClient,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
-		upload:              upload,
+		client: http.DefaultClient,
+		upload: upload,
 	}
 }
 
@@ -63,7 +61,7 @@ func (e *fastNoteSyncExecutor) Execute(ctx context.Context, req contract.Execute
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection credential must be JSON with apiKey and baseUrl.")
 	}
-	baseURL, err := e.normalizeBaseURL(credential.BaseURL)
+	baseURL, err := e.normalizeBaseURL(ctx, credential.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +252,7 @@ func (e *fastNoteSyncExecutor) Execute(ctx context.Context, req contract.Execute
 	}
 }
 
-func (e *fastNoteSyncExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *fastNoteSyncExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection credential needs baseUrl.")
@@ -263,7 +261,8 @@ func (e *fastNoteSyncExecutor) normalizeBaseURL(value string) (string, error) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection baseUrl must be an absolute URL.")
 	}
-	if parsed.Scheme != "https" && !e.AllowPrivateNetwork {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
+	if parsed.Scheme != "https" && !allowPrivate {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection baseUrl must use HTTPS.")
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
@@ -272,7 +271,7 @@ func (e *fastNoteSyncExecutor) normalizeBaseURL(value string) (string, error) {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection baseUrl must not contain credentials, a query, or a fragment.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return "", contract.Errorf(contract.ErrCredentialInvalid, "The Fast Note Sync Connection baseUrl must not target a private address.")
 		}
@@ -289,7 +288,7 @@ func (e *fastNoteSyncExecutor) downloadSource(ctx context.Context, fileURL strin
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" || parsed.User != nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute HTTP or HTTPS URL.")
 	}
-	if !e.AllowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must not target a private address.")
 		}

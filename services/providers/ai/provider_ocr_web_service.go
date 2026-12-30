@@ -32,16 +32,14 @@ type ocrWebServiceCredential struct {
 // ocrWebServiceExecutor implements the OCR Web Service account, document
 // processing and identity actions plus the OCR Web Service proxy.
 type ocrWebServiceExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewOcrWebServiceExecutor() *ocrWebServiceExecutor {
 	return &ocrWebServiceExecutor{
-		client:              http.DefaultClient,
-		baseURL:             ocrWebServiceAPIBaseURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: ocrWebServiceAPIBaseURL,
 	}
 }
 
@@ -201,11 +199,12 @@ func ocrWebServiceErrorMessage(payload any) string {
 }
 
 func (e *ocrWebServiceExecutor) download(ctx context.Context, value string) ([]byte, error) {
+	allowPrivate := providers.AllowPrivateNetworkForContext(ctx)
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must be an absolute http(s) URL")
 	}
-	if !e.AllowPrivateNetwork {
+	if !allowPrivate {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "fileUrl must not target a private address")
 		}
@@ -222,7 +221,7 @@ func (e *ocrWebServiceExecutor) download(ctx context.Context, value string) ([]b
 				return err
 			}
 		}
-		if e.AllowPrivateNetwork {
+		if allowPrivate {
 			return nil
 		}
 

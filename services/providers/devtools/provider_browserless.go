@@ -15,19 +15,17 @@ import (
 const browserlessBaseURL = "https://production-sfo.browserless.io"
 
 type browserlessExecutor struct {
-	client              *http.Client
-	baseURL             string
-	AllowPrivateNetwork bool
+	client  *http.Client
+	baseURL string
 	// upload stores generated screenshots and PDFs in transit storage; tests replace it.
 	upload providers.TransitUploader
 }
 
 func NewBrowserlessExecutor(upload providers.TransitUploader) *browserlessExecutor {
 	return &browserlessExecutor{
-		client:              http.DefaultClient,
-		baseURL:             browserlessBaseURL,
-		AllowPrivateNetwork: providers.AllowPrivateNetwork(),
-		upload:              upload,
+		client:  http.DefaultClient,
+		baseURL: browserlessBaseURL,
+		upload:  upload,
 	}
 }
 
@@ -42,7 +40,7 @@ func (e *browserlessExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if err != nil {
 		return nil, err
 	}
-	body, err := e.browserlessRequestBody(req.Input)
+	body, err := e.browserlessRequestBody(ctx, req.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +127,7 @@ func browserlessURL(baseURL, path, token string) string {
 	return baseURL + path + "?token=" + url.QueryEscape(token)
 }
 
-func (e *browserlessExecutor) browserlessRequestBody(input map[string]any) (map[string]any, error) {
+func (e *browserlessExecutor) browserlessRequestBody(ctx context.Context, input map[string]any) (map[string]any, error) {
 	body := map[string]any{}
 	for _, name := range []string{"url", "html"} {
 		value := providers.ProviderOptionalString(input, name)
@@ -141,7 +139,7 @@ func (e *browserlessExecutor) browserlessRequestBody(input map[string]any) (map[
 			if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "url must be an absolute http(s) URL without credentials.")
 			}
-			if !e.AllowPrivateNetwork {
+			if !providers.AllowPrivateNetworkForContext(ctx) {
 				if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 					return nil, contract.Errorf(contract.ErrInvalidInput, "url must not target a private address.")
 				}

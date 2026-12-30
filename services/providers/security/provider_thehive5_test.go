@@ -17,8 +17,11 @@ func newTheHive5TestExecutor(t *testing.T, handler http.HandlerFunc) (*thehive5E
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewTheHive5Executor()
 	executor.client = server.Client()
-	executor.AllowPrivateNetwork = true
 	return executor, `{"apiKey":"thehive-secret","baseUrl":"` + server.URL + `"}`
+}
+
+func thehive5TestContext() context.Context {
+	return contract.WithNetworkPolicy(context.Background(), contract.NetworkPolicy{AllowPrivateNetwork: true})
 }
 
 func TestTheHive5Actions(t *testing.T) {
@@ -77,7 +80,7 @@ func TestTheHive5Actions(t *testing.T) {
 				}
 				_, _ = w.Write([]byte(`{"_id":"e1","title":"Example"}`))
 			})
-			out, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+			out, err := executor.Execute(thehive5TestContext(), contract.ExecuteRequest{
 				ActionID: tc.action, Credentials: credentials, Input: tc.input,
 			})
 			if err != nil {
@@ -98,21 +101,21 @@ func TestTheHive5ValidationAndErrors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"thehive-secret rejected"}`))
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: "bad"})
+	_, err := executor.Execute(thehive5TestContext(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: "bad"})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: `{"apiKey":"thehive-secret","baseUrl":"http://evil.test/path"}`})
+	_, err = executor.Execute(thehive5TestContext(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: `{"apiKey":"thehive-secret","baseUrl":"http://evil.test/path"}`})
 	providertest.AssertRuntimeCode(t, err, contract.ErrCredentialInvalid.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: credentials})
+	_, err = executor.Execute(thehive5TestContext(), contract.ExecuteRequest{ActionID: "thehive5.get_alert", Credentials: credentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrInvalidInput.Code)
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "thehive5.create_case", Credentials: credentials})
+	_, err = executor.Execute(thehive5TestContext(), contract.ExecuteRequest{ActionID: "thehive5.create_case", Credentials: credentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrProviderRequest.Code)
 	if !strings.Contains(err.Error(), "[REDACTED]") || strings.Contains(err.Error(), "thehive-secret") {
 		t.Fatalf("secret leaked: %v", err)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{ActionID: "thehive5.unknown", Credentials: credentials})
+	_, err = executor.Execute(thehive5TestContext(), contract.ExecuteRequest{ActionID: "thehive5.unknown", Credentials: credentials})
 	providertest.AssertRuntimeCode(t, err, contract.ErrActionNotFound.Code)
 }

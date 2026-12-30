@@ -241,10 +241,7 @@ func (s *Service) resolveOperationConnection(
 		return nil, "", err
 	}
 	if conn.Status != models.ConnectionActive {
-		if conn.Status == models.ConnectionReauthRequired && conn.AuthType == models.AuthOAuth2 {
-			return nil, "", contract.Errorf(contract.ErrOAuthReauthRequired, "OAuth authorization is no longer valid. Reconnect %s.", conn.Provider)
-		}
-		return nil, "", contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
+		return nil, "", contract.ConnectionStatusError(&conn)
 	}
 	credentials := conn.CredentialJSON()
 	if s.Credentials != nil {
@@ -370,40 +367,18 @@ func (s *Service) executeReconcile(
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription is being deleted")
 		}
 	}
-	owner := randomToken(16)
-	until := now.Add(time.Minute)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, until)
+	owner, release, err := s.claimLease(ctx, trigger.ID, now)
 	if err != nil {
 		return nil, err
 	}
-	if !claimed {
-		return nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	defer release()
 	if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
 		trigger.Status = models.TriggerDeleting
 		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
 			return nil, err
 		}
 	}
-	state := &contract.TriggerState{
-		Checkpoint:   parseCheckpoint(trigger),
-		Subscription: cloneMap(trigger.Subscription.V),
-		SaveCheckpoint: func(value any) error {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			text := string(encoded)
-			trigger.Checkpoint = &text
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
-			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
-			trigger.ReconcileAt = &reconcileAt
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-	}
+	state := s.triggerState(ctx, trigger, owner, now)
 	base.Operation = models.TriggerReconcile
 	base.State = state
 	callbackURL := endpointURL
@@ -500,39 +475,18 @@ func (s *Service) executeResource(
 	} else if trigger.Status == models.TriggerAbandoned {
 		return nil, contract.Errorf(ErrTriggerAbandoned, "Create a new request key after abandoning cleanup.")
 	}
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, trigger.ID, now)
 	if err != nil {
 		return nil, err
 	}
-	if !claimed {
-		return nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
+	defer release()
 	if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
 		trigger.Status = models.TriggerDeleting
 		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
 			return nil, err
 		}
 	}
-	state := &contract.TriggerState{
-		Checkpoint:   parseCheckpoint(trigger),
-		Subscription: cloneMap(trigger.Subscription.V),
-		SaveCheckpoint: func(value any) error {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			text := string(encoded)
-			trigger.Checkpoint = &text
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
-			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
-			trigger.ReconcileAt = &reconcileAt
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-	}
+	state := s.triggerState(ctx, trigger, owner, now)
 	base.Operation = models.TriggerResource
 	base.State = state
 	base.Input = map[string]any{
@@ -606,33 +560,12 @@ func (s *Service) executeReceive(
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Invalid webhook JSON payload")
 		}
 	}
-	owner := randomToken(16)
-	claimed, err := s.ClaimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
+	owner, release, err := s.claimLease(ctx, trigger.ID, now)
 	if err != nil {
 		return nil, err
 	}
-	if !claimed {
-		return nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-	defer func() { _ = s.ReleaseSubscription(ctx, trigger.ID, owner) }()
-	state := &contract.TriggerState{
-		Checkpoint:   parseCheckpoint(trigger),
-		Subscription: cloneMap(trigger.Subscription.V),
-		SaveCheckpoint: func(value any) error {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			text := string(encoded)
-			trigger.Checkpoint = &text
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
-			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
-			trigger.ReconcileAt = &reconcileAt
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-	}
+	defer release()
+	state := s.triggerState(ctx, trigger, owner, now)
 	// Provider signatures are verified by the source "receive" action before
 	// the Connector forwards the normalized event with a Runtime Token.
 	base.Operation = models.TriggerReceive
@@ -745,8 +678,49 @@ func (s *Service) saveSubscription(ctx context.Context, trigger *models.Trigger,
 	return nil
 }
 
-// ClaimSubscription tries to acquire a lease on a subscription.
-func (s *Service) ClaimSubscription(ctx context.Context, id int64, owner string, now, until time.Time) (bool, error) {
+// triggerState builds the checkpoint and subscription state for one leased
+// Trigger operation. All four operations share the same persistence closures.
+func (s *Service) triggerState(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) *contract.TriggerState {
+	return &contract.TriggerState{
+		Checkpoint:   parseCheckpoint(trigger),
+		Subscription: cloneMap(trigger.Subscription.V),
+		SaveCheckpoint: func(value any) error {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			text := string(encoded)
+			trigger.Checkpoint = &text
+
+			return s.saveSubscription(ctx, trigger, owner, now)
+		},
+		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
+			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
+			trigger.ReconcileAt = &reconcileAt
+
+			return s.saveSubscription(ctx, trigger, owner, now)
+		},
+	}
+}
+
+// claimLease acquires the one-minute subscription lease for a mutation and
+// returns its owner plus a release function. A held lease returns the busy
+// wire error; callers never construct lease owners or durations themselves.
+func (s *Service) claimLease(ctx context.Context, id int64, now time.Time) (string, func(), error) {
+	owner := randomToken(16)
+	claimed, err := s.claimSubscription(ctx, id, owner, now, now.Add(time.Minute))
+	if err != nil {
+		return "", nil, err
+	}
+	if !claimed {
+		return "", nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
+	}
+
+	return owner, func() { _ = s.releaseSubscription(ctx, id, owner) }, nil
+}
+
+// claimSubscription tries to acquire a lease on a subscription.
+func (s *Service) claimSubscription(ctx context.Context, id int64, owner string, now, until time.Time) (bool, error) {
 	updated, err := model.Query[models.Trigger]().
 		WhereEq("id", id).
 		WhereGroup(func(q *model.Builder[models.Trigger]) *model.Builder[models.Trigger] {
@@ -759,8 +733,8 @@ func (s *Service) ClaimSubscription(ctx context.Context, id int64, owner string,
 	return updated > 0, nil
 }
 
-// ReleaseSubscription releases a held lease when it still belongs to owner.
-func (s *Service) ReleaseSubscription(ctx context.Context, id int64, owner string) error {
+// releaseSubscription releases a held lease when it still belongs to owner.
+func (s *Service) releaseSubscription(ctx context.Context, id int64, owner string) error {
 	_, err := model.Query[models.Trigger]().
 		WhereEq("id", id).
 		WhereEq("lease_owner", owner).

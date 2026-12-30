@@ -1,7 +1,6 @@
 package devtools
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -18,7 +17,7 @@ func firecrawlTestExecutor(t *testing.T, handler http.HandlerFunc) *firecrawlExe
 }
 
 func firecrawlExecute(e *firecrawlExecutor, action string, input map[string]any) (any, error) {
-	return e.Execute(context.Background(), contract.ExecuteRequest{
+	return e.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 		ActionID:    action,
 		Input:       input,
 		Credentials: `{"apiKey":"fc-secret"}`,
@@ -131,8 +130,8 @@ func TestFirecrawlExecutorValidation(t *testing.T) {
 		_, err = firecrawlExecute(e, tc.action, tc.input)
 		providertest.AssertRuntimeCode(t, err, "invalid_input")
 	}
-	bad := &firecrawlExecutor{client: http.DefaultClient, allowPrivateNetwork: false}
-	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
+	bad := &firecrawlExecutor{client: http.DefaultClient}
+	_, err = bad.Execute(devtoolsBlockPrivateContext(), contract.ExecuteRequest{
 		ActionID:    "firecrawl.scrape",
 		Input:       map[string]any{"url": "https://example.com"},
 		Credentials: `{"apiKey":"k","baseUrl":"http://127.0.0.1:8080"}`,
@@ -164,7 +163,7 @@ func TestFirecrawlExecutorCredentialErrors(t *testing.T) {
 	t.Parallel()
 	e := firecrawlTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {})
 	for _, credentials := range []string{"", "not-json", `{"apiKey":""}`} {
-		_, err := e.Execute(context.Background(), contract.ExecuteRequest{
+		_, err := e.Execute(devtoolsAllowPrivateContext(), contract.ExecuteRequest{
 			ActionID: "firecrawl.queue_get", Credentials: credentials,
 		})
 		providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")

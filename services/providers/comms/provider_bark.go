@@ -21,12 +21,11 @@ const (
 // barkExecutor implements Bark push notifications against api.day.app or a
 // self-hosted Bark server.
 type barkExecutor struct {
-	client              *http.Client
-	allowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewBarkExecutor() *barkExecutor {
-	return &barkExecutor{client: http.DefaultClient, allowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &barkExecutor{client: http.DefaultClient}
 }
 
 func (e *barkExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -40,7 +39,7 @@ func (e *barkExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 	if err != nil {
 		return nil, err
 	}
-	deviceKey, baseURL, err := e.resolveCredential(secret, barkCredentialBaseURL(req.Credentials))
+	deviceKey, baseURL, err := e.resolveCredential(ctx, secret, barkCredentialBaseURL(req.Credentials))
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +80,7 @@ func (e *barkExecutor) Execute(ctx context.Context, req contract.ExecuteRequest)
 
 // redirectClient re-checks every redirect target unless private networks are
 // explicitly allowed, so a public Bark server cannot bounce into a private host.
-func (e *barkExecutor) redirectClient() *http.Client {
+func (e *barkExecutor) redirectClient(ctx context.Context) *http.Client {
 	client := *e.client
 	previous := client.CheckRedirect
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -93,7 +92,7 @@ func (e *barkExecutor) redirectClient() *http.Client {
 				return err
 			}
 		}
-		if e.allowPrivateNetwork {
+		if providers.AllowPrivateNetworkForContext(ctx) {
 			return nil
 		}
 
@@ -104,7 +103,7 @@ func (e *barkExecutor) redirectClient() *http.Client {
 }
 
 func (e *barkExecutor) push(ctx context.Context, baseURL string, body map[string]any) (any, error) {
-	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method: http.MethodPost,
 		URL:    barkURL(baseURL, "/push"),
 		Body:   body,
@@ -126,7 +125,7 @@ func (e *barkExecutor) push(ctx context.Context, baseURL string, body map[string
 }
 
 func (e *barkExecutor) serverInfo(ctx context.Context, baseURL string) (any, error) {
-	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(), providers.ProviderCall{
+	raw, status, err := providers.DoProviderCall(ctx, e.redirectClient(ctx), providers.ProviderCall{
 		Method: http.MethodGet,
 		URL:    barkURL(baseURL, "/info"),
 	})
@@ -155,12 +154,12 @@ func barkCredentialBaseURL(credentials string) string {
 	return credential.BaseURL
 }
 
-func (e *barkExecutor) resolveCredential(apiKey, baseURLInput string) (string, string, error) {
+func (e *barkExecutor) resolveCredential(ctx context.Context, apiKey, baseURLInput string) (string, string, error) {
 	key := strings.TrimSpace(apiKey)
 	if strings.Contains(key, "://") {
-		return e.credentialFromPushURL(key)
+		return e.credentialFromPushURL(ctx, key)
 	}
-	baseURL, err := e.normalizeBaseURL(baseURLInput)
+	baseURL, err := e.normalizeBaseURL(ctx, baseURLInput)
 	if err != nil {
 		return "", "", err
 	}
@@ -168,12 +167,12 @@ func (e *barkExecutor) resolveCredential(apiKey, baseURLInput string) (string, s
 	return key, baseURL, nil
 }
 
-func (e *barkExecutor) credentialFromPushURL(value string) (string, string, error) {
+func (e *barkExecutor) credentialFromPushURL(ctx context.Context, value string) (string, string, error) {
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", "", contract.Errorf(contract.ErrInvalidInput, "Bark push URL must be an absolute http(s) URL.")
 	}
-	if !e.allowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if parsed.Scheme != "https" {
 			return "", "", contract.Errorf(contract.ErrInvalidInput, "Bark push URL must use https.")
 		}
@@ -199,7 +198,7 @@ func (e *barkExecutor) credentialFromPushURL(value string) (string, string, erro
 	if index > 0 {
 		basePath = "/" + strings.Join(segments[:index], "/")
 	}
-	baseURL, err := e.normalizeBaseURL(parsed.Scheme + "://" + parsed.Host + basePath)
+	baseURL, err := e.normalizeBaseURL(ctx, parsed.Scheme+"://"+parsed.Host+basePath)
 	if err != nil {
 		return "", "", err
 	}
@@ -207,7 +206,7 @@ func (e *barkExecutor) credentialFromPushURL(value string) (string, string, erro
 	return segments[index], baseURL, nil
 }
 
-func (e *barkExecutor) normalizeBaseURL(value string) (string, error) {
+func (e *barkExecutor) normalizeBaseURL(ctx context.Context, value string) (string, error) {
 	candidate := strings.TrimSpace(value)
 	if candidate == "" {
 		candidate = barkDefaultBaseURL
@@ -216,7 +215,7 @@ func (e *barkExecutor) normalizeBaseURL(value string) (string, error) {
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", contract.Errorf(contract.ErrInvalidInput, "Bark baseUrl must be an absolute http(s) URL.")
 	}
-	if !e.allowPrivateNetwork {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if parsed.Scheme != "https" {
 			return "", contract.Errorf(contract.ErrInvalidInput, "Bark baseUrl must use https.")
 		}
@@ -383,7 +382,7 @@ func (p *barkProxy) Proxy(ctx context.Context, req contract.ProxyRequest) (*cont
 	if err != nil {
 		return nil, err
 	}
-	deviceKey, baseURL, err := p.executor.resolveCredential(secret, barkCredentialBaseURL(req.Credentials))
+	deviceKey, baseURL, err := p.executor.resolveCredential(ctx, secret, barkCredentialBaseURL(req.Credentials))
 	if err != nil {
 		return nil, err
 	}

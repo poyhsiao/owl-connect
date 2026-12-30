@@ -12,12 +12,11 @@ import (
 )
 
 type litellmExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewLitellmExecutor() *litellmExecutor {
-	return &litellmExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &litellmExecutor{client: http.DefaultClient}
 }
 
 func (e *litellmExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -38,7 +37,7 @@ func (e *litellmExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The LiteLLM Connection credential must include a baseUrl.")
 	}
-	baseURL, err := litellmNormalizeBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := litellmNormalizeBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}

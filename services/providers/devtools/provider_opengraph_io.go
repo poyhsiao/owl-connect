@@ -14,16 +14,14 @@ import (
 const opengraphIOAPIBaseURL = "https://opengraph.io"
 
 type opengraphIOExecutor struct {
-	client       *http.Client
-	baseURL      string
-	allowPrivate bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewOpengraphIOExecutor() *opengraphIOExecutor {
 	return &opengraphIOExecutor{
-		client:       http.DefaultClient,
-		baseURL:      opengraphIOAPIBaseURL,
-		allowPrivate: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: opengraphIOAPIBaseURL,
 	}
 }
 
@@ -51,7 +49,7 @@ func (e *opengraphIOExecutor) Execute(ctx context.Context, req contract.ExecuteR
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Hostname() == "" {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "%s must be an absolute http or https URL.", targetKey)
 	}
-	if !e.allowPrivate {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "%s must not target a private address.", targetKey)
 		}

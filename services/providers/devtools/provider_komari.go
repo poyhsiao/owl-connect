@@ -115,12 +115,11 @@ var komariSafeAdminNodeFields = append(append([]string{}, komariSafeNodeFields..
 
 // komariExecutor implements the Komari JSON-RPC 2.0 actions.
 type komariExecutor struct {
-	client              *http.Client
-	AllowPrivateNetwork bool
+	client *http.Client
 }
 
 func NewKomariExecutor() *komariExecutor {
-	return &komariExecutor{client: http.DefaultClient, AllowPrivateNetwork: providers.AllowPrivateNetwork()}
+	return &komariExecutor{client: http.DefaultClient}
 }
 
 func (e *komariExecutor) Execute(ctx context.Context, req contract.ExecuteRequest) (any, error) {
@@ -134,7 +133,7 @@ func (e *komariExecutor) Execute(ctx context.Context, req contract.ExecuteReques
 	if err := json.Unmarshal([]byte(req.Credentials), &credential); err != nil {
 		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Komari Connection credential must be JSON with baseUrl.")
 	}
-	baseURL, err := komariBaseURL(credential.BaseURL, e.AllowPrivateNetwork)
+	baseURL, err := komariBaseURL(credential.BaseURL, providers.AllowPrivateNetworkForContext(ctx))
 	if err != nil {
 		return nil, err
 	}

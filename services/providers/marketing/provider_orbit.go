@@ -49,16 +49,14 @@ var orbitRoutes = map[string]orbitRoute{
 }
 
 type orbitExecutor struct {
-	client       *http.Client
-	baseURL      string
-	allowPrivate bool
+	client  *http.Client
+	baseURL string
 }
 
 func NewOrbitExecutor() *orbitExecutor {
 	return &orbitExecutor{
-		client:       http.DefaultClient,
-		baseURL:      orbitAPIBaseURL,
-		allowPrivate: providers.AllowPrivateNetwork(),
+		client:  http.DefaultClient,
+		baseURL: orbitAPIBaseURL,
 	}
 }
 
@@ -212,7 +210,7 @@ func (e *orbitExecutor) orbitImagePart(ctx context.Context, rawURL string) (prov
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Hostname() == "" {
 		return providers.MultipartPart{}, contract.Errorf(contract.ErrInvalidInput, "imageUrl must be an absolute http or https URL.")
 	}
-	if !e.allowPrivate {
+	if !providers.AllowPrivateNetworkForContext(ctx) {
 		if err := providers.CheckPublicProviderTarget(parsed.Hostname()); err != nil {
 			return providers.MultipartPart{}, contract.Errorf(contract.ErrInvalidInput, "imageUrl must not target a private address.")
 		}

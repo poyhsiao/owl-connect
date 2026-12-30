@@ -14,7 +14,7 @@ import (
 type mailProviderExecutor struct {
 	service   string
 	protocol  mail.Protocol
-	translate func(raw string) (mail.Credential, error)
+	translate func(ctx context.Context, raw string) (mail.Credential, error)
 	transit   mail.TransitUploader
 }
 
@@ -23,7 +23,7 @@ func (e *mailProviderExecutor) Execute(ctx context.Context, req contract.Execute
 	if !strings.HasPrefix(req.ActionID, prefix) {
 		return nil, contract.Errorf(contract.ErrActionNotFound, "Action %s is not supported.", req.ActionID)
 	}
-	credential, err := e.translate(req.Credentials)
+	credential, err := e.translate(ctx, req.Credentials)
 	if err != nil {
 		return nil, err
 	}

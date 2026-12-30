@@ -40,6 +40,7 @@
 - **Auth-Type Batch（認證類型批次）**：依 Provider 的 auth 類型分批移植的單位（例如 api_key、oauth2、custom_credential）。`Phase N` 僅是歷史里程碑簡稱，不是正式術語。
 - **Runtime Policy（執行期政策）**：Workspace 層級的 allow/block 清單，評估順序為 deployment → workspace policy → runtime token grant，任一層 blocked 即拒絕。此政策與 RBAC Permission 是兩套不同機制，名稱不可混用。
 - **Deployment Policy（部署政策）**：部署層級的 allow/block 清單，由部署設定注入、不屬於任何 Workspace；是 Runtime Policy 評估的第一層，與 Workspace Policy、Runtime Token Scope 疊加。
+- **Egress Policy（對外連線政策）**：對第三方網路目標的允許範圍（公開 HTTPS 與 IP 分類），套用於 Provider、SaaS、Marketplace 與 Mail 的所有對外連線；不同於控制 Action／Connection 授權的 Runtime Policy，部署設定可選擇放寬私人網段，而 SaaS 與 Marketplace 固定只接受公開 HTTPS。
 - **Run（執行紀錄）**：一次 Action/Proxy/Trigger 執行的稽核紀錄，歸屬 Workspace，含 caller（http/mcp/web）、成功與否、時間與（去識別化後）結果摘要。
 - **Trigger（觸發器）**：Provider 提供的事件來源，操作分 poll（排程輪詢）、webhook receive（入站事件，HMAC 簽名驗證）與 stateful checkpoint（持久化輪詢狀態）。Trigger 的訂閱/管理歸屬 Workspace。
 - **綠地重建（Greenfield Rebuild）**：新系統不遷移原專案資料、不相容原憑證與客戶端 wire；原專案僅為行為規格與等價驗證來源。

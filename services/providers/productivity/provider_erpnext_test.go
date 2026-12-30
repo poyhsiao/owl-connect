@@ -22,7 +22,7 @@ func newErpnextTestExecutor(t *testing.T, handler http.HandlerFunc) (*erpnextExe
 
 	server := providertest.NewProviderTestServer(t, handler)
 	executor := NewErpnextExecutor()
-	executor.client, executor.AllowPrivateNetwork = server.Client(), true
+	executor.client = server.Client()
 
 	return executor, erpnextTestCredentials(server.URL)
 }
@@ -52,14 +52,14 @@ func TestErpnextDocumentActions(t *testing.T) {
 		}
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.get_logged_user", Credentials: credentials,
 	})
 	if err != nil {
 		t.Fatalf("get_logged_user: %v", err)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "erpnext.list_documents",
 		Input:       map[string]any{"doctype": "Customer", "start": float64(5), "page_length": float64(10)},
 		Credentials: credentials,
@@ -73,7 +73,7 @@ func TestErpnextDocumentActions(t *testing.T) {
 		t.Errorf("auth = %q", gotAuth)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "erpnext.create_document",
 		Input:       map[string]any{"doctype": "Customer", "data": map[string]any{"customer_name": "Ada"}},
 		Credentials: credentials,
@@ -84,7 +84,7 @@ func TestErpnextDocumentActions(t *testing.T) {
 		t.Errorf("create_document request = %s %#v", gotMethod, gotBody)
 	}
 
-	if _, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	if _, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "erpnext.update_document",
 		Input:       map[string]any{"doctype": "Customer", "name": "C1", "fields": map[string]any{"customer_name": "Ada2"}},
 		Credentials: credentials,
@@ -110,7 +110,7 @@ func TestErpnextMethodActions(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":7}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "erpnext.get_document_count",
 		Input:       map[string]any{"doctype": "Customer"},
 		Credentials: credentials,
@@ -122,7 +122,7 @@ func TestErpnextMethodActions(t *testing.T) {
 		t.Errorf("count request = %s %v", gotPath, gotQuery)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID:    "erpnext.get_document_value",
 		Input:       map[string]any{"doctype": "Customer", "name": "C1", "fieldname": []any{"customer_name"}},
 		Credentials: credentials,
@@ -134,7 +134,7 @@ func TestErpnextMethodActions(t *testing.T) {
 		t.Errorf("get_value request = %s %v", gotPath, gotQuery)
 	}
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.set_document_value",
 		Input: map[string]any{
 			"doctype": "Customer", "name": "C1", "fieldname": "customer_name", "value": "Ada",
@@ -156,22 +156,22 @@ func TestErpnextValidationCredentialErrorsAndRedaction(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{}}`)
 	})
 
-	_, err := executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err := executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.get_document", Input: map[string]any{"doctype": "Customer"}, Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "invalid_input")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.get_logged_user", Credentials: `{"apiKey":"k"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.get_logged_user", Credentials: `{"apiKey":"k","apiSecret":"s"}`,
 	})
 	providertest.AssertRuntimeCode(t, err, "connection_credential_invalid")
 
-	_, err = executor.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = executor.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.unknown", Credentials: credentials,
 	})
 	providertest.AssertRuntimeCode(t, err, "action_not_found")
@@ -180,7 +180,7 @@ func TestErpnextValidationCredentialErrorsAndRedaction(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"message":"invalid token secret-erp-secret"}`)
 	})
-	_, err = bad.Execute(context.Background(), contract.ExecuteRequest{
+	_, err = bad.Execute(allowPrivateTestContext(context.Background()), contract.ExecuteRequest{
 		ActionID: "erpnext.get_logged_user", Credentials: credentials,
 	})
 	providertest.RequireRuntimeStatus(t, err, "provider_error", http.StatusBadGateway)

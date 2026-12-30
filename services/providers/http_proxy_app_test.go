@@ -10,6 +10,7 @@ import (
 	"app/bootstrap"
 	"app/services/contract"
 	"app/services/providers"
+	"app/services/providers/providertest"
 )
 
 // The api_key proxy keeps its existing behavior: the Connection's apiKey is
@@ -21,11 +22,9 @@ func TestHTTPProxyExecutorKeepsBearerCredentialBehavior(t *testing.T) {
 		Respond("provider.test/*", httpclienttest.JSON(map[string]any{"echo": "secret-key"}))
 
 	executor := providers.NewHTTPProxyExecutor()
-	executor.Resolve = func(string) ([]net.IP, error) {
-		return []net.IP{net.ParseIP("93.184.216.34")}, nil
-	}
+	ctx := contract.WithEgressResolve(client.Context(), providertest.PublicResolve)
 
-	res, err := executor.Proxy(client.Context(), contract.ProxyRequest{
+	res, err := executor.Proxy(ctx, contract.ProxyRequest{
 		Method:      "GET",
 		Path:        "/echo",
 		Credentials: `{"baseUrl":"https://provider.test","apiKey":"secret-key"}`,
@@ -46,4 +45,43 @@ func TestHTTPProxyExecutorKeepsBearerCredentialBehavior(t *testing.T) {
 			req.HasHeader("X-Custom", "kept") &&
 			!req.HasHeader("Authorization", "caller-value")
 	})
+}
+
+func TestHTTPProxyExecutorObeysContextNetworkPolicy(t *testing.T) {
+	client := laraveltest.New(t, bootstrap.Options())
+	fake := httpclienttest.New(client).
+		Respond("provider.test/*", httpclienttest.JSON(map[string]any{"ok": true}))
+
+	ctx := contract.WithEgressResolve(
+		contract.WithNetworkPolicy(client.Context(), contract.NetworkPolicy{AllowPrivateNetwork: true}),
+		func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("10.0.0.5")}, nil },
+	)
+
+	res, err := providers.NewHTTPProxyExecutor().Proxy(ctx, contract.ProxyRequest{
+		Method:      "GET",
+		Path:        "/echo",
+		Credentials: `{"baseUrl":"https://provider.test","apiKey":"secret-key"}`,
+	})
+	if err != nil {
+		t.Fatalf("Proxy() error = %v, want context policy to allow the target", err)
+	}
+	if string(res.Body) != `{"ok":true}` {
+		t.Fatalf("body = %q", res.Body)
+	}
+	fake.AssertSent(func(req *httpclienttest.Request) bool { return true })
+}
+
+func TestHTTPProxyExecutorContextPolicyStillBlocksLoopback(t *testing.T) {
+	client := laraveltest.New(t, bootstrap.Options())
+	ctx := contract.WithEgressResolve(
+		contract.WithNetworkPolicy(client.Context(), contract.NetworkPolicy{AllowPrivateNetwork: true}),
+		func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("127.0.0.1")}, nil },
+	)
+
+	_, err := providers.NewHTTPProxyExecutor().Proxy(ctx, contract.ProxyRequest{
+		Method:      "GET",
+		Path:        "/echo",
+		Credentials: `{"baseUrl":"https://provider.test","apiKey":"secret-key"}`,
+	})
+	providertest.AssertRuntimeCode(t, err, contract.ErrProxyTargetBlocked.Code)
 }

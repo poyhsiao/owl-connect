@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -29,11 +28,11 @@ func TestMetasoExecutorActions(t *testing.T) {
 	})
 
 	executor := NewMetasoExecutor()
-	executor.client, executor.baseURL, executor.AllowPrivateNetwork = server.Client(), server.URL, true
+	executor.client, executor.baseURL = server.Client(), server.URL
 	execute := func(action string, creds string, input map[string]any) (any, error) {
 		t.Helper()
 
-		return executor.Execute(context.Background(), contract.ExecuteRequest{
+		return executor.Execute(aiPrivateNetworkContext(), contract.ExecuteRequest{
 			ActionID:    action,
 			Input:       input,
 			Credentials: creds,
