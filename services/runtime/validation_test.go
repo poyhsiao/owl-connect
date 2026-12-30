@@ -7,8 +7,18 @@ import (
 	"strings"
 	"testing"
 
+	"app/services/catalog"
 	"app/services/contract"
 )
+
+func TestCatalogActionInputSchemasResolve(t *testing.T) {
+	rt := &Runtime{}
+	for _, action := range catalog.DefaultCatalog().Actions() {
+		if _, err := rt.resolveActionInputSchema(action.InputSchema); err != nil {
+			t.Errorf("action %s inputSchema cannot be resolved: %v", action.ID, err)
+		}
+	}
+}
 
 func TestValidateActionInput(t *testing.T) {
 	rt := &Runtime{}
