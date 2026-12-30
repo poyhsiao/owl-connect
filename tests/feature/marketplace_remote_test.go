@@ -220,6 +220,14 @@ func TestMarketplaceAPIRejectsInvalidDiscoveryAndBadKey(t *testing.T) {
 		t.Fatalf("state after invalid discovery = %s", state.Body)
 	}
 
+	emptyKey := admin.PutJSON("/api/marketplace", map[string]any{
+		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "",
+	})
+	emptyKey.AssertStatus(400)
+	if !strings.Contains(emptyKey.Body, "invalid_input") {
+		t.Fatalf("empty key = %s", emptyKey.Body)
+	}
+
 	rejected := admin.PutJSON("/api/marketplace", map[string]any{
 		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "bad-key",
 	})
@@ -234,6 +242,37 @@ func TestMarketplaceAPIRejectsInvalidDiscoveryAndBadKey(t *testing.T) {
 	fake.AssertSent(func(req *httpclienttest.Request) bool {
 		return strings.HasSuffix(req.URL, "/validate") && req.HasHeader("Authorization", "Bearer bad-key")
 	})
+}
+
+func TestMarketplaceExecutionRejectsSuccessEnvelopeOnNon2xx(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	ws := client.Create(factories.Workspace)
+	_, plain, err := runtime.IssueRuntimeToken(ctx, ws.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue runtime token: %v", err)
+	}
+	auth := client.WithToken(plain)
+	adminUser := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	admin := client.ActingAs(&adminUser)
+	httpclienttest.New(client).
+		Respond("marketplace.example/discovery", httpclienttest.JSON(marketplaceDiscovery())).
+		Respond("marketplace.example/validate", httpclienttest.Status(204)).
+		Respond("marketplace.example/actions/example.echo", httpclienttest.JSON(map[string]any{
+			"success": true,
+			"data":    map[string]any{"value": "spoofed"},
+		}).WithStatus(500)).
+		PreventStrayRequests()
+
+	admin.PutJSON("/api/marketplace", map[string]any{
+		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "market-secret",
+	}).AssertStatus(200)
+
+	resp := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
+	resp.AssertStatus(502)
+	if !strings.Contains(resp.Body, "provider_error") || strings.Contains(resp.Body, "spoofed") {
+		t.Fatalf("non-2xx success envelope = %s", resp.Body)
+	}
 }
 
 // BDD marketplace.feature scenario 6

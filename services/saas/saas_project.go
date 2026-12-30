@@ -124,11 +124,6 @@ func (s *Service) Configure(ctx context.Context, input ProjectConfigInput) (*Pro
 	if err != nil {
 		return nil, err
 	}
-	if parsed, parseErr := url.Parse(baseURL); parseErr == nil {
-		if err := validateResolvedHost(ctx, parsed.Hostname()); err != nil {
-			return nil, err
-		}
-	}
 	current, err := s.Project(ctx)
 	if err != nil && !errors.Is(err, ErrSaasNotConfigured) {
 		return nil, err
@@ -136,33 +131,55 @@ func (s *Service) Configure(ctx context.Context, input ProjectConfigInput) (*Pro
 	if current != nil && current.BaseURL != baseURL {
 		return nil, &Error{Code: "oauth_source_mismatch", Message: "Remove the existing project before changing its origin.", StatusCode: http.StatusConflict}
 	}
+	previousKey := ""
+	if current != nil {
+		previousKey = current.ValuePlain()
+	}
 	probe := &models.ManagedProject{BaseURL: baseURL}
 	probe.SetValue(apiKey)
 	discovery, err := s.client().Discover(ctx, probe)
 	if err != nil {
 		return nil, err
 	}
-	if current != nil {
-		if discovery.ProjectID != current.ProjectID {
-			return nil, &Error{Code: "oauth_source_mismatch", Message: "The project identity changed. Reload the configuration before retrying.", StatusCode: http.StatusConflict}
+	var saved *models.ManagedProject
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		locked, err := model.Query[models.ManagedProject]().OrderBy("id").LockForUpdate().First(ctx)
+		if db.IsNotFound(err) {
+			if current != nil {
+				return &Error{Code: "oauth_source_mismatch", Message: "The project was removed while configuring. Reload the configuration before retrying.", StatusCode: http.StatusConflict}
+			}
+			project := &models.ManagedProject{
+				ID:               1,
+				ManagedProjectID: uuid.NewString(),
+				ProjectID:        discovery.ProjectID,
+				BaseURL:          baseURL,
+			}
+			project.SetValue(apiKey)
+			if err := model.Create(ctx, project); err != nil {
+				if db.IsUniqueViolation(err) {
+					return &Error{Code: "oauth_source_mismatch", Message: "The project was configured concurrently. Reload the configuration before retrying.", StatusCode: http.StatusConflict}
+				}
+				return err
+			}
+			saved = project
+			return nil
 		}
-		current.SetValue(apiKey)
-		current.CleanupPaused = 0
-		if err := model.Save(ctx, current); err != nil {
-			return nil, err
+		if err != nil {
+			return err
 		}
-	} else {
-		project := &models.ManagedProject{
-			ID:               1,
-			ManagedProjectID: uuid.NewString(),
-			ProjectID:        discovery.ProjectID,
-			BaseURL:          baseURL,
+		if current == nil || locked.ManagedProjectID != current.ManagedProjectID || locked.ProjectID != discovery.ProjectID || locked.BaseURL != baseURL || locked.ValuePlain() != previousKey {
+			return &Error{Code: "oauth_source_mismatch", Message: "The project identity changed. Reload the configuration before retrying.", StatusCode: http.StatusConflict}
 		}
-		project.SetValue(apiKey)
-		if err := model.Create(ctx, project); err != nil {
-			return nil, err
+		locked.SetValue(apiKey)
+		locked.CleanupPaused = 0
+		if err := model.Save(ctx, &locked); err != nil {
+			return err
 		}
-		current = project
+		saved = &locked
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	cleanup, err := s.CleanupStats(ctx)
 	if err != nil {
@@ -171,9 +188,9 @@ func (s *Service) Configure(ctx context.Context, input ProjectConfigInput) (*Pro
 
 	return &ProjectState{
 		Configured:       true,
-		ManagedProjectID: &current.ManagedProjectID,
-		ProjectID:        &current.ProjectID,
-		BaseURL:          &current.BaseURL,
+		ManagedProjectID: &saved.ManagedProjectID,
+		ProjectID:        &saved.ProjectID,
+		BaseURL:          &saved.BaseURL,
 		Status:           "available",
 		Cleanup:          cleanup,
 	}, nil
@@ -366,6 +383,7 @@ func (s *Service) ResolveConfig(ctx context.Context, service, configID, managedP
 				collect(dependency)
 			}
 		}
+		// DefaultSelected is a UI default and may be deselected; only Required options and their dependencies are mandatory.
 		for _, option := range provider.OAuth2.AuthorizationOptions {
 			if option.Required {
 				collect(option.ID)
@@ -517,20 +535,49 @@ func unsafeSaaSHost(host string) bool {
 		lower == "metadata" || lower == "instance-data"
 }
 
-func validateResolvedHost(ctx context.Context, host string) error {
-	lookupCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
-	defer cancel()
-	addresses, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
-	if err != nil {
-		return nil
-	}
-	for _, address := range addresses {
-		if !isPublicIP(address.IP) {
-			return &Error{Code: "invalid_input", Message: "SaaS baseUrl must be a public HTTPS origin.", StatusCode: http.StatusBadRequest}
+var saasHTTPTransport = newSaaSTransport()
+
+func newSaaSTransport() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// Environment proxies would bypass the validated target address.
+	transport.Proxy = nil
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
 		}
+		if unsafeSaaSHost(host) {
+			return nil, errors.New("SaaS host is not public")
+		}
+		if ip := net.ParseIP(host); ip != nil {
+			if !isPublicIP(ip) {
+				return nil, errors.New("SaaS host is not public")
+			}
+			return dialer.DialContext(ctx, network, address)
+		}
+		lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		addresses, err := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
+		if err != nil {
+			return nil, err
+		}
+		if len(addresses) == 0 {
+			return nil, errors.New("SaaS host is not public")
+		}
+		var chosen net.IP
+		for _, address := range addresses {
+			if !isPublicIP(address.IP) {
+				return nil, errors.New("SaaS host is not public")
+			}
+			if chosen == nil {
+				chosen = address.IP
+			}
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort(chosen.String(), port))
 	}
 
-	return nil
+	return transport
 }
 
 func isPublicIP(ip net.IP) bool {

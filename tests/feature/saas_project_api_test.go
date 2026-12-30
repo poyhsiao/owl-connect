@@ -7,6 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services/runtime"
 	"app/tests"
 
 	"go.laravel.com/httpclienttest"
@@ -130,6 +131,16 @@ func TestSaasProjectManagementAndSourceSelectionAPI(t *testing.T) {
 		!strings.Contains(selected.Body, `"providerConfigId":"config"`) {
 		t.Fatalf("selected source = %s", selected.Body)
 	}
+	workspace := client.Create(factories.Workspace)
+	_, token, err := runtime.IssueRuntimeToken(ctx, workspace.ID, runtime.IssueRuntimeTokenInput{Name: "agent"})
+	if err != nil {
+		t.Fatalf("issue runtime token: %v", err)
+	}
+	setup := client.WithToken(token).GetJSON("/v1/providers/airtable/setup")
+	setup.AssertStatus(200)
+	if !strings.Contains(setup.Body, `"expectedRedirectUri":"https://saas.example/callback"`) {
+		t.Fatalf("saas provider setup = %s", setup.Body)
+	}
 	readback := auth.GetJSON("/api/oauth/sources/airtable")
 	readback.AssertStatus(200)
 	if !strings.Contains(readback.Body, `"mode":"saas"`) {
@@ -155,6 +166,46 @@ func TestSaasProjectManagementAndSourceSelectionAPI(t *testing.T) {
 	removed.AssertStatus(200)
 	if !strings.Contains(removed.Body, `"configured":false`) {
 		t.Fatalf("removed state = %s", removed.Body)
+	}
+}
+
+func TestSaasProjectConfigureRejectsConcurrentKeyChange(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin := client.Create(factories.User, func(u *models.User) { u.IsSuperAdmin = true })
+	auth := client.ActingAs(&admin)
+	initial := &models.ManagedProject{ID: 1, ManagedProjectID: "mp_1", ProjectID: "project_1", BaseURL: "https://saas.example"}
+	initial.SetValue("old-secret")
+	if err := model.Create(ctx, initial); err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	httpclienttest.New(client).
+		Respond("saas.example/v1/saas/oauth/provider-configs", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+			locked, err := model.Query[models.ManagedProject]().WhereEq("id", 1).First(ctx)
+			if err != nil {
+				t.Fatalf("read project: %v", err)
+			}
+			locked.SetValue("rotated-secret")
+			if err := model.Save(ctx, &locked); err != nil {
+				t.Fatalf("rotate project key: %v", err)
+			}
+			return httpclienttest.JSON(map[string]any{"success": true, "data": airtableDiscovery()})
+		})).
+		PreventStrayRequests()
+
+	resp := auth.PutJSON("/api/oauth/managed-project", map[string]any{
+		"baseUrl": "https://saas.example", "projectApiKey": "new-secret",
+	})
+	resp.AssertStatus(409)
+	if !strings.Contains(resp.Body, "oauth_source_mismatch") {
+		t.Fatalf("concurrent configure = %s", resp.Body)
+	}
+	stored, err := model.Query[models.ManagedProject]().WhereEq("id", 1).First(ctx)
+	if err != nil {
+		t.Fatalf("read stored project: %v", err)
+	}
+	if stored.ValuePlain() != "rotated-secret" {
+		t.Fatalf("project key was overwritten by the stale configure")
 	}
 }
 

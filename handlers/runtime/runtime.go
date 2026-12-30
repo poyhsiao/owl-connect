@@ -162,18 +162,14 @@ func GetProviderSetup(r *web.Request) *web.Response {
 			return failRuntime(saas.RuntimeError(err))
 		}
 		if source.Mode == "saas" {
-			_, _, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
-			if err != nil {
-				return failRuntime(saas.RuntimeError(err))
-			}
-			redirectURI, err := svc.Saas.ExpectedRedirectURI(r)
+			_, config, err := svc.Saas.ResolveConfig(r, service, source.ProviderConfigID, source.ManagedProjectID)
 			if err != nil {
 				return failRuntime(saas.RuntimeError(err))
 			}
 			payload["oauthClient"] = map[string]any{
 				"configured":            true,
 				"customClientAvailable": false,
-				"expectedRedirectUri":   redirectURI,
+				"expectedRedirectUri":   config.CallbackURL,
 				"missingFields":         []string{},
 				"secretConfigured":      false,
 				"requestedScopes":       []string{},

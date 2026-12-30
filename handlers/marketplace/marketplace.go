@@ -146,13 +146,14 @@ func fail(err error) *web.Response {
 	var marketplaceErr *catalog.MarketplaceError
 	if errors.As(err, &marketplaceErr) {
 		status := marketplaceErr.Status
-		switch status {
-		case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusBadGateway, http.StatusGatewayTimeout:
-		default:
+		if status == 0 {
 			status = http.StatusBadRequest
 		}
 		resp := web.JSON(map[string]any{"errorCode": marketplaceErr.Code, "error": marketplaceErr.Message})
 		resp.Status = status
+		if marketplaceErr.RetryAfter != "" && (status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable || status == http.StatusBadGateway) {
+			resp.Header.Set("Retry-After", marketplaceErr.RetryAfter)
+		}
 
 		return resp
 	}

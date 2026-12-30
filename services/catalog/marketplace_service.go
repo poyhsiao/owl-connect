@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
@@ -134,6 +135,7 @@ type Marketplace struct {
 	state    MarketplaceState
 
 	writeMu sync.Mutex
+	loadMu  sync.Mutex
 	retryAt time.Time
 }
 
@@ -151,12 +153,14 @@ func NewMarketplace(c *Catalog) *Marketplace {
 // Load initializes the in-process snapshot from stored configuration once.
 // Activation failures are reflected in state, never returned as errors.
 func (m *Marketplace) Load(ctx context.Context) error {
-	m.mu.Lock()
-	if m.loaded || !m.retryAt.IsZero() && time.Now().Before(m.retryAt) {
-		m.mu.Unlock()
+	if m.loadedOrBackingOff(ctx) {
 		return nil
 	}
-	m.mu.Unlock()
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+	if m.loadedOrBackingOff(ctx) {
+		return nil
+	}
 	setting, err := currentMarketplaceSetting(ctx)
 	if err != nil {
 		return err
@@ -205,12 +209,18 @@ func (m *Marketplace) Load(ctx context.Context) error {
 		return nil
 	}
 	if retry {
-		m.retryAt = time.Now().Add(marketplaceActivationRetry)
+		m.retryAt = date.Now(ctx).Add(marketplaceActivationRetry)
 	} else {
 		m.retryAt = time.Time{}
 	}
 
 	return nil
+}
+
+func (m *Marketplace) loadedOrBackingOff(ctx context.Context) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.loaded || (!m.retryAt.IsZero() && date.Now(ctx).Before(m.retryAt))
 }
 
 // State returns the redacted current state.
@@ -239,6 +249,8 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	if err := m.Load(ctx); err != nil {
 		return MarketplaceState{}, err
 	}
+	m.writeMu.Lock()
+	defer m.writeMu.Unlock()
 	previous, err := currentMarketplaceSetting(ctx)
 	if err != nil {
 		return MarketplaceState{}, err
@@ -257,6 +269,9 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	apiKey := ""
 	if input.APIKey != nil {
 		apiKey = strings.TrimSpace(*input.APIKey)
+		if apiKey == "" {
+			return MarketplaceState{}, &MarketplaceError{Code: "invalid_input", Message: "apiKey cannot be empty.", Status: http.StatusBadRequest}
+		}
 	}
 	if previous != nil && discoveryURL != discoveryURLValue(previous) && apiKey == "" {
 		return MarketplaceState{}, &MarketplaceError{Code: "invalid_input", Message: "A new apiKey is required when changing the discovery URL.", Status: http.StatusBadRequest}
@@ -294,14 +309,7 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 			Status:       "disabled",
 		}
 	}
-	m.writeMu.Lock()
-	current, err := currentMarketplaceSetting(ctx)
-	if err != nil {
-		m.writeMu.Unlock()
-		return MarketplaceState{}, err
-	}
-	if err := m.storeConfig(ctx, current, discoveryURL, apiKey, enabled); err != nil {
-		m.writeMu.Unlock()
+	if err := m.storeConfig(ctx, previous, discoveryURL, apiKey, enabled); err != nil {
 		return MarketplaceState{}, err
 	}
 	m.mu.Lock()
@@ -310,7 +318,6 @@ func (m *Marketplace) Configure(ctx context.Context, input MarketplaceConfigInpu
 	m.snapshot = nextSnapshot
 	m.state = nextState
 	m.mu.Unlock()
-	m.writeMu.Unlock()
 
 	return nextState, nil
 }
@@ -531,6 +538,9 @@ func (m *Marketplace) Execute(ctx context.Context, actionID, alias string, input
 	}
 	var success bool
 	if raw, ok := envelope["success"]; ok && json.Unmarshal(raw, &success) == nil && success {
+		if status < 200 || status >= 300 {
+			return nil, &MarketplaceError{Code: "provider_error", Message: fmt.Sprintf("Marketplace action failed with HTTP %d.", status), Status: http.StatusBadGateway}
+		}
 		if rawData, ok := envelope["data"]; ok {
 			data, err := decodeMarketplaceJSON(rawData)
 			if err != nil {
@@ -740,6 +750,8 @@ var marketplaceHTTPTransport = newMarketplaceTransport()
 
 func newMarketplaceTransport() *http.Transport {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// Environment proxies would bypass the validated target address.
+	transport.Proxy = nil
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)

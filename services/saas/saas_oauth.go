@@ -51,6 +51,8 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 	var source *models.OAuthSource
 	var externalUserID string
 	var request *models.ConnectionRequest
+	var callbackURI string
+	state := uuid.NewString()
 	leaseID := uuid.NewString()
 	now := time.Now()
 	err := db.Transaction(ctx, func(ctx context.Context) error {
@@ -71,6 +73,10 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 		if storedSource.ManagedProjectID != storedProject.ManagedProjectID {
 			return &Error{Code: "oauth_source_mismatch", Message: "The OAuth source no longer matches the managed project.", StatusCode: http.StatusConflict}
 		}
+		callbackURI, err = s.completionURI(ctx, state)
+		if err != nil {
+			return err
+		}
 		userID, err := s.ExternalUserID(ctx)
 		if err != nil {
 			return err
@@ -81,7 +87,7 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 			Provider:         in.Provider,
 			Name:             in.Name,
 			Kind:             models.ConnectionRequestSaas,
-			State:            uuid.NewString(),
+			State:            state,
 			Status:           models.ConnectionRequestInitiated,
 			ManagedProjectID: &storedProject.ManagedProjectID,
 			ProviderConfigID: &storedSource.ProviderConfigID,
@@ -103,10 +109,6 @@ func (s *Service) StartRequest(ctx context.Context, in RequestInput) (*RequestSt
 	}
 	if request == nil {
 		return nil, nil
-	}
-	callbackURI, err := s.completionURI(ctx, request.State)
-	if err != nil {
-		return nil, err
 	}
 
 	remote, err := s.remote().CreateLink(ctx, project, source.ProviderConfigID, externalUserID, "connect-"+request.State, callbackURI)

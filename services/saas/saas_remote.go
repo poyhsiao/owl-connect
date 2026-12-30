@@ -143,7 +143,7 @@ type saasDeleteResult struct {
 func saasCall[T any](ctx context.Context, project *models.ManagedProject, method, path string, body any) (T, error) {
 	var zero T
 
-	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Timeout(30 * time.Second)
+	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Transport(saasHTTPTransport).Timeout(30 * time.Second).CheckRedirect(blockRedirects)
 	if body != nil {
 		client = client.JSON(body)
 	}

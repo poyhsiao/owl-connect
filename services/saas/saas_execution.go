@@ -108,6 +108,7 @@ func (s *Service) executionSelector(ctx context.Context, connection *models.Conn
 
 func prepareProxyRequest(endpoint, method string, query map[string]string, headers map[string]string, body []byte, contentType string) (ProxyRequestInput, error) {
 	normalizedMethod := strings.ToUpper(strings.TrimSpace(method))
+	// The SaaS proxy contract accepts only GET/POST/PUT/PATCH/DELETE; HEAD stays local-only.
 	switch normalizedMethod {
 	case http.MethodDelete, http.MethodGet, http.MethodPatch, http.MethodPost, http.MethodPut:
 	default:

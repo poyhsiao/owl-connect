@@ -236,9 +236,6 @@ func executeRequest(ctx context.Context, project *models.ManagedProject, method,
 	if decodeErr != nil || parsed.success == nil || !*parsed.success {
 		return envelope{}, protocolError("SaaS returned an invalid response envelope.")
 	}
-	if parsed.data == nil {
-		return envelope{}, protocolError("SaaS returned an invalid response envelope.")
-	}
 
 	return parsed, nil
 }
@@ -277,7 +274,7 @@ type envelope struct {
 }
 
 func sendSaaSRequest(ctx context.Context, project *models.ManagedProject, method, path string, body any, timeout time.Duration, limit int64, tooLarge *Error) (*httpclient.Response, error) {
-	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Timeout(timeout).CheckRedirect(blockRedirects)
+	client := httpclient.Token(project.ValuePlain()).AcceptJSON().Transport(saasHTTPTransport).Timeout(timeout).CheckRedirect(blockRedirects)
 	if body != nil {
 		client = client.JSON(body)
 	}

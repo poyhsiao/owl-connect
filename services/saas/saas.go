@@ -132,14 +132,3 @@ func (s *Service) completionURI(ctx context.Context, state string) (string, erro
 
 	return origin + "/oauth/saas/complete?request=" + url.QueryEscape(state), nil
 }
-
-// ExpectedRedirectURI returns the local completion callback origin used by the
-// hosted OAuth flow.
-func (s *Service) ExpectedRedirectURI(ctx context.Context) (string, error) {
-	origin, err := s.requireOrigin(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	return origin + "/oauth/saas/complete", nil
-}
