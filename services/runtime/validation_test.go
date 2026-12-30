@@ -40,15 +40,21 @@ func TestValidateActionInput(t *testing.T) {
 	}
 }
 
-func TestValidateActionInputSkipsUnsupportedRegexPattern(t *testing.T) {
+func TestValidateActionInputDropsUnsupportedRegexPatternOnly(t *testing.T) {
 	rt := &Runtime{}
 	schema := map[string]any{
-		"type": "object",
+		"type":     "object",
+		"required": []any{"domain"},
 		"properties": map[string]any{
 			"domain": map[string]any{"type": "string", "pattern": `^(?!-)[a-z]+$`},
 		},
 	}
-	if err := rt.validateActionInput(schema, map[string]any{"domain": "example"}); err != nil {
-		t.Fatalf("JS-only pattern should skip validation, got: %v", err)
+	for _, input := range []map[string]any{{}, {"domain": 123}} {
+		if err := rt.validateActionInput(schema, input); err == nil {
+			t.Fatalf("input %v should fail required/type validation even with JS-only pattern", input)
+		}
+	}
+	if err := rt.validateActionInput(schema, map[string]any{"domain": "-bad"}); err != nil {
+		t.Fatalf("only the unsupported pattern should be skipped, got: %v", err)
 	}
 }

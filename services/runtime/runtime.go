@@ -62,8 +62,7 @@ type Runtime struct {
 	// falling back to a local executor.
 	SaaS SaaSExecutor
 	// Marketplace resolves configured Marketplace actions.
-	Marketplace *catalog.Marketplace
-	// resolvedSchemas caches compiled action input schemas by schema content.
+	Marketplace     *catalog.Marketplace
 	resolvedSchemas sync.Map
 }
 
