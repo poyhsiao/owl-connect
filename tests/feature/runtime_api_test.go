@@ -89,23 +89,25 @@ func TestRuntimeAPITokenCannotUseOtherWorkspaceConnection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
-	// Only workspace B has the example connection.
+	// Only workspace B has the abuseipdb connection. abuseipdb requires a
+	// credential, so workspace A cannot fall back to a virtual no_auth connection.
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = wsB.ID
-		c.Provider = "example"
+		c.Provider = "abuseipdb"
 		c.Name = "default"
-		c.AuthType = models.AuthNoAuth
+		c.AuthType = models.AuthAPIKey
 		c.Status = models.ConnectionActive
+		c.SetCredentials(`{"apiKey":"workspace-b-secret"}`)
 	})
 
-	resp := client.WithHeader("Authorization", "Bearer "+plainA).PostJSON("/v1/actions/example.echo", map[string]any{
+	resp := client.WithHeader("Authorization", "Bearer "+plainA).PostJSON("/v1/actions/abuseipdb.check_ip", map[string]any{
 		"input": map[string]any{"hello": "world"},
 	})
 	resp.AssertStatus(404)
 	if !strings.Contains(resp.Body, "connection_not_found") {
 		t.Fatalf("body = %s, want connection_not_found", resp.Body)
 	}
-	if strings.Contains(resp.Body, "world") {
+	if strings.Contains(resp.Body, "world") || strings.Contains(resp.Body, "workspace-b-secret") {
 		t.Fatalf("body = %s, cross-workspace data leaked", resp.Body)
 	}
 }

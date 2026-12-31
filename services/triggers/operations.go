@@ -572,6 +572,7 @@ func (s *Service) executeReceive(
 	base.State = state
 	base.Input = map[string]any{
 		"config":         nonNilMap(trigger.Config.V),
+		"callbackSecret": trigger.DecryptedCallbackSecret(),
 		"subscriptionId": trigger.ID,
 		"method":         req.Method,
 		"headers":        req.Headers,

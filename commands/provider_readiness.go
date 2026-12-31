@@ -5,12 +5,15 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
+	"sort"
 	"strings"
 
 	"go.laravel.com/console"
 
 	"app/services"
 	"app/services/catalog"
+	"app/services/contract"
 )
 
 // ProviderReadiness cross-checks the readiness document, the public catalog
@@ -73,8 +76,88 @@ func (c *ProviderReadiness) Run(ctx context.Context, out *console.Console) error
 		}
 	}
 
-	out.Line(fmt.Sprintf("Public providers: %d; imported assets: %d; ready imported: %d", len(public), len(imported), readyImported))
+	readyTriggers := readyTriggersInDoc(text)
+	for _, provider := range public {
+		published := sortedIDs(providerTriggerIDs(provider.Triggers))
+		documented := sortedIDs(readyTriggers[provider.Service])
+		if !slices.Equal(published, documented) {
+			return fmt.Errorf("provider %s trigger readiness and publication disagree: %v vs %v", provider.Service, documented, published)
+		}
+	}
+	for service, triggers := range readyTriggers {
+		if len(triggers) == 0 || publicServices[service] {
+			continue
+		}
+		return fmt.Errorf("docs/provider-readiness.md lists ready triggers for %s, which is not a public provider", service)
+	}
+
+	out.Line(fmt.Sprintf("Public providers: %d; imported assets: %d; ready imported: %d; ready triggers: %d",
+		len(public), len(imported), readyImported, countTriggers(public)))
 	return nil
+}
+
+// readyTriggersInDoc reads the Triggers cell of every readiness table row: the
+// backticked trigger ids that are ready for that provider.
+func readyTriggersInDoc(doc string) map[string][]string {
+	triggers := make(map[string][]string)
+	for _, line := range strings.Split(doc, "\n") {
+		service, ok := readinessRowService(line)
+		if !ok {
+			continue
+		}
+		cells := strings.Split(strings.TrimSpace(line), "|")
+		if len(cells) < 8 {
+			continue
+		}
+		for _, id := range backtickedIDs(cells[6]) {
+			triggers[service] = append(triggers[service], id)
+		}
+	}
+
+	return triggers
+}
+
+// backtickedIDs returns the `id` tokens of one readiness cell.
+func backtickedIDs(cell string) []string {
+	var ids []string
+	for {
+		start := strings.Index(cell, "`")
+		if start < 0 {
+			return ids
+		}
+		cell = cell[start+1:]
+		end := strings.Index(cell, "`")
+		if end < 0 {
+			return ids
+		}
+		ids = append(ids, cell[:end])
+		cell = cell[end+1:]
+	}
+}
+
+func providerTriggerIDs(triggers []contract.TriggerDefinition) []string {
+	ids := make([]string, 0, len(triggers))
+	for _, trigger := range triggers {
+		ids = append(ids, trigger.ID)
+	}
+
+	return ids
+}
+
+func sortedIDs(ids []string) []string {
+	out := append([]string(nil), ids...)
+	sort.Strings(out)
+
+	return out
+}
+
+func countTriggers(providers []*contract.Provider) int {
+	total := 0
+	for _, provider := range providers {
+		total += len(provider.Triggers)
+	}
+
+	return total
 }
 
 // checkReadinessOrder keeps each readiness table sorted by service id. Rows are

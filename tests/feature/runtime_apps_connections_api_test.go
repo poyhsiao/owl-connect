@@ -66,8 +66,16 @@ func TestRuntimeAppsEndpointsArePolicyAwareAndIsolated(t *testing.T) {
 	if err := json.Unmarshal([]byte(list.Body), &apps); err != nil {
 		t.Fatalf("decode apps: %v", err)
 	}
-	if len(apps) != 2 {
-		t.Fatalf("apps = %s, want allowed + no_auth only", list.Body)
+	storedApps, virtualApps := 0, 0
+	for _, app := range apps {
+		if app["virtual"] == true {
+			virtualApps++
+			continue
+		}
+		storedApps++
+	}
+	if storedApps != 2 || virtualApps == 0 {
+		t.Fatalf("apps = %s, want the two stored apps plus virtual no_auth connections", list.Body)
 	}
 	if strings.Contains(list.Body, "secret") || strings.Contains(list.Body, "foreign-key") || strings.Contains(list.Body, "foreign") {
 		t.Fatalf("apps leaked credentials or foreign workspace: %s", list.Body)

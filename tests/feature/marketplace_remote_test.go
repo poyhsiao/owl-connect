@@ -116,7 +116,12 @@ func TestMarketplaceAPIConfigurationAndRemoteExecution(t *testing.T) {
 		t.Fatalf("other workspace preference = %s, want unaffected", otherPreferences.Body)
 	}
 
-	blocked := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{"x": 1}})
+	// example is a no_auth provider: the marketplace connection takes part
+	// only when selected by its alias (reference resolveMarketplaceSummary).
+	blocked := auth.PostJSON("/v1/actions/example.echo", map[string]any{
+		"connectionName": "marketplace_test",
+		"input":          map[string]any{"x": 1},
+	})
 	blocked.AssertStatus(404)
 	if !strings.Contains(blocked.Body, "connection_not_found") {
 		t.Fatalf("disabled marketplace action = %s", blocked.Body)
@@ -126,7 +131,10 @@ func TestMarketplaceAPIConfigurationAndRemoteExecution(t *testing.T) {
 	enabled := auth.PatchJSON("/api/provider-preferences/example", map[string]any{"enabled": true})
 	enabled.AssertStatus(200)
 
-	executed := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{"x": 1}})
+	executed := auth.PostJSON("/v1/actions/example.echo", map[string]any{
+		"connectionName": "marketplace_test",
+		"input":          map[string]any{"x": 1},
+	})
 	executed.AssertStatus(200)
 	if !strings.Contains(executed.Body, `"value":"remote"`) {
 		t.Fatalf("marketplace action = %s", executed.Body)
@@ -181,8 +189,16 @@ func TestMarketplaceAPIConfigurationAndRemoteExecution(t *testing.T) {
 	if !strings.Contains(removed.Body, `"configured":false`) || !strings.Contains(removed.Body, `"status":"disabled"`) {
 		t.Fatalf("removed marketplace = %s", removed.Body)
 	}
+	// Removed marketplace falls back to the local virtual no_auth connection.
+	sentBeforeLocal := len(fake.Sent())
 	afterRemove := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{"x": 1}})
-	afterRemove.AssertStatus(404)
+	afterRemove.AssertStatus(200)
+	if !strings.Contains(afterRemove.Body, `"echo"`) || strings.Contains(afterRemove.Body, "remote") {
+		t.Fatalf("removed marketplace action = %s, want local echo", afterRemove.Body)
+	}
+	if len(fake.Sent()) != sentBeforeLocal {
+		t.Fatal("local no_auth fallback sent a marketplace request")
+	}
 }
 
 // BDD marketplace.feature scenario 5
@@ -269,7 +285,10 @@ func TestMarketplaceExecutionRejectsSuccessEnvelopeOnNon2xx(t *testing.T) {
 		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "market-secret",
 	}).AssertStatus(200)
 
-	resp := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
+	resp := auth.PostJSON("/v1/actions/example.echo", map[string]any{
+		"connectionName": "marketplace_test",
+		"input":          map[string]any{},
+	})
 	resp.AssertStatus(502)
 	if !strings.Contains(resp.Body, "provider_error") || strings.Contains(resp.Body, "spoofed") {
 		t.Fatalf("non-2xx success envelope = %s", resp.Body)
@@ -313,8 +332,13 @@ func TestMarketplaceDisablePreservesDiscoveryURLAndClearsSnapshot(t *testing.T) 
 	if strings.Contains(apps.Body, `"alias":"marketplace_test"`) {
 		t.Fatalf("disabled marketplace still listed: %s", apps.Body)
 	}
+	// example is no_auth: with the marketplace disabled the local virtual
+	// connection answers instead of a remote call.
 	executed := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
-	executed.AssertStatus(404)
+	executed.AssertStatus(200)
+	if !strings.Contains(executed.Body, `"echo"`) {
+		t.Fatalf("disabled marketplace action = %s, want local echo", executed.Body)
+	}
 	fake.AssertSentCount(2)
 }
 
@@ -345,7 +369,10 @@ func TestMarketplaceExecutionPreservesBusinessFailure(t *testing.T) {
 		"discoveryUrl": "https://marketplace.example/discovery", "apiKey": "market-secret",
 	}).AssertStatus(200)
 
-	resp := auth.PostJSON("/v1/actions/example.echo", map[string]any{"input": map[string]any{}})
+	resp := auth.PostJSON("/v1/actions/example.echo", map[string]any{
+		"connectionName": "marketplace_test",
+		"input":          map[string]any{},
+	})
 	resp.AssertStatus(429)
 	if resp.Header.Get("Retry-After") != "9" {
 		t.Fatalf("Retry-After = %q, want 9", resp.Header.Get("Retry-After"))

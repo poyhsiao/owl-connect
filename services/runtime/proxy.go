@@ -96,7 +96,7 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		return ProxyResult{}, out, err
 	}
 	conn := target.connection
-	out.Connection = conn
+	out.Connection = target.auditConnection()
 	if target.kind == targetMarketplace {
 		return ProxyResult{}, out, contract.RemoteError("proxy_not_supported", "Marketplace connections do not support proxy execution.", http.StatusNotImplemented, "unsupported", "", "")
 	}
@@ -178,7 +178,9 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 		}
 		conn = resolved
 		credentials = resolvedCredentials
-		out.Connection = conn
+		if !target.virtual {
+			out.Connection = conn
+		}
 	}
 
 	resp, err := provider.Proxy.Proxy(ctx, contract.ProxyRequest{

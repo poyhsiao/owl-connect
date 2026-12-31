@@ -23,7 +23,14 @@ type connectedApp struct {
 	AccountLabel      string                    `json:"accountLabel,omitempty"`
 	ProviderAccountID string                    `json:"providerAccountId,omitempty"`
 	IsDefault         bool                      `json:"isDefault"`
+	Virtual           bool                      `json:"virtual,omitempty"`
 	Marketplace       *marketplaceIdentity      `json:"marketplace,omitempty"`
+}
+
+// virtualNoAuthID is the stable id of a synthesized no_auth connection; it
+// mirrors the reference `${service}:${connectionName}` shape.
+func virtualNoAuthID(service, name string) string {
+	return service + ":" + name
 }
 
 type marketplaceIdentity struct {
@@ -80,6 +87,29 @@ func workspaceApps(r *web.Request, scope *runtimesvc.Scope) ([]connectedApp, err
 		p, _ := svc.Catalog.Provider(c.Provider)
 		apps = append(apps, publicApp(c, p))
 	}
+	storedServices := make(map[string]bool, len(rows))
+	for _, c := range rows {
+		storedServices[c.Provider] = true
+	}
+	// Providers that accept no_auth expose a virtual default connection when
+	// the Workspace has no stored connection for them (reference
+	// connection-service.ts summarizeProviderConnections); no_auth connections
+	// ignore connection grants.
+	for _, p := range svc.Catalog.Providers() {
+		if storedServices[p.Service] || !runtimesvc.ProviderSupportsNoAuth(p) {
+			continue
+		}
+		apps = append(apps, connectedApp{
+			ID:          virtualNoAuthID(p.Service, "default"),
+			Service:     p.Service,
+			Alias:       "default",
+			Status:      string(models.ConnectionActive),
+			AuthType:    models.AuthNoAuth,
+			DisplayName: p.DisplayName,
+			IsDefault:   true,
+			Virtual:     true,
+		})
+	}
 	marketplaceApps, err := marketplaceConnectedApps(r, scope, token.WorkspaceID, connectedServices)
 	if err != nil {
 		return nil, err
@@ -111,6 +141,11 @@ func marketplaceConnectedApps(r *web.Request, scope *runtimesvc.Scope, workspace
 		if provider != nil {
 			displayName = provider.DisplayName
 		}
+		isDefault := !storedServices[item.Service]
+		if provider != nil && runtimesvc.ProviderSupportsNoAuth(provider) && !storedServices[item.Service] {
+			// The virtual no_auth connection is the provider's default.
+			isDefault = false
+		}
 		apps = append(apps, connectedApp{
 			ID:                item.ID,
 			Service:           item.Service,
@@ -120,7 +155,7 @@ func marketplaceConnectedApps(r *web.Request, scope *runtimesvc.Scope, workspace
 			DisplayName:       displayName,
 			AccountLabel:      item.DisplayName,
 			ProviderAccountID: item.ID,
-			IsDefault:         !storedServices[item.Service],
+			IsDefault:         isDefault,
 			Marketplace:       &marketplaceIdentity{ID: marketplaceID, Pricing: item.Pricing},
 		})
 	}

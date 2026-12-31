@@ -25,12 +25,18 @@ type Catalog struct {
 	inputContracts sync.Map
 }
 
-// NewCatalog builds a catalog from providers; later duplicates win.
+// NewCatalog builds a catalog from providers; later duplicates win. A provider
+// exposes its triggers only once a Go trigger executor is attached; a trigger
+// without one is absent from the public catalog (ADR-0001).
 func NewCatalog(providers ...*contract.Provider) *Catalog {
 	c := &Catalog{providers: make(map[string]*contract.Provider, len(providers))}
 	for _, p := range providers {
 		if p == nil || p.Service == "" {
 			continue
+		}
+		if p.TriggerExecutor == nil {
+			p.Triggers = nil
+			p.TriggerPermissions = nil
 		}
 		c.providers[p.Service] = p
 	}
@@ -726,8 +732,8 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("gist", devtools.NewGistExecutor()),
 		mustImportedProvider("gitea", devtools.NewGiteaExecutor()),
 		mustImportedProvider("gitee", devtools.NewGiteeExecutor()),
-		mustImportedProvider("github", devtools.NewGithubExecutor()),
-		mustImportedProvider("gitlab", devtools.NewGitlabExecutor()),
+		mustImportedProviderWithTrigger("github", devtools.NewGithubExecutor(), devtools.NewGithubTriggerExecutor()),
+		mustImportedProviderWithTrigger("gitlab", devtools.NewGitlabExecutor(), devtools.NewGitlabTriggerExecutor()),
 		mustImportedProvider("givebutter", finance.NewGivebutterExecutor()),
 		mustImportedProvider("gladia", ai.NewGladiaExecutor(nil)),
 		mustImportedProvider("gleap", comms.NewGleapExecutor()),
@@ -1188,7 +1194,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProviderWithProxy("ozon", finance.NewOzonExecutor(), finance.NewOzonProxy()),
 		mustImportedProvider("paddle", finance.NewPaddleExecutor()),
 		mustImportedProvider("pagerduty", devtools.NewPagerdutyExecutor()),
-		mustImportedProvider("pandadoc", productivity.NewPandadocExecutor(reader)),
+		mustImportedProviderWithTrigger("pandadoc", productivity.NewPandadocExecutor(reader), productivity.NewPandadocTriggerExecutor()),
 		mustImportedProvider("panjiva", knowledge.NewPanjivaExecutor()),
 		mustImportedProvider("paperform", productivity.NewPaperformExecutor()),
 		mustImportedProvider("paperless_ngx", productivity.NewPaperlessExecutor(uploadTransit, reader)),
@@ -1235,7 +1241,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("pingdom", devtools.NewPingdomExecutor()),
 		mustImportedProvider("pinpoint", productivity.NewPinpointExecutor()),
 		mustImportedProvider("pipedream", devtools.NewPipedreamExecutor()),
-		mustImportedProvider("pipedrive", productivity.NewPipedriveExecutor()),
+		mustImportedProviderWithTrigger("pipedrive", productivity.NewPipedriveExecutor(), productivity.NewPipedriveTriggerExecutor()),
 		mustImportedProvider("pivotal_tracker", productivity.NewPivotalTrackerExecutor()),
 		mustImportedProvider("pixellab", ai.NewPixellabExecutor(reader, uploadTransit)),
 		mustImportedProvider("pkulaw", knowledge.NewPkulawExecutor()),
@@ -1339,7 +1345,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("repairshopr", productivity.NewRepairshoprExecutor()),
 		mustImportedProvider("replicate", ai.NewReplicateExecutor()),
 		mustImportedProvider("reply_io", marketing.NewReplyIOExecutor()),
-		mustImportedProvider("resend", comms.NewResendExecutor()),
+		mustImportedProviderWithTrigger("resend", comms.NewResendExecutor(), comms.NewResendTriggerExecutor()),
 		mustImportedProvider("respond_io", comms.NewRespondIOExecutor()),
 		mustImportedProvider("retable", productivity.NewRetableExecutor()),
 		mustImportedProvider("retell_ai", ai.NewRetellAIExecutor()),

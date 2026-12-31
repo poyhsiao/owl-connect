@@ -231,7 +231,7 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return out, err
 	}
 	out.Provider = provider.Service
-	out.Connection = target.connection
+	out.Connection = target.auditConnection()
 
 	switch target.kind {
 	case targetSaas:
@@ -279,7 +279,9 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		}
 		conn = resolved
 		credentials = resolvedCredentials
-		out.Connection = conn
+		if !target.virtual {
+			out.Connection = conn
+		}
 	}
 
 	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{

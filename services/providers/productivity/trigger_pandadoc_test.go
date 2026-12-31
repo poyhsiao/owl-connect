@@ -1,0 +1,171 @@
+package productivity
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+
+	"app/models"
+	"app/services/contract"
+)
+
+func pandadocTestSignature(secret string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
+	var mu sync.Mutex
+	items := []any{}
+	created := map[string]any{}
+	aligned := map[string]any{}
+	deleted := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("authorization") != "API-Key pd-key" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/public/v1/webhook-subscriptions":
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
+		case r.Method == http.MethodPost && r.URL.Path == "/public/v1/webhook-subscriptions":
+			created = map[string]any{}
+			_ = json.NewDecoder(r.Body).Decode(&created)
+			items = append(items, map[string]any{"uuid": "wh1", "shared_key": "shared-1", "url": created["url"]})
+			_, _ = w.Write([]byte(`{"uuid":"wh1","shared_key":"shared-1"}`))
+		case r.Method == http.MethodPatch && r.URL.Path == "/public/v1/webhook-subscriptions/wh1":
+			aligned = map[string]any{}
+			_ = json.NewDecoder(r.Body).Decode(&aligned)
+			_, _ = w.Write([]byte(`{"uuid":"wh1","shared_key":"shared-1"}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/public/v1/webhook-subscriptions/wh1":
+			deleted = true
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	executor := NewPandadocTriggerExecutor()
+	executor.client = server.Client()
+	executor.baseURL = server.URL
+	subscription := map[string]any{}
+	state := &contract.TriggerState{
+		Subscription: subscription,
+		SaveSubscription: func(value map[string]any, _ time.Time) error {
+			subscription = value
+			return nil
+		},
+	}
+	base := func(active bool) contract.TriggerExecuteRequest {
+		return contract.TriggerExecuteRequest{
+			TriggerID: "pandadoc.on_document_event", Operation: models.TriggerReconcile,
+			Credentials: `{"apiKey":"pd-key"}`,
+			Input: map[string]any{
+				"config":         map[string]any{"completedOnly": true},
+				"endpointUrl":    "https://flow.example/hook",
+				"callbackSecret": "cb-secret",
+				"requestKey":     "key-1",
+				"active":         active,
+			},
+			State: state,
+		}
+	}
+
+	out, err := executor.Execute(context.Background(), base(true))
+	if err != nil || out.(map[string]any)["outcome"] != "ready" {
+		t.Fatalf("create = %+v err=%v", out, err)
+	}
+	mu.Lock()
+	if created["name"] != "OOMOL document status" || created["url"] != "https://flow.example/hook" || created["active"] != true {
+		t.Fatalf("create body = %+v", created)
+	}
+	if aligned["url"] != "https://flow.example/hook" || aligned["active"] != true {
+		t.Fatalf("align body = %+v", aligned)
+	}
+	mu.Unlock()
+	if subscription["hookId"] != "wh1" || subscription["secret"] != "shared-1" {
+		t.Fatalf("subscription = %+v", subscription)
+	}
+
+	if _, err := executor.Execute(context.Background(), base(false)); err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+	if !deleted || len(subscription) != 0 {
+		t.Fatalf("deleted = %v subscription = %+v", deleted, subscription)
+	}
+}
+
+func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
+	executor := NewPandadocTriggerExecutor()
+	payload := []any{
+		map[string]any{"event": "document_state_changed", "data": map[string]any{
+			"id": "doc-1", "status": "document.completed", "date_modified": "2026-01-01T00:00:00Z",
+		}},
+		map[string]any{"event": "document_state_changed", "data": map[string]any{
+			"id": "doc-2", "status": "document.draft", "date_modified": "2026-01-01T00:00:00Z",
+		}},
+	}
+	raw, _ := json.Marshal(payload)
+	base := contract.TriggerExecuteRequest{
+		TriggerID: "pandadoc.on_document_event", Operation: models.TriggerReceive,
+		Input: map[string]any{
+			"config":  map[string]any{"completedOnly": true},
+			"rawBody": string(raw),
+			"payload": payload,
+			"query":   map[string]string{"signature": pandadocTestSignature("shared-1", raw)},
+		},
+		State: &contract.TriggerState{Subscription: map[string]any{"secret": "shared-1"}},
+	}
+	out, err := executor.Execute(context.Background(), base)
+	if err != nil {
+		t.Fatalf("receive: %v", err)
+	}
+	record := out.(map[string]any)
+	events := record["outputs"].(map[string]any)["events"].([]any)
+	if record["outcome"] != "event" || len(events) != 1 {
+		t.Fatalf("receive = %+v", out)
+	}
+	digestInput, _ := json.Marshal([]string{`["doc-1","document.completed","2026-01-01T00:00:00Z"]`})
+	digest := sha256.Sum256(digestInput)
+	if record["dedupeKey"] != hex.EncodeToString(digest[:]) {
+		t.Fatalf("dedupeKey = %v, want signed-identity digest", record["dedupeKey"])
+	}
+
+	bad := base
+	bad.Input = map[string]any{}
+	for key, value := range base.Input {
+		bad.Input[key] = value
+	}
+	bad.Input["query"] = map[string]string{"signature": "deadbeef"}
+	if out, _ := executor.Execute(context.Background(), bad); out.(map[string]any)["status"] != 401 {
+		t.Fatalf("bad signature = %+v, want 401", out)
+	}
+
+	notArray := base
+	notArray.Input = map[string]any{}
+	for key, value := range base.Input {
+		notArray.Input[key] = value
+	}
+	notArray.Input["payload"] = map[string]any{"event": "document_state_changed"}
+	if out, _ := executor.Execute(context.Background(), notArray); out.(map[string]any)["status"] != 400 {
+		t.Fatalf("non-array payload = %+v, want 400", out)
+	}
+
+	noSecret := base
+	noSecret.State = &contract.TriggerState{Subscription: map[string]any{}}
+	if out, _ := executor.Execute(context.Background(), noSecret); out.(map[string]any)["status"] != 503 {
+		t.Fatalf("missing secret = %+v, want 503", out)
+	}
+}

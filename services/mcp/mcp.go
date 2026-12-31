@@ -87,6 +87,7 @@ type ConnectionSummary struct {
 	ConnectionName string                    `json:"connectionName"`
 	AuthType       models.ConnectionAuthType `json:"authType"`
 	Default        bool                      `json:"default"`
+	Virtual        bool                      `json:"virtual,omitempty"`
 }
 
 type mcpPolicyView struct {
@@ -166,6 +167,14 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 				byService[c.Provider] = &summary
 			}
 		}
+		stored := storedServices(connections)
+		for _, p := range cat.Providers() {
+			if stored[p.Service] || byService[p.Service] != nil || !hasNoAuth(p) {
+				continue
+			}
+			summary := virtualNoAuthSummary(p.Service, "default")
+			byService[p.Service] = &summary
+		}
 
 		query := strings.ToLower(strings.TrimSpace(in.Query))
 		out := make([]AppSummary, 0)
@@ -218,6 +227,13 @@ func NewMCPServer(rt *runtime.Runtime, cat *catalog.Catalog, token *models.Runti
 				continue
 			}
 			out = append(out, connectionSummary(c))
+		}
+		stored := storedServices(connections)
+		for _, p := range cat.Providers() {
+			if stored[p.Service] || !hasNoAuth(p) || (in.Service != "" && p.Service != in.Service) {
+				continue
+			}
+			out = append(out, virtualNoAuthSummary(p.Service, "default"))
 		}
 
 		return nil, out, nil
@@ -419,6 +435,30 @@ func connectionSummary(c models.Connection) ConnectionSummary {
 		AuthType:       c.AuthType,
 		Default:        c.Name == "default",
 	}
+}
+
+// virtualNoAuthSummary mirrors the reference `${service}:${connectionName}`
+// virtual no_auth connection. It has no connections row.
+func virtualNoAuthSummary(service, name string) ConnectionSummary {
+	return ConnectionSummary{
+		ID:             service + ":" + name,
+		Service:        service,
+		ConnectionName: name,
+		AuthType:       models.AuthNoAuth,
+		Default:        name == "default",
+		Virtual:        true,
+	}
+}
+
+// storedServices reports which provider services already have a stored
+// connection; those providers never get a virtual no_auth entry.
+func storedServices(rows []models.Connection) map[string]bool {
+	out := make(map[string]bool, len(rows))
+	for _, c := range rows {
+		out[c.Provider] = true
+	}
+
+	return out
 }
 
 func appMatches(p *contract.Provider, query string) bool {

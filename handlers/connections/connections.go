@@ -11,6 +11,7 @@ import (
 	"app/services"
 	connectionsvc "app/services/connections"
 	"app/services/contract"
+	runtimesvc "app/services/runtime"
 	"app/services/saas"
 
 	"go.laravel.com/db"
@@ -140,6 +141,17 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 		rememberOAuthFlowSecret(r, start.State, start.FlowSecret)
 		return web.Redirect(start.AuthorizationURL)
+	}
+
+	// A no_auth provider needs no credential: the connection is virtual and
+	// has no stored row (reference connection-service.ts connectWithoutAuth).
+	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && runtimesvc.ProviderSupportsNoAuth(provider) && form.Value == "" {
+		name := form.Name
+		if name == "" {
+			name = "default"
+		}
+		inertia.Flash(r, "status", "Connected "+provider.Service+" ("+name+").")
+		return web.Back()
 	}
 
 	if form.Value == "" {
