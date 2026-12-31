@@ -14,6 +14,11 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"go.laravel.com/laraveltest"
+
 	"app/models"
 	"app/services/contract"
 )
@@ -28,6 +33,14 @@ func resendSignature(secret, id, timestamp string, body []byte) string {
 	mac.Write([]byte(id + "." + timestamp + "."))
 	mac.Write(body)
 	return "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func resendTestContext(t *testing.T) context.Context {
+	t.Helper()
+	cfg := config.FromEnv(config.NewEnv(map[string]string{
+		"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	}))
+	return laraveltest.New(t, laravel.Options{Config: cfg}).Context()
 }
 
 func TestResendTriggerReconcileLifecycle(t *testing.T) {
@@ -67,6 +80,7 @@ func TestResendTriggerReconcileLifecycle(t *testing.T) {
 	}))
 	defer server.Close()
 
+	ctx := resendTestContext(t)
 	executor := NewResendTriggerExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
@@ -93,7 +107,7 @@ func TestResendTriggerReconcileLifecycle(t *testing.T) {
 		}
 	}
 
-	out, err := executor.Execute(context.Background(), base(true))
+	out, err := executor.Execute(ctx, base(true))
 	if err != nil || out.(map[string]any)["outcome"] != "ready" {
 		t.Fatalf("create = %+v err=%v", out, err)
 	}
@@ -103,11 +117,19 @@ func TestResendTriggerReconcileLifecycle(t *testing.T) {
 		t.Fatalf("create = %+v align = %+v", created, aligned)
 	}
 	mu.Unlock()
-	if subscription["hookId"] != "wh_1" || subscription["secret"] != resendTestSecret() {
+	if subscription["hookId"] != "wh_1" {
 		t.Fatalf("subscription = %+v", subscription)
 	}
+	encrypted, _ := subscription["secret"].(string)
+	if encrypted == "" || encrypted == resendTestSecret() {
+		t.Fatalf("secret must be ciphertext at rest: %+v", subscription)
+	}
+	decrypted, err := crypt.DecryptString(ctx, encrypted)
+	if err != nil || decrypted != resendTestSecret() {
+		t.Fatalf("secret round-trip = %q err=%v", decrypted, err)
+	}
 
-	if out, err := executor.Execute(context.Background(), base(false)); err != nil || out.(map[string]any)["outcome"] != "ready" {
+	if out, err := executor.Execute(ctx, base(false)); err != nil || out.(map[string]any)["outcome"] != "ready" {
 		t.Fatalf("deactivate = %+v err=%v", out, err)
 	}
 	mu.Lock()
@@ -119,10 +141,15 @@ func TestResendTriggerReconcileLifecycle(t *testing.T) {
 
 func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 	executor := NewResendTriggerExecutor()
+	ctx := resendTestContext(t)
 	now := time.Unix(1700000000, 0)
 	timestamp := strconv.FormatInt(now.Unix(), 10)
 	body := []byte(`{"type":"email.received","data":{"email_id":"email-1","created_at":"2026-01-01T00:00:00Z"}}`)
 	secret := resendTestSecret()
+	encryptedSecret, err := crypt.EncryptString(ctx, secret)
+	if err != nil {
+		t.Fatalf("encrypt secret: %v", err)
+	}
 	base := contract.TriggerExecuteRequest{
 		TriggerID: "resend.on_email_event", Operation: models.TriggerReceive,
 		Input: map[string]any{
@@ -132,7 +159,7 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 				"email_id": "email-1", "created_at": "2026-01-01T00:00:00Z",
 			}},
 		},
-		State: &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": secret}},
+		State: &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": encryptedSecret}},
 		Now:   now,
 	}
 	withHeaders := func(headers map[string]string) contract.TriggerExecuteRequest {
@@ -146,7 +173,7 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 		return req
 	}
 
-	out, err := executor.Execute(context.Background(), withHeaders(map[string]string{
+	out, err := executor.Execute(ctx, withHeaders(map[string]string{
 		"svix-id":        "msg-1",
 		"svix-timestamp": timestamp,
 		"svix-signature": resendSignature(secret, "msg-1", timestamp, body),
@@ -161,13 +188,25 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 		t.Fatalf("receive = %+v", out)
 	}
 
-	if out, _ := executor.Execute(context.Background(), withHeaders(map[string]string{
+	// Legacy plaintext secrets must keep verifying deliveries until reconcile
+	// rewrites them as ciphertext.
+	legacy := withHeaders(map[string]string{
+		"svix-id":        "msg-legacy",
+		"svix-timestamp": timestamp,
+		"svix-signature": resendSignature(secret, "msg-legacy", timestamp, body),
+	})
+	legacy.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": secret}}
+	if out, err := executor.Execute(ctx, legacy); err != nil || out.(map[string]any)["outcome"] != "event" {
+		t.Fatalf("legacy plaintext secret = %+v err=%v, want event", out, err)
+	}
+
+	if out, _ := executor.Execute(ctx, withHeaders(map[string]string{
 		"svix-id": "msg-1", "svix-timestamp": timestamp, "svix-signature": "v1,invalid",
 	})); out.(map[string]any)["status"] != 401 {
 		t.Fatalf("bad signature = %+v, want 401", out)
 	}
 	stale := strconv.FormatInt(now.Unix()-301, 10)
-	if out, _ := executor.Execute(context.Background(), withHeaders(map[string]string{
+	if out, _ := executor.Execute(ctx, withHeaders(map[string]string{
 		"svix-id": "msg-1", "svix-timestamp": stale,
 		"svix-signature": resendSignature(secret, "msg-1", stale, body),
 	})); out.(map[string]any)["status"] != 401 {
@@ -179,12 +218,21 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 		"svix-signature": resendSignature(secret, "msg-2", timestamp, body),
 	})
 	unsubscribed.Input["config"] = map[string]any{"eventTypes": []any{"email.bounced"}}
-	if out, _ := executor.Execute(context.Background(), unsubscribed); out.(map[string]any)["outcome"] != "ignored" {
+	if out, _ := executor.Execute(ctx, unsubscribed); out.(map[string]any)["outcome"] != "ignored" {
 		t.Fatalf("unsubscribed = %+v, want ignored", out)
 	}
 	noSecret := withHeaders(map[string]string{})
 	noSecret.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1"}}
-	if out, _ := executor.Execute(context.Background(), noSecret); out.(map[string]any)["status"] != 503 {
+	if out, _ := executor.Execute(ctx, noSecret); out.(map[string]any)["status"] != 503 {
 		t.Fatalf("missing secret = %+v, want 503", out)
+	}
+	foreign, err := crypt.New("base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatalf("foreign encrypter: %v", err)
+	}
+	badCiphertext := withHeaders(map[string]string{})
+	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": foreign.EncryptString(secret)}}
+	if out, _ := executor.Execute(ctx, badCiphertext); out.(map[string]any)["status"] != 503 {
+		t.Fatalf("undecryptable stored secret = %+v, want 503", out)
 	}
 }

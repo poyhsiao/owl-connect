@@ -2,8 +2,12 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 
 	"go.laravel.com/console"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -23,6 +27,11 @@ func (*RotateKeys) Description() string {
 
 func (*RotateKeys) Run(ctx context.Context, c *console.Console) error {
 	rotated := 0
+
+	encrypter, err := crypt.From(ctx)
+	if err != nil {
+		return err
+	}
 
 	connections, err := model.Query[models.Connection]().Get(ctx)
 	if err != nil {
@@ -64,6 +73,52 @@ func (*RotateKeys) Run(ctx context.Context, c *console.Console) error {
 
 		rotated++
 		c.Line("re-encrypted oauth app " + itoa(app.ID))
+	}
+
+	type triggerSecretRow struct {
+		ID           int64  `db:"id"`
+		Subscription string `db:"subscription"`
+	}
+	triggers, err := db.From(ctx).Select[triggerSecretRow](ctx, `select id, subscription::text as subscription from triggers where subscription->>'secret' is not null`)
+	if err != nil {
+		return err
+	}
+	for _, trigger := range triggers {
+		var subscription map[string]any
+		if err := json.Unmarshal([]byte(trigger.Subscription), &subscription); err != nil {
+			return err
+		}
+		stored, _ := subscription["secret"].(string)
+		if stored == "" {
+			continue
+		}
+
+		var secret crypt.Encrypted[string]
+		if err := secret.Decrypt(encrypter, stored); err != nil {
+			if errors.Is(err, crypt.ErrInvalidPayload) {
+				continue // legacy plaintext; migrations encrypt it
+			}
+			return fmt.Errorf("trigger %d webhook secret: %w", trigger.ID, err)
+		}
+		if !secret.UsesPreviousKey() {
+			continue
+		}
+
+		reencrypted, err := secret.Encrypt(encrypter)
+		if err != nil {
+			return err
+		}
+		subscription["secret"] = reencrypted
+		raw, err := json.Marshal(subscription)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, `update triggers set subscription = ?::jsonb where id = ?`, string(raw), trigger.ID); err != nil {
+			return err
+		}
+
+		rotated++
+		c.Line("re-encrypted trigger " + itoa(trigger.ID))
 	}
 
 	c.Line("rotated " + itoa(int64(rotated)) + " credential value(s) to the current APP_KEY")

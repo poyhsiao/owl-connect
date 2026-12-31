@@ -12,6 +12,11 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"go.laravel.com/laraveltest"
+
 	"app/models"
 	"app/services/contract"
 )
@@ -20,6 +25,14 @@ func pandadocTestSignature(secret string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func pandadocTestContext(t *testing.T) context.Context {
+	t.Helper()
+	cfg := config.FromEnv(config.NewEnv(map[string]string{
+		"APP_KEY": "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	}))
+	return laraveltest.New(t, laravel.Options{Config: cfg}).Context()
 }
 
 func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
@@ -57,6 +70,7 @@ func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
 	}))
 	defer server.Close()
 
+	ctx := pandadocTestContext(t)
 	executor := NewPandadocTriggerExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
@@ -83,7 +97,7 @@ func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
 		}
 	}
 
-	out, err := executor.Execute(context.Background(), base(true))
+	out, err := executor.Execute(ctx, base(true))
 	if err != nil || out.(map[string]any)["outcome"] != "ready" {
 		t.Fatalf("create = %+v err=%v", out, err)
 	}
@@ -95,11 +109,19 @@ func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
 		t.Fatalf("align body = %+v", aligned)
 	}
 	mu.Unlock()
-	if subscription["hookId"] != "wh1" || subscription["secret"] != "shared-1" {
+	if subscription["hookId"] != "wh1" {
 		t.Fatalf("subscription = %+v", subscription)
 	}
+	encrypted, _ := subscription["secret"].(string)
+	if encrypted == "" || encrypted == "shared-1" {
+		t.Fatalf("secret must be ciphertext at rest: %+v", subscription)
+	}
+	decrypted, err := crypt.DecryptString(ctx, encrypted)
+	if err != nil || decrypted != "shared-1" {
+		t.Fatalf("secret round-trip = %q err=%v", decrypted, err)
+	}
 
-	if _, err := executor.Execute(context.Background(), base(false)); err != nil {
+	if _, err := executor.Execute(ctx, base(false)); err != nil {
 		t.Fatalf("deactivate: %v", err)
 	}
 	if !deleted || len(subscription) != 0 {
@@ -109,6 +131,11 @@ func TestPandadocTriggerReconcileLifecycle(t *testing.T) {
 
 func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 	executor := NewPandadocTriggerExecutor()
+	ctx := pandadocTestContext(t)
+	encryptedSecret, err := crypt.EncryptString(ctx, "shared-1")
+	if err != nil {
+		t.Fatalf("encrypt secret: %v", err)
+	}
 	payload := []any{
 		map[string]any{"event": "document_state_changed", "data": map[string]any{
 			"id": "doc-1", "status": "document.completed", "date_modified": "2026-01-01T00:00:00Z",
@@ -126,9 +153,9 @@ func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 			"payload": payload,
 			"query":   map[string]string{"signature": pandadocTestSignature("shared-1", raw)},
 		},
-		State: &contract.TriggerState{Subscription: map[string]any{"secret": "shared-1"}},
+		State: &contract.TriggerState{Subscription: map[string]any{"secret": encryptedSecret}},
 	}
-	out, err := executor.Execute(context.Background(), base)
+	out, err := executor.Execute(ctx, base)
 	if err != nil {
 		t.Fatalf("receive: %v", err)
 	}
@@ -143,13 +170,21 @@ func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 		t.Fatalf("dedupeKey = %v, want signed-identity digest", record["dedupeKey"])
 	}
 
+	// Legacy plaintext secrets must keep verifying deliveries until reconcile
+	// rewrites them as ciphertext.
+	legacy := base
+	legacy.State = &contract.TriggerState{Subscription: map[string]any{"secret": "shared-1"}}
+	if out, err := executor.Execute(ctx, legacy); err != nil || out.(map[string]any)["outcome"] != "event" {
+		t.Fatalf("legacy plaintext secret = %+v err=%v, want event", out, err)
+	}
+
 	bad := base
 	bad.Input = map[string]any{}
 	for key, value := range base.Input {
 		bad.Input[key] = value
 	}
 	bad.Input["query"] = map[string]string{"signature": "deadbeef"}
-	if out, _ := executor.Execute(context.Background(), bad); out.(map[string]any)["status"] != 401 {
+	if out, _ := executor.Execute(ctx, bad); out.(map[string]any)["status"] != 401 {
 		t.Fatalf("bad signature = %+v, want 401", out)
 	}
 
@@ -159,13 +194,22 @@ func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 		notArray.Input[key] = value
 	}
 	notArray.Input["payload"] = map[string]any{"event": "document_state_changed"}
-	if out, _ := executor.Execute(context.Background(), notArray); out.(map[string]any)["status"] != 400 {
+	if out, _ := executor.Execute(ctx, notArray); out.(map[string]any)["status"] != 400 {
 		t.Fatalf("non-array payload = %+v, want 400", out)
 	}
 
 	noSecret := base
 	noSecret.State = &contract.TriggerState{Subscription: map[string]any{}}
-	if out, _ := executor.Execute(context.Background(), noSecret); out.(map[string]any)["status"] != 503 {
+	if out, _ := executor.Execute(ctx, noSecret); out.(map[string]any)["status"] != 503 {
 		t.Fatalf("missing secret = %+v, want 503", out)
+	}
+	foreign, err := crypt.New("base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatalf("foreign encrypter: %v", err)
+	}
+	badCiphertext := base
+	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"secret": foreign.EncryptString("shared-1")}}
+	if out, _ := executor.Execute(ctx, badCiphertext); out.(map[string]any)["status"] != 503 {
+		t.Fatalf("undecryptable stored secret = %+v, want 503", out)
 	}
 }

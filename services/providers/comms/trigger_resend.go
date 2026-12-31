@@ -44,7 +44,7 @@ func (e *ResendTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 		return nil, contract.Errorf(contract.ErrInvalidInput, "eventTypes must be a non-empty array.")
 	}
 	endpointURL, _ := req.Input["endpointUrl"].(string)
-	return providers.ReconcileTriggerWebhook(req, providers.TriggerWebhookOperations{
+	return providers.ReconcileTriggerWebhook(ctx, req, providers.TriggerWebhookOperations{
 		Find: func() ([]providers.TriggerManagedWebhook, error) {
 			return e.findWebhooks(ctx, req, endpointURL)
 		},
@@ -178,9 +178,9 @@ func resendTransient(message string) error {
 	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
-func (e *ResendTriggerExecutor) receive(_ context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
-	secret := providers.TriggerSubscriptionSecret(req)
-	if secret == "" {
+func (e *ResendTriggerExecutor) receive(ctx context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
+	secret, err := providers.TriggerSubscriptionSecret(ctx, req)
+	if err != nil || secret == "" {
 		return providers.TriggerReceiveRespond(http.StatusServiceUnavailable), nil
 	}
 	id := providers.TriggerInputHeader(req, "svix-id")
