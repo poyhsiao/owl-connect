@@ -57,13 +57,8 @@ func batch2Base64HMAC(secret string, body []byte) string {
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func batch2HexHMAC(secret string, body []byte, useSHA1 bool) string {
-	if useSHA1 {
-		mac := hmac.New(sha1.New, []byte(secret))
-		mac.Write(body)
-		return hex.EncodeToString(mac.Sum(nil))
-	}
-	mac := hmac.New(sha256.New, []byte(secret))
+func batch2HexSHA1HMAC(secret string, body []byte) string {
+	mac := hmac.New(sha1.New, []byte(secret))
 	mac.Write(body)
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -380,7 +375,7 @@ func TestVercelOnDeploymentEventTriggerReconcileAndReceive(t *testing.T) {
 			"admit": true, "current": true,
 		})
 	}
-	valid := receive(batch2HexHMAC("vc_secret_b2", body, true))
+	valid := receive(batch2HexSHA1HMAC("vc_secret_b2", body))
 	valid.AssertStatus(200)
 	if !strings.Contains(valid.Body, `"outcome":"event"`) || !strings.Contains(valid.Body, `"dedupeKey":"evt_vc"`) {
 		t.Fatalf("receive = %s", valid.Body)

@@ -148,6 +148,16 @@ func TestShopifyTriggerReconcileAndReceive(t *testing.T) {
 	if err != nil || badSecret.(map[string]any)["status"] != http.StatusNotFound {
 		t.Fatalf("bad callback = %+v err=%v", badSecret, err)
 	}
+	noSecret, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "shopify.on_shop_event", Operation: models.TriggerReceive,
+		Input: map[string]any{
+			"config": config, "query": map[string]string{},
+			"headers": map[string]string{"x-shopify-topic": "orders/create"},
+		},
+	})
+	if err != nil || noSecret.(map[string]any)["status"] != http.StatusNotFound {
+		t.Fatalf("missing callback secret = %+v err=%v", noSecret, err)
+	}
 	ignored, err := receive("cb-secret", "products/create", "wid-2")
 	if err != nil || ignored.(map[string]any)["outcome"] != "ignored" {
 		t.Fatalf("unsubscribed topic = %+v err=%v", ignored, err)

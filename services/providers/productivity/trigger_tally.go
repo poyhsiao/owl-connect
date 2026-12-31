@@ -1,9 +1,7 @@
 package productivity
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -143,6 +141,9 @@ func (e *TallyTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 			"signingSecret": callbackSecret,
 		})
 		if err != nil {
+			if providers.TriggerPermanentError(err) {
+				_ = save(map[string]any{}, now)
+			}
 			return nil, err
 		}
 		record, ok := providers.TriggerMap(data)
@@ -248,12 +249,10 @@ func (e *TallyTriggerExecutor) call(ctx context.Context, req contract.TriggerExe
 
 func (e *TallyTriggerExecutor) receive(_ context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
-	// Tally signs the compact JSON serialization of the parsed body.
-	compact := &bytes.Buffer{}
-	if err := json.Compact(compact, providers.TriggerInputRawBody(req)); err != nil {
-		return providers.TriggerReceiveRespond(http.StatusUnauthorized), nil
-	}
-	if !providers.TriggerVerifyBase64HMAC(compact.Bytes(), providers.TriggerInputHeader(req, "tally-signature"), callbackSecret) {
+	// Tally signs JSON.stringify(parsedBody): key order is preserved, numbers
+	// and string escapes are normalized, and HTML characters are not escaped.
+	canonical, ok := providers.TriggerCanonicalJSON(providers.TriggerInputRawBody(req))
+	if !ok || !providers.TriggerVerifyBase64HMAC(canonical, providers.TriggerInputHeader(req, "tally-signature"), callbackSecret) {
 		return providers.TriggerReceiveRespond(http.StatusUnauthorized), nil
 	}
 	payload, ok := providers.TriggerMap(req.Input["payload"])
@@ -288,7 +287,11 @@ func tallyValidFields(fields []any) bool {
 		if !ok || key == "" || !keyOK || typ == "" || !typeOK {
 			return false
 		}
-		if label, hasLabel := field["label"]; hasLabel && label != nil {
+		label, hasLabel := field["label"]
+		if !hasLabel {
+			return false
+		}
+		if label != nil {
 			if _, isString := label.(string); !isString {
 				return false
 			}

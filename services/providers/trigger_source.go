@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha1"
@@ -10,6 +11,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -136,6 +140,131 @@ func TriggerVerifyBase64HMAC(body []byte, signature, secret string) bool {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return subtle.ConstantTimeCompare(candidate, mac.Sum(nil)) == 1
+}
+
+// TriggerCanonicalJSON re-serializes one parsed JSON value with JavaScript
+// JSON.stringify semantics: object key order is preserved, numbers and string
+// escapes are normalized, and HTML characters are not escaped.
+func TriggerCanonicalJSON(raw []byte) ([]byte, bool) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	token, err := dec.Token()
+	if err != nil {
+		return nil, false
+	}
+	var out bytes.Buffer
+	if !triggerWriteCanonicalJSON(&out, dec, token) {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, false
+	}
+	return out.Bytes(), true
+}
+
+func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.Token) bool {
+	switch value := token.(type) {
+	case json.Delim:
+		switch value {
+		case '{':
+			out.WriteByte('{')
+			for index := 0; dec.More(); index++ {
+				keyToken, err := dec.Token()
+				if err != nil {
+					return false
+				}
+				key, ok := keyToken.(string)
+				if !ok {
+					return false
+				}
+				if index > 0 {
+					out.WriteByte(',')
+				}
+				if !triggerWriteCanonicalString(out, key) {
+					return false
+				}
+				out.WriteByte(':')
+				next, err := dec.Token()
+				if err != nil || !triggerWriteCanonicalJSON(out, dec, next) {
+					return false
+				}
+			}
+			closing, err := dec.Token()
+			if err != nil || closing != json.Delim('}') {
+				return false
+			}
+			out.WriteByte('}')
+			return true
+		case '[':
+			out.WriteByte('[')
+			for index := 0; dec.More(); index++ {
+				if index > 0 {
+					out.WriteByte(',')
+				}
+				next, err := dec.Token()
+				if err != nil || !triggerWriteCanonicalJSON(out, dec, next) {
+					return false
+				}
+			}
+			closing, err := dec.Token()
+			if err != nil || closing != json.Delim(']') {
+				return false
+			}
+			out.WriteByte(']')
+			return true
+		default:
+			return false
+		}
+	case string:
+		return triggerWriteCanonicalString(out, value)
+	case json.Number:
+		number, err := strconv.ParseFloat(string(value), 64)
+		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
+			return false
+		}
+		text := strconv.FormatFloat(number, 'g', -1, 64)
+		if math.Abs(number) < 1e21 && number == math.Trunc(number) {
+			text = strconv.FormatFloat(number, 'f', -1, 64)
+		}
+		out.WriteString(triggerNormalizeExponent(text))
+		return true
+	case bool:
+		if value {
+			out.WriteString("true")
+		} else {
+			out.WriteString("false")
+		}
+		return true
+	case nil:
+		out.WriteString("null")
+		return true
+	default:
+		return false
+	}
+}
+
+func triggerWriteCanonicalString(out *bytes.Buffer, value string) bool {
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return false
+	}
+	out.Write(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
+	return true
+}
+
+func triggerNormalizeExponent(value string) string {
+	index := strings.IndexAny(value, "eE")
+	if index < 0 {
+		return value
+	}
+	sign := value[index+1]
+	digits := value[index+2:]
+	for len(digits) > 1 && digits[0] == '0' {
+		digits = digits[1:]
+	}
+	return value[:index+1] + string(sign) + digits
 }
 
 // TriggerSameSecret compares two secrets in constant time.

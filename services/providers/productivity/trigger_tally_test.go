@@ -164,6 +164,35 @@ func TestTallyTriggerReconcileOptionsAndReceive(t *testing.T) {
 	if err != nil || badPayload.(map[string]any)["status"] != http.StatusBadRequest {
 		t.Fatalf("bad payload = %+v err=%v", badPayload, err)
 	}
+	missingLabel := map[string]any{
+		"eventType": "FORM_RESPONSE", "eventId": "evt_3", "createdAt": "2026-01-01T00:00:00Z",
+		"data": map[string]any{"formId": "form_1", "submissionId": "sub_1", "responseId": "res_1",
+			"fields": []any{map[string]any{"key": "q1", "type": "TEXT", "value": "Ada"}}},
+	}
+	badLabel, err := receive(tallyTriggerSignature("cb-secret", body), missingLabel)
+	if err != nil || badLabel.(map[string]any)["status"] != http.StatusBadRequest {
+		t.Fatalf("missing label = %+v err=%v", badLabel, err)
+	}
+	// Tally signs JSON.stringify(parsedBody), normalizing numbers, escapes,
+	// whitespace and HTML characters while preserving key order.
+	canonical := []byte(`{"eventType":"FORM_RESPONSE","eventId":"evt_4","createdAt":"2026-01-01T00:00:00Z","n":1,"text":"A<b>","data":{"formId":"form_1","submissionId":"sub_1","responseId":"res_1","fields":[]}}`)
+	nonCanonical := []byte(`{ "eventType" : "FORM_RESPONSE", "eventId": "evt_4", "createdAt": "2026-01-01T00:00:00Z", "n": 1.00, "text": "\u0041\u003cb\u003e", "data": { "formId": "form_1", "submissionId": "sub_1", "responseId": "res_1", "fields": [] } }`)
+	var canonicalPayload map[string]any
+	_ = json.Unmarshal(nonCanonical, &canonicalPayload)
+	canonicalOut, err := executor.Execute(tallyTriggerTestContext(t), contract.TriggerExecuteRequest{
+		TriggerID: "tally.on_form_response", Operation: models.TriggerReceive,
+		Input: map[string]any{
+			"config":         map[string]any{"formId": "form_1"},
+			"callbackSecret": "cb-secret",
+			"headers":        map[string]string{"tally-signature": tallyTriggerSignature("cb-secret", canonical)},
+			"rawBody":        string(nonCanonical),
+			"payload":        canonicalPayload,
+		},
+		State: state,
+	})
+	if err != nil || canonicalOut.(map[string]any)["dedupeKey"] != "evt_4" {
+		t.Fatalf("canonical signature = %+v err=%v", canonicalOut, err)
+	}
 	ignored, err := receive(tallyTriggerSignature("cb-secret", body), map[string]any{"eventType": "FORM_VIEWED", "data": map[string]any{"formId": "form_1"}})
 	if err != nil || ignored.(map[string]any)["outcome"] != "ignored" || !strings.Contains(ignored.(map[string]any)["reason"].(string), "not a form response") {
 		t.Fatalf("ignored = %+v err=%v", ignored, err)
@@ -172,5 +201,60 @@ func TestTallyTriggerReconcileOptionsAndReceive(t *testing.T) {
 	deactivated, err := executor.Execute(tallyTriggerTestContext(t), base(false))
 	if err != nil || deactivated.(map[string]any)["outcome"] != "ready" || !deleted {
 		t.Fatalf("deactivate = %+v err=%v deleted=%v", deactivated, err, deleted)
+	}
+}
+
+func TestTallyTriggerCreateRejectionClearsCreatingState(t *testing.T) {
+	reject := true
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/webhooks":
+			_, _ = w.Write([]byte(`{"webhooks":[],"hasMore":false,"page":1}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/webhooks":
+			if reject {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				return
+			}
+			_, _ = w.Write([]byte(`{"id":"wh1"}`))
+		case r.Method == http.MethodPatch && r.URL.Path == "/webhooks/wh1":
+			_, _ = w.Write([]byte(`{"id":"wh1"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	executor := NewTallyTriggerExecutor()
+	executor.client = server.Client()
+	executor.baseURL = server.URL
+	subscription := map[string]any{}
+	state := &contract.TriggerState{
+		Subscription: subscription,
+		SaveSubscription: func(value map[string]any, _ time.Time) error {
+			subscription = value
+			return nil
+		},
+	}
+	base := contract.TriggerExecuteRequest{
+		TriggerID: "tally.on_form_response", Operation: models.TriggerReconcile,
+		Credentials: `{"apiKey":"tally-key"}`,
+		Input: map[string]any{
+			"config": map[string]any{"formId": "form_1"}, "endpointUrl": "https://flow.example/hook",
+			"callbackSecret": "cb-secret", "requestKey": "tally-key-1", "active": true,
+		},
+		State: state,
+	}
+	ctx := tallyTriggerTestContext(t)
+	if _, err := executor.Execute(ctx, base); err == nil {
+		t.Fatal("expected 422 rejection")
+	}
+	state.Subscription = subscription
+	if len(subscription) != 0 {
+		t.Fatalf("creating flag was not cleared after permanent rejection: %+v", subscription)
+	}
+	reject = false
+	if out, err := executor.Execute(ctx, base); err != nil || out.(map[string]any)["outcome"] != "ready" {
+		t.Fatalf("retry after rejection = %+v err=%v", out, err)
 	}
 }

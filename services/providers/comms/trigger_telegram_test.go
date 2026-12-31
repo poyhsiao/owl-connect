@@ -1,7 +1,6 @@
 package comms
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,11 +11,6 @@ import (
 	"app/models"
 	"app/services/contract"
 )
-
-func telegramTriggerTestContext(t *testing.T) context.Context {
-	t.Helper()
-	return resendTestContext(t)
-}
 
 func TestTelegramTriggerReconcileAndReceive(t *testing.T) {
 	var mu sync.Mutex
@@ -52,7 +46,7 @@ func TestTelegramTriggerReconcileAndReceive(t *testing.T) {
 	executor := NewTelegramTriggerExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
-	ctx := telegramTriggerTestContext(t)
+	ctx := resendTestContext(t)
 	config := map[string]any{"updates": []any{"message"}, "chatIds": []any{"42"}, "userIds": []any{}, "dropPendingUpdates": true}
 	base := func(active bool) contract.TriggerExecuteRequest {
 		return contract.TriggerExecuteRequest{
@@ -107,6 +101,13 @@ func TestTelegramTriggerReconcileAndReceive(t *testing.T) {
 	badSecret, err := receive("wrong", payload)
 	if err != nil || badSecret.(map[string]any)["status"] != http.StatusNotFound {
 		t.Fatalf("bad secret = %+v err=%v", badSecret, err)
+	}
+	noSecret, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "telegram.on_update", Operation: models.TriggerReceive,
+		Input: map[string]any{"config": config, "headers": map[string]string{}, "payload": payload},
+	})
+	if err != nil || noSecret.(map[string]any)["status"] != http.StatusNotFound {
+		t.Fatalf("missing callback secret = %+v err=%v", noSecret, err)
 	}
 	wrongChat := map[string]any{
 		"update_id": float64(13),

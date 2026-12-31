@@ -261,7 +261,7 @@ func shopifyTriggerID(value any) (string, bool) {
 
 func (e *ShopifyTriggerExecutor) receive(_ context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
-	if !providers.TriggerSameSecret(providers.TriggerInputQuery(req, "open_flow_callback"), callbackSecret) {
+	if callbackSecret == "" || !providers.TriggerSameSecret(providers.TriggerInputQuery(req, "open_flow_callback"), callbackSecret) {
 		return providers.TriggerReceiveRespond(http.StatusNotFound), nil
 	}
 	topic := strings.TrimSpace(providers.TriggerInputHeader(req, "x-shopify-topic"))

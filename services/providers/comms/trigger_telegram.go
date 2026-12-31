@@ -21,6 +21,9 @@ var telegramDefaultUpdates = []string{
 	"removed_chat_boost", "managed_bot", "subscription",
 }
 
+var telegramUpdateTypes = append(append([]string(nil), telegramDefaultUpdates...),
+	"chat_member", "message_reaction", "message_reaction_count")
+
 // TelegramTriggerExecutor handles telegram.on_update operations.
 type TelegramTriggerExecutor struct {
 	client  *http.Client
@@ -179,7 +182,7 @@ func telegramHost(raw string) string {
 
 func (e *TelegramTriggerExecutor) receive(_ context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
-	if !providers.TriggerSameSecret(providers.TriggerInputHeader(req, "x-telegram-bot-api-secret-token"), callbackSecret) {
+	if callbackSecret == "" || !providers.TriggerSameSecret(providers.TriggerInputHeader(req, "x-telegram-bot-api-secret-token"), callbackSecret) {
 		return providers.TriggerReceiveRespond(http.StatusNotFound), nil
 	}
 	payload, ok := providers.TriggerMap(req.Input["payload"])
@@ -188,9 +191,9 @@ func (e *TelegramTriggerExecutor) receive(_ context.Context, req contract.Trigge
 		return providers.TriggerReceiveIgnored("Telegram update_id is missing."), nil
 	}
 	event := ""
-	for key := range payload {
-		if key != "update_id" {
-			event = key
+	for _, candidate := range telegramUpdateTypes {
+		if _, ok := payload[candidate]; ok {
+			event = candidate
 			break
 		}
 	}

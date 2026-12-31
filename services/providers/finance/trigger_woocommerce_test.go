@@ -1,7 +1,6 @@
 package finance
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -17,11 +16,6 @@ import (
 	"app/models"
 	"app/services/contract"
 )
-
-func woocommerceTriggerTestContext(t *testing.T) context.Context {
-	t.Helper()
-	return stripeTriggerTestContext(t)
-}
 
 func woocommerceTriggerSignature(secret string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
@@ -70,7 +64,7 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 	}))
 	defer server.Close()
 
-	ctx := woocommerceTriggerTestContext(t)
+	ctx := stripeTriggerTestContext(t)
 	executor := NewWooCommerceTriggerExecutor()
 	executor.client = server.Client()
 	executor.baseURL = server.URL
