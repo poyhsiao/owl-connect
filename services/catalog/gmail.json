@@ -6200,14 +6200,7 @@
         }
       ],
       "provider": "gmail",
-      "type": "poll",
-      "id": "gmail.on_message_received",
-      "service": "gmail",
-      "operations": [
-        "options",
-        "reconcile",
-        "receive"
-      ]
+      "type": "poll"
     }
   ],
   "triggerPermissions": [
