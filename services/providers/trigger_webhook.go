@@ -1,16 +1,21 @@
 package providers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
+
 	"app/services/contract"
 )
 
 // TriggerManagedWebhook is one remote webhook identity and its signing secret.
+// Secret is encrypted before it is saved in the subscription state; leave it
+// empty when the provider already stores the secret elsewhere.
 type TriggerManagedWebhook struct {
 	ID     string
 	Secret string
@@ -59,7 +64,7 @@ func TriggerPermanentError(err error) bool {
 // find one remote webhook or create it, refuse duplicates and an uncertain
 // creation, optionally align it, stamp the subscription, and remove it on
 // deactivation.
-func ReconcileTriggerWebhook(req contract.TriggerExecuteRequest, ops TriggerWebhookOperations) (any, error) {
+func ReconcileTriggerWebhook(ctx context.Context, req contract.TriggerExecuteRequest, ops TriggerWebhookOperations) (any, error) {
 	state := req.State
 	if state == nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Webhook subscription state is missing.")
@@ -117,7 +122,15 @@ func ReconcileTriggerWebhook(req contract.TriggerExecuteRequest, ops TriggerWebh
 		}
 		hook = &created
 	}
-	subscription := map[string]any{"hookId": hook.ID, "secret": hook.Secret}
+	subscription := map[string]any{"hookId": hook.ID}
+	if hook.Secret != "" {
+		// Webhook signing secrets are credentials and must be ciphertext at rest.
+		encrypted, err := crypt.EncryptString(ctx, hook.Secret)
+		if err != nil {
+			return nil, err
+		}
+		subscription["secret"] = encrypted
+	}
 	for key, value := range ops.Extras {
 		subscription[key] = value
 	}
@@ -183,14 +196,17 @@ func TriggerInputConfig(req contract.TriggerExecuteRequest) map[string]any {
 	return config
 }
 
-// TriggerSubscriptionSecret reads the saved webhook signing secret from the
+// TriggerSubscriptionSecret decrypts the saved webhook signing secret from the
 // subscription state; it returns "" when no secret was stored yet.
-func TriggerSubscriptionSecret(req contract.TriggerExecuteRequest) string {
+func TriggerSubscriptionSecret(ctx context.Context, req contract.TriggerExecuteRequest) (string, error) {
 	if req.State == nil || req.State.Subscription == nil {
-		return ""
+		return "", nil
 	}
-	secret, _ := req.State.Subscription["secret"].(string)
-	return secret
+	encrypted, _ := req.State.Subscription["secret"].(string)
+	if encrypted == "" {
+		return "", nil
+	}
+	return crypt.DecryptString(ctx, encrypted)
 }
 
 // TriggerSubscriptionString reads one string from the saved subscription

@@ -40,7 +40,7 @@ func (e *PandadocTriggerExecutor) Execute(ctx context.Context, req contract.Trig
 
 func (e *PandadocTriggerExecutor) reconcile(ctx context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	endpointURL, _ := req.Input["endpointUrl"].(string)
-	return providers.ReconcileTriggerWebhook(req, providers.TriggerWebhookOperations{
+	return providers.ReconcileTriggerWebhook(ctx, req, providers.TriggerWebhookOperations{
 		Find: func() ([]providers.TriggerManagedWebhook, error) {
 			data, err := e.call(ctx, req, http.MethodGet, pandadocWebhookEndpoint, nil)
 			if err != nil {
@@ -144,9 +144,9 @@ func pandadocTransient(message string) error {
 	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
-func (e *PandadocTriggerExecutor) receive(_ context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
-	secret := providers.TriggerSubscriptionSecret(req)
-	if secret == "" {
+func (e *PandadocTriggerExecutor) receive(ctx context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
+	secret, err := providers.TriggerSubscriptionSecret(ctx, req)
+	if err != nil || secret == "" {
 		return providers.TriggerReceiveRespond(http.StatusServiceUnavailable), nil
 	}
 	if !providers.TriggerVerifyHMAC(providers.TriggerInputRawBody(req), providers.TriggerInputQuery(req, "signature"), secret, false) {

@@ -63,7 +63,9 @@ func (e *PipedriveTriggerExecutor) reconcile(ctx context.Context, req contract.T
 	entity, action := pipedriveEventShape(event)
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
-	return providers.ReconcileTriggerWebhook(req, providers.TriggerWebhookOperations{
+	// Pipedrive authenticates callbacks with the trigger's callback secret,
+	// which is already encrypted on the trigger row; don't duplicate it here.
+	return providers.ReconcileTriggerWebhook(ctx, req, providers.TriggerWebhookOperations{
 		Extras: map[string]any{"companyId": companyID},
 		Find: func() ([]providers.TriggerManagedWebhook, error) {
 			response, err := e.call(ctx, req, http.MethodGet, "/v1/webhooks", nil, nil)
@@ -89,7 +91,7 @@ func (e *PipedriveTriggerExecutor) reconcile(ctx context.Context, req contract.T
 				if !idOK || record["event_object"] != entity || record["event_action"] != action || record["version"] != "2.0" {
 					return nil, contract.Errorf(contract.ErrInvalidInput, "Pipedrive webhook event settings differ from this subscription.")
 				}
-				found = append(found, providers.TriggerManagedWebhook{ID: id, Secret: callbackSecret})
+				found = append(found, providers.TriggerManagedWebhook{ID: id})
 			}
 			return found, nil
 		},
@@ -111,7 +113,7 @@ func (e *PipedriveTriggerExecutor) reconcile(ctx context.Context, req contract.T
 			if !ok || record["success"] != true || !createdOK || !idOK {
 				return providers.TriggerManagedWebhook{}, pipedriveTransient("Pipedrive webhook creation returned no identity.")
 			}
-			return providers.TriggerManagedWebhook{ID: id, Secret: callbackSecret}, nil
+			return providers.TriggerManagedWebhook{ID: id}, nil
 		},
 		Remove: func(id string) error {
 			_, err := e.call(ctx, req, http.MethodDelete, "/v1/webhooks/"+url.PathEscape(id), nil, nil)

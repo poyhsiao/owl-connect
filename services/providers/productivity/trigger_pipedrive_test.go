@@ -91,8 +91,11 @@ func TestPipedriveTriggerReconcileLifecycle(t *testing.T) {
 		t.Fatalf("create body = %+v", created)
 	}
 	mu.Unlock()
-	if subscription["hookId"] != "99" || subscription["secret"] != "cb-secret" || subscription["companyId"] != "42" {
+	if subscription["hookId"] != "99" || subscription["companyId"] != "42" {
 		t.Fatalf("subscription = %+v", subscription)
+	}
+	if _, ok := subscription["secret"]; ok {
+		t.Fatalf("pipedrive duplicated callback secret into subscription: %+v", subscription)
 	}
 
 	// Deactivation finds the matching webhook and deletes it.
@@ -110,7 +113,7 @@ func TestPipedriveTriggerReceiveValidatesAuthAndMatches(t *testing.T) {
 	executor := NewPipedriveTriggerExecutor()
 	authorization := "Basic " + base64.StdEncoding.EncodeToString([]byte("oomol:cb-secret"))
 	state := &contract.TriggerState{Subscription: map[string]any{
-		"hookId": "99", "secret": "cb-secret", "companyId": "42",
+		"hookId": "99", "companyId": "42",
 	}}
 	makeRequest := func(eventType string, meta map[string]any, data, previous map[string]any) contract.TriggerExecuteRequest {
 		payload := map[string]any{"meta": meta, "data": data}
@@ -170,7 +173,7 @@ func TestPipedriveTriggerReceiveValidatesAuthAndMatches(t *testing.T) {
 	}
 
 	missingState := makeRequest("deal.created", createdMeta, map[string]any{"id": 7}, nil)
-	missingState.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "99", "secret": "cb-secret"}}
+	missingState.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "99"}}
 	if out, _ := executor.Execute(context.Background(), missingState); out.(map[string]any)["status"] != 503 {
 		t.Fatalf("missing company = %+v, want 503", out)
 	}

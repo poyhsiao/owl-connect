@@ -54,3 +54,8 @@ Feature: 憑證與金鑰安全
     When 甲 Owner 送出含 client_secret 與 secret 額外欄位但驗證失敗的 OAuth App 表單
     Then session 的 flashed old input 不包含 client_secret 與 extra secret 欄位
     And 非 secret 欄位仍保留於 flashed old input
+
+  Scenario: Managed webhook 簽章密鑰以密文落庫
+    When Agent 透過 Provider reconcile 建立 managed webhook 訂閱
+    Then 資料庫該 Trigger 的 subscription 欄位不包含明文簽章密鑰
+    And 收到使用該密鑰簽名的事件時驗證成功
