@@ -88,7 +88,7 @@ func TestClickUpTriggerReconcileAndReceive(t *testing.T) {
 		t.Fatalf("created = %+v", created)
 	}
 	events, _ := created["events"].([]any)
-	if len(events) != 2 || events[0] != "taskCreated" || aligned["status"] != "active" {
+	if len(events) != 2 || events[0] != "taskCreated" || aligned["status"] != "active" || aligned["list_id"] != float64(456) {
 		t.Fatalf("created = %+v aligned = %+v", created, aligned)
 	}
 

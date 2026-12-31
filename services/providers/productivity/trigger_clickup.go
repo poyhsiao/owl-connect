@@ -155,11 +155,12 @@ func (e *ClickupTriggerExecutor) reconcile(ctx context.Context, req contract.Tri
 			return clickupWebhook(page["webhook"])
 		},
 		Align: func(id string) error {
-			_, err := e.call(ctx, req, http.MethodPut, "/webhook/"+url.PathEscape(id), nil, map[string]any{
-				"endpoint": endpointURL,
-				"events":   events,
-				"status":   "active",
-			})
+			body := map[string]any{"endpoint": endpointURL, "events": events, "status": "active"}
+			if listIDPresent {
+				number, _ := clickupListNumber(config["listId"])
+				body["list_id"] = number
+			}
+			_, err := e.call(ctx, req, http.MethodPut, "/webhook/"+url.PathEscape(id), nil, body)
 			return err
 		},
 		Remove: func(id string) error {

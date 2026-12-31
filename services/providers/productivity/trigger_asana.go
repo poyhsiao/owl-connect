@@ -52,7 +52,7 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 	}
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	active := providers.TriggerReconcileActive(req)
-	project, err := e.webhookCall(ctx, req, http.MethodGet, "/projects/"+url.PathEscape(projectID), url.Values{"opt_fields": {"workspace.gid"}}, nil)
+	project, _, err := e.webhookCall(ctx, req, http.MethodGet, "/projects/"+url.PathEscape(projectID), url.Values{"opt_fields": {"workspace.gid"}}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 		return nil, asanaTransient("Asana returned no project workspace.")
 	}
 	remove := func(id string) error {
-		_, err := e.webhookCall(ctx, req, http.MethodDelete, "/webhooks/"+url.PathEscape(id), nil, nil)
+		_, _, err := e.webhookCall(ctx, req, http.MethodDelete, "/webhooks/"+url.PathEscape(id), nil, nil)
 		return err
 	}
 	return providers.ReconcileTriggerWebhook(ctx, req, providers.TriggerWebhookOperations{
@@ -85,7 +85,7 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 			query.Set("opt_fields", "gid,target,resource.gid")
 			seen := map[string]bool{}
 			for page := 0; page < 100; page++ {
-				response, err := e.webhookCall(ctx, req, http.MethodGet, "/webhooks", query, nil)
+				response, _, err := e.webhookCall(ctx, req, http.MethodGet, "/webhooks", query, nil)
 				if err != nil {
 					return nil, err
 				}
@@ -144,7 +144,7 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 			return found, nil
 		},
 		Create: func() (providers.TriggerManagedWebhook, error) {
-			response, err := e.webhookCall(ctx, req, http.MethodPost, "/webhooks", nil, map[string]any{
+			response, hookSecret, err := e.webhookCall(ctx, req, http.MethodPost, "/webhooks", nil, map[string]any{
 				"data": map[string]any{
 					"resource": projectID,
 					"target":   endpointURL,
@@ -160,8 +160,14 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 			record, ok := providers.TriggerMap(response)
 			data, dataOK := providers.TriggerMap(record["data"])
 			gid, gidOK := data["gid"].(string)
-			secret, secretOK := record["X-Hook-Secret"].(string)
-			if !ok || !dataOK || !gidOK || !secretOK || secret == "" {
+			// Asana returns the signing secret in the X-Hook-Secret response
+			// header; the body field is only a fallback for shapes that
+			// surface headers in the payload.
+			secret := hookSecret
+			if secret == "" {
+				secret, _ = record["X-Hook-Secret"].(string)
+			}
+			if !ok || !dataOK || !gidOK || secret == "" {
 				return providers.TriggerManagedWebhook{}, asanaTransient("Asana webhook creation returned no identity or signing secret.")
 			}
 			return providers.TriggerManagedWebhook{ID: gid, Secret: secret}, nil
@@ -170,30 +176,33 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 	})
 }
 
-func (e *AsanaTriggerExecutor) webhookCall(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, error) {
-	data, status, secret, err := e.call(ctx, req, method, path, query, body)
+func (e *AsanaTriggerExecutor) webhookCall(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, string, error) {
+	data, status, secret, header, err := e.call(ctx, req, method, path, query, body)
+	hookSecret := header.Get("X-Hook-Secret")
 	if err != nil {
-		return nil, err
+		return nil, hookSecret, err
 	}
 	if status >= 200 && status < 300 {
-		return data, nil
+		return data, hookSecret, nil
 	}
 	if method == http.MethodDelete && status == http.StatusNotFound {
-		return nil, nil
+		return nil, hookSecret, nil
 	}
-	return nil, providers.ProviderRedactAll(providers.TriggerWebhookRequestError(method, status), secret)
+	return nil, hookSecret, providers.ProviderRedactAll(providers.TriggerWebhookRequestError(method, status), secret, hookSecret)
 }
 
-func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, int, string, error) {
+func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, int, string, http.Header, error) {
 	secret, tokenType, _, err := providers.ProviderOAuthCredential(req.Credentials, "Asana")
 	if err != nil {
-		return nil, 0, "", err
+		return nil, 0, "", nil, err
 	}
 	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
+	var responseHeader http.Header
 	call := providers.ProviderCall{
-		Method:  method,
-		URL:     providers.ProviderURL(strings.TrimRight(e.baseURL, "/"), path, query),
-		Headers: headers,
+		Method:         method,
+		URL:            providers.ProviderURL(strings.TrimRight(e.baseURL, "/"), path, query),
+		Headers:        headers,
+		ResponseHeader: &responseHeader,
 	}
 	if body != nil {
 		headers["content-type"] = "application/json"
@@ -201,20 +210,20 @@ func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExe
 	}
 	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, status, secret, providers.ProviderRedactAll(err, secret)
+		return nil, status, secret, responseHeader, providers.ProviderRedactAll(err, secret)
 	}
 	var data any
 	if len(strings.TrimSpace(string(raw))) == 0 {
-		return data, status, secret, nil
+		return data, status, secret, responseHeader, nil
 	}
 	parsed, parseErr := providers.ProviderJSONValue(raw)
 	if parseErr != nil {
 		if status >= 200 && status < 300 {
-			return nil, status, secret, providers.ProviderRedactAll(parseErr, secret)
+			return nil, status, secret, responseHeader, providers.ProviderRedactAll(parseErr, secret)
 		}
-		return nil, status, secret, nil
+		return nil, status, secret, responseHeader, nil
 	}
-	return parsed, status, secret, nil
+	return parsed, status, secret, responseHeader, nil
 }
 
 func asanaCanonicalEventIdentities(rawBody []byte, count int) []string {
@@ -290,7 +299,7 @@ func (e *AsanaTriggerExecutor) receive(ctx context.Context, req contract.Trigger
 		if eventName == "" || !providers.TriggerContainsString(selected, eventName) {
 			continue
 		}
-		data, status, _, err := e.call(ctx, req, http.MethodGet, "/tasks/"+url.PathEscape(resourceGID), url.Values{"opt_fields": {"gid,name,completed,memberships.project.gid,custom_fields"}}, nil)
+		data, status, _, _, err := e.call(ctx, req, http.MethodGet, "/tasks/"+url.PathEscape(resourceGID), url.Values{"opt_fields": {"gid,name,completed,memberships.project.gid,custom_fields"}}, nil)
 		if err != nil {
 			return nil, err
 		}

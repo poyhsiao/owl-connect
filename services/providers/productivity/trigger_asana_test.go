@@ -40,7 +40,8 @@ func TestAsanaTriggerReconcileAndReceive(t *testing.T) {
 			created = map[string]any{}
 			_ = json.NewDecoder(r.Body).Decode(&created)
 			hooks = append(hooks, map[string]any{"gid": "wh1", "target": "https://flow.example/hook", "resource": map[string]any{"gid": "proj_1"}})
-			_, _ = w.Write([]byte(`{"data":{"gid":"wh1"},"X-Hook-Secret":"asana-secret"}`))
+			w.Header().Set("X-Hook-Secret", "asana-secret")
+			_, _ = w.Write([]byte(`{"data":{"gid":"wh1"}}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/webhooks/wh1":
 			deleted = true
 			hooks = nil

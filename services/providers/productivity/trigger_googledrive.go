@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -949,8 +950,29 @@ func (e *GoogledriveTriggerExecutor) receiveWatch(_ context.Context, req contrac
 	return map[string]any{"outcome": "wake"}, nil
 }
 
+// googleDriveReadCheckpoint resolves the read cursor from either input
+// shape: the /execute read operation passes checkpoint as a value, while
+// background polling passes the persisted checkpoint JSON as cursor.
+func googleDriveReadCheckpoint(req contract.TriggerExecuteRequest) any {
+	if checkpoint := req.Input["checkpoint"]; checkpoint != nil {
+		return checkpoint
+	}
+	cursor := req.Input["cursor"]
+	text, ok := cursor.(string)
+	if !ok || strings.TrimSpace(text) == "" {
+		return cursor
+	}
+	var decoded any
+	if err := json.Unmarshal([]byte(text), &decoded); err == nil {
+		if _, isMap := providers.TriggerMap(decoded); isMap {
+			return decoded
+		}
+	}
+	return map[string]any{"pageToken": text}
+}
+
 func (e *GoogledriveTriggerExecutor) readWatch(ctx context.Context, req contract.TriggerExecuteRequest) (any, error) {
-	page, err := e.readChanges(ctx, req, req.Input["checkpoint"])
+	page, err := e.readChanges(ctx, req, googleDriveReadCheckpoint(req))
 	if err != nil {
 		return nil, err
 	}

@@ -328,7 +328,8 @@ func TestAsanaOnTaskEventTriggerReconcileAndReceive(t *testing.T) {
 			_ = json.NewDecoder(r.Body).Decode(&created)
 			data, _ := created["data"].(map[string]any)
 			hooks = append(hooks, map[string]any{"gid": "wh1", "target": data["target"], "resource": map[string]any{"gid": "proj_1"}})
-			_, _ = w.Write([]byte(`{"data":{"gid":"wh1"},"X-Hook-Secret":"asana-secret-b3"}`))
+			w.Header().Set("X-Hook-Secret", "asana-secret-b3")
+			_, _ = w.Write([]byte(`{"data":{"gid":"wh1"}}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/1.0/webhooks/wh1":
 			hooks = nil
 			w.WriteHeader(http.StatusNoContent)

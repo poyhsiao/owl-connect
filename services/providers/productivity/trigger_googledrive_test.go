@@ -244,6 +244,18 @@ func TestGoogleDriveTriggersReconcileReceiveAndRead(t *testing.T) {
 	if len(readEvents) != 1 || readEvents[0].(map[string]any)["fileId"] != "f1" {
 		t.Fatalf("read events = %+v", readResult["outputs"])
 	}
+	// Background polling passes the persisted checkpoint JSON as cursor.
+	cursorRead, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "googledrive.watch_changes", Operation: models.TriggerRead, Now: now,
+		Credentials: `{"accessToken":"gd-token"}`,
+		Input:       map[string]any{"config": config, "cursor": `{"pageToken":"page_1"}`},
+	})
+	if err != nil {
+		t.Fatalf("cursor read err = %v", err)
+	}
+	if cursorRead.(map[string]any)["dedupeKey"] != "my-drive:page_1" {
+		t.Fatalf("cursor read = %+v", cursorRead)
+	}
 	if _, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "googledrive.watch_changes", Operation: models.TriggerRead, Now: now,
 		Credentials: `{"accessToken":"gd-token"}`,
