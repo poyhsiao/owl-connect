@@ -2,6 +2,7 @@ package productivity
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strings"
@@ -128,7 +129,7 @@ func linearCheckpointMap(checkpoint linearCheckpoint) map[string]any {
 }
 
 func (e *LinearTriggerExecutor) query(ctx context.Context, req contract.TriggerExecuteRequest, document string, variables map[string]any) (map[string]any, error) {
-	result, err := triggerPollCallAuth(ctx, e.client, e.baseURL, req.Credentials, "Linear", req.AuthType == models.AuthAPIKey, http.MethodPost, "/graphql", nil, map[string]any{
+	result, err := triggerPollCallAuth(ctx, e.client, e.baseURL, req.Credentials, "Linear", linearRawAPIKey(req), http.MethodPost, "/graphql", nil, map[string]any{
 		"query":     document,
 		"variables": variables,
 	})
@@ -178,6 +179,21 @@ func (e *LinearTriggerExecutor) query(ctx context.Context, req contract.TriggerE
 		}
 	}
 	return data, nil
+}
+
+func linearRawAPIKey(req contract.TriggerExecuteRequest) bool {
+	if req.AuthType == models.AuthAPIKey {
+		return true
+	}
+	if req.AuthType != "" {
+		return false
+	}
+	var payload map[string]any
+	if json.Unmarshal([]byte(req.Credentials), &payload) == nil {
+		key, _ := payload["apiKey"].(string)
+		return strings.TrimSpace(key) != ""
+	}
+	return false
 }
 
 func linearRequireTeam(value any, teamID string) (map[string]any, error) {

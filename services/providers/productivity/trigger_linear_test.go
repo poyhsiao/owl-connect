@@ -132,6 +132,14 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 		w.Header().Set("content-type", "application/json")
 		_, _ = w.Write([]byte(`{"data":{"team":{"id":"` + linearTestTeamID + `"}}}`))
 	})
+	if _, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
+		Credentials: `{"apiKey":"lin-token"}`,
+		Input:       map[string]any{"config": config, "checkpoint": seedCP},
+	}); err != nil {
+		t.Fatalf("legacy apiKey read: %v", err)
+	}
+
 	if _, err := oauth.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
 		AuthType: models.AuthOAuth2, Credentials: `{"accessToken":"oauth-token"}`,
