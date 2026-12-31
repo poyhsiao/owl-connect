@@ -1695,11 +1695,11 @@ Upstream providers: 1680; ready: 1680; pending: 0; blocked: 0.
 
 ## Triggers
 
-Upstream triggers: 36; ready: 26; pending: 10.
+Upstream triggers: 36; ready: 31; pending: 5.
 
 | Provider | Trigger | Type | Status |
 |---|---|---|---|
-| `airtable` | `airtable.on_record_changed` | poll | pending |
+| `airtable` | `airtable.on_record_changed` | poll | ready |
 | `asana` | `asana.on_task_event` | integration | ready |
 | `calendly` | `calendly.on_booking_event` | integration | ready |
 | `clickup` | `clickup.on_task_event` | integration | ready |
@@ -1708,15 +1708,15 @@ Upstream triggers: 36; ready: 26; pending: 10.
 | `github` | `github.on_repo_event` | integration | ready |
 | `github` | `github.watch_pull_request` | integration | ready |
 | `gitlab` | `gitlab.on_project_event` | integration | ready |
-| `gmail` | `gmail.on_message_received` | poll | pending |
-| `googlecalendar` | `googlecalendar.on_event_changed` | poll | pending |
+| `gmail` | `gmail.on_message_received` | poll | ready |
+| `googlecalendar` | `googlecalendar.on_event_changed` | poll | ready |
 | `googledrive` | `googledrive.changes_detected` | integration | ready |
 | `googledrive` | `googledrive.on_file_change` | poll | pending |
 | `googledrive` | `googledrive.watch_changes` | integration | ready |
-| `googlesheets` | `googlesheets.on_row_added` | poll | pending |
+| `googlesheets` | `googlesheets.on_row_added` | poll | ready |
 | `intercom` | `intercom.on_conversation_event` | integration | ready |
 | `jira` | `jira.on_issue_event` | integration | ready |
-| `linear` | `linear.on_issue_changed` | poll | pending |
+| `linear` | `linear.on_issue_changed` | poll | ready |
 | `notion` | `notion.on_database_page_event` | poll | pending |
 | `one_drive` | `one_drive.on_item_changed` | poll | pending |
 | `outlook` | `outlook.on_message_received` | poll | pending |
