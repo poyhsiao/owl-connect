@@ -171,6 +171,7 @@ func (e *ZendeskTriggerExecutor) findByEndpoint(ctx context.Context, req contrac
 			return nil, err
 		}
 		listing, _ := providers.TriggerMap(data)
+		// Matches the reference: a missing or malformed list reads as no matches.
 		if items, ok := listing["webhooks"].([]any); ok {
 			for _, item := range items {
 				record, recordOK := providers.TriggerMap(item)

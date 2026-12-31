@@ -51,7 +51,9 @@ func clickupTransient(message string) error {
 	return contract.Errorf(contract.ErrProviderRequest, "%s", message)
 }
 
-func clickupStringValue(value any) string {
+// triggerStringValue stringifies a config or API id the way JS String()
+// does for the scalar shapes these triggers receive.
+func triggerStringValue(value any) string {
 	switch typed := value.(type) {
 	case nil:
 		return ""
@@ -97,9 +99,9 @@ func clickupWebhook(value any) (providers.TriggerManagedWebhook, error) {
 	return providers.TriggerManagedWebhook{ID: id, Secret: secret}, nil
 }
 
-func (e *ClickupTriggerExecutor) reconcile(ctx context.Context, req contract.TriggerExecuteRequest, state *contract.TriggerState) (any, error) {
+func (e *ClickupTriggerExecutor) reconcile(ctx context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	config := providers.TriggerInputConfig(req)
-	workspaceID := clickupStringValue(config["workspaceId"])
+	workspaceID := triggerStringValue(config["workspaceId"])
 	endpoint := "/team/" + url.PathEscape(workspaceID) + "/webhook"
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	events, _ := providers.TriggerStringList(config["eventTypes"])
@@ -125,7 +127,7 @@ func (e *ClickupTriggerExecutor) reconcile(ctx context.Context, req contract.Tri
 				if hookURL != endpointURL {
 					continue
 				}
-				if providers.TriggerReconcileActive(req) && clickupStringValue(record["list_id"]) != clickupStringValue(config["listId"]) {
+				if providers.TriggerReconcileActive(req) && triggerStringValue(record["list_id"]) != triggerStringValue(config["listId"]) {
 					return nil, contract.Errorf(contract.ErrInvalidInput, "The ClickUp webhook no longer matches the configured List. Remove the subscription before recreating it.")
 				}
 				hook, err := clickupWebhook(item)

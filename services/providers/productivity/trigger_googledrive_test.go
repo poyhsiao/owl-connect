@@ -52,6 +52,8 @@ func TestGoogleDriveTriggersReconcileReceiveAndRead(t *testing.T) {
 				_, _ = w.Write([]byte(`{"changes":[{"kind":"drive#change","fileId":"f1","changeType":"created","time":"2026-01-02T00:00:00Z","driveId":"d1","file":{"id":"f1","name":"a.txt"}}],"newStartPageToken":"page_2"}`))
 			case "page_2":
 				_, _ = w.Write([]byte(`{"changes":[],"newStartPageToken":"page_3"}`))
+			case "page_null":
+				_, _ = w.Write([]byte(`{"changes":[],"nextPageToken":null,"newStartPageToken":"page_9"}`))
 			default:
 				w.WriteHeader(http.StatusBadRequest)
 			}
@@ -248,6 +250,13 @@ func TestGoogleDriveTriggersReconcileReceiveAndRead(t *testing.T) {
 		Input:       map[string]any{"config": config},
 	}); err == nil {
 		t.Fatal("expected permanent error for missing read checkpoint")
+	}
+	if _, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "googledrive.watch_changes", Operation: models.TriggerRead, Now: now,
+		Credentials: `{"accessToken":"gd-token"}`,
+		Input:       map[string]any{"config": config, "checkpoint": map[string]any{"pageToken": "page_null"}},
+	}); err == nil {
+		t.Fatal("expected transient error for null nextPageToken")
 	}
 
 	out, err = reconcile("googledrive.changes_detected", state, false)

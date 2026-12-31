@@ -38,8 +38,9 @@ func NewCatalog(providers ...*contract.Provider) *Catalog {
 			p.Triggers = nil
 			p.TriggerPermissions = nil
 		} else if supporter, ok := p.TriggerExecutor.(contract.TriggerIDSupport); ok {
-			supported := make(map[string]bool, len(supporter.SupportedTriggerIDs()))
-			for _, id := range supporter.SupportedTriggerIDs() {
+			supportedIDs := supporter.SupportedTriggerIDs()
+			supported := make(map[string]bool, len(supportedIDs))
+			for _, id := range supportedIDs {
 				supported[id] = true
 			}
 			triggers := make([]contract.TriggerDefinition, 0, len(p.Triggers))

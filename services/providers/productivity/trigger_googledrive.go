@@ -164,6 +164,16 @@ func googleDriveReadChannels(state *contract.TriggerState) ([]googleDriveChannel
 	return channels, nil
 }
 
+func googleDriveWithoutChannel(channels []googleDriveChannel, id string) []googleDriveChannel {
+	remaining := []googleDriveChannel{}
+	for _, candidate := range channels {
+		if candidate.ID != id {
+			remaining = append(remaining, candidate)
+		}
+	}
+	return remaining
+}
+
 func googleDriveSaveChannels(state *contract.TriggerState, channels []googleDriveChannel, at time.Time) error {
 	values := make([]any, 0, len(channels))
 	for _, channel := range channels {
@@ -210,6 +220,15 @@ type googleDriveChangesConfig struct {
 	includeRemoved            bool
 	pageSize                  int
 	restrictToMyDrive         bool
+}
+
+// includeAllDrives mirrors the reference: a configured shared drive always
+// reads with includeItemsFromAllDrives=true.
+func (c googleDriveChangesConfig) includeAllDrives() bool {
+	if c.driveID != nil {
+		return true
+	}
+	return c.includeItemsFromAllDrives
 }
 
 func googleDriveBoolValue(config map[string]any, key string, fallback bool) bool {
@@ -402,11 +421,7 @@ func (e *GoogledriveTriggerExecutor) readChanges(ctx context.Context, req contra
 	}
 	query.Set("fields", googleDriveChangeFields)
 	query.Set("includeCorpusRemovals", strconv.FormatBool(config.includeCorpusRemovals))
-	includeAll := config.includeItemsFromAllDrives
-	if config.driveID != nil {
-		includeAll = true
-	}
-	query.Set("includeItemsFromAllDrives", strconv.FormatBool(includeAll))
+	query.Set("includeItemsFromAllDrives", strconv.FormatBool(config.includeAllDrives()))
 	query.Set("includeRemoved", strconv.FormatBool(config.includeCorpusRemovals || config.includeRemoved))
 	query.Set("pageSize", strconv.Itoa(config.pageSize))
 	query.Set("pageToken", pageToken)
@@ -417,7 +432,7 @@ func (e *GoogledriveTriggerExecutor) readChanges(ctx context.Context, req contra
 		return googleDriveChangesPage{}, err
 	}
 	for _, field := range []string{"nextPageToken", "newStartPageToken"} {
-		if value, present := result[field]; present && value != nil {
+		if value, present := result[field]; present {
 			if _, ok := googleDriveOptionalString(value); !ok {
 				return googleDriveChangesPage{}, googleDriveTransient(fmt.Sprintf("Google Drive changes response contains an invalid %s.", field))
 			}
@@ -493,13 +508,7 @@ func (e *GoogledriveTriggerExecutor) stopRetiring(ctx context.Context, req contr
 		if err := e.stopChannel(ctx, req, channel); err != nil {
 			return nil, err
 		}
-		remaining := []googleDriveChannel{}
-		for _, candidate := range stopping {
-			if candidate.ID != channel.ID {
-				remaining = append(remaining, candidate)
-			}
-		}
-		channels = remaining
+		channels = googleDriveWithoutChannel(stopping, channel.ID)
 		if err := googleDriveSaveChannels(state, channels, now); err != nil {
 			return nil, err
 		}
@@ -574,11 +583,7 @@ func (e *GoogledriveTriggerExecutor) watch(ctx context.Context, req contract.Tri
 	if config.driveID != nil {
 		query.Set("driveId", *config.driveID)
 	}
-	includeAll := config.includeItemsFromAllDrives
-	if config.driveID != nil {
-		includeAll = true
-	}
-	query.Set("includeItemsFromAllDrives", strconv.FormatBool(includeAll))
+	query.Set("includeItemsFromAllDrives", strconv.FormatBool(config.includeAllDrives()))
 	query.Set("pageToken", pageToken)
 	query.Set("restrictToMyDrive", strconv.FormatBool(config.restrictToMyDrive))
 	query.Set("supportsAllDrives", "true")
@@ -591,26 +596,14 @@ func (e *GoogledriveTriggerExecutor) watch(ctx context.Context, req contract.Tri
 	})
 	if err != nil {
 		if providers.TriggerPermanentError(err) || isGoogleDriveConnectionError(err) {
-			remaining := []googleDriveChannel{}
-			for _, candidate := range channels {
-				if candidate.ID != channel.ID {
-					remaining = append(remaining, candidate)
-				}
-			}
-			_ = googleDriveSaveChannels(state, remaining, now)
+			_ = googleDriveSaveChannels(state, googleDriveWithoutChannel(channels, channel.ID), now)
 		}
 		return nil, err
 	}
 	result, isRecord := providers.TriggerMap(data)
 	if !(status >= 200 && status < 300 && isRecord) {
 		if status >= 400 && status < 500 && status != http.StatusRequestTimeout {
-			remaining := []googleDriveChannel{}
-			for _, candidate := range channels {
-				if candidate.ID != channel.ID {
-					remaining = append(remaining, candidate)
-				}
-			}
-			if err := googleDriveSaveChannels(state, remaining, now); err != nil {
+			if err := googleDriveSaveChannels(state, googleDriveWithoutChannel(channels, channel.ID), now); err != nil {
 				return nil, err
 			}
 		}

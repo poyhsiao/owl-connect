@@ -70,7 +70,7 @@ func (e *CalendlyTriggerExecutor) reconcile(ctx context.Context, req contract.Tr
 		return nil, calendlyTransient("Calendly returned an invalid current user.")
 	}
 	config := providers.TriggerInputConfig(req)
-	scope := clickupStringValue(config["scope"])
+	scope := triggerStringValue(config["scope"])
 	events, _ := providers.TriggerStringList(config["eventTypes"])
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	callbackSecret, _ := req.Input["callbackSecret"].(string)

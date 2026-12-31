@@ -43,7 +43,7 @@ func asanaTransient(message string) error {
 
 func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.TriggerExecuteRequest, state *contract.TriggerState) (any, error) {
 	config := providers.TriggerInputConfig(req)
-	projectID := clickupStringValue(config["projectId"])
+	projectID := triggerStringValue(config["projectId"])
 	selected, _ := providers.TriggerStringList(config["eventTypes"])
 	if providers.TriggerContainsString(selected, "task.field_changed") {
 		if _, ok := config["customFieldId"].(string); !ok {
@@ -171,7 +171,7 @@ func (e *AsanaTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 }
 
 func (e *AsanaTriggerExecutor) webhookCall(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, error) {
-	data, status, err := e.call(ctx, req, method, path, query, body)
+	data, status, secret, err := e.call(ctx, req, method, path, query, body)
 	if err != nil {
 		return nil, err
 	}
@@ -181,14 +181,13 @@ func (e *AsanaTriggerExecutor) webhookCall(ctx context.Context, req contract.Tri
 	if method == http.MethodDelete && status == http.StatusNotFound {
 		return nil, nil
 	}
-	secret, _, _, _ := providers.ProviderOAuthCredential(req.Credentials, "Asana")
 	return nil, providers.ProviderRedactAll(providers.TriggerWebhookRequestError(method, status), secret)
 }
 
-func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, int, error) {
+func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, int, string, error) {
 	secret, tokenType, _, err := providers.ProviderOAuthCredential(req.Credentials, "Asana")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
 	call := providers.ProviderCall{
@@ -202,20 +201,20 @@ func (e *AsanaTriggerExecutor) call(ctx context.Context, req contract.TriggerExe
 	}
 	raw, status, err := providers.DoProviderCall(ctx, e.client, call)
 	if err != nil {
-		return nil, status, providers.ProviderRedactAll(err, secret)
+		return nil, status, secret, providers.ProviderRedactAll(err, secret)
 	}
 	var data any
 	if len(strings.TrimSpace(string(raw))) == 0 {
-		return data, status, nil
+		return data, status, secret, nil
 	}
 	parsed, parseErr := providers.ProviderJSONValue(raw)
 	if parseErr != nil {
 		if status >= 200 && status < 300 {
-			return nil, status, providers.ProviderRedactAll(parseErr, secret)
+			return nil, status, secret, providers.ProviderRedactAll(parseErr, secret)
 		}
-		return nil, status, nil
+		return nil, status, secret, nil
 	}
-	return parsed, status, nil
+	return parsed, status, secret, nil
 }
 
 func asanaCanonicalEventIdentities(rawBody []byte, count int) []string {
@@ -291,7 +290,7 @@ func (e *AsanaTriggerExecutor) receive(ctx context.Context, req contract.Trigger
 		if eventName == "" || !providers.TriggerContainsString(selected, eventName) {
 			continue
 		}
-		data, status, err := e.call(ctx, req, http.MethodGet, "/tasks/"+url.PathEscape(resourceGID), url.Values{"opt_fields": {"gid,name,completed,memberships.project.gid,custom_fields"}}, nil)
+		data, status, _, err := e.call(ctx, req, http.MethodGet, "/tasks/"+url.PathEscape(resourceGID), url.Values{"opt_fields": {"gid,name,completed,memberships.project.gid,custom_fields"}}, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -299,6 +298,8 @@ func (e *AsanaTriggerExecutor) receive(ctx context.Context, req contract.Trigger
 			continue
 		}
 		if status < 200 || status >= 300 {
+			// Matches the reference: any other lookup failure is transient so
+			// webhook delivery is retried instead of dropped as permanent.
 			return nil, asanaTransient(fmt.Sprintf("Asana task lookup failed (HTTP %d).", status))
 		}
 		taskRecord, taskOK1 := providers.TriggerMap(data)
