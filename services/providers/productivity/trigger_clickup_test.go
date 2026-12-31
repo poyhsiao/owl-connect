@@ -24,8 +24,12 @@ func TestClickUpTriggerReconcileAndReceive(t *testing.T) {
 	var created, aligned map[string]any
 	deleted := false
 	hooks := []any{}
+	sawOAuthBearer := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer clickup-key" {
+		// Personal tokens are sent bare; OAuth tokens keep the Bearer prefix.
+		if auth := r.Header.Get("authorization"); auth == "Bearer cu-oauth" {
+			sawOAuthBearer = true
+		} else if auth != "clickup-key" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -44,7 +48,7 @@ func TestClickUpTriggerReconcileAndReceive(t *testing.T) {
 			_, _ = w.Write([]byte(`{"webhook":{"id":"wh1","secret":"cu-secret"}}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/webhook/wh1":
 			deleted = true
-			hooks = nil
+			hooks = []any{}
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			http.NotFound(w, r)
@@ -140,5 +144,21 @@ func TestClickUpTriggerReconcileAndReceive(t *testing.T) {
 	}
 	if len(subscription) != 0 {
 		t.Fatalf("subscription after deactivate = %+v", subscription)
+	}
+
+	// OAuth connections keep the Bearer prefix.
+	out, err = executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "clickup.on_task_event", Operation: models.TriggerReconcile,
+		Credentials: `{"accessToken":"cu-oauth"}`,
+		Input: map[string]any{
+			"config":         map[string]any{"workspaceId": "123", "listId": "456", "eventTypes": []any{"taskCreated"}},
+			"endpointUrl":    "https://flow.example/hook",
+			"callbackSecret": "cb-secret",
+			"active":         true,
+		},
+		State: state,
+	})
+	if err != nil || out.(map[string]any)["outcome"] != "ready" || !sawOAuthBearer {
+		t.Fatalf("oauth reconcile = %+v err=%v sawOAuthBearer=%v", out, err, sawOAuthBearer)
 	}
 }

@@ -170,12 +170,33 @@ func (e *ClickupTriggerExecutor) reconcile(ctx context.Context, req contract.Tri
 	})
 }
 
+// clickupAuthorizationHeader renders the documented ClickUp header value:
+// personal API tokens (apiKey credentials) are sent bare, OAuth access
+// tokens keep their token type prefix.
+func clickupAuthorizationHeader(credentials, secret, tokenType string) string {
+	var record struct {
+		APIKey         string `json:"apiKey"`
+		AccessToken    string `json:"accessToken"`
+		AccessTokenAny string `json:"access_token"`
+		OAuthToken     string `json:"oauth_token"`
+	}
+	if err := json.Unmarshal([]byte(credentials), &record); err == nil &&
+		strings.TrimSpace(record.APIKey) != "" && strings.TrimSpace(record.AccessToken) == "" &&
+		strings.TrimSpace(record.AccessTokenAny) == "" && strings.TrimSpace(record.OAuthToken) == "" {
+		return secret
+	}
+	if strings.TrimSpace(tokenType) == "" {
+		tokenType = "Bearer"
+	}
+	return tokenType + " " + secret
+}
+
 func (e *ClickupTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, error) {
 	secret, tokenType, _, err := providers.ProviderOAuthCredential(req.Credentials, "ClickUp")
 	if err != nil {
 		return nil, err
 	}
-	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
+	headers := map[string]string{"accept": "application/json", "authorization": clickupAuthorizationHeader(req.Credentials, secret, tokenType)}
 	call := providers.ProviderCall{
 		Method:  method,
 		URL:     providers.ProviderURL(strings.TrimRight(e.baseURL, "/"), path, query),

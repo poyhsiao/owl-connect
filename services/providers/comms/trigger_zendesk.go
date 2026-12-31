@@ -2,6 +2,8 @@ package comms
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,12 +42,50 @@ func (e *ZendeskTriggerExecutor) Execute(ctx context.Context, req contract.Trigg
 }
 
 type zendeskTriggerConnection struct {
-	token   string
-	baseURL string
-	secrets []string
+	authorization string
+	baseURL       string
+	secrets       []string
+}
+
+// zendeskTriggerCredentialValues flattens the string fields of a raw
+// credential payload (top level plus nested values/metadata) the way the
+// OAuth credential Extra map is read below.
+func zendeskTriggerCredentialValues(raw map[string]any) map[string]string {
+	values := map[string]string{}
+	for key, value := range raw {
+		if text, ok := value.(string); ok {
+			values[key] = text
+		}
+	}
+	for _, key := range []string{"values", "metadata"} {
+		if nested, ok := raw[key].(map[string]any); ok {
+			for nestedKey, text := range nested {
+				if value, ok := text.(string); ok {
+					values[nestedKey] = value
+				}
+			}
+		}
+	}
+	return values
 }
 
 func (e *ZendeskTriggerExecutor) connection(ctx context.Context, req contract.TriggerExecuteRequest) (zendeskTriggerConnection, error) {
+	// API-token connections carry apiKey (+email/subdomain) instead of OAuth
+	// credentials; Zendesk authenticates them with Basic <email>/token.
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(req.Credentials), &raw); err == nil && raw != nil {
+		if apiKey, _ := raw["apiKey"].(string); strings.TrimSpace(apiKey) != "" {
+			if accessToken, _ := raw["accessToken"].(string); strings.TrimSpace(accessToken) == "" {
+				values := zendeskTriggerCredentialValues(raw)
+				email := strings.TrimSpace(values["email"])
+				if email == "" {
+					return zendeskTriggerConnection{}, contract.Errorf(contract.ErrCredentialInvalid, "The Zendesk Connection credential needs an email for API token authentication.")
+				}
+				encoded := base64.StdEncoding.EncodeToString([]byte(email + "/token:" + strings.TrimSpace(apiKey)))
+				return zendeskTriggerConnection{authorization: "Basic " + encoded, baseURL: zendeskBaseURL(values, e.baseURL), secrets: []string{strings.TrimSpace(apiKey)}}, nil
+			}
+		}
+	}
 	credential, err := providers.ReadOAuth2Credential(req.Credentials, "Zendesk")
 	if err != nil {
 		return zendeskTriggerConnection{}, err
@@ -78,7 +118,7 @@ func (e *ZendeskTriggerExecutor) connection(ctx context.Context, req contract.Tr
 		}
 	}
 	secrets := append(append([]string(nil), credential.Secrets()...), token)
-	return zendeskTriggerConnection{token: token, baseURL: zendeskBaseURL(values, e.baseURL), secrets: secrets}, nil
+	return zendeskTriggerConnection{authorization: "Bearer " + token, baseURL: zendeskBaseURL(values, e.baseURL), secrets: secrets}, nil
 }
 
 func zendeskTriggerSuccess(status int, operation string) error {
@@ -99,7 +139,7 @@ func (e *ZendeskTriggerExecutor) call(ctx context.Context, req contract.TriggerE
 	if err != nil {
 		return nil, 0, err
 	}
-	headers := map[string]string{"accept": "application/json", "authorization": "Bearer " + conn.token}
+	headers := map[string]string{"accept": "application/json", "authorization": conn.authorization}
 	call := providers.ProviderCall{
 		Method:  method,
 		URL:     providers.ProviderURL(strings.TrimRight(conn.baseURL, "/"), path, query),

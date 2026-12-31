@@ -26,7 +26,7 @@ func TestTypeformTriggerReconcileAndReceive(t *testing.T) {
 	var putBody map[string]any
 	deleted := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer tf-token" {
+		if auth := r.Header.Get("authorization"); auth != "Bearer tf-token" && auth != "Bearer tf-pat" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -137,5 +137,21 @@ func TestTypeformTriggerReconcileAndReceive(t *testing.T) {
 	}
 	if len(subscription) != 0 {
 		t.Fatalf("subscription after deactivate = %+v", subscription)
+	}
+
+	// Personal-access-token connections present the apiKey directly.
+	out, err = executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "typeform.on_form_response", Operation: models.TriggerReconcile,
+		Credentials: `{"apiKey":"tf-pat"}`,
+		Input: map[string]any{
+			"config":         map[string]any{"formId": "form_1"},
+			"endpointUrl":    "https://flow.example/hook",
+			"callbackSecret": "cb-secret",
+			"active":         true,
+		},
+		State: state,
+	})
+	if err != nil || out.(map[string]any)["outcome"] != "ready" {
+		t.Fatalf("api-token reconcile = %+v err=%v", out, err)
 	}
 }

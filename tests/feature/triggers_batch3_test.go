@@ -74,7 +74,7 @@ func TestClickUpOnTaskEventTriggerReconcileAndReceive(t *testing.T) {
 	var created map[string]any
 	hooks := []any{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer clickup_batch3" {
+		if r.Header.Get("authorization") != "clickup_batch3" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -254,13 +254,22 @@ func TestCalendlyOnBookingEventTriggerReconcileAndReceive(t *testing.T) {
 	routeDefaultClient(t, server)
 
 	config := map[string]any{"scope": "user", "eventTypes": []any{"invitee.created", "invitee.canceled"}}
+	// Reconcile with an omitted config: catalog defaults must be resolved
+	// before the webhook is created and stored.
 	out := batch3Execute(client, plain, "calendly", "calendly.on_booking_event", map[string]any{
-		"operation": "reconcile", "config": config,
+		"operation": "reconcile", "config": map[string]any{},
 		"endpointUrl": "https://flow.example/hook", "requestKey": "calendly-b3-1", "active": true,
 	})
 	out.AssertStatus(200)
 	if !strings.Contains(out.Body, `"outcome":"ready"`) {
 		t.Fatalf("reconcile = %s created = %+v", out.Body, created)
+	}
+	if created["scope"] != "user" {
+		t.Fatalf("created scope = %+v, want catalog default user (created = %+v)", created["scope"], created)
+	}
+	createdEvents, _ := created["events"].([]any)
+	if len(createdEvents) != 2 {
+		t.Fatalf("created events = %+v, want catalog defaults (created = %+v)", created["events"], created)
 	}
 	subscription := batch3Subscription(t, client, ws, "calendly.on_booking_event")
 	secret := subscription.DecryptedCallbackSecret()
@@ -309,6 +318,7 @@ func TestAsanaOnTaskEventTriggerReconcileAndReceive(t *testing.T) {
 
 	var mu sync.Mutex
 	var created map[string]any
+	var handshakeBody string
 	hooks := []any{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("authorization") != "Bearer asana_batch3" {
@@ -328,6 +338,19 @@ func TestAsanaOnTaskEventTriggerReconcileAndReceive(t *testing.T) {
 			_ = json.NewDecoder(r.Body).Decode(&created)
 			data, _ := created["data"].(map[string]any)
 			hooks = append(hooks, map[string]any{"gid": "wh1", "target": data["target"], "resource": map[string]any{"gid": "proj_1"}})
+			// Asana sends its creation handshake to the callback before
+			// answering this request; the subscription lease is still held
+			// and no secret is saved yet.
+			if rows, qerr := model.Query[models.Trigger]().WhereEq("trigger_id", "asana.on_task_event").Get(client.Context()); qerr == nil && len(rows) == 1 && rows[0].CallbackNonce != nil {
+				resp := batch3Execute(client, plain, "asana", "asana.on_task_event", map[string]any{
+					"operation": "receive", "subscriptionId": rows[0].ID,
+					"headers": map[string]string{"x-hook-secret": "asana-secret-b3"},
+					"query":   map[string]string{"connector_subscription": *rows[0].CallbackNonce},
+					"rawBody": base64.StdEncoding.EncodeToString([]byte{}),
+					"admit":   false, "current": true,
+				})
+				handshakeBody = resp.Body
+			}
 			w.Header().Set("X-Hook-Secret", "asana-secret-b3")
 			_, _ = w.Write([]byte(`{"data":{"gid":"wh1"}}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/1.0/webhooks/wh1":
@@ -349,7 +372,10 @@ func TestAsanaOnTaskEventTriggerReconcileAndReceive(t *testing.T) {
 	})
 	out.AssertStatus(200)
 	if !strings.Contains(out.Body, `"outcome":"ready"`) {
-		t.Fatalf("reconcile = %s created = %+v", out.Body, created)
+		t.Fatalf("reconcile = %s created = %+v handshake = %s", out.Body, created, handshakeBody)
+	}
+	if !strings.Contains(handshakeBody, `"status":200`) || !strings.Contains(handshakeBody, `"X-Hook-Secret":"asana-secret-b3"`) {
+		t.Fatalf("handshake response = %s, want 200 echoing X-Hook-Secret", handshakeBody)
 	}
 	subscription := batch3Subscription(t, client, ws, "asana.on_task_event")
 	if strings.Contains(subscription.Subscription.V["secret"].(string), "asana-secret-b3") {

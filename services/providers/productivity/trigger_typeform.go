@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -91,24 +92,38 @@ func (e *TypeformTriggerExecutor) reconcile(ctx context.Context, req contract.Tr
 }
 
 func (e *TypeformTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, body any) (any, int, error) {
-	credential, err := providers.ReadOAuth2Credential(req.Credentials, "Typeform")
-	if err != nil {
-		return nil, 0, err
+	// Personal-access-token connections carry apiKey instead of OAuth
+	// credentials; the token is used directly as a Bearer token.
+	var tokenShape struct {
+		AccessToken string `json:"accessToken"`
+		APIKey      string `json:"apiKey"`
 	}
-	secrets := credential.Secrets()
-	tokenEndpoint := e.tokenURL
-	if credential.TokenURL != "" {
-		tokenEndpoint = credential.TokenURL
+	_ = json.Unmarshal([]byte(req.Credentials), &tokenShape)
+	var token string
+	var secrets []string
+	if strings.TrimSpace(tokenShape.AccessToken) == "" && strings.TrimSpace(tokenShape.APIKey) != "" {
+		token = strings.TrimSpace(tokenShape.APIKey)
+		secrets = []string{token}
+	} else {
+		credential, err := providers.ReadOAuth2Credential(req.Credentials, "Typeform")
+		if err != nil {
+			return nil, 0, err
+		}
+		secrets = credential.Secrets()
+		tokenEndpoint := e.tokenURL
+		if credential.TokenURL != "" {
+			tokenEndpoint = credential.TokenURL
+		}
+		token, err = providers.OAuth2AccessToken(ctx, e.client, "Typeform", providers.OAuth2TokenExchange{
+			URL:        tokenEndpoint,
+			AuthMethod: "form",
+			GrantType:  "client_credentials",
+		}, credential)
+		if err != nil {
+			return nil, 0, err
+		}
+		secrets = append(secrets, token)
 	}
-	token, err := providers.OAuth2AccessToken(ctx, e.client, "Typeform", providers.OAuth2TokenExchange{
-		URL:        tokenEndpoint,
-		AuthMethod: "form",
-		GrantType:  "client_credentials",
-	}, credential)
-	if err != nil {
-		return nil, 0, err
-	}
-	secrets = append(secrets, token)
 	headers := map[string]string{"accept": "application/json", "authorization": "Bearer " + token}
 	call := providers.ProviderCall{
 		Method:  method,

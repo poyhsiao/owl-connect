@@ -24,9 +24,13 @@ func zendeskTriggerSignature(secret, timestamp string, body []byte) string {
 func TestZendeskTriggerReconcileAndReceive(t *testing.T) {
 	var created, updated map[string]any
 	deleted := false
+	sawBasicAuth := false
 	hooks := []any{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer zd-token" {
+		authorization := r.Header.Get("authorization")
+		if authorization == "Basic "+base64.StdEncoding.EncodeToString([]byte("agent@example.com/token:zd-api-token")) {
+			sawBasicAuth = true
+		} else if authorization != "Bearer zd-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -149,5 +153,20 @@ func TestZendeskTriggerReconcileAndReceive(t *testing.T) {
 	}
 	if len(subscription) != 0 {
 		t.Fatalf("subscription after deactivate = %+v", subscription)
+	}
+
+	// API-token connections authenticate with Basic <email>/token.
+	out, err = executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "zendesk.on_event", Operation: models.TriggerReconcile,
+		Credentials: `{"apiKey":"zd-api-token","email":"agent@example.com"}`,
+		Input: map[string]any{
+			"config":      map[string]any{"events": events},
+			"endpointUrl": "https://flow.example/hook",
+			"active":      true,
+		},
+		State: state,
+	})
+	if err != nil || out.(map[string]any)["outcome"] != "ready" || !sawBasicAuth {
+		t.Fatalf("api-token reconcile = %+v err=%v sawBasicAuth=%v", out, err, sawBasicAuth)
 	}
 }
