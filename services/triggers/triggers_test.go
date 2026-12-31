@@ -3,6 +3,10 @@ package triggers
 import (
 	"strings"
 	"testing"
+
+	"go.laravel.com/db"
+
+	"app/models"
 )
 
 func TestCheckpointFromCapsPollPageAtHundredEvents(t *testing.T) {
@@ -44,6 +48,24 @@ func TestLimitPollOutputRejectsOversizedDedupeAndCheckpoint(t *testing.T) {
 	}
 	if _, err := limitPollOutput(map[string]any{"events": []any{map[string]any{"dedupeKey": ""}}}); err == nil {
 		t.Fatal("expected empty dedupe key to be rejected")
+	}
+}
+
+func TestTriggerInputNestsConfigForPollExecutors(t *testing.T) {
+	checkpoint := `{"historyId":"100"}`
+	in := triggerInput(&models.Trigger{
+		Config:     db.JSON[map[string]any]{V: map[string]any{"teamId": "t1", "secret": "s1"}},
+		Checkpoint: &checkpoint,
+	})
+	config, ok := in["config"].(map[string]any)
+	if !ok || config["teamId"] != "t1" {
+		t.Fatalf("nested config = %v", in["config"])
+	}
+	if _, leaked := config["secret"]; leaked {
+		t.Fatal("secret leaked into nested config")
+	}
+	if in["cursor"] != checkpoint || in["teamId"] != "t1" {
+		t.Fatalf("input = %+v", in)
 	}
 }
 
