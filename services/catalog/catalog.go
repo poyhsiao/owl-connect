@@ -37,6 +37,25 @@ func NewCatalog(providers ...*contract.Provider) *Catalog {
 		if p.TriggerExecutor == nil {
 			p.Triggers = nil
 			p.TriggerPermissions = nil
+		} else if supporter, ok := p.TriggerExecutor.(contract.TriggerIDSupport); ok {
+			supported := make(map[string]bool, len(supporter.SupportedTriggerIDs()))
+			for _, id := range supporter.SupportedTriggerIDs() {
+				supported[id] = true
+			}
+			triggers := make([]contract.TriggerDefinition, 0, len(p.Triggers))
+			for _, trigger := range p.Triggers {
+				if supported[trigger.ID] {
+					triggers = append(triggers, trigger)
+				}
+			}
+			p.Triggers = triggers
+			permissions := make([]contract.TriggerPermission, 0, len(p.TriggerPermissions))
+			for _, permission := range p.TriggerPermissions {
+				if supported[permission.ID] {
+					permissions = append(permissions, permission)
+				}
+			}
+			p.TriggerPermissions = permissions
 		}
 		c.providers[p.Service] = p
 	}
@@ -246,7 +265,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("aroflo", productivity.NewArofloExecutor()),
 		mustImportedProviderWithProxy("artificial_analysis", ai.NewArtificialAnalysisExecutor(), ai.NewArtificialAnalysisProxy()),
 		mustImportedProvider("arxiv", knowledge.NewArxivExecutor()),
-		mustImportedProvider("asana", productivity.NewAsanaExecutor()),
+		mustImportedProviderWithTrigger("asana", productivity.NewAsanaExecutor(), productivity.NewAsanaTriggerExecutor()),
 		mustImportedProvider("ashby", productivity.NewAshbyExecutor()),
 		mustImportedProvider("asin_data_api", marketing.NewAsinDataAPIExecutor()),
 		mustImportedProviderWithProxy("assemblyai", ai.NewAssemblyaiExecutor(), ai.NewAssemblyaiProxy()),
@@ -355,7 +374,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("byteforms", productivity.NewByteformsExecutor()),
 		mustImportedProvider("cal", productivity.NewCalExecutor()),
 		mustImportedProvider("calendarific", knowledge.NewCalendarificExecutor()),
-		mustImportedProvider("calendly", productivity.NewCalendlyExecutor()),
+		mustImportedProviderWithTrigger("calendly", productivity.NewCalendlyExecutor(), productivity.NewCalendlyTriggerExecutor()),
 		mustImportedProvider("callerapi", comms.NewCallerapiExecutor()),
 		mustImportedProviderWithProxy("callingly", comms.NewCallinglyExecutor(), comms.NewCallinglyProxy()),
 		mustImportedProviderWithProxy("callpage", comms.NewCallpageExecutor(), comms.NewCallpageProxy()),
@@ -412,7 +431,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProviderWithProxy("clickhouse", devtools.NewClickhouseExecutor(), devtools.NewClickhouseProxy()),
 		mustImportedProviderWithProxy("clickmeeting", comms.NewClickMeetingExecutor(), comms.NewClickMeetingProxy()),
 		mustImportedProviderWithProxy("clicksend", comms.NewClickSendExecutor(), comms.NewClickSendProxy()),
-		mustImportedProvider("clickup", productivity.NewClickupExecutor()),
+		mustImportedProviderWithTrigger("clickup", productivity.NewClickupExecutor(), productivity.NewClickupTriggerExecutor()),
 		mustImportedProvider("clickup_mcp", productivity.NewClickupMcpExecutor()),
 		mustImportedProvider("clinicalkey", knowledge.NewClinicalKeyExecutor()),
 		mustImportedProvider("clinicaltrials_gov", knowledge.NewClinicalTrialsExecutor()),
@@ -752,7 +771,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("googlecalendar", productivity.NewGooglecalendarExecutor()),
 		mustImportedProvider("googlechat", comms.NewGooglechatExecutor()),
 		mustImportedProvider("googledocs", productivity.NewGoogledocsExecutor()),
-		mustImportedProvider("googledrive", productivity.NewGoogledriveExecutor()),
+		mustImportedProviderWithTrigger("googledrive", productivity.NewGoogledriveExecutor(), productivity.NewGoogledriveTriggerExecutor()),
 		mustImportedProvider("googleforms", productivity.NewGoogleformsExecutor()),
 		mustImportedProvider("googlemeet", comms.NewGooglemeetExecutor()),
 		mustImportedProvider("googlephotos", productivity.NewGooglephotosExecutor()),
@@ -1661,7 +1680,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("twittrapi", social.NewTwittrapiExecutor()),
 		mustImportedProvider("twochat", comms.NewTwochatExecutor()),
 		mustImportedProvider("typebot", comms.NewTypebotExecutor()),
-		mustImportedProvider("typeform", productivity.NewTypeformExecutor()),
+		mustImportedProviderWithTrigger("typeform", productivity.NewTypeformExecutor(), productivity.NewTypeformTriggerExecutor()),
 		mustImportedProvider("typefully", social.NewTypefullyExecutor()),
 		mustImportedProvider("typesafe_ai", ai.NewTypesafeAIExecutor()),
 		mustImportedProvider("u301", marketing.NewU301Executor()),
@@ -1797,7 +1816,7 @@ func NewDefaultCatalog(uploadTransit providers.TransitUploader, readTransit ...p
 		mustImportedProvider("yuanfenju", knowledge.NewYuanfenjuExecutor()),
 		mustImportedProvider("z_api", comms.NewZAPIExecutor()),
 		mustImportedProvider("zammad", productivity.NewZammadExecutor()),
-		mustImportedProvider("zendesk", comms.NewZendeskExecutor()),
+		mustImportedProviderWithTrigger("zendesk", comms.NewZendeskExecutor(), comms.NewZendeskTriggerExecutor()),
 		mustImportedProvider("zenkit", productivity.NewZenkitExecutor()),
 		mustImportedProvider("zenrows", devtools.NewZenRowsExecutor()),
 		mustImportedProvider("zenscrape", devtools.NewZenscrapeExecutor()),

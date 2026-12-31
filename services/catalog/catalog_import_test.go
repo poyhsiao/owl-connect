@@ -265,8 +265,8 @@ func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 		}
 		published++
 	}
-	if published != 20 {
-		t.Fatalf("published triggers = %d, want 20 (19 upstream + example.event)", published)
+	if published != 27 {
+		t.Fatalf("published triggers = %d, want 27 (26 upstream + example.event)", published)
 	}
 }
 
@@ -281,6 +281,28 @@ func TestDefaultCatalogExposesBatchTwoTriggers(t *testing.T) {
 		if _, provider, ok := cat.Trigger(id); !ok || provider.TriggerExecutor == nil {
 			t.Errorf("DefaultCatalog is missing trigger %s", id)
 		}
+	}
+}
+
+// Trigger batch 3 registers the integration triggers for Asana, Calendly,
+// ClickUp, Typeform, Zendesk and Google Drive; the poll trigger
+// googledrive.on_file_change stays hidden until its batch.
+func TestDefaultCatalogExposesBatchThreeTriggers(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	for _, id := range []string{
+		"asana.on_task_event", "calendly.on_booking_event", "clickup.on_task_event",
+		"typeform.on_form_response", "zendesk.on_event",
+		"googledrive.changes_detected", "googledrive.watch_changes",
+	} {
+		if _, provider, ok := cat.Trigger(id); !ok || provider.TriggerExecutor == nil {
+			t.Errorf("DefaultCatalog is missing trigger %s", id)
+		}
+	}
+	if _, _, ok := cat.Trigger("googledrive.on_file_change"); ok {
+		t.Error("DefaultCatalog exposes googledrive.on_file_change before its poll batch")
+	}
+	if drive, ok := cat.Provider("googledrive"); !ok || len(drive.Triggers) != 2 || len(drive.TriggerPermissions) != 2 {
+		t.Fatalf("googledrive triggers = %+v permissions = %+v", drive.Triggers, drive.TriggerPermissions)
 	}
 }
 
