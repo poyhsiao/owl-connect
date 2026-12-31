@@ -170,6 +170,14 @@ func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 		t.Fatalf("dedupeKey = %v, want signed-identity digest", record["dedupeKey"])
 	}
 
+	// Legacy plaintext secrets must keep verifying deliveries until reconcile
+	// rewrites them as ciphertext.
+	legacy := base
+	legacy.State = &contract.TriggerState{Subscription: map[string]any{"secret": "shared-1"}}
+	if out, err := executor.Execute(ctx, legacy); err != nil || out.(map[string]any)["outcome"] != "event" {
+		t.Fatalf("legacy plaintext secret = %+v err=%v, want event", out, err)
+	}
+
 	bad := base
 	bad.Input = map[string]any{}
 	for key, value := range base.Input {
@@ -195,9 +203,13 @@ func TestPandadocTriggerReceiveVerifiesSignature(t *testing.T) {
 	if out, _ := executor.Execute(ctx, noSecret); out.(map[string]any)["status"] != 503 {
 		t.Fatalf("missing secret = %+v, want 503", out)
 	}
+	foreign, err := crypt.New("base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatalf("foreign encrypter: %v", err)
+	}
 	badCiphertext := base
-	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"secret": "not-ciphertext"}}
+	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"secret": foreign.EncryptString("shared-1")}}
 	if out, _ := executor.Execute(ctx, badCiphertext); out.(map[string]any)["status"] != 503 {
-		t.Fatalf("invalid stored secret = %+v, want 503", out)
+		t.Fatalf("undecryptable stored secret = %+v, want 503", out)
 	}
 }

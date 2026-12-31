@@ -188,6 +188,18 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 		t.Fatalf("receive = %+v", out)
 	}
 
+	// Legacy plaintext secrets must keep verifying deliveries until reconcile
+	// rewrites them as ciphertext.
+	legacy := withHeaders(map[string]string{
+		"svix-id":        "msg-legacy",
+		"svix-timestamp": timestamp,
+		"svix-signature": resendSignature(secret, "msg-legacy", timestamp, body),
+	})
+	legacy.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": secret}}
+	if out, err := executor.Execute(ctx, legacy); err != nil || out.(map[string]any)["outcome"] != "event" {
+		t.Fatalf("legacy plaintext secret = %+v err=%v, want event", out, err)
+	}
+
 	if out, _ := executor.Execute(ctx, withHeaders(map[string]string{
 		"svix-id": "msg-1", "svix-timestamp": timestamp, "svix-signature": "v1,invalid",
 	})); out.(map[string]any)["status"] != 401 {
@@ -214,9 +226,13 @@ func TestResendTriggerReceiveVerifiesSvixSignature(t *testing.T) {
 	if out, _ := executor.Execute(ctx, noSecret); out.(map[string]any)["status"] != 503 {
 		t.Fatalf("missing secret = %+v, want 503", out)
 	}
+	foreign, err := crypt.New("base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", crypt.AES256CBC)
+	if err != nil {
+		t.Fatalf("foreign encrypter: %v", err)
+	}
 	badCiphertext := withHeaders(map[string]string{})
-	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": "not-ciphertext"}}
+	badCiphertext.State = &contract.TriggerState{Subscription: map[string]any{"hookId": "wh_1", "secret": foreign.EncryptString(secret)}}
 	if out, _ := executor.Execute(ctx, badCiphertext); out.(map[string]any)["status"] != 503 {
-		t.Fatalf("invalid stored secret = %+v, want 503", out)
+		t.Fatalf("undecryptable stored secret = %+v, want 503", out)
 	}
 }

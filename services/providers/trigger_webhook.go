@@ -197,16 +197,26 @@ func TriggerInputConfig(req contract.TriggerExecuteRequest) map[string]any {
 }
 
 // TriggerSubscriptionSecret decrypts the saved webhook signing secret from the
-// subscription state; it returns "" when no secret was stored yet.
+// subscription state; it returns "" when no secret was stored yet. Secrets
+// persisted before encryption was introduced are plaintext, so a value that is
+// not an encrypted payload is returned as-is; reconciliation rewrites it as
+// ciphertext.
 func TriggerSubscriptionSecret(ctx context.Context, req contract.TriggerExecuteRequest) (string, error) {
 	if req.State == nil || req.State.Subscription == nil {
 		return "", nil
 	}
-	encrypted, _ := req.State.Subscription["secret"].(string)
-	if encrypted == "" {
+	stored, _ := req.State.Subscription["secret"].(string)
+	if stored == "" {
 		return "", nil
 	}
-	return crypt.DecryptString(ctx, encrypted)
+	secret, err := crypt.DecryptString(ctx, stored)
+	if err != nil {
+		if errors.Is(err, crypt.ErrInvalidPayload) {
+			return stored, nil
+		}
+		return "", err
+	}
+	return secret, nil
 }
 
 // TriggerSubscriptionString reads one string from the saved subscription
