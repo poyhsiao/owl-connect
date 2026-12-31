@@ -1695,7 +1695,7 @@ Upstream providers: 1680; ready: 1680; pending: 0; blocked: 0.
 
 ## Triggers
 
-Upstream triggers: 36; ready: 13; pending: 23.
+Upstream triggers: 36; ready: 19; pending: 17.
 
 | Provider | Trigger | Type | Status |
 |---|---|---|---|
@@ -1724,14 +1724,14 @@ Upstream triggers: 36; ready: 13; pending: 23.
 | `pipedrive` | `pipedrive.on_crm_event` |  | ready |
 | `resend` | `resend.on_email_event` | integration | ready |
 | `sentry` | `sentry.on_issue_alert` | integration | ready |
-| `shopify` | `shopify.on_shop_event` | integration | pending |
+| `shopify` | `shopify.on_shop_event` | integration | ready |
 | `slack` | `slack.on_message_posted` | poll | pending |
 | `slackbot` | `slackbot.on_event` | integration | ready |
-| `stripe` | `stripe.on_event` | integration | pending |
-| `tally` | `tally.on_form_response` | integration | pending |
-| `telegram` | `telegram.on_update` | integration | pending |
+| `stripe` | `stripe.on_event` | integration | ready |
+| `tally` | `tally.on_form_response` | integration | ready |
+| `telegram` | `telegram.on_update` | integration | ready |
 | `typeform` | `typeform.on_form_response` | integration | pending |
-| `vercel` | `vercel.on_deployment_event` | integration | pending |
-| `woocommerce` | `woocommerce.on_store_event` | integration | pending |
+| `vercel` | `vercel.on_deployment_event` | integration | ready |
+| `woocommerce` | `woocommerce.on_store_event` | integration | ready |
 | `zendesk` | `zendesk.on_event` | integration | pending |
 | `zoom` | `zoom.on_recording_ready` | integration | ready |

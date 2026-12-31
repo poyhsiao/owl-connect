@@ -124,6 +124,20 @@ func TriggerVerifyHMAC(body []byte, signature, secret string, useSHA1 bool) bool
 	return subtle.ConstantTimeCompare([]byte(lower), []byte(expected)) == 1
 }
 
+// TriggerVerifyBase64HMAC verifies a base64-encoded HMAC-SHA256 signature.
+func TriggerVerifyBase64HMAC(body []byte, signature, secret string) bool {
+	if secret == "" || signature == "" {
+		return false
+	}
+	candidate, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil {
+		return false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return subtle.ConstantTimeCompare(candidate, mac.Sum(nil)) == 1
+}
+
 // TriggerSameSecret compares two secrets in constant time.
 func TriggerSameSecret(a, b string) bool {
 	return len(a) == len(b) && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
