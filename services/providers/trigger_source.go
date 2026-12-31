@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
@@ -145,6 +146,7 @@ func TriggerVerifyBase64HMAC(body []byte, signature, secret string) bool {
 // TriggerCanonicalJSON re-serializes one parsed JSON value with JavaScript
 // JSON.stringify semantics: object key order is preserved, numbers and string
 // escapes are normalized, and HTML characters are not escaped.
+// shortcut: lone surrogate escapes are normalized by Go's JSON decoder, upgrade if a provider signs them.
 func TriggerCanonicalJSON(raw []byte) ([]byte, bool) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -167,8 +169,13 @@ func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.
 	case json.Delim:
 		switch value {
 		case '{':
-			out.WriteByte('{')
-			for index := 0; dec.More(); index++ {
+			type entry struct {
+				key   string
+				value []byte
+			}
+			var entries []entry
+			positions := make(map[string]int)
+			for dec.More() {
 				keyToken, err := dec.Token()
 				if err != nil {
 					return false
@@ -177,21 +184,33 @@ func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.
 				if !ok {
 					return false
 				}
-				if index > 0 {
-					out.WriteByte(',')
-				}
-				if !triggerWriteCanonicalString(out, key) {
-					return false
-				}
-				out.WriteByte(':')
 				next, err := dec.Token()
-				if err != nil || !triggerWriteCanonicalJSON(out, dec, next) {
+				if err != nil {
 					return false
+				}
+				var encoded bytes.Buffer
+				if !triggerWriteCanonicalJSON(&encoded, dec, next) {
+					return false
+				}
+				if index, exists := positions[key]; exists {
+					entries[index].value = encoded.Bytes()
+				} else {
+					positions[key] = len(entries)
+					entries = append(entries, entry{key: key, value: encoded.Bytes()})
 				}
 			}
 			closing, err := dec.Token()
 			if err != nil || closing != json.Delim('}') {
 				return false
+			}
+			out.WriteByte('{')
+			for index, item := range entries {
+				if index > 0 {
+					out.WriteByte(',')
+				}
+				triggerWriteCanonicalString(out, item.key)
+				out.WriteByte(':')
+				out.Write(item.value)
 			}
 			out.WriteByte('}')
 			return true
@@ -216,17 +235,14 @@ func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.
 			return false
 		}
 	case string:
-		return triggerWriteCanonicalString(out, value)
+		triggerWriteCanonicalString(out, value)
+		return true
 	case json.Number:
 		number, err := strconv.ParseFloat(string(value), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return false
 		}
-		text := strconv.FormatFloat(number, 'g', -1, 64)
-		if math.Abs(number) < 1e21 && number == math.Trunc(number) {
-			text = strconv.FormatFloat(number, 'f', -1, 64)
-		}
-		out.WriteString(triggerNormalizeExponent(text))
+		out.WriteString(triggerCanonicalNumber(number))
 		return true
 	case bool:
 		if value {
@@ -243,28 +259,66 @@ func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.
 	}
 }
 
-func triggerWriteCanonicalString(out *bytes.Buffer, value string) bool {
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return false
+// triggerCanonicalNumber follows ECMAScript Number::toString for finite doubles.
+func triggerCanonicalNumber(number float64) string {
+	if number == 0 {
+		return "0"
 	}
-	out.Write(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
-	return true
+	sign := ""
+	if number < 0 {
+		sign = "-"
+		number = -number
+	}
+	scientific := strconv.FormatFloat(number, 'e', -1, 64)
+	exponentIndex := strings.IndexByte(scientific, 'e')
+	digits := strings.ReplaceAll(scientific[:exponentIndex], ".", "")
+	exponent, _ := strconv.Atoi(scientific[exponentIndex+1:])
+	n := exponent + 1
+	k := len(digits)
+	switch {
+	case k <= n && n <= 21:
+		return sign + digits + strings.Repeat("0", n-k)
+	case 0 < n && n <= 21:
+		return sign + digits[:n] + "." + digits[n:]
+	case -6 < n && n <= 0:
+		return sign + "0." + strings.Repeat("0", -n) + digits
+	default:
+		mantissa := digits[:1]
+		if k > 1 {
+			mantissa += "." + digits[1:]
+		}
+		if n-1 >= 0 {
+			return sign + mantissa + "e+" + strconv.Itoa(n-1)
+		}
+		return sign + mantissa + "e-" + strconv.Itoa(1-n)
+	}
 }
 
-func triggerNormalizeExponent(value string) string {
-	index := strings.IndexAny(value, "eE")
-	if index < 0 {
-		return value
+func triggerWriteCanonicalString(out *bytes.Buffer, value string) {
+	out.WriteByte('"')
+	for _, r := range value {
+		switch {
+		case r == '"':
+			out.WriteString(`\"`)
+		case r == '\\':
+			out.WriteString(`\\`)
+		case r == '\b':
+			out.WriteString(`\b`)
+		case r == '\f':
+			out.WriteString(`\f`)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case r < 0x20:
+			fmt.Fprintf(out, `\u%04x`, r)
+		default:
+			out.WriteRune(r)
+		}
 	}
-	sign := value[index+1]
-	digits := value[index+2:]
-	for len(digits) > 1 && digits[0] == '0' {
-		digits = digits[1:]
-	}
-	return value[:index+1] + string(sign) + digits
+	out.WriteByte('"')
 }
 
 // TriggerSameSecret compares two secrets in constant time.
