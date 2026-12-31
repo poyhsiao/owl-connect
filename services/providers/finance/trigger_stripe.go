@@ -194,7 +194,7 @@ func (e *StripeTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 	}
 	_, status, err := e.call(ctx, req, http.MethodPost, "/v1/webhook_endpoints/"+url.PathEscape(endpointID), nil, stripeAlignForm(config), nil)
 	if status == http.StatusNotFound {
-		if err := save(map[string]any{}, now.Add(time.Minute)); err != nil {
+		if err := save(map[string]any{"createKey": providers.RandomUUID()}, now.Add(time.Minute)); err != nil {
 			return nil, err
 		}
 		return map[string]any{"outcome": "pending"}, nil

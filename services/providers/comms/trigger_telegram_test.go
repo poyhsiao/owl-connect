@@ -135,3 +135,40 @@ func TestTelegramTriggerReconcileAndReceive(t *testing.T) {
 		t.Fatalf("deactivate = %+v err=%v deleted=%v", deactivated, err, deleted)
 	}
 }
+
+func TestTelegramTriggerRejectsEmptyCredential(t *testing.T) {
+	var mu sync.Mutex
+	hit := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hit = true
+		mu.Unlock()
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	executor := NewTelegramTriggerExecutor()
+	executor.client = server.Client()
+	executor.baseURL = server.URL
+	ctx := resendTestContext(t)
+	for _, credentials := range []string{"", "   ", `{}`} {
+		_, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+			TriggerID: "telegram.on_update", Operation: models.TriggerReconcile,
+			Credentials: credentials,
+			Input: map[string]any{
+				"config":         map[string]any{"updates": []any{"message"}},
+				"endpointUrl":    "https://flow.example/hook",
+				"callbackSecret": "cb-secret",
+				"active":         true,
+			},
+		})
+		if err == nil || !strings.Contains(err.Error(), "Telegram Bot Connection") {
+			t.Fatalf("credentials %q err = %v", credentials, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if hit {
+		t.Fatal("empty credential triggered a Telegram API request")
+	}
+}

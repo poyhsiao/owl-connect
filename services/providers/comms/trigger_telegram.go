@@ -104,7 +104,11 @@ func (e *TelegramTriggerExecutor) reconcile(ctx context.Context, req contract.Tr
 	if err := lock.Block(ctx, 5*time.Second); err != nil {
 		return nil, contract.Errorf(contract.ErrProviderRequest, "Telegram webhook reconcile is busy; retry.")
 	}
-	defer func() { _, _ = lock.Release(ctx) }()
+	defer func() {
+		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_, _ = lock.Release(releaseCtx)
+	}()
 	current, err := e.webhookURL(ctx, req)
 	if err != nil {
 		return nil, err
@@ -158,7 +162,7 @@ func (e *TelegramTriggerExecutor) botToken(req contract.TriggerExecuteRequest) (
 	if err != nil {
 		return "", err
 	}
-	if strings.ContainsAny(token, "/?# \t\r\n") {
+	if token == "" || strings.ContainsAny(token, "/?# \t\r\n") {
 		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Telegram Bot Connection bot token is malformed.")
 	}
 	return token, nil

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -180,5 +181,101 @@ func TestStripeTriggerReconcileAndReceive(t *testing.T) {
 	}
 	if len(subscription) != 0 {
 		t.Fatalf("subscription not cleared: %+v", subscription)
+	}
+}
+
+func TestStripeTriggerAlignNotFoundUsesFreshCreateKeyOnRetry(t *testing.T) {
+	var mu sync.Mutex
+	keys := []string{}
+	active := map[string]bool{}
+	creates := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("authorization") != "Bearer sk-test" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/webhook_endpoints":
+			items := []any{}
+			for id, present := range active {
+				if present {
+					items = append(items, map[string]any{"id": id, "url": "https://flow.example/hook"})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": items, "has_more": false})
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/webhook_endpoints":
+			creates++
+			id := "we_" + strconv.Itoa(creates)
+			keys = append(keys, r.Header.Get("Idempotency-Key"))
+			active[id] = true
+			_, _ = w.Write([]byte(`{"id":"` + id + `","secret":"whsec_` + id + `"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/webhook_endpoints/we_1":
+			// Simulate the endpoint disappearing between creation and alignment.
+			delete(active, "we_1")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"message":"No such webhook endpoint"}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/webhook_endpoints/we_2":
+			_, _ = w.Write([]byte(`{"id":"we_2"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	ctx := stripeTriggerTestContext(t)
+	executor := NewStripeTriggerExecutor()
+	executor.client = server.Client()
+	executor.baseURL = server.URL
+	now := time.Unix(1700000000, 0)
+	subscription := map[string]any{}
+	var reconcileAt time.Time
+	state := &contract.TriggerState{
+		Subscription: subscription,
+		SaveSubscription: func(value map[string]any, at time.Time) error {
+			subscription = value
+			reconcileAt = at
+			return nil
+		},
+	}
+	request := func() contract.TriggerExecuteRequest {
+		state.Subscription = subscription
+		return contract.TriggerExecuteRequest{
+			TriggerID: "stripe.on_event", Operation: models.TriggerReconcile, Now: now,
+			Credentials: `{"apiKey":"sk-test"}`,
+			Input: map[string]any{
+				"config":         map[string]any{"events": []any{"payment_intent.succeeded"}},
+				"endpointUrl":    "https://flow.example/hook",
+				"callbackSecret": "cb-secret",
+				"requestKey":     "stripe-key-1",
+				"idempotencyKey": "stripe-nonce-1",
+				"active":         true,
+			},
+			State: state,
+		}
+	}
+
+	out, err := executor.Execute(ctx, request())
+	if err != nil || out.(map[string]any)["outcome"] != "pending" {
+		t.Fatalf("first reconcile = %+v err=%v", out, err)
+	}
+	if !reconcileAt.Equal(now.Add(time.Minute)) {
+		t.Fatalf("reconcileAt = %v, want %v", reconcileAt, now.Add(time.Minute))
+	}
+	freshKey, _ := subscription["createKey"].(string)
+	if freshKey == "" || freshKey == "stripe-nonce-1" {
+		t.Fatalf("saved subscription = %+v", subscription)
+	}
+	out, err = executor.Execute(ctx, request())
+	if err != nil || out.(map[string]any)["outcome"] != "ready" {
+		t.Fatalf("retry reconcile = %+v err=%v", out, err)
+	}
+	if len(keys) != 2 || keys[0] != "stripe-nonce-1" || keys[1] != freshKey {
+		t.Fatalf("idempotency keys = %+v fresh=%q", keys, freshKey)
+	}
+	if subscription["endpointId"] != "we_2" {
+		t.Fatalf("subscription = %+v", subscription)
 	}
 }
