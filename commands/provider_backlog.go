@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -136,5 +137,58 @@ func RenderProviderBacklog(readinessDoc string) (string, error) {
 		}
 	}
 
+	triggerBacklog, err := renderTriggerBacklog(readinessDoc)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(triggerBacklog)
+
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
+}
+
+// renderTriggerBacklog lists every upstream provider trigger with its
+// migration status. A trigger is ready when its provider row lists it in the
+// readiness document's Triggers cell.
+func renderTriggerBacklog(readinessDoc string) (string, error) {
+	providers, err := catalog.ImportedCatalogProviders()
+	if err != nil {
+		return "", err
+	}
+	ready := readyTriggersInDoc(readinessDoc)
+	type triggerEntry struct {
+		provider string
+		id       string
+		kind     string
+		status   string
+	}
+	var entries []triggerEntry
+	readyCount, pendingCount := 0, 0
+	for _, provider := range providers {
+		for _, trigger := range provider.Triggers {
+			status := backlogPending
+			if slices.Contains(ready[provider.Service], trigger.ID) {
+				status = backlogReady
+				readyCount++
+			} else {
+				pendingCount++
+			}
+			entries = append(entries, triggerEntry{
+				provider: provider.Service, id: trigger.ID, kind: trigger.Type, status: status,
+			})
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].id < entries[j].id })
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n## Triggers\n\nUpstream triggers: %d; ready: %d; pending: %d.\n",
+		len(entries), readyCount, pendingCount)
+	if len(entries) == 0 {
+		return b.String(), nil
+	}
+	b.WriteString("\n| Provider | Trigger | Type | Status |\n|---|---|---|---|\n")
+	for _, entry := range entries {
+		fmt.Fprintf(&b, "| `%s` | `%s` | %s | %s |\n", entry.provider, entry.id, entry.kind, entry.status)
+	}
+
+	return b.String(), nil
 }

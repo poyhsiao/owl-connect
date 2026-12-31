@@ -58,6 +58,24 @@ func TestRenderProviderBacklogClassifiesProviders(t *testing.T) {
 	}
 }
 
+func TestRenderProviderBacklogClassifiesTriggers(t *testing.T) {
+	doc := "| Sentry | `sentry` | oauth2 | ready | `sentry.get_issue` | `sentry.on_issue_alert` |\n" +
+		"| Slack | `slack` | oauth2 | ready | `slack.post_message` | — |"
+	got, err := RenderProviderBacklog(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Upstream triggers: 36; ready: 1; pending: 35.",
+		"| `sentry` | `sentry.on_issue_alert` | integration | ready |",
+		"| `slack` | `slack.on_message_posted` | poll | pending |",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("%q missing from:\n%s", want, got)
+		}
+	}
+}
+
 func TestRenderProviderBacklogRejectsUnknownService(t *testing.T) {
 	_, err := RenderProviderBacklog("| Ghost | `not_in_manifest` | api_key | ready | `not_in_manifest.run` |")
 	if err == nil || !strings.Contains(err.Error(), "not in the provider manifest") {

@@ -79,7 +79,7 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 	// 5. Create an api_key Connection.
 	client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
-		c.Provider = "example"
+		c.Provider = "abuseipdb"
 		c.Name = "default"
 		c.AuthType = models.AuthAPIKey
 		c.SetCredentials(`{"apiKey":"example-key"}`)
@@ -118,13 +118,16 @@ func TestPhaseZeroAcceptanceEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("issue other token: %v", err)
 	}
-	foreign := client.WithToken(otherPlain).PostJSON("/v1/actions/example.echo", map[string]any{
+	foreign := client.WithToken(otherPlain).PostJSON("/v1/actions/abuseipdb.check_ip", map[string]any{
 		"connection": "default",
 		"input":      map[string]any{"hello": "world"},
 	})
 	foreign.AssertStatus(404)
 	if !strings.Contains(foreign.Body, "connection_not_found") {
 		t.Fatalf("body = %s, want connection_not_found", foreign.Body)
+	}
+	if strings.Contains(foreign.Body, "example-key") {
+		t.Fatalf("body = %s, cross-workspace credential leaked", foreign.Body)
 	}
 	if _, ok, err := workspace.LoadAccess(ctx, &admin, ws.ID); err != nil || ok {
 		t.Fatalf("SuperAdmin access ok=%v err=%v, want none", ok, err)

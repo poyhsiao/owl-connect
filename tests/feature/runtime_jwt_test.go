@@ -90,7 +90,7 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("workspace policy: %v", err)
 	}
-	client.Create(factories.Connection, func(c *models.Connection) {
+	stored := client.Create(factories.Connection, func(c *models.Connection) {
 		c.WorkspaceID = ws.ID
 		c.Provider = "example"
 		c.Name = "default"
@@ -105,8 +105,8 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	token := jwks.sign(t, claims)
 	resp := client.WithToken(token).GetJSON("/v1/apps")
 	resp.AssertStatus(200)
-	if !strings.Contains(resp.Body, `"service":"example"`) {
-		t.Fatalf("jwt apps = %s, want example connection", resp.Body)
+	if !strings.Contains(resp.Body, `"id":"`+itoa(stored.ID)+`"`) {
+		t.Fatalf("jwt apps = %s, want the stored example connection", resp.Body)
 	}
 
 	// A token bound to another workspace cannot see the first workspace's apps.
@@ -116,7 +116,7 @@ func TestRuntimeJWTAuthenticatesAndIsolatesWorkspaces(t *testing.T) {
 	}
 	foreign := client.WithToken(jwks.sign(t, foreignClaims)).GetJSON("/v1/apps")
 	foreign.AssertStatus(200)
-	if strings.Contains(foreign.Body, "example") {
+	if strings.Contains(foreign.Body, `"id":"`+itoa(stored.ID)+`"`) {
 		t.Fatalf("foreign jwt apps = %s, leaked workspace data", foreign.Body)
 	}
 

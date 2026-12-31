@@ -135,6 +135,8 @@
 
 本機 OAuth2（#287）已由 #293（#294–#300）補齊：OAuth App 管理、授權流程、refresh/reauth、revocation 與 56 個 oauth2-only providers 恢復 ready（ready 1680 / pending 0 / blocked 0）。
 
+> 2026-12-31：上表的 #288、#289、#291、#292 均已關閉（#302 `651f8507` trigger 事件來源與訂閱生命週期、#303 `26031744` Runtime API、#305 `4008a451` egress 集中、#306 `bb246ce0` action input JSON Schema）。仍成立的是 §6.3（Console 互動缺口）與本節下方新增的 §7。
+
 ### 6.2 明確延後（ADR-0014，已由 #290 補齊）
 
 - SaaS 遠端執行（executeAction/executeProxy）、managed project 設定/探索/來源選擇 → #290 已實作（`services/saas/saas_client.go`、`saas_project.go`、`saas_execution.go`；API `/api/oauth/managed-project`、`/api/oauth/sources/{service}`）
@@ -166,3 +168,28 @@ Cloudflare Workers/D1/KV/R2、Helm/K8s、Fly.io、SQLite、Node headless SDK/npm
 | Policy / grants / evidence | `POST /workspaces/{workspace}/policy`、`POST /workspaces/{workspace}/tokens/{token}/grants`（session + `tokens.manage`）；`GET /api/runtime-policy`（唯讀） | Runtime Token 不可寫 policy/grants；政策寫入路由為 Workspace session API（非 `/api/runtime-policy` PUT）；執行期錯誤仍回 `policy_denied` 以維持 BDD，structured decision（`action_not_allowed`、`action_blocked`、`proxy_not_allowed` 等 + `checks`）出現在 MCP capability、guides 與 `/api/runs[].policy`；Workspace policy 另支援 `allowedConnections` 供合成 JWT 政策允許；token grants 可編輯 `blockedActions`；action 規則允許多段 ID（如 `googledrive.files.get`）；proxy/trigger 規則接受 `*` 與 `<service>.*`；規則白空格/重複以 422 拒絕（reference 會修剪/去重） |
 | Run log | `GET /api/runs`（`limit` 1..100、`cursor`、`service`、`actionId`、`caller`、`ok`）、`GET /api/runs/{id}` | keyset cursor 為 base64url(`RFC3339Nano|id`)；`policy` 為 JSONB 欄位；`errorCode` 由去識別化 `error_message` 前綴還原 |
 | Idempotency / 連線別名 | Idempotency-Key 非空白且 ≤255 bytes、input 深度 ≤50、指紋含 `connectionId`；body `connectionName`/`alias`/`connectionId`，header `x-oo-connector-alias`、`x-oo-connector-app-id`，query `connectionName`/`alias` | input 深度檢查僅在附 Idempotency-Key 的正規化路徑執行（閾值低於框架 64 層限制，確保自有 `invalid_input` 錯誤可觸發）；`x-oo-connector-app-id` 不存在時不回退 default；alias 與 app id 衝突回 400 `invalid_input` |
+
+## 7. 2026-12-31 重新稽核（對照 `_reference/`）
+
+對照 HEAD `6b76b2c0`（#315 之後）。1680 個上游 provider 全部有 `services/catalog/*.json`；`mail` 12 個 action 與 `_reference/src/mail/imap-smtp/actions.ts` 一致；MCP 5 個 tool 與 `mcp.ts` 一致。
+
+### 7.1 真實缺口（欠帳）
+
+| 缺口 | 證據 | 追蹤 |
+|---|---|---|
+| 26 個 provider 的 29 個 trigger 沒有 Go trigger executor（catalog 36 個 trigger，只有 7 個有 executor：feishu_app_bot、fireflies、intercom、jira、sentry、slackbot、zoom）。2026-12-31 起未就緒 trigger 不再出現在公開 catalog（`services/catalog/catalog.go` `NewCatalog`），trigger 狀態改由 `docs/provider-readiness.md` Triggers 欄與 `docs/catalog-import-backlog.md` Triggers 區追蹤 | `_reference/src/triggers/sources/*`、各 provider `trigger-*.ts` | #316–#320 |
+| trigger 細節：無 per-trigger poll interval（`jobs/poll_triggers.go` 每分鐘全量輪詢）、無 5 頁 delivery drain、`initialState` 還原、`providerScopeAlternatives` 檢查、source metadata schema、projection `expiresAt`、reconcile 清理路徑 URL 驗證、subscription 唯一鍵 | `_reference/src/triggers/common/integration.ts:30`、`subscriptions.ts:91-92,157,219-250`、`sources/operation.ts:67-131` | 隨 trigger 批次 |
+| `no_auth` 虛擬 connection 不存在：reference 在無 stored row 時合成 `{authType:no_auth}`、列出虛擬 summary、Console connect 接受 `no_auth`、虛擬 connection 不受 connection grant 限制；Go 一律要 stored row，31 個 `no_auth` provider 正式路徑走不到 | `_reference/src/connection-service.ts:150-153,269-293,347-354,578-580`；`services/runtime/runtime.go:343-401` | #321 |
+| Console 互動缺口（§6.3 仍成立）：policy editor + tester、token scope/connection grant 編輯、runs 篩選/分頁/detail、providers 搜尋/詳情/憑證表單、actions 詳情/範例/debug runner、overview 趨勢圖、`/console/resources` client onboarding、theme、shell 設定；oauth-apps 表單 PARTIAL | `_reference/web/src/**`；`resources/js/pages/console/Console.tsx` | #322–#327 |
+| Mail：寄信附件（`contentUrl`、≤10 個、25 MiB）缺失（`spec/mail-imap-decision.md` 已延後）；連線時 IMAP/SMTP 驗證與 profile 缺失；`replyTo` 型別與 subject 必填不一致 | `_reference/src/mail/imap-smtp/actions.ts:63-75,109,360,397`、`runtime.ts:143-191` | §7.1 未開票 |
+| Provider HTTP dispatch seam（`beforeAttempt`/`bindAuthority`/`onDispatch`/`onResult`、dispatch context、deny→429 `rate_limited`）缺失 | `_reference/src/core/provider-http-dispatch.ts:44-230` | 未開票 |
+| `action-example`/`pattern-example` 生成缺失，`agent.md` 的 example 為 `{}`、無 policy/connection 段 | `_reference/src/server/actions/action-example.ts`、`pattern-example.ts`、`action-markdown.ts:35-80` | 未開票 |
+| Run log：缺 `connectionProfile`、`policy` 只在拒絕時記錄、失敗 run 無 `inputSummary`、摘要存 JSON 字串 | `_reference/src/server/actions/run-log-summary.ts:44-98` | 未開票 |
+| Idempotency：key 與 response 明文落庫、深度 50 vs 100、claim 在 policy/catalog 檢查之前 | `_reference/src/server/actions/action-idempotency.ts:35-115` | 未開票 |
+| Connection/OAuth：退役/替換未擋活動中 trigger 訂閱、每 connection OAuth client 設定缺失、disconnect 無 `revoke:false`、`profile` 未持久化與讀取時 `reauth_required`、SaaS 遠端 status/comment/profile 不回寫、reconnect 無 target/revision 檢查、`oauth_http.go` 用 `http.DefaultClient`、`/v1/connections/{service}/connect`（OAuth start）與 `connection-requests/{id}/sync` 缺失 | `_reference/src/connection-service.ts:43-56,551-608,648-654`、`oauth-credential-refresh-service.ts:45-50,142`、`saas-oauth-service.ts:234-244`、`connection-request-store.ts:320-335,420` | 未開票（OAuth start 見 §6.5） |
+| MCP：無 server instructions；capability 缺 connection/authTypes/execution；`list_connections` 無 profile、無 status 過濾；`execute_action` 回傳形狀不同 | `_reference/src/mcp.ts:39-49,191-555`；`services/mcp/mcp.go` | 未開票 |
+| Catalog/API：`/v1/providers` 回完整 schema 而非 summary（無 execution 狀態、scenario、ETag/304）；OpenAPI 路徑清單缺 triggers/files/events/connect；Cache-Control 幾乎未設；`/health`、`/v1/health` 缺失；MCP GET/DELETE 405、OAuth completion HTML 頁缺失；connection input `comment` 欄位與 strict validation | `_reference/src/server/api/cache-policy.ts`、`openapi.ts`、`console-catalog-routes.ts`、`connection-input.ts` | 未開票（wire/envelope 差異依 §6.5） |
+
+### 7.2 刻意差異（非欠帳）
+
+同 §6.4，另加：bare JSON envelope、`/api` 共用 runtime-token 驗證、Inertia 取代 SPA JSON API（reference `/api/connections`、`/api/oauth/configs`、`/api/runtime-tokens` 等沒有對應端點）、embedded catalog 取代 lazy schema 檔、`/v1/files` 取代 `/api/files`、search 無 fuzzy（§6.5）。

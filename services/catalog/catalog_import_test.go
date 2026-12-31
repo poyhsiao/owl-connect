@@ -240,3 +240,46 @@ func TestDefaultCatalogExposesSevenTriggerSources(t *testing.T) {
 		}
 	}
 }
+
+// A trigger without a Go executor is absent from the public catalog
+// (ADR-0001): it must not be looked up, listed, or exposed on its provider.
+func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	for _, id := range []string{"slack.on_message_posted", "stripe.on_event", "gmail.on_message_received"} {
+		if _, _, ok := cat.Trigger(id); ok {
+			t.Errorf("DefaultCatalog exposes %s without a Go trigger executor", id)
+		}
+	}
+	stripe, ok := cat.Provider("stripe")
+	if !ok {
+		t.Fatal("stripe provider is missing")
+	}
+	if len(stripe.Triggers) != 0 || len(stripe.TriggerPermissions) != 0 {
+		t.Fatalf("stripe triggers = %+v, permissions = %+v, want both hidden", stripe.Triggers, stripe.TriggerPermissions)
+	}
+	published := 0
+	for _, trigger := range cat.Triggers() {
+		_, provider, ok := cat.Trigger(trigger.ID)
+		if !ok || provider.TriggerExecutor == nil {
+			t.Errorf("listed trigger %s has no executor", trigger.ID)
+		}
+		published++
+	}
+	if published != 14 {
+		t.Fatalf("published triggers = %d, want 14 (13 upstream + example.event)", published)
+	}
+}
+
+// Trigger batch 1 registers the integration triggers for GitHub, GitLab,
+// PandaDoc, Pipedrive and Resend.
+func TestDefaultCatalogExposesBatchOneTriggers(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	for _, id := range []string{
+		"github.on_repo_event", "github.watch_pull_request", "gitlab.on_project_event",
+		"pandadoc.on_document_event", "pipedrive.on_crm_event", "resend.on_email_event",
+	} {
+		if _, provider, ok := cat.Trigger(id); !ok || provider.TriggerExecutor == nil {
+			t.Errorf("DefaultCatalog is missing trigger %s", id)
+		}
+	}
+}

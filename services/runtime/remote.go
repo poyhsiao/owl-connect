@@ -31,6 +31,18 @@ type executionTarget struct {
 	kind           targetKind
 	connection     *models.Connection
 	marketplaceKey string
+	// virtual marks a synthesized no_auth connection: it has no connections
+	// row, so it must not be written as a Run's connection reference.
+	virtual bool
+}
+
+// auditConnection returns the Connection a Run may reference. Virtual
+// no_auth connections do not exist in the connections table.
+func (t *executionTarget) auditConnection() *models.Connection {
+	if t.virtual {
+		return nil
+	}
+	return t.connection
 }
 
 func (rt *Runtime) resolveTarget(ctx context.Context, token *models.RuntimeToken, scope *Scope, service, name, connectionID string) (*executionTarget, error) {
@@ -59,6 +71,14 @@ func (rt *Runtime) resolveTarget(ctx context.Context, token *models.RuntimeToken
 			return &executionTarget{kind: targetSaas, connection: connection}, nil
 		}
 		return &executionTarget{kind: targetLocal, connection: connection}, nil
+	}
+	// No stored connection: a provider that supports no_auth answers with a
+	// virtual connection (reference connection-service.ts:274-300). An
+	// explicit unknown connection id never falls back.
+	if connectionID == "" && isConnectionNotFound(err) {
+		if target, ok := rt.noAuthTarget(token, service, name); ok {
+			return target, nil
+		}
 	}
 	var runtimeErr *contract.RuntimeError
 	if connectionID == "" && (name == "" || name == "default") && rt.Marketplace != nil &&
@@ -98,6 +118,43 @@ func (rt *Runtime) marketplaceTarget(ctx context.Context, token *models.RuntimeT
 	}
 
 	return &executionTarget{kind: targetMarketplace, marketplaceKey: alias}, nil
+}
+
+// noAuthTarget synthesizes the virtual no_auth connection for a provider that
+// accepts no credential. It is not subject to connection grants: reference
+// mcp.ts:475 and connection-service.ts:269-293 allow no_auth connections
+// without a connection allowlist rule.
+func (rt *Runtime) noAuthTarget(token *models.RuntimeToken, service, name string) (*executionTarget, bool) {
+	provider, ok := rt.Catalog.Provider(service)
+	if !ok || !ProviderSupportsNoAuth(provider) {
+		return nil, false
+	}
+	if name == "" {
+		name = "default"
+	}
+
+	return &executionTarget{
+		kind: targetLocal,
+		connection: &models.Connection{
+			WorkspaceID: token.WorkspaceID,
+			Provider:    service,
+			Name:        name,
+			AuthType:    models.AuthNoAuth,
+			Status:      models.ConnectionActive,
+		},
+		virtual: true,
+	}, true
+}
+
+// ProviderSupportsNoAuth reports whether the provider declares no_auth as one
+// of its accepted auth types.
+func ProviderSupportsNoAuth(provider *contract.Provider) bool {
+	for _, authType := range provider.AuthTypes {
+		if authType == models.AuthNoAuth {
+			return true
+		}
+	}
+	return false
 }
 
 func isConnectionNotFound(err error) bool {

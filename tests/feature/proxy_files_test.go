@@ -33,6 +33,9 @@ func proxyTestClient(t *testing.T, store *memoryStore, maxBytes int64) (*laravel
 	services.From(client.Context()).Files = files.NewFileService(store)
 
 	provider := providers.ExampleProvider()
+	// The proxy fixtures always carry an api_key Connection, so this catalog
+	// copy does not advertise no_auth: it must not synthesize a virtual one.
+	provider.AuthTypes = []models.ConnectionAuthType{models.AuthAPIKey}
 	provider.Proxy = &providers.HTTPProxyExecutor{MaxResponseBytes: maxBytes}
 	cat := catalog.NewCatalog(provider)
 	client = client.WithContext(func(ctx context.Context) context.Context {
