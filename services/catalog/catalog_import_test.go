@@ -245,17 +245,17 @@ func TestDefaultCatalogExposesSevenTriggerSources(t *testing.T) {
 // (ADR-0001): it must not be looked up, listed, or exposed on its provider.
 func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 	cat := catalog.DefaultCatalog()
-	for _, id := range []string{"slack.on_message_posted", "stripe.on_event", "gmail.on_message_received"} {
+	for _, id := range []string{"slack.on_message_posted", "gmail.on_message_received"} {
 		if _, _, ok := cat.Trigger(id); ok {
 			t.Errorf("DefaultCatalog exposes %s without a Go trigger executor", id)
 		}
 	}
-	stripe, ok := cat.Provider("stripe")
+	slack, ok := cat.Provider("slack")
 	if !ok {
-		t.Fatal("stripe provider is missing")
+		t.Fatal("slack provider is missing")
 	}
-	if len(stripe.Triggers) != 0 || len(stripe.TriggerPermissions) != 0 {
-		t.Fatalf("stripe triggers = %+v, permissions = %+v, want both hidden", stripe.Triggers, stripe.TriggerPermissions)
+	if len(slack.Triggers) != 0 || len(slack.TriggerPermissions) != 0 {
+		t.Fatalf("slack triggers = %+v, permissions = %+v, want both hidden", slack.Triggers, slack.TriggerPermissions)
 	}
 	published := 0
 	for _, trigger := range cat.Triggers() {
@@ -265,8 +265,22 @@ func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 		}
 		published++
 	}
-	if published != 14 {
-		t.Fatalf("published triggers = %d, want 14 (13 upstream + example.event)", published)
+	if published != 20 {
+		t.Fatalf("published triggers = %d, want 20 (19 upstream + example.event)", published)
+	}
+}
+
+// Trigger batch 2 registers the integration triggers for Stripe, Tally,
+// Telegram, Vercel, Shopify and WooCommerce.
+func TestDefaultCatalogExposesBatchTwoTriggers(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	for _, id := range []string{
+		"stripe.on_event", "tally.on_form_response", "telegram.on_update",
+		"vercel.on_deployment_event", "shopify.on_shop_event", "woocommerce.on_store_event",
+	} {
+		if _, provider, ok := cat.Trigger(id); !ok || provider.TriggerExecutor == nil {
+			t.Errorf("DefaultCatalog is missing trigger %s", id)
+		}
 	}
 }
 

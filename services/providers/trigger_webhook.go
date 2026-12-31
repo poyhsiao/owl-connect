@@ -84,6 +84,12 @@ func ReconcileTriggerWebhook(ctx context.Context, req contract.TriggerExecuteReq
 	if err != nil {
 		return nil, err
 	}
+	// A provider's Find may recover an orphan and persist cleared state;
+	// reload the snapshot so uncertainty checks see the recovered state.
+	saved = map[string]any{}
+	if state.Subscription != nil {
+		saved = TriggerCloneMap(state.Subscription)
+	}
 	if len(matches) > 1 {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "Multiple webhooks match this subscription. Remove duplicates before retrying.")
 	}

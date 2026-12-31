@@ -682,7 +682,8 @@ func (s *Service) saveSubscription(ctx context.Context, trigger *models.Trigger,
 // triggerState builds the checkpoint and subscription state for one leased
 // Trigger operation. All four operations share the same persistence closures.
 func (s *Service) triggerState(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) *contract.TriggerState {
-	return &contract.TriggerState{
+	var state *contract.TriggerState
+	state = &contract.TriggerState{
 		Checkpoint:   parseCheckpoint(trigger),
 		Subscription: cloneMap(trigger.Subscription.V),
 		SaveCheckpoint: func(value any) error {
@@ -692,16 +693,19 @@ func (s *Service) triggerState(ctx context.Context, trigger *models.Trigger, own
 			}
 			text := string(encoded)
 			trigger.Checkpoint = &text
+			state.Checkpoint = value
 
 			return s.saveSubscription(ctx, trigger, owner, now)
 		},
 		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
 			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
 			trigger.ReconcileAt = &reconcileAt
+			state.Subscription = cloneMap(subscription)
 
 			return s.saveSubscription(ctx, trigger, owner, now)
 		},
 	}
+	return state
 }
 
 // claimLease acquires the one-minute subscription lease for a mutation and
