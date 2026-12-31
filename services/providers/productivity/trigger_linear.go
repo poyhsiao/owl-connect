@@ -369,6 +369,9 @@ func (e *LinearTriggerExecutor) read(ctx context.Context, req contract.TriggerEx
 	if hasNextPage && (endCursor == "" || len(endCursor) > 4096 || endCursor == checkpoint.after || len(nodes) == 0) {
 		return nil, triggerPollTransient("Linear returned an invalid continuation cursor.")
 	}
+	// The filter is fixed for the whole until window, so cursor pagination
+	// cannot skip issues; same-millisecond repeats across polls are handled
+	// by the id:updatedAt dedupeKey.
 	events := make([]map[string]any, 0, len(nodes))
 	for _, raw := range nodes {
 		item, ok := providers.TriggerMap(raw)

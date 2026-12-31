@@ -245,6 +245,7 @@ func (e *GmailTriggerExecutor) listMessages(
 }
 
 func gmailNextCheckpoint(historyID string, page gmailHistoryPage) (gmailCheckpoint, bool, error) {
+	// Gmail history.list ignores startHistoryId when pageToken is present.
 	if page.nextPageToken != "" {
 		return gmailCheckpoint{historyID: historyID, pageToken: page.nextPageToken}, true, nil
 	}

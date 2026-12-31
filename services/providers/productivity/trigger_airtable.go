@@ -286,6 +286,9 @@ func (e *AirtableTriggerExecutor) seed(ctx context.Context, req contract.Trigger
 			boundary = append(boundary, record.id)
 		}
 	}
+	// Seed establishes a baseline without emitting existing records. When the
+	// whole first page shares the cursor and has a next offset, excluding the
+	// cursor avoids emitting the remaining baseline records at that timestamp.
 	if len(boundary) == len(records) && offset != "" {
 		return airtablePositionMap(airtablePosition{cursor: cursor, cursorExclusive: true}), nil
 	}
@@ -409,6 +412,9 @@ func (e *AirtableTriggerExecutor) read(ctx context.Context, req contract.Trigger
 		parsed = append(parsed, record)
 	}
 	events := make([]map[string]any, 0, len(parsed))
+	// Offset pages share the same ascending filter, so the start cursor's
+	// boundary records always appear on the first page; pending tracks the
+	// reached cursor for the final checkpoint, not the event boundary.
 	for _, record := range parsed {
 		if record.instantStr == checkpoint.cursor && containsString(checkpoint.boundaryIDs, record.id) {
 			continue
@@ -421,6 +427,8 @@ func (e *AirtableTriggerExecutor) read(ctx context.Context, req contract.Trigger
 		reached := airtableMerge(checkpoint.pending, airtableTick(parsed))
 		if run.offset != "" {
 			nextMap := airtablePositionMap(checkpoint.airtablePosition)
+			// Airtable returns the next page's offset; persist it so the
+			// following read advances rather than repeating this page.
 			nextMap["offset"] = run.offset
 			if reached != nil {
 				nextMap["pending"] = airtablePositionMap(*reached)
