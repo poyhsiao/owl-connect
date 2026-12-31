@@ -44,10 +44,11 @@ func (e *VercelTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 		_, err := e.call(ctx, req, http.MethodDelete, "/v1/webhooks/"+url.PathEscape(id), query, nil)
 		return err
 	}
-	clearSubscription := func() {
+	clearSubscription := func() error {
 		if state != nil && state.SaveSubscription != nil {
-			_ = state.SaveSubscription(map[string]any{}, providers.TriggerNow(req))
+			return state.SaveSubscription(map[string]any{}, providers.TriggerNow(req))
 		}
+		return nil
 	}
 	return providers.ReconcileTriggerWebhook(ctx, req, providers.TriggerWebhookOperations{
 		Find: func() ([]providers.TriggerManagedWebhook, error) {
@@ -55,7 +56,7 @@ func (e *VercelTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 			if err != nil {
 				return nil, err
 			}
-			items, ok := data.([]any)
+			items, ok := vercelWebhookList(data)
 			if !ok {
 				return nil, contract.Errorf(contract.ErrProviderRequest, "Vercel returned an invalid webhook list.")
 			}
@@ -70,7 +71,11 @@ func (e *VercelTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 				if hookURL != endpointURL {
 					continue
 				}
-				if hook["ownerId"] != teamID || !vercelSameStrings(hook["projectIds"], []string{projectID}) ||
+				owner := hook["teamId"]
+				if owner == nil {
+					owner = hook["ownerId"]
+				}
+				if owner != teamID || !vercelSameStrings(hook["projectIds"], []string{projectID}) ||
 					!vercelSameStrings(hook["events"], vercelTriggerEvents) {
 					return nil, contract.Errorf(contract.ErrInvalidInput, "The Vercel webhook scope differs from this subscription. Restore its project and event settings.")
 				}
@@ -92,11 +97,15 @@ func (e *VercelTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 				return []providers.TriggerManagedWebhook{{ID: id, Secret: savedSecret}}, nil
 			}
 			// Vercel returns the signing secret only on creation, so remove the
-			// orphan and let the shared lifecycle recreate it.
+			// orphan and let the shared lifecycle recreate it. Persist the
+			// cleared state before deleting so a failed save cannot leave an
+			// uncertain creation flag with no remote hook.
+			if err := clearSubscription(); err != nil {
+				return nil, err
+			}
 			if err := remove(id); err != nil {
 				return nil, err
 			}
-			clearSubscription()
 			return nil, nil
 		},
 		Create: func() (providers.TriggerManagedWebhook, error) {
@@ -108,16 +117,40 @@ func (e *VercelTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 			if err != nil {
 				return providers.TriggerManagedWebhook{}, err
 			}
-			record, ok := providers.TriggerMap(data)
+			outer, ok := providers.TriggerMap(data)
+			if !ok {
+				return providers.TriggerManagedWebhook{}, contract.Errorf(contract.ErrProviderRequest, "Vercel webhook creation returned no identity or secret.")
+			}
+			record := outer
+			if nested, nestedOK := providers.TriggerMap(outer["webhook"]); nestedOK {
+				record = nested
+			}
 			id, idOK := record["id"].(string)
-			secret, secretOK := record["secret"].(string)
-			if !ok || !idOK || id == "" || !secretOK || secret == "" {
+			secret, secretOK := outer["secret"].(string)
+			if !secretOK || secret == "" {
+				secret, secretOK = record["secret"].(string)
+			}
+			if !idOK || id == "" || !secretOK || secret == "" {
 				return providers.TriggerManagedWebhook{}, contract.Errorf(contract.ErrProviderRequest, "Vercel webhook creation returned no identity or secret.")
 			}
 			return providers.TriggerManagedWebhook{ID: id, Secret: secret}, nil
 		},
 		Remove: remove,
 	})
+}
+
+// vercelWebhookList accepts both the bare array and the wrapped
+// {"webhooks": [...]} envelope the Vercel API returns.
+func vercelWebhookList(data any) ([]any, bool) {
+	if items, ok := data.([]any); ok {
+		return items, true
+	}
+	record, ok := providers.TriggerMap(data)
+	if !ok {
+		return nil, false
+	}
+	items, ok := record["webhooks"].([]any)
+	return items, ok
 }
 
 func vercelSameStrings(raw any, want []string) bool {

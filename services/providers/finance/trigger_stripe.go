@@ -99,6 +99,7 @@ func (e *StripeTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 	config := stripeResolveConfig(providers.TriggerInputConfig(req))
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	requestKey, _ := req.Input["requestKey"].(string)
+	idempotencyKey, _ := req.Input["idempotencyKey"].(string)
 	now := providers.TriggerNow(req)
 	saved := map[string]any{}
 	if state.Subscription != nil {
@@ -137,7 +138,7 @@ func (e *StripeTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 		return map[string]any{"outcome": "ready"}, nil
 	}
 
-	if endpointID == "" && createKey == "" {
+	if endpointID == "" {
 		found, err := e.findByURL(ctx, req, endpointURL)
 		if err != nil {
 			return nil, err
@@ -157,7 +158,13 @@ func (e *StripeTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 	}
 	if endpointID == "" {
 		if createKey == "" {
-			createKey = requestKey
+			// The callback nonce changes whenever a deleted subscription is
+			// reactivated, so its idempotency key never collides with the
+			// parameters of a previous activation.
+			createKey = idempotencyKey
+			if createKey == "" {
+				createKey = requestKey
+			}
 		}
 		if err := save(map[string]any{"createKey": createKey}, now); err != nil {
 			return nil, err
@@ -187,7 +194,7 @@ func (e *StripeTriggerExecutor) reconcile(ctx context.Context, req contract.Trig
 	}
 	_, status, err := e.call(ctx, req, http.MethodPost, "/v1/webhook_endpoints/"+url.PathEscape(endpointID), nil, stripeAlignForm(config), nil)
 	if status == http.StatusNotFound {
-		if err := save(map[string]any{"createKey": providers.RandomUUID()}, now); err != nil {
+		if err := save(map[string]any{}, now.Add(time.Minute)); err != nil {
 			return nil, err
 		}
 		return map[string]any{"outcome": "pending"}, nil

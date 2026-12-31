@@ -51,15 +51,15 @@ func TestVercelTriggerReconcileAndReceive(t *testing.T) {
 		defer mu.Unlock()
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/webhooks":
-			_ = json.NewEncoder(w).Encode(hooks)
+			_ = json.NewEncoder(w).Encode(map[string]any{"webhooks": hooks})
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/webhooks":
 			created = map[string]any{}
 			_ = json.NewDecoder(r.Body).Decode(&created)
 			hooks = append(hooks, map[string]any{
-				"id": "hook_1", "url": created["url"], "ownerId": "team_1",
+				"id": "hook_1", "url": created["url"], "teamId": "team_1",
 				"projectIds": created["projectIds"], "events": created["events"],
 			})
-			_, _ = w.Write([]byte(`{"id":"hook_1","secret":"vercel-signing-secret"}`))
+			_, _ = w.Write([]byte(`{"webhook":{"id":"hook_1"},"secret":"vercel-signing-secret"}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/v1/webhooks/hook_1":
 			deleted = true
 			hooks = nil

@@ -149,11 +149,12 @@ func (e *WooCommerceTriggerExecutor) align(
 ) (string, error) {
 	data, status, err := e.call(ctx, req, http.MethodPut, "/webhooks/"+url.PathEscape(webhookID), nil, map[string]any{
 		"delivery_url": endpointURL,
+		"name":         config.webhookName + " - " + topic,
 		"secret":       callbackSecret,
 		"status":       "active",
 		"topic":        topic,
 	})
-	if status == http.StatusBadRequest && woocommerceTriggerErrorCode(data) == "woocommerce_rest_webhook_invalid_id" {
+	if status == http.StatusBadRequest && woocommerceTriggerInvalidID(data) {
 		return e.create(ctx, req, config, endpointURL, callbackSecret, topic)
 	}
 	if err != nil {
@@ -247,7 +248,12 @@ func (e *WooCommerceTriggerExecutor) call(ctx context.Context, req contract.Trig
 	if status >= 200 && status < 300 || method == http.MethodDelete && status == http.StatusNotFound {
 		return data, status, nil
 	}
-	return nil, status, providers.ProviderRedactAll(woocommerceTriggerStatusError(data, status, method), secrets...)
+	return data, status, providers.ProviderRedactAll(woocommerceTriggerStatusError(data, status, method), secrets...)
+}
+
+func woocommerceTriggerInvalidID(data any) bool {
+	code := woocommerceTriggerErrorCode(data)
+	return code == "woocommerce_rest_shop_webhook_invalid_id" || code == "woocommerce_rest_webhook_invalid_id"
 }
 
 func woocommerceTriggerStatusError(data any, status int, method string) error {

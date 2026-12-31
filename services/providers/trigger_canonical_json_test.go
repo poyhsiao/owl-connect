@@ -1,6 +1,9 @@
 package providers
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTriggerCanonicalJSONMatchesJSStringify(t *testing.T) {
 	cases := []struct {
@@ -17,6 +20,7 @@ func TestTriggerCanonicalJSONMatchesJSStringify(t *testing.T) {
 		{"control character escaping", `{"a":"\n\t"}`, `{"a":"\n\t"}`},
 		{"duplicate keys keep first position", `{"a":1,"b":2,"a":3}`, `{"a":3,"b":2}`},
 		{"nested key order", `[{"z":1,"a":[true,null,"x"]}]`, `[{"z":1,"a":[true,null,"x"]}]`},
+		{"integer index keys first", `{"z":1,"10":"ten","2":"two"}`, `{"2":"two","10":"ten","z":1}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -28,5 +32,9 @@ func TestTriggerCanonicalJSONMatchesJSStringify(t *testing.T) {
 	}
 	if _, ok := TriggerCanonicalJSON([]byte(`{"a":`)); ok {
 		t.Fatal("invalid JSON was accepted")
+	}
+	deep := strings.Repeat(`{"x":`, triggerCanonicalMaxDepth+2) + "1" + strings.Repeat("}", triggerCanonicalMaxDepth+2)
+	if _, ok := TriggerCanonicalJSON([]byte(deep)); ok {
+		t.Fatal("excessive nesting was accepted")
 	}
 }

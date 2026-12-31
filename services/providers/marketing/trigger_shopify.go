@@ -21,7 +21,7 @@ type ShopifyTriggerExecutor struct {
 }
 
 func NewShopifyTriggerExecutor() *ShopifyTriggerExecutor {
-	executor := &ShopifyTriggerExecutor{client: http.DefaultClient, baseURL: shopifyAPIBaseURL}
+	executor := &ShopifyTriggerExecutor{client: http.DefaultClient}
 	executor.trigger = &providers.TriggerExecutor{
 		Service:   "shopify",
 		TriggerID: "shopify.on_shop_event",
@@ -65,6 +65,10 @@ func (e *ShopifyTriggerExecutor) reconcile(ctx context.Context, req contract.Tri
 	}
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
+	wanted := shopifyConfiguredTopics(providers.TriggerInputConfig(req))
+	if providers.TriggerReconcileActive(req) && len(wanted) == 0 {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Choose at least one Shopify topic.")
+	}
 	address := shopifyCallbackURL(endpointURL, callbackSecret)
 	subscriptions, err := e.list(ctx, req, address)
 	if err != nil {
@@ -94,7 +98,6 @@ func (e *ShopifyTriggerExecutor) reconcile(ctx context.Context, req contract.Tri
 	if subscriptions == nil {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "The Shopify store or webhook resource is unavailable.")
 	}
-	wanted := shopifyConfiguredTopics(providers.TriggerInputConfig(req))
 	ids := make([]string, 0, len(wanted))
 	created := make([]string, 0)
 	rollback := func() {
@@ -171,7 +174,7 @@ func (e *ShopifyTriggerExecutor) list(ctx context.Context, req contract.TriggerE
 	record, ok := providers.TriggerMap(data)
 	raw, itemsOK := record["webhooks"].([]any)
 	if !ok || !itemsOK {
-		return map[string]string{}, nil
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Shopify returned an invalid webhook list.")
 	}
 	subscriptions := make(map[string]string)
 	for _, item := range raw {
@@ -190,20 +193,75 @@ func (e *ShopifyTriggerExecutor) remove(ctx context.Context, req contract.Trigge
 	return err
 }
 
+type shopifyTriggerCredential struct {
+	token      string
+	shopDomain string
+	secrets    []string
+}
+
+func shopifyTriggerResolveCredential(ctx context.Context, client *http.Client, raw, callbackSecret string) (shopifyTriggerCredential, error) {
+	text := strings.TrimSpace(raw)
+	if text == "" {
+		return shopifyTriggerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Shopify Connection credential is required.")
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(text), &payload); err != nil || payload == nil {
+		return shopifyTriggerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Shopify Connection credential must be a JSON object.")
+	}
+	secrets := make([]string, 0, 4)
+	if callbackSecret != "" {
+		secrets = append(secrets, callbackSecret)
+	}
+	if apiKey, _ := payload["apiKey"].(string); strings.TrimSpace(apiKey) != "" {
+		apiKey = strings.TrimSpace(apiKey)
+		domainRaw, _ := payload["shopDomain"].(string)
+		domain, err := shopifyStorefrontDomain(domainRaw)
+		if err != nil {
+			return shopifyTriggerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Shopify Connection credential needs a valid shopDomain.")
+		}
+		secrets = append(secrets, apiKey)
+		return shopifyTriggerCredential{token: apiKey, shopDomain: domain, secrets: secrets}, nil
+	}
+	credential, err := providers.ReadOAuth2Credential(text, "Shopify")
+	if err != nil {
+		return shopifyTriggerCredential{}, err
+	}
+	secrets = append(secrets, credential.Secrets()...)
+	token, err := providers.OAuth2AccessToken(ctx, client, "Shopify", providers.OAuth2TokenExchange{}, credential)
+	if err != nil {
+		return shopifyTriggerCredential{}, err
+	}
+	domainRaw, _ := payload["shopDomain"].(string)
+	if strings.TrimSpace(domainRaw) == "" {
+		if subdomain, _ := payload["shopSubdomain"].(string); strings.TrimSpace(subdomain) != "" {
+			domainRaw = strings.TrimSpace(subdomain) + ".myshopify.com"
+		} else {
+			domainRaw = credential.TokenURL
+		}
+	}
+	domain, err := shopifyStorefrontDomain(domainRaw)
+	if err != nil {
+		return shopifyTriggerCredential{}, contract.Errorf(contract.ErrCredentialInvalid, "The Shopify Connection credential needs a valid shopDomain.")
+	}
+	secrets = append(secrets, token)
+	return shopifyTriggerCredential{token: token, shopDomain: domain, secrets: secrets}, nil
+}
+
 func (e *ShopifyTriggerExecutor) call(ctx context.Context, req contract.TriggerExecuteRequest, method, path string, query url.Values, body any) (any, int, error) {
-	credential, err := providers.ReadOAuth2Credential(req.Credentials, "Shopify")
+	callbackSecret, _ := req.Input["callbackSecret"].(string)
+	credential, err := shopifyTriggerResolveCredential(ctx, e.client, req.Credentials, callbackSecret)
 	if err != nil {
 		return nil, 0, err
 	}
-	secrets := credential.Secrets()
-	token, err := providers.OAuth2AccessToken(ctx, e.client, "Shopify", providers.OAuth2TokenExchange{}, credential)
-	if err != nil {
-		return nil, 0, err
+	secrets := credential.secrets
+	baseURL := e.baseURL
+	if baseURL == "" {
+		baseURL = "https://" + credential.shopDomain + "/admin/api/2025-01"
 	}
 	call := providers.ProviderCall{
 		Method:  method,
-		URL:     strings.TrimRight(e.baseURL, "/") + path,
-		Headers: map[string]string{"accept": "application/json", "authorization": "Bearer " + token},
+		URL:     strings.TrimRight(baseURL, "/") + path,
+		Headers: map[string]string{"accept": "application/json", "x-shopify-access-token": credential.token},
 	}
 	if len(query) > 0 {
 		call.URL += "?" + query.Encode()
@@ -272,16 +330,20 @@ func (e *ShopifyTriggerExecutor) receive(_ context.Context, req contract.Trigger
 	if !providers.TriggerContainsString(wanted, topic) {
 		return providers.TriggerReceiveIgnored("Shopify topic is not subscribed."), nil
 	}
+	eventID := providers.TriggerInputHeader(req, "x-shopify-event-id")
+	if eventID == "" {
+		return providers.TriggerReceiveRespond(http.StatusBadRequest), nil
+	}
 	webhookID := providers.TriggerInputHeader(req, "x-shopify-webhook-id")
 	payload, _ := providers.TriggerMap(req.Input["payload"])
 	outputs := map[string]any{
 		"apiVersion":  providers.TriggerInputHeader(req, "x-shopify-api-version"),
 		"body":        payload,
-		"eventId":     providers.TriggerInputHeader(req, "x-shopify-event-id"),
+		"eventId":     eventID,
 		"shopDomain":  providers.TriggerInputHeader(req, "x-shopify-shop-domain"),
 		"topic":       topic,
 		"triggeredAt": providers.TriggerInputHeader(req, "x-shopify-triggered-at"),
 		"webhookId":   webhookID,
 	}
-	return providers.TriggerReceiveEvent(webhookID, outputs), nil
+	return providers.TriggerReceiveEvent(eventID, outputs), nil
 }

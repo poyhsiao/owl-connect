@@ -329,15 +329,15 @@ func TestVercelOnDeploymentEventTriggerReconcileAndReceive(t *testing.T) {
 		defer mu.Unlock()
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/webhooks":
-			_ = json.NewEncoder(w).Encode(hooks)
+			_ = json.NewEncoder(w).Encode(map[string]any{"webhooks": hooks})
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/webhooks":
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			hooks = append(hooks, map[string]any{
-				"id": "hook_b2", "url": body["url"], "ownerId": "team_b2",
+				"id": "hook_b2", "url": body["url"], "teamId": "team_b2",
 				"projectIds": body["projectIds"], "events": body["events"],
 			})
-			_, _ = w.Write([]byte(`{"id":"hook_b2","secret":"vc_secret_b2"}`))
+			_, _ = w.Write([]byte(`{"webhook":{"id":"hook_b2"},"secret":"vc_secret_b2"}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/v1/webhooks/hook_b2":
 			hooks = nil
 			w.WriteHeader(http.StatusNoContent)
@@ -392,13 +392,13 @@ func TestVercelOnDeploymentEventTriggerReconcileAndReceive(t *testing.T) {
 func TestShopifyOnShopEventTriggerReconcileAndReceive(t *testing.T) {
 	client := tests.New(t)
 	ws := client.Create(factories.Workspace)
-	batch2Connection(t, client, ws, "shopify", models.AuthOAuth2, `{"accessToken":"shp_batch2"}`)
+	batch2Connection(t, client, ws, "shopify", models.AuthOAuth2, `{"accessToken":"shp_batch2","shopDomain":"acme.myshopify.com"}`)
 	_, plain := triggerToken(t, client, ws, []string{"shopify.on_shop_event"})
 
 	var mu sync.Mutex
 	hooks := []map[string]any{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer shp_batch2" {
+		if r.Header.Get("x-shopify-access-token") != "shp_batch2" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -448,14 +448,15 @@ func TestShopifyOnShopEventTriggerReconcileAndReceive(t *testing.T) {
 			"query":  map[string]string{"open_flow_callback": callback, "connector_subscription": *subscription.CallbackNonce},
 			"headers": map[string]string{
 				"x-shopify-topic": "orders/create", "x-shopify-webhook-id": "wid_b2",
-				"x-shopify-shop-domain": "acme.myshopify.com", "x-shopify-api-version": "2025-01",
+				"x-shopify-event-id": "evt_b2", "x-shopify-shop-domain": "acme.myshopify.com",
+				"x-shopify-api-version": "2025-01",
 			},
 			"payload": map[string]any{"id": float64(9)}, "admit": true, "current": true,
 		})
 	}
 	valid := receive(secret)
 	valid.AssertStatus(200)
-	if !strings.Contains(valid.Body, `"outcome":"event"`) || !strings.Contains(valid.Body, `"dedupeKey":"wid_b2"`) {
+	if !strings.Contains(valid.Body, `"outcome":"event"`) || !strings.Contains(valid.Body, `"dedupeKey":"evt_b2"`) {
 		t.Fatalf("receive = %s", valid.Body)
 	}
 	invalid := receive("wrong")

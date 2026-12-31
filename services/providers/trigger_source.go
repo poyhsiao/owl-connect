@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -143,9 +144,26 @@ func TriggerVerifyBase64HMAC(body []byte, signature, secret string) bool {
 	return subtle.ConstantTimeCompare(candidate, mac.Sum(nil)) == 1
 }
 
+// triggerCanonicalMaxDepth bounds nesting so a small payload cannot force
+// unbounded recursion while a provider signature is canonicalized.
+const triggerCanonicalMaxDepth = 512
+
+type triggerCanonicalValue struct {
+	kind   byte
+	scalar string
+	object []triggerCanonicalEntry
+	array  []triggerCanonicalValue
+}
+
+type triggerCanonicalEntry struct {
+	key   string
+	value triggerCanonicalValue
+}
+
 // TriggerCanonicalJSON re-serializes one parsed JSON value with JavaScript
-// JSON.stringify semantics: object key order is preserved, numbers and string
-// escapes are normalized, and HTML characters are not escaped.
+// JSON.stringify semantics: canonical integer-index keys come first in numeric
+// order, remaining object keys keep insertion order, numbers and string escapes
+// are normalized, and HTML characters are not escaped.
 // shortcut: lone surrogate escapes are normalized by Go's JSON decoder, upgrade if a provider signs them.
 func TriggerCanonicalJSON(raw []byte) ([]byte, bool) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -154,109 +172,159 @@ func TriggerCanonicalJSON(raw []byte) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	var out bytes.Buffer
-	if !triggerWriteCanonicalJSON(&out, dec, token) {
+	value, ok := triggerParseCanonicalJSON(dec, token, 0)
+	if !ok {
 		return nil, false
 	}
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}
+	var out bytes.Buffer
+	triggerWriteCanonicalValue(&out, value)
 	return out.Bytes(), true
 }
 
-func triggerWriteCanonicalJSON(out *bytes.Buffer, dec *json.Decoder, token json.Token) bool {
+func triggerParseCanonicalJSON(dec *json.Decoder, token json.Token, depth int) (triggerCanonicalValue, bool) {
+	if depth > triggerCanonicalMaxDepth {
+		return triggerCanonicalValue{}, false
+	}
 	switch value := token.(type) {
 	case json.Delim:
 		switch value {
 		case '{':
-			type entry struct {
-				key   string
-				value []byte
-			}
-			var entries []entry
+			parsed := triggerCanonicalValue{kind: 'o'}
 			positions := make(map[string]int)
 			for dec.More() {
 				keyToken, err := dec.Token()
 				if err != nil {
-					return false
+					return triggerCanonicalValue{}, false
 				}
 				key, ok := keyToken.(string)
 				if !ok {
-					return false
+					return triggerCanonicalValue{}, false
 				}
 				next, err := dec.Token()
 				if err != nil {
-					return false
+					return triggerCanonicalValue{}, false
 				}
-				var encoded bytes.Buffer
-				if !triggerWriteCanonicalJSON(&encoded, dec, next) {
-					return false
+				item, ok := triggerParseCanonicalJSON(dec, next, depth+1)
+				if !ok {
+					return triggerCanonicalValue{}, false
 				}
 				if index, exists := positions[key]; exists {
-					entries[index].value = encoded.Bytes()
+					parsed.object[index].value = item
 				} else {
-					positions[key] = len(entries)
-					entries = append(entries, entry{key: key, value: encoded.Bytes()})
+					positions[key] = len(parsed.object)
+					parsed.object = append(parsed.object, triggerCanonicalEntry{key: key, value: item})
 				}
 			}
 			closing, err := dec.Token()
 			if err != nil || closing != json.Delim('}') {
-				return false
+				return triggerCanonicalValue{}, false
 			}
-			out.WriteByte('{')
-			for index, item := range entries {
-				if index > 0 {
-					out.WriteByte(',')
-				}
-				triggerWriteCanonicalString(out, item.key)
-				out.WriteByte(':')
-				out.Write(item.value)
-			}
-			out.WriteByte('}')
-			return true
+			return parsed, true
 		case '[':
-			out.WriteByte('[')
-			for index := 0; dec.More(); index++ {
-				if index > 0 {
-					out.WriteByte(',')
-				}
+			parsed := triggerCanonicalValue{kind: 'a'}
+			for dec.More() {
 				next, err := dec.Token()
-				if err != nil || !triggerWriteCanonicalJSON(out, dec, next) {
-					return false
+				if err != nil {
+					return triggerCanonicalValue{}, false
 				}
+				item, ok := triggerParseCanonicalJSON(dec, next, depth+1)
+				if !ok {
+					return triggerCanonicalValue{}, false
+				}
+				parsed.array = append(parsed.array, item)
 			}
 			closing, err := dec.Token()
 			if err != nil || closing != json.Delim(']') {
-				return false
+				return triggerCanonicalValue{}, false
 			}
-			out.WriteByte(']')
-			return true
+			return parsed, true
 		default:
-			return false
+			return triggerCanonicalValue{}, false
 		}
 	case string:
-		triggerWriteCanonicalString(out, value)
-		return true
+		return triggerCanonicalValue{kind: 's', scalar: value}, true
 	case json.Number:
 		number, err := strconv.ParseFloat(string(value), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
-			return false
+			return triggerCanonicalValue{}, false
 		}
-		out.WriteString(triggerCanonicalNumber(number))
-		return true
+		return triggerCanonicalValue{kind: 'n', scalar: triggerCanonicalNumber(number)}, true
 	case bool:
 		if value {
-			out.WriteString("true")
-		} else {
-			out.WriteString("false")
+			return triggerCanonicalValue{kind: 'b', scalar: "true"}, true
 		}
-		return true
+		return triggerCanonicalValue{kind: 'b', scalar: "false"}, true
 	case nil:
-		out.WriteString("null")
-		return true
+		return triggerCanonicalValue{kind: 'z', scalar: "null"}, true
 	default:
-		return false
+		return triggerCanonicalValue{}, false
 	}
+}
+
+func triggerWriteCanonicalValue(out *bytes.Buffer, value triggerCanonicalValue) {
+	switch value.kind {
+	case 'o':
+		out.WriteByte('{')
+		indexes := make([]int, 0, len(value.object))
+		others := make([]int, 0, len(value.object))
+		for index, item := range value.object {
+			if _, ok := triggerJSIndexKey(item.key); ok {
+				indexes = append(indexes, index)
+			} else {
+				others = append(others, index)
+			}
+		}
+		// ECMAScript orders canonical integer-index keys numerically first,
+		// then remaining keys in insertion order.
+		sort.Slice(indexes, func(a, b int) bool {
+			left, _ := triggerJSIndexKey(value.object[indexes[a]].key)
+			right, _ := triggerJSIndexKey(value.object[indexes[b]].key)
+			return left < right
+		})
+		order := append(indexes, others...)
+		for position, index := range order {
+			if position > 0 {
+				out.WriteByte(',')
+			}
+			item := value.object[index]
+			triggerWriteCanonicalString(out, item.key)
+			out.WriteByte(':')
+			triggerWriteCanonicalValue(out, item.value)
+		}
+		out.WriteByte('}')
+	case 'a':
+		out.WriteByte('[')
+		for index, item := range value.array {
+			if index > 0 {
+				out.WriteByte(',')
+			}
+			triggerWriteCanonicalValue(out, item)
+		}
+		out.WriteByte(']')
+	case 's':
+		triggerWriteCanonicalString(out, value.scalar)
+	default:
+		out.WriteString(value.scalar)
+	}
+}
+
+func triggerJSIndexKey(key string) (uint64, bool) {
+	if key == "" || (len(key) > 1 && key[0] == '0') {
+		return 0, false
+	}
+	for index := range len(key) {
+		if key[index] < '0' || key[index] > '9' {
+			return 0, false
+		}
+	}
+	number, err := strconv.ParseUint(key, 10, 64)
+	if err != nil || number > 1<<32-2 {
+		return 0, false
+	}
+	return number, true
 }
 
 // triggerCanonicalNumber follows ECMAScript Number::toString for finite doubles.

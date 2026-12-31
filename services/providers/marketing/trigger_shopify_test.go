@@ -33,7 +33,7 @@ func TestShopifyTriggerReconcileAndReceive(t *testing.T) {
 	deleted := []string{}
 	address := ""
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer shp-token" {
+		if r.Header.Get("x-shopify-access-token") != "shp-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -87,7 +87,7 @@ func TestShopifyTriggerReconcileAndReceive(t *testing.T) {
 	base := func(active bool) contract.TriggerExecuteRequest {
 		return contract.TriggerExecuteRequest{
 			TriggerID: "shopify.on_shop_event", Operation: models.TriggerReconcile,
-			Credentials: `{"accessToken":"shp-token"}`,
+			Credentials: `{"accessToken":"shp-token","shopDomain":"acme.myshopify.com"}`,
 			Input: map[string]any{
 				"config":         config,
 				"endpointUrl":    "https://flow.example/hook",
@@ -137,7 +137,7 @@ func TestShopifyTriggerReconcileAndReceive(t *testing.T) {
 		t.Fatalf("receive err = %v", err)
 	}
 	result := valid.(map[string]any)
-	if result["outcome"] != "event" || result["dedupeKey"] != "wid-1" {
+	if result["outcome"] != "event" || result["dedupeKey"] != "evt-1" {
 		t.Fatalf("receive = %+v", result)
 	}
 	outputs := result["outputs"].(map[string]any)
@@ -161,6 +161,18 @@ func TestShopifyTriggerReconcileAndReceive(t *testing.T) {
 	ignored, err := receive("cb-secret", "products/create", "wid-2")
 	if err != nil || ignored.(map[string]any)["outcome"] != "ignored" {
 		t.Fatalf("unsubscribed topic = %+v err=%v", ignored, err)
+	}
+	missingEventID, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "shopify.on_shop_event", Operation: models.TriggerReceive,
+		Input: map[string]any{
+			"config":         config,
+			"callbackSecret": "cb-secret",
+			"query":          map[string]string{"open_flow_callback": "cb-secret"},
+			"headers":        map[string]string{"x-shopify-topic": "orders/create", "x-shopify-webhook-id": "wid-1"},
+		},
+	})
+	if err != nil || missingEventID.(map[string]any)["status"] != http.StatusBadRequest {
+		t.Fatalf("missing event id = %+v err=%v", missingEventID, err)
 	}
 
 	state.Subscription = map[string]any{}

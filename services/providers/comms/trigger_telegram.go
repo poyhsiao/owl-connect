@@ -2,11 +2,16 @@ package comms
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
+
+	"go.laravel.com/cache"
 
 	"app/services/contract"
 	"app/services/providers"
@@ -57,7 +62,10 @@ func telegramResolveConfig(config map[string]any) telegramTriggerConfig {
 	chatIDs, _ := providers.TriggerStringList(config["chatIds"])
 	updates, _ := providers.TriggerStringList(config["updates"])
 	userIDs, _ := providers.TriggerStringList(config["userIds"])
-	dropPending, _ := config["dropPendingUpdates"].(bool)
+	dropPending := true
+	if value, ok := config["dropPendingUpdates"].(bool); ok {
+		dropPending = value
+	}
 	return telegramTriggerConfig{chatIds: chatIDs, dropPendingUpdates: dropPending, updates: updates, userIds: userIDs}
 }
 
@@ -86,6 +94,17 @@ func (c telegramTriggerConfig) subscribedUpdates() []string {
 func (e *TelegramTriggerExecutor) reconcile(ctx context.Context, req contract.TriggerExecuteRequest, _ *contract.TriggerState) (any, error) {
 	endpointURL, _ := req.Input["endpointUrl"].(string)
 	callbackSecret, _ := req.Input["callbackSecret"].(string)
+	token, err := e.botToken(req)
+	if err != nil {
+		return nil, err
+	}
+	// Reconciles for different subscriptions that share one bot must not
+	// interleave their webhook read and setWebhook write.
+	lock := cache.Lock("triggers:telegram:webhook:"+telegramTokenFingerprint(token), time.Minute)
+	if err := lock.Block(ctx, 5*time.Second); err != nil {
+		return nil, contract.Errorf(contract.ErrProviderRequest, "Telegram webhook reconcile is busy; retry.")
+	}
+	defer func() { _, _ = lock.Release(ctx) }()
 	current, err := e.webhookURL(ctx, req)
 	if err != nil {
 		return nil, err
@@ -102,6 +121,9 @@ func (e *TelegramTriggerExecutor) reconcile(ctx context.Context, req contract.Tr
 		return nil, contract.Errorf(contract.ErrInvalidInput, "The Telegram bot already sends updates to %s.", telegramHost(current))
 	}
 	config := telegramResolveConfig(providers.TriggerInputConfig(req))
+	if len(config.updates) == 0 {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "Choose at least one Telegram update type.")
+	}
 	allowed := config.subscribedUpdates()
 	if allowed == nil {
 		allowed = []string{}
@@ -131,13 +153,26 @@ func (e *TelegramTriggerExecutor) webhookURL(ctx context.Context, req contract.T
 	return webhookURL, nil
 }
 
-func (e *TelegramTriggerExecutor) request(ctx context.Context, req contract.TriggerExecuteRequest, method string, body map[string]any) (map[string]any, error) {
+func (e *TelegramTriggerExecutor) botToken(req contract.TriggerExecuteRequest) (string, error) {
 	token, err := providers.ProviderAPIKey(req.Credentials, "Telegram Bot", true)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if strings.ContainsAny(token, "/?# \t\r\n") {
-		return nil, contract.Errorf(contract.ErrCredentialInvalid, "The Telegram Bot Connection bot token is malformed.")
+		return "", contract.Errorf(contract.ErrCredentialInvalid, "The Telegram Bot Connection bot token is malformed.")
+	}
+	return token, nil
+}
+
+func telegramTokenFingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (e *TelegramTriggerExecutor) request(ctx context.Context, req contract.TriggerExecuteRequest, method string, body map[string]any) (map[string]any, error) {
+	token, err := e.botToken(req)
+	if err != nil {
+		return nil, err
 	}
 	call := providers.ProviderCall{
 		Method:  http.MethodGet,
@@ -252,7 +287,18 @@ func telegramResolveUserID(update any) string {
 	if userID := telegramID(record["from"]); userID != "" {
 		return userID
 	}
-	return telegramID(record["user"])
+	if userID := telegramID(record["user"]); userID != "" {
+		return userID
+	}
+	boost, ok := providers.TriggerMap(record["boost"])
+	if !ok {
+		return ""
+	}
+	source, ok := providers.TriggerMap(boost["source"])
+	if !ok {
+		return ""
+	}
+	return telegramID(source["user"])
 }
 
 func telegramID(value any) string {

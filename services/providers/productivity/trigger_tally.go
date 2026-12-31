@@ -163,7 +163,7 @@ func (e *TallyTriggerExecutor) reconcile(ctx context.Context, req contract.Trigg
 		"isEnabled":     true,
 	})
 	if status == http.StatusNotFound {
-		if err := save(map[string]any{}, now); err != nil {
+		if err := save(map[string]any{}, now.Add(time.Minute)); err != nil {
 			return nil, err
 		}
 		return map[string]any{"outcome": "pending"}, nil
@@ -211,6 +211,9 @@ func (e *TallyTriggerExecutor) call(ctx context.Context, req contract.TriggerExe
 	secret, err := providers.ProviderAPIKey(req.Credentials, "Tally", true)
 	if err != nil {
 		return nil, 0, err
+	}
+	if secret == "" {
+		return nil, 0, contract.Errorf(contract.ErrCredentialInvalid, "The Tally Connection needs an apiKey.")
 	}
 	headers := map[string]string{"accept": "application/json", "authorization": "Bearer " + secret}
 	call := providers.ProviderCall{

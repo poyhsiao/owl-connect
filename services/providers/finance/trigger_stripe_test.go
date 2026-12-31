@@ -107,6 +107,7 @@ func TestStripeTriggerReconcileAndReceive(t *testing.T) {
 				"endpointUrl":    "https://flow.example/hook",
 				"callbackSecret": "cb-secret",
 				"requestKey":     "stripe-key-1",
+				"idempotencyKey": "stripe-nonce-1",
 				"active":         active,
 			},
 			State: state,
@@ -131,7 +132,7 @@ func TestStripeTriggerReconcileAndReceive(t *testing.T) {
 	values, err := url.ParseQuery(createdForm)
 	if err != nil || values.Get("url") != "https://flow.example/hook" ||
 		values.Get("api_version") != "2025-01-01.acacia" || values.Get("connect") != "true" ||
-		values.Get("enabled_events[0]") != "payment_intent.succeeded" || createdKey != "stripe-key-1" {
+		values.Get("enabled_events[0]") != "payment_intent.succeeded" || createdKey != "stripe-nonce-1" {
 		t.Fatalf("create form = %q key = %q err=%v", createdForm, createdKey, err)
 	}
 	alignValues, err := url.ParseQuery(alignedForm)

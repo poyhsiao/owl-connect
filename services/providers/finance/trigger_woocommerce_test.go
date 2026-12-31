@@ -43,7 +43,10 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			id := len(hooks) + 10
-			hooks = append(hooks, map[string]any{"id": id, "delivery_url": body["delivery_url"], "topic": body["topic"]})
+			hooks = append(hooks, map[string]any{
+				"id": id, "name": body["name"], "delivery_url": body["delivery_url"],
+				"topic": body["topic"], "secret": body["secret"],
+			})
 			_, _ = w.Write([]byte(`{"id":` + strconv.Itoa(id) + `}`))
 		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/wp-json/wc/v3/webhooks/"):
 			var body map[string]any
@@ -52,6 +55,8 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 			for _, hook := range hooks {
 				if hook["topic"] == body["topic"] {
 					hook["delivery_url"] = body["delivery_url"]
+					hook["name"] = body["name"]
+					hook["secret"] = body["secret"]
 				}
 			}
 			_, _ = w.Write([]byte(`{"id":` + id + `}`))
@@ -104,6 +109,23 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 		t.Fatalf("webhookIds = %+v", subscription)
 	}
 
+	mu.Lock()
+	if len(hooks) != 2 || hooks[0]["name"] != "OOMOL Trigger - order.created" || hooks[1]["name"] != "OOMOL Trigger - product.updated" {
+		t.Fatalf("hooks after create = %+v", hooks)
+	}
+	mu.Unlock()
+	// A second reconcile aligns the adopted webhooks and keeps their names.
+	out, err = executor.Execute(ctx, base(true))
+	if err != nil || out.(map[string]any)["outcome"] != "ready" {
+		t.Fatalf("second reconcile = %+v err=%v", out, err)
+	}
+	mu.Lock()
+	savedSecret, _ := hooks[0]["secret"].(string)
+	mu.Unlock()
+	if savedSecret == "" {
+		t.Fatal("webhook create did not send a secret")
+	}
+
 	body := []byte(`{"id":99}`)
 	receive := func(signature, topic string) (any, error) {
 		return executor.Execute(ctx, contract.TriggerExecuteRequest{
@@ -125,7 +147,7 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 			},
 		})
 	}
-	valid, err := receive(woocommerceTriggerSignature("cb-secret", body), "order.created")
+	valid, err := receive(woocommerceTriggerSignature(savedSecret, body), "order.created")
 	if err != nil {
 		t.Fatalf("receive err = %v", err)
 	}
@@ -141,7 +163,7 @@ func TestWooCommerceTriggerReconcileAndReceive(t *testing.T) {
 	if err != nil || badSignature.(map[string]any)["status"] != http.StatusNotFound {
 		t.Fatalf("bad signature = %+v err=%v", badSignature, err)
 	}
-	ignored, err := receive(woocommerceTriggerSignature("cb-secret", body), "coupon.created")
+	ignored, err := receive(woocommerceTriggerSignature(savedSecret, body), "coupon.created")
 	if err != nil || ignored.(map[string]any)["outcome"] != "ignored" {
 		t.Fatalf("unsubscribed topic = %+v err=%v", ignored, err)
 	}
