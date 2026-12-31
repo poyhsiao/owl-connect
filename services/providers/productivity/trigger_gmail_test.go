@@ -104,6 +104,31 @@ func TestGmailTriggerSeedPollAndFailures(t *testing.T) {
 	if _, err := call(map[string]any{}); err == nil || !triggerPollIsPermanent(err) {
 		t.Fatalf("invalid checkpoint err = %v", err)
 	}
+	if _, err := call(map[string]any{"historyId": "100", "messageOffset": 5}); err == nil || !triggerPollIsPermanent(err) {
+		t.Fatalf("out of range offset err = %v", err)
+	}
+	if timestamp := gmailTimestamp("1767225600123", ""); timestamp != "2026-01-01T00:00:00.123Z" {
+		t.Fatalf("timestamp = %s", timestamp)
+	}
+	var searchQ string
+	searchExecutor := gmailTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		searchQ = r.URL.Query().Get("q")
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"messages":[{"id":"m1"}]}`))
+	})
+	message := map[string]any{
+		"id": "m1",
+		"payload": map[string]any{"headers": []any{
+			map[string]any{"name": "Message-ID", "value": "<id(1)@example.com>"},
+		}},
+	}
+	matched, err := searchExecutor.matchesQuery(ctx, contract.TriggerExecuteRequest{Credentials: credentials}, "m1", message, "from:a@example.com", false)
+	if err != nil || !matched {
+		t.Fatalf("matchesQuery = %v err=%v", matched, err)
+	}
+	if searchQ != `from:a@example.com rfc822msgid:"id(1)@example.com"` {
+		t.Fatalf("search q = %q", searchQ)
+	}
 	if _, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "gmail.on_message_received", Operation: models.TriggerRead,
 		Credentials: `{"accessToken":"wrong"}`, Input: map[string]any{"config": config},

@@ -76,6 +76,9 @@ func googlesheetsResolveConfig(config map[string]any) googlesheetsConfig {
 	if separator := strings.Index(rangeText, ":"); separator >= 0 {
 		colStart, colEnd = rangeText[:separator], rangeText[separator+1:]
 	}
+	if colEnd == "" {
+		colEnd = colStart
+	}
 	spreadsheet, _ := config["spreadsheetId"].(string)
 	spreadsheet = strings.TrimSpace(spreadsheet)
 	if match := googlesheetsSpreadsheetIDPattern.FindStringSubmatch(spreadsheet); len(match) == 2 {
@@ -390,10 +393,16 @@ func (e *GooglesheetsTriggerExecutor) read(ctx context.Context, req contract.Tri
 	}
 	last := start + len(rows) - 1
 	if len(rows) < end-start+1 {
-		tail, err := e.lastNonEmptyRow(ctx, req, config, sheet)
-		if err != nil {
-			return nil, err
+		// A short window means trailing rows are blank. Read the full range once
+		// so the emitted rows and the tail checkpoint come from one snapshot.
+		all := [][]any(nil)
+		if sheet.rowCount >= config.firstDataRow {
+			all, err = e.values(ctx, req, config, sheet, config.firstDataRow, sheet.rowCount, "full-range scan")
+			if err != nil {
+				return nil, err
+			}
 		}
+		tail := config.firstDataRow + len(all) - 1
 		if tail < checkpoint.lastRowNumber {
 			return triggerPollOutputs(googlesheetsCheckpointMap(googlesheetsCheckpoint{
 				lastRowNumber: tail,
@@ -402,6 +411,13 @@ func (e *GooglesheetsTriggerExecutor) read(ctx context.Context, req contract.Tri
 			}), nil, 0, false), nil
 		}
 		last = min(end, tail)
+		rows = rows[:0]
+		for index, cells := range all {
+			rowNumber := config.firstDataRow + index
+			if rowNumber >= start && rowNumber <= last {
+				rows = append(rows, cells)
+			}
+		}
 	}
 	if last <= checkpoint.lastRowNumber {
 		return triggerPollOutputs(googlesheetsCheckpointMap(checkpoint), nil, 0, false), nil

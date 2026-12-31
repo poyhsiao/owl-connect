@@ -11,7 +11,10 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
+	"app/jobs"
 	"app/models"
+	"app/services"
+	"app/services/triggers"
 	"app/tests"
 )
 
@@ -296,7 +299,7 @@ func TestLinearOnIssueChangedTriggerOptionsAndRead(t *testing.T) {
 	teamID := "11111111-1111-4111-8111-111111111111"
 	stateID := "22222222-2222-4222-8222-222222222222"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer lin-b4" {
+		if r.Header.Get("authorization") != "lin-b4" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -358,4 +361,46 @@ func TestLinearOnIssueChangedTriggerOptionsAndRead(t *testing.T) {
 		"operation": "read", "config": config, "connection": "bad",
 	})
 	rejected.AssertStatus(409)
+}
+
+func TestLinearOnIssueChangedBackgroundPollUsesSavedConfig(t *testing.T) {
+	client := tests.New(t)
+	ws := client.Create(factories.Workspace)
+	batch4Connection(t, client, ws, "linear", models.AuthAPIKey, "default", `{"apiKey":"lin-b4"}`)
+	token, _ := triggerToken(t, client, ws, []string{"linear.on_issue_changed"})
+
+	teamID := "11111111-1111-4111-8111-111111111111"
+	var queriedTeamID string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("authorization") != "lin-b4" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		var body struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if strings.Contains(body.Query, "LinearTeam(") {
+			queriedTeamID, _ = body.Variables["teamId"].(string)
+			_, _ = w.Write([]byte(`{"data":{"team":{"id":"` + teamID + `"}}}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+	routeDefaultClient(t, server)
+
+	subscription, err := services.From(client.Context()).Triggers.Subscribe(client.Context(), token, triggers.SubscribeTriggerInput{
+		TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
+		Config: map[string]any{"teamId": teamID},
+	})
+	if err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	client.Attempt(jobs.PollTriggers{TriggerID: subscription.ID}).AssertSucceeded()
+	if queriedTeamID != teamID {
+		t.Fatalf("background poll queried team %q, want %q", queriedTeamID, teamID)
+	}
 }

@@ -31,11 +31,27 @@ func triggerPollCall(
 	query url.Values,
 	body any,
 ) (triggerPollResponse, error) {
+	return triggerPollCallAuth(ctx, client, baseURL, credentials, label, false, method, path, query, body)
+}
+
+func triggerPollCallAuth(
+	ctx context.Context,
+	client *http.Client,
+	baseURL, credentials, label string,
+	rawAPIKey bool,
+	method, path string,
+	query url.Values,
+	body any,
+) (triggerPollResponse, error) {
 	secret, tokenType, _, err := providers.ProviderOAuthCredential(credentials, label)
 	if err != nil {
 		return triggerPollResponse{}, err
 	}
-	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
+	authorization := tokenType + " " + secret
+	if rawAPIKey {
+		authorization = secret
+	}
+	headers := map[string]string{"accept": "application/json", "authorization": authorization}
 	call := providers.ProviderCall{
 		Method:  method,
 		URL:     providers.ProviderURL(strings.TrimRight(baseURL, "/"), path, query),
@@ -226,13 +242,11 @@ func triggerPollStringSlice(value any) []string {
 }
 
 func triggerPollEpochMillis(value string) (time.Time, bool) {
-	epoch, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	epoch, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 	if err != nil {
 		return time.Time{}, false
 	}
-	seconds := epoch / 1000
-	whole, frac := int64(seconds), seconds-float64(int64(seconds))
-	parsed := time.Unix(whole, int64(frac*float64(time.Second))).UTC()
+	parsed := time.UnixMilli(epoch).UTC()
 	if parsed.Year() < 1 || parsed.Year() > 9999 {
 		return time.Time{}, false
 	}

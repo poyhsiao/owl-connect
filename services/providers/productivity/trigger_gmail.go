@@ -315,7 +315,8 @@ func (e *GmailTriggerExecutor) matchesQuery(
 	if messageID == "" {
 		return false, nil
 	}
-	params := url.Values{"q": {query + " rfc822msgid:" + messageID}}
+	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(messageID)
+	params := url.Values{"q": {query + ` rfc822msgid:"` + escaped + `"`}}
 	if includeSpamAndTrash {
 		params.Set("includeSpamTrash", "true")
 	}
@@ -430,6 +431,9 @@ func (e *GmailTriggerExecutor) read(ctx context.Context, req contract.TriggerExe
 	offset := 0
 	if checkpoint.messageOffset != nil {
 		offset = *checkpoint.messageOffset
+	}
+	if offset > len(candidates) {
+		return nil, triggerPollPermanent("Gmail checkpoint messageOffset is out of range; recreate the Trigger.")
 	}
 	end := min(offset+budget, len(candidates))
 	var nextCheckpoint map[string]any

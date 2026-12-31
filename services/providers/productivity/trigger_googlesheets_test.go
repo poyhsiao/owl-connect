@@ -86,7 +86,7 @@ func TestGooglesheetsTriggerSeedPollAndFailures(t *testing.T) {
 	}
 	out := read.(map[string]any)
 	events := out["events"].([]any)
-	if len(events) != 3 || out["filtered"] != 1 {
+	if len(events) != 2 || out["filtered"] != 1 {
 		t.Fatalf("events = %d filtered = %v", len(events), out["filtered"])
 	}
 	payload := events[0].(map[string]any)["payload"].(map[string]any)
@@ -98,6 +98,10 @@ func TestGooglesheetsTriggerSeedPollAndFailures(t *testing.T) {
 	}
 	if out["checkpoint"].(map[string]any)["lastRowNumber"] != 5 {
 		t.Fatalf("checkpoint = %+v", out["checkpoint"])
+	}
+	single := googlesheetsResolveConfig(map[string]any{"columnRange": "A", "firstDataRow": float64(2), "headerRow": float64(1)})
+	if single.colStart != "A" || single.colEnd != "A" {
+		t.Fatalf("single column range = %+v", single)
 	}
 
 	if _, err := call(map[string]any{"lastRowNumber": "bad", "sheetId": 7, "spreadsheetId": "sheet123"}); err == nil || !triggerPollIsPermanent(err) {

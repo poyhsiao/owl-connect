@@ -35,7 +35,7 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 	config := linearTestConfig()
 
 	executor := linearTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("authorization") != "Bearer lin-token" {
+		if r.Header.Get("authorization") != "lin-token" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -72,7 +72,8 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 
 	options, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "linear.on_issue_changed", Operation: models.TriggerOptions,
-		Credentials: credentials, Input: map[string]any{"config": map[string]any{}, "field": "teamId"},
+		AuthType: models.AuthAPIKey, Credentials: credentials,
+		Input: map[string]any{"config": map[string]any{}, "field": "teamId"},
 	})
 	if err != nil {
 		t.Fatalf("options teamId: %v", err)
@@ -83,7 +84,8 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 	}
 	states, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "linear.on_issue_changed", Operation: models.TriggerOptions,
-		Credentials: credentials, Input: map[string]any{"config": config, "field": "stateIds"},
+		AuthType: models.AuthAPIKey, Credentials: credentials,
+		Input: map[string]any{"config": config, "field": "stateIds"},
 	})
 	if err != nil {
 		t.Fatalf("options stateIds: %v", err)
@@ -95,7 +97,8 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 	call := func(checkpoint any) (any, error) {
 		return executor.Execute(ctx, contract.TriggerExecuteRequest{
 			TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
-			Credentials: credentials, Input: map[string]any{"config": config, "checkpoint": checkpoint},
+			AuthType: models.AuthAPIKey, Credentials: credentials,
+			Input: map[string]any{"config": config, "checkpoint": checkpoint},
 		})
 	}
 	seed, err := call(nil)
@@ -121,13 +124,30 @@ func TestLinearTriggerOptionsSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("payload = %+v", payload)
 	}
 
+	oauth := linearTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("authorization") != "Bearer oauth-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"team":{"id":"` + linearTestTeamID + `"}}}`))
+	})
+	if _, err := oauth.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
+		AuthType: models.AuthOAuth2, Credentials: `{"accessToken":"oauth-token"}`,
+		Input: map[string]any{"config": config},
+	}); err != nil {
+		t.Fatalf("oauth read: %v", err)
+	}
+
 	if _, err := call(map[string]any{"startedAt": "bad", "since": "bad"}); err == nil || !triggerPollIsPermanent(err) {
 		t.Fatalf("invalid checkpoint err = %v", err)
 	}
 	badConfig := map[string]any{"teamId": "not-a-uuid", "stateIds": []any{}}
 	if _, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
 		TriggerID: "linear.on_issue_changed", Operation: models.TriggerRead,
-		Credentials: credentials, Input: map[string]any{"config": badConfig},
+		AuthType: models.AuthAPIKey, Credentials: credentials,
+		Input: map[string]any{"config": badConfig},
 	}); err == nil || !triggerPollIsPermanent(err) {
 		t.Fatalf("invalid config err = %v", err)
 	}

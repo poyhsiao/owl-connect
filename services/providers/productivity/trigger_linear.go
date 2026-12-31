@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"app/models"
 	"app/services/contract"
 	"app/services/providers"
 )
@@ -80,7 +81,8 @@ func linearTimestamp(value any) (time.Time, bool) {
 	if !ok || len(text) > 40 || !linearTimestampPattern.MatchString(text) {
 		return time.Time{}, false
 	}
-	return triggerPollTime(text)
+	parsed, ok := triggerPollTime(text)
+	return parsed.Truncate(time.Millisecond), ok
 }
 
 func linearReadCheckpoint(value any) (linearCheckpoint, error) {
@@ -126,7 +128,7 @@ func linearCheckpointMap(checkpoint linearCheckpoint) map[string]any {
 }
 
 func (e *LinearTriggerExecutor) query(ctx context.Context, req contract.TriggerExecuteRequest, document string, variables map[string]any) (map[string]any, error) {
-	result, err := triggerPollCall(ctx, e.client, e.baseURL, req.Credentials, "Linear", http.MethodPost, "/graphql", nil, map[string]any{
+	result, err := triggerPollCallAuth(ctx, e.client, e.baseURL, req.Credentials, "Linear", req.AuthType == models.AuthAPIKey, http.MethodPost, "/graphql", nil, map[string]any{
 		"query":     document,
 		"variables": variables,
 	})
