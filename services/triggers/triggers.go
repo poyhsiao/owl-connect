@@ -322,16 +322,13 @@ func triggerAllows(def contract.TriggerDefinition, op models.TriggerOperation) b
 }
 
 func triggerInput(trigger *models.Trigger) map[string]any {
-	config := make(map[string]any, len(trigger.Config.V))
-	in := make(map[string]any, len(trigger.Config.V)+2)
+	in := make(map[string]any, len(trigger.Config.V)+1)
 	for k, v := range trigger.Config.V {
 		if k == "secret" {
 			continue
 		}
-		config[k] = v
 		in[k] = v
 	}
-	in["config"] = config
 	if trigger.Checkpoint != nil {
 		in["cursor"] = *trigger.Checkpoint
 	}

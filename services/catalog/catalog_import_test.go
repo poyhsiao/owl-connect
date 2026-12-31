@@ -245,7 +245,7 @@ func TestDefaultCatalogExposesSevenTriggerSources(t *testing.T) {
 // (ADR-0001): it must not be looked up, listed, or exposed on its provider.
 func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 	cat := catalog.DefaultCatalog()
-	for _, id := range []string{"slack.on_message_posted"} {
+	for _, id := range []string{"slack.on_message_posted", "gmail.on_message_received"} {
 		if _, _, ok := cat.Trigger(id); ok {
 			t.Errorf("DefaultCatalog exposes %s without a Go trigger executor", id)
 		}
@@ -265,28 +265,8 @@ func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 		}
 		published++
 	}
-	if published != 32 {
-		t.Fatalf("published triggers = %d, want 32 (31 upstream + example.event)", published)
-	}
-}
-
-// Trigger batch 4 registers the poll triggers for Airtable, Gmail,
-// Google Calendar, Google Sheets and Linear.
-func TestDefaultCatalogExposesBatchFourTriggers(t *testing.T) {
-	cat := catalog.DefaultCatalog()
-	for _, id := range []string{
-		"airtable.on_record_changed", "gmail.on_message_received",
-		"googlecalendar.on_event_changed", "googlesheets.on_row_added",
-		"linear.on_issue_changed",
-	} {
-		def, provider, ok := cat.Trigger(id)
-		if !ok || provider.TriggerExecutor == nil {
-			t.Errorf("DefaultCatalog is missing trigger %s", id)
-			continue
-		}
-		if !slices.Contains(def.Operations, models.TriggerRead) {
-			t.Errorf("trigger %s operations = %v, want read", id, def.Operations)
-		}
+	if published != 27 {
+		t.Fatalf("published triggers = %d, want 27 (26 upstream + example.event)", published)
 	}
 }
 

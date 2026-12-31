@@ -2335,7 +2335,14 @@
         }
       ],
       "provider": "linear",
-      "type": "poll"
+      "type": "poll",
+      "id": "linear.on_issue_changed",
+      "service": "linear",
+      "operations": [
+        "options",
+        "reconcile",
+        "receive"
+      ]
     }
   ],
   "triggerPermissions": [
