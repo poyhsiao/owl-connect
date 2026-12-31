@@ -110,6 +110,13 @@ type TriggerExecutor interface {
 	Execute(ctx context.Context, req TriggerExecuteRequest) (any, error)
 }
 
+// TriggerIDSupport is an optional TriggerExecutor interface listing the
+// trigger ids the executor implements; the catalog publishes only those
+// triggers (and their permissions) for the provider.
+type TriggerIDSupport interface {
+	SupportedTriggerIDs() []string
+}
+
 // TriggerExecuteRequest is the input handed to a provider trigger executor.
 type TriggerExecuteRequest struct {
 	TriggerID          string

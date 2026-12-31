@@ -576,7 +576,7 @@ func (e *ClickupExecutor) Execute(ctx context.Context, req contract.ExecuteReque
 	if method == "" {
 		method = http.MethodGet
 	}
-	headers := map[string]string{"accept": "application/json", "authorization": tokenType + " " + secret}
+	headers := map[string]string{"accept": "application/json", "authorization": clickupAuthorizationHeader(req.Credentials, secret, tokenType)}
 
 	body, err := clickupBuildBody(input, route, secret)
 	if err != nil {

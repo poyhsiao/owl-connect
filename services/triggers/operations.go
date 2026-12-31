@@ -138,7 +138,7 @@ func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeTok
 			out, runErr = limitPollOutput(out)
 		}
 	case models.TriggerReconcile:
-		out, runErr = s.executeReconcile(ctx, token, provider, conn, base, req)
+		out, runErr = s.executeReconcile(ctx, token, def, provider, conn, base, req)
 	case models.TriggerReceive:
 		out, runErr = s.executeReceive(ctx, token, provider, conn, base, req)
 	case models.TriggerResource:
@@ -257,6 +257,7 @@ func (s *Service) resolveOperationConnection(
 func (s *Service) executeReconcile(
 	ctx context.Context,
 	token *models.RuntimeToken,
+	def contract.TriggerDefinition,
 	provider *contract.Provider,
 	conn *models.Connection,
 	base contract.TriggerExecuteRequest,
@@ -285,6 +286,19 @@ func (s *Service) executeReconcile(
 	trigger, err := s.findSubscription(ctx, token, provider.Service, base.TriggerID, conn.ID, req.RequestKey)
 	if err != nil && !isNotFound(err) {
 		return nil, err
+	}
+	// Fill catalog defaults before the config is stored, compared, or
+	// handed to the executor; otherwise a subscription created without a
+	// defaulted field sends empty/null values to the provider and its
+	// receive path then ignores every event. Supplied values are kept
+	// untouched (no strict validation here), preserving the tolerance
+	// existing trigger batches rely on.
+	config = applyTriggerConfigDefaults(def.ConfigInputs, config)
+	if trigger != nil && !active && len(req.Config) == 0 {
+		// Deactivation may omit config (and endpoint); the stored values
+		// are authoritative.
+		config = applyTriggerConfigDefaults(def.ConfigInputs, trigger.Config.V)
+		endpointURL = derefString(trigger.EndpointURL)
 	}
 	if trigger == nil {
 		if !active {
@@ -359,9 +373,16 @@ func (s *Service) executeReconcile(
 				return nil, err
 			}
 		} else {
-			if !sameJSON(trigger.Config.V, config) || derefString(trigger.EndpointURL) != endpointURL {
+			// Compare default-filled forms so a row stored with the raw
+			// caller config still binds to the same subscription on an
+			// identical reconcile; the filled form is then persisted by
+			// the executor's subscription saves.
+			storedConfig := applyTriggerConfigDefaults(def.ConfigInputs, trigger.Config.V)
+			incomingConfig := applyTriggerConfigDefaults(def.ConfigInputs, config)
+			if !sameJSON(storedConfig, incomingConfig) || derefString(trigger.EndpointURL) != endpointURL {
 				return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription request key is already bound to another configuration")
 			}
+			trigger.Config = db.JSON[map[string]any]{V: incomingConfig}
 		}
 		if active && trigger.Status == models.TriggerDeleting {
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription is being deleted")
@@ -543,6 +564,21 @@ func (s *Service) executeReceive(
 	}
 	if trigger.CallbackNonce != nil && req.Query["connector_subscription"] != *trigger.CallbackNonce {
 		return receiveResult(trigger, map[string]any{"outcome": "respond", "status": 404, "body": "", "contentType": "text/plain"}), nil
+	}
+	// Asana sends a creation handshake carrying X-Hook-Secret to the callback
+	// while reconcile still holds the subscription lease and no signing
+	// secret is saved yet. The handshake only needs the secret echoed back;
+	// it must not enter the admit/lease/executor path (which would 404/409),
+	// and the inbound value is never stored as the subscription secret.
+	if trigger.TriggerID == "asana.on_task_event" {
+		if saved, _ := trigger.Subscription.V["secret"].(string); strings.TrimSpace(saved) == "" {
+			if hookSecret := operationHeader(req.Headers, "x-hook-secret"); hookSecret != "" {
+				return receiveResult(trigger, map[string]any{
+					"outcome": "respond", "status": 200, "body": "", "contentType": "text/plain",
+					"headers": map[string]string{"X-Hook-Secret": hookSecret},
+				}), nil
+			}
+		}
 	}
 	body, err := base64.StdEncoding.DecodeString(req.RawBody)
 	if err != nil {
@@ -775,6 +811,16 @@ func cloneMap(value map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	return out
+}
+
+// operationHeader reads a header by case-insensitive name.
+func operationHeader(headers map[string]string, name string) string {
+	for key, value := range headers {
+		if strings.EqualFold(key, name) {
+			return value
+		}
+	}
+	return ""
 }
 
 func sameJSON(left, right map[string]any) bool {

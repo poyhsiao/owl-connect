@@ -8,6 +8,44 @@ import (
 	"app/services/contract"
 )
 
+// applyTriggerConfigDefaults fills catalog defaults for fields the caller
+// omitted (or nulled), leaving every supplied value untouched. Reconcile
+// uses it instead of strict resolution so stored and executor-visible
+// configs carry the catalog defaults (e.g. eventTypes) without rejecting
+// shapes earlier trigger batches accepted.
+func applyTriggerConfigDefaults(inputs []map[string]any, config map[string]any) map[string]any {
+	out := make(map[string]any, len(config))
+	for key, value := range config {
+		out[key] = value
+	}
+	for _, input := range inputs {
+		handle, _ := input["handle"].(string)
+		if handle == "" {
+			continue
+		}
+		defaultValue, hasDefault := input["value"]
+		if !hasDefault {
+			continue
+		}
+		if current, supplied := out[handle]; !supplied || current == nil {
+			out[handle] = cloneTriggerConfigValue(defaultValue)
+		}
+	}
+	return out
+}
+
+func cloneTriggerConfigValue(value any) any {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return value
+	}
+	var out any
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return value
+	}
+	return out
+}
+
 // resolveTriggerConfig resolves defaults and validates a trigger configuration
 // against the imported catalog configInputs. Partial mode (options) only
 // includes fields with a supplied value or a catalog default.

@@ -1695,14 +1695,14 @@ Upstream providers: 1680; ready: 1680; pending: 0; blocked: 0.
 
 ## Triggers
 
-Upstream triggers: 36; ready: 19; pending: 17.
+Upstream triggers: 36; ready: 26; pending: 10.
 
 | Provider | Trigger | Type | Status |
 |---|---|---|---|
 | `airtable` | `airtable.on_record_changed` | poll | pending |
-| `asana` | `asana.on_task_event` | integration | pending |
-| `calendly` | `calendly.on_booking_event` | integration | pending |
-| `clickup` | `clickup.on_task_event` | integration | pending |
+| `asana` | `asana.on_task_event` | integration | ready |
+| `calendly` | `calendly.on_booking_event` | integration | ready |
+| `clickup` | `clickup.on_task_event` | integration | ready |
 | `feishu_app_bot` | `feishu_app_bot.on_event` | integration | ready |
 | `fireflies` | `fireflies.on_meeting_ready` | integration | ready |
 | `github` | `github.on_repo_event` | integration | ready |
@@ -1710,9 +1710,9 @@ Upstream triggers: 36; ready: 19; pending: 17.
 | `gitlab` | `gitlab.on_project_event` | integration | ready |
 | `gmail` | `gmail.on_message_received` | poll | pending |
 | `googlecalendar` | `googlecalendar.on_event_changed` | poll | pending |
-| `googledrive` | `googledrive.changes_detected` | integration | pending |
+| `googledrive` | `googledrive.changes_detected` | integration | ready |
 | `googledrive` | `googledrive.on_file_change` | poll | pending |
-| `googledrive` | `googledrive.watch_changes` | integration | pending |
+| `googledrive` | `googledrive.watch_changes` | integration | ready |
 | `googlesheets` | `googlesheets.on_row_added` | poll | pending |
 | `intercom` | `intercom.on_conversation_event` | integration | ready |
 | `jira` | `jira.on_issue_event` | integration | ready |
@@ -1730,8 +1730,8 @@ Upstream triggers: 36; ready: 19; pending: 17.
 | `stripe` | `stripe.on_event` | integration | ready |
 | `tally` | `tally.on_form_response` | integration | ready |
 | `telegram` | `telegram.on_update` | integration | ready |
-| `typeform` | `typeform.on_form_response` | integration | pending |
+| `typeform` | `typeform.on_form_response` | integration | ready |
 | `vercel` | `vercel.on_deployment_event` | integration | ready |
 | `woocommerce` | `woocommerce.on_store_event` | integration | ready |
-| `zendesk` | `zendesk.on_event` | integration | pending |
+| `zendesk` | `zendesk.on_event` | integration | ready |
 | `zoom` | `zoom.on_recording_ready` | integration | ready |
