@@ -121,35 +121,6 @@ type roleView struct {
 	Permissions []string `json:"permissions"`
 }
 
-type runtimePolicyView struct {
-	AllowedActions     []string `json:"allowedActions"`
-	BlockedActions     []string `json:"blockedActions"`
-	AllowedProxies     []string `json:"allowedProxies"`
-	BlockedProxies     []string `json:"blockedProxies"`
-	AllowedTriggers    []string `json:"allowedTriggers"`
-	BlockedTriggers    []string `json:"blockedTriggers"`
-	BlockedConnections []string `json:"blockedConnections"`
-}
-
-type runtimeTokenScopeView struct {
-	ID                 int64    `json:"id"`
-	Name               string   `json:"name"`
-	TokenPrefix        string   `json:"tokenPrefix"`
-	Revoked            bool     `json:"revoked"`
-	AllowedActions     []string `json:"allowedActions"`
-	AllowedProxies     []string `json:"allowedProxies"`
-	AllowedTriggers    []string `json:"allowedTriggers"`
-	AllowedConnections []string `json:"allowedConnections"`
-}
-
-func scopeList(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-
-	return values
-}
-
 // WorkspaceScope is the request-scoped Workspace boundary shared by Console,
 // Connection and runtime-token handlers.
 type WorkspaceScope = middleware.WorkspaceScope
@@ -478,41 +449,24 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := model.Query[models.RuntimeToken]().
-		Scope(models.TokenForWorkspace(workspaceID)).
-		OrderBy("id").
-		Get(r)
+	tokens, err := runtime.TokenScopeViews(r, workspaceID)
 	if err != nil {
 		return nil, err
 	}
-	tokenScopes := make([]runtimeTokenScopeView, 0, len(tokens))
-	for _, token := range tokens {
-		tokenScopes = append(tokenScopes, runtimeTokenScopeView{
-			ID:                 token.ID,
-			Name:               token.Name,
-			TokenPrefix:        token.TokenPrefix,
-			Revoked:            token.IsRevoked(),
-			AllowedActions:     scopeList(token.AllowedActions.V),
-			AllowedProxies:     scopeList(token.AllowedProxies.V),
-			AllowedTriggers:    scopeList(token.AllowedTriggers.V),
-			AllowedConnections: scopeList(token.AllowedConnections.V),
-		})
+	connections, err := runtime.ConnectionOptionViews(r, workspaceID)
+	if err != nil {
+		return nil, err
 	}
 
 	return inertia.Props{
-		"members":        memberViews,
-		"roles":          roleViews,
-		"allPermissions": permissions,
-		"runtimePolicy": runtimePolicyView{
-			AllowedActions:     scopeList(policy.AllowedActions.V),
-			BlockedActions:     scopeList(policy.BlockedActions.V),
-			AllowedProxies:     scopeList(policy.AllowedProxies.V),
-			BlockedProxies:     scopeList(policy.BlockedProxies.V),
-			AllowedTriggers:    scopeList(policy.AllowedTriggers.V),
-			BlockedTriggers:    scopeList(policy.BlockedTriggers.V),
-			BlockedConnections: scopeList(policy.BlockedConnections.V),
-		},
-		"runtimeTokens": tokenScopes,
+		"members":          memberViews,
+		"roles":            roleViews,
+		"allPermissions":   permissions,
+		"runtimePolicy":    runtime.PolicyRulesFromModel(policy),
+		"deploymentPolicy": runtime.PolicyRulesFromInput(runtime.DeploymentPolicyRules()),
+		"runtimeTokens":    tokens,
+		"providers":        runtime.PolicyProviderViewsForWorkspace(r, services.From(r).Catalog, workspaceID),
+		"connections":      connections,
 	}, nil
 }
 

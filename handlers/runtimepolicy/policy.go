@@ -35,7 +35,7 @@ func Update(r *web.Request) *web.Response {
 		return policyFail(err)
 	}
 
-	return web.JSON(policy)
+	return web.JSON(runtimesvc.PolicyRulesFromModel(policy))
 }
 
 // UpdateTokenGrants handles POST /workspaces/{workspace}/tokens/{token}/grants.
@@ -65,6 +65,7 @@ func UpdateTokenGrants(r *web.Request) *web.Response {
 		"id":                 token.ID,
 		"name":               token.Name,
 		"allowedActions":     token.AllowedActions.V,
+		"blockedActions":     token.BlockedActions.V,
 		"allowedProxies":     token.AllowedProxies.V,
 		"allowedTriggers":    token.AllowedTriggers.V,
 		"allowedConnections": token.AllowedConnections.V,

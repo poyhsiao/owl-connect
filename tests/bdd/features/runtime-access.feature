@@ -66,3 +66,24 @@ Feature: Runtime Token 範圍與 Runtime Policy 疊層
     When Agent 執行 action 或選用 Connection
     Then 系統回傳 policy_denied
     And Workspace Policy 明確允許該 action 與 Connection 後才可執行
+
+  Scenario: Owner 可在 Console 編輯 Workspace Policy
+    When 甲 Owner 儲存新的 Workspace Policy 規則
+    Then Workspace Policy 更新為新規則
+    And 回應包含完整且 camelCase 的規則清單
+
+  Scenario: Owner 可建立含授權範圍的 Runtime Token
+    When 甲 Owner 建立 Runtime Token 並指定 action、proxy、trigger 與 connection 授權
+    Then 系統驗證規則格式並儲存所有授權清單
+    And 無效的規則會被拒絕且不建立 Token
+
+  Scenario: Owner 可更新 Token 的 grants
+    When 甲 Owner 儲存 Token 的 blockedActions、allowedProxies 與 allowedConnections
+    Then Token 授權更新為新設定
+    And 回應包含更新後的 blockedActions
+
+  Scenario: Console access 頁與 tokens 頁提供 policy editor 與 tester 脈絡
+    When 甲 Owner 開啟 access 頁與 tokens 頁
+    Then 頁面提供目前 Workspace 的目錄 provider、connection 選項與部署層規則
+    And 頁面顯示每個 Token 的 blockedActions 與 allowedConnections
+    And 不顯示其他 Workspace 的 connection

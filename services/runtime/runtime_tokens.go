@@ -26,6 +26,7 @@ const runtimeTokenBytes = 32
 type IssueRuntimeTokenInput struct {
 	Name               string
 	AllowedActions     []string
+	BlockedActions     []string
 	AllowedProxies     []string
 	AllowedTriggers    []string
 	AllowedConnections []string
@@ -64,6 +65,7 @@ func IssueRuntimeToken(ctx context.Context, workspaceID int64, input IssueRuntim
 		TokenHash:          HashRuntimeToken(plaintext),
 		TokenPrefix:        TokenDisplayPrefix(plaintext),
 		AllowedActions:     db.JSON[[]string]{V: normalizeList(input.AllowedActions)},
+		BlockedActions:     db.JSON[[]string]{V: normalizeList(input.BlockedActions)},
 		AllowedProxies:     db.JSON[[]string]{V: normalizeList(input.AllowedProxies)},
 		AllowedTriggers:    db.JSON[[]string]{V: normalizeList(input.AllowedTriggers)},
 		AllowedConnections: db.JSON[[]string]{V: normalizeList(input.AllowedConnections)},
