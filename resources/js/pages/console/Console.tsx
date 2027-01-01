@@ -1003,24 +1003,19 @@ export default function Console({
                         aria-label="Console sections"
                         className="mt-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-black/10 pb-3"
                     >
-                        {sections.map((item) => (
-                            <Link
-                                key={item.key}
-                                href={`/console/${item.key}?locale=${locale}`}
-                                className={
-                                    section === item.key || (section === 'provider-detail' && item.key === 'providers')
-                                        ? 'text-sm font-semibold underline'
-                                        : 'text-sm'
-                                }
-                                aria-current={
-                                    section === item.key || (section === 'provider-detail' && item.key === 'providers')
-                                        ? 'page'
-                                        : undefined
-                                }
-                            >
-                                {item.label}
-                            </Link>
-                        ))}
+                        {sections.map((item) => {
+                            const active = (section === 'provider-detail' ? 'providers' : section) === item.key;
+                            return (
+                                <Link
+                                    key={item.key}
+                                    href={`/console/${item.key}?locale=${locale}`}
+                                    className={active ? 'text-sm font-semibold underline' : 'text-sm'}
+                                    aria-current={active ? 'page' : undefined}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
                     </nav>
 
                     <main className="mt-6">{renderSection()}</main>

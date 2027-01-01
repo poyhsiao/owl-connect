@@ -17,3 +17,4 @@ Phase 0 Console 提供上述七個頁面、成員/角色管理與 Workspace 設�
 - Workspace 切換器沿用既有 membership-only session 路由。
 - Instance Identity 是 deployment singleton，只在 deployment 頁面顯示；Workspace 設定頁只顯示該 Workspace 使用的託管專案與 OAuth 來源。
 - Access 頁的 policy editor/tester 顯示 deployment 層級 runtime policy 約束（`OWL_RUNTIME_*` 唯讀環境設定）以解釋決策鏈路；該資料不含任何 Workspace 資料，寫入仍限於目前 Workspace 的 Runtime Policy 與 Token grants。
+- Providers 頁可有 provider 詳情視圖（`/console/providers/{service}`，並別名 `/providers/{service}`），屬於 providers 頁面的下鑽，不是新增頂層頁面；同樣只讀 Catalog 與所屬 Workspace 的 Connection／OAuth App 設定，讀寫權限維持 `connections.read`／`connections.write`。

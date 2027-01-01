@@ -1,5 +1,6 @@
-// BDD console-i18n.feature scenarios 8-10: Console providers discovery,
-// provider detail and typed credential connection forms.
+// BDD console-i18n.feature scenarios 8-10: Console providers filtering and views.
+// BDD console-i18n.feature scenarios 11-12: provider detail and workspace isolation.
+// BDD console-i18n.feature scenarios 13-14: typed credential create and rotation.
 
 package feature_test
 
@@ -17,6 +18,7 @@ import (
 	"app/services/workspace"
 	"app/tests"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 )
@@ -116,6 +118,24 @@ func TestConsoleProvidersBrowserExposesFiltersAndCredentialFields(t *testing.T) 
 	if !foundTextarea {
 		t.Fatalf("googledrive custom_credential missing textarea secret field: %+v", drive.Auth)
 	}
+	slack, ok := byService["slack"]
+	if !ok {
+		t.Fatal("slack missing from providers")
+	}
+	foundAPIKeyField := false
+	for _, auth := range slack.Auth {
+		if auth.Type != "api_key" {
+			continue
+		}
+		for _, field := range auth.Fields {
+			if field.Key == "apiKey" && field.InputType == "password" && field.Required && field.Secret {
+				foundAPIKeyField = true
+			}
+		}
+	}
+	if !foundAPIKeyField {
+		t.Fatalf("slack api_key missing synthesized password secret field: %+v", slack.Auth)
+	}
 
 	// Other Workspace's connection must never leak into the browser's status.
 	other := client.Create(factories.Workspace)
@@ -195,6 +215,13 @@ func TestConsoleProviderTypedCredentialConnectAndRotation(t *testing.T) {
 	}
 	if stored["serviceAccountJson"] != `{"type":"service_account"}` || stored["subject"] != "ops@example.com" {
 		t.Fatalf("credential values = %+v", stored)
+	}
+	raw, err := db.From(client.Context()).SelectOne[string](client.Context(), "SELECT credentials FROM connections WHERE id = ?", conn.ID)
+	if err != nil {
+		t.Fatalf("raw credentials: %v", err)
+	}
+	if strings.Contains(raw, "service_account") {
+		t.Fatal("plaintext credential found in connections.credentials")
 	}
 
 	// Rotating the credential uses the existing revision-guarded endpoint with

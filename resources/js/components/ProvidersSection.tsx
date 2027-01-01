@@ -64,7 +64,6 @@ export type ProvidersSectionProps = {
 
 type StatusFilter = 'all' | 'connected' | 'no_setup' | 'not_connected' | 'oauth_needs_config';
 type ViewMode = 'discover' | 'manage';
-type ManagedSource = 'all' | 'built_in' | 'own_key';
 
 type ProviderStatus = {
     connected: boolean;
@@ -91,6 +90,13 @@ const scenarioOptions = [
     { id: 'data-storage', en: 'Data & storage', zh: '資料與儲存' },
     { id: 'developer', en: 'Developer tools', zh: '開發工具' },
 ] as const;
+
+const emptyProviderStatus: ProviderStatus = {
+    connected: false,
+    noSetupRequired: false,
+    oauthClientRequired: false,
+    connections: [],
+};
 
 const statusOptions: { id: StatusFilter; label: string; zh: string }[] = [
     { id: 'all', label: 'All', zh: '全部' },
@@ -271,7 +277,6 @@ function ProviderBrowser({
     const [statusFilter, setStatusFilter] = useState<StatusFilter>(initial.status);
     const [categoryFilter, setCategoryFilter] = useState(initial.category);
     const [scenarioFilter, setScenarioFilter] = useState<string>(initial.scenario);
-    const [managedSource, setManagedSource] = useState<ManagedSource>('all');
     const [limit, setLimit] = useState(pageSize);
 
     const statusByService = useMemo(
@@ -294,16 +299,7 @@ function ProviderBrowser({
     );
 
     const managedProviders = sortedProviders.filter((p) => statusByService.get(p.service)?.connected);
-    const sourceManagedProviders = managedProviders.filter((provider) => {
-        const list = statusByService.get(provider.service)?.connections ?? [];
-        return (
-            managedSource === 'all' ||
-            (managedSource === 'built_in' && list.some((c) => c.source === 'saas')) ||
-            (managedSource === 'own_key' && list.some((c) => c.source !== 'saas'))
-        );
-    });
-
-    const baseProviders = view === 'manage' ? sourceManagedProviders : sortedProviders;
+    const baseProviders = view === 'manage' ? managedProviders : sortedProviders;
     const normalizedQuery = query.trim().toLowerCase();
     const searched = normalizedQuery
         ? baseProviders.filter((provider) =>
@@ -322,26 +318,19 @@ function ProviderBrowser({
         view === 'manage'
             ? categoryMatched
             : categoryMatched.filter((p) =>
-                  matchStatus(
-                      statusByService.get(p.service) ?? {
-                          connected: false,
-                          noSetupRequired: false,
-                          oauthClientRequired: false,
-                          connections: [],
-                      },
-                      statusFilter,
-                  ),
+                  matchStatus(statusByService.get(p.service) ?? emptyProviderStatus, statusFilter),
               );
 
     const categoryCounts = useMemo(() => {
         const counts = new Map<string, number>();
-        for (const provider of visible) {
+        for (const provider of scenarioMatched) {
             for (const category of provider.categories ?? []) {
                 counts.set(category, (counts.get(category) ?? 0) + 1);
             }
         }
+        if (categoryFilter !== 'all' && !counts.has(categoryFilter)) counts.set(categoryFilter, 0);
         return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    }, [visible]);
+    }, [categoryFilter, scenarioMatched]);
 
     const scenarioCounts = useMemo(() => {
         const counts = new Map<string, number>();
@@ -358,15 +347,7 @@ function ProviderBrowser({
             counts.set(
                 option.id,
                 categoryMatched.filter((p) =>
-                    matchStatus(
-                        statusByService.get(p.service) ?? {
-                            connected: false,
-                            noSetupRequired: false,
-                            oauthClientRequired: false,
-                            connections: [],
-                        },
-                        option.id,
-                    ),
+                    matchStatus(statusByService.get(p.service) ?? emptyProviderStatus, option.id),
                 ).length,
             );
         }
@@ -396,7 +377,6 @@ function ProviderBrowser({
     }
     function selectView(next: ViewMode): void {
         setView(next);
-        setManagedSource('all');
         resetFilters();
     }
 
@@ -435,26 +415,6 @@ function ProviderBrowser({
                     {t('providers.views.manage', 'Manage')} ({managedProviders.length})
                 </button>
             </div>
-
-            {view === 'manage' && managedProviders.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                    {(['all', 'own_key', 'built_in'] as const).map((source) => (
-                        <button
-                            key={source}
-                            type="button"
-                            aria-pressed={managedSource === source}
-                            onClick={() => setManagedSource(source)}
-                            className={buttonClass}
-                        >
-                            {source === 'all'
-                                ? t('providers.managedSources.all', 'All')
-                                : source === 'own_key'
-                                  ? t('providers.managedSources.ownKey', 'Own key')
-                                  : t('providers.managedSources.builtIn', 'Hosted')}
-                        </button>
-                    ))}
-                </div>
-            ) : null}
 
             {view === 'discover' && !query.trim() ? (
                 <div>
@@ -558,12 +518,7 @@ function ProviderBrowser({
                     <>
                         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             {rendered.map((provider) => {
-                                const status = statusByService.get(provider.service) ?? {
-                                    connected: false,
-                                    noSetupRequired: false,
-                                    oauthClientRequired: false,
-                                    connections: [],
-                                };
+                                const status = statusByService.get(provider.service) ?? emptyProviderStatus;
                                 return (
                                     <li key={provider.service}>
                                         <Link
@@ -661,7 +616,8 @@ function ProviderDetail({
     const oauthConfigured = oauthProvider?.configured ?? false;
     const noAuth = auth?.type === 'no_auth';
     const oauth = auth?.type === 'oauth2';
-    const canSubmit = canWrite && !nameError && (oauth ? oauthConfigured : !missingFields);
+    const canSubmit = canWrite && !nameError && (noAuth || (oauth ? oauthConfigured : !missingFields));
+    const connectionEditorOpen = creating || selectedConnection !== undefined;
 
     const status = resolveStatus(provider, connections, oauthProvider ? [oauthProvider] : []);
     const authLabels = [...new Set(authTypesOf(provider))].map((type) => {
@@ -833,7 +789,7 @@ function ProviderDetail({
                     </div>
                 )}
 
-                {authSetups.length > 1 && selectedConnection === undefined ? (
+                {authSetups.length > 1 && connectionEditorOpen ? (
                     <div
                         className="mt-4 flex flex-wrap gap-1.5"
                         role="group"
@@ -949,14 +905,14 @@ function ProviderDetail({
                                         )}
                                     </p>
                                 ) : null}
-                                {canWrite && !noAuth ? (
+                                {canWrite ? (
                                     <div className="flex flex-wrap gap-2">
                                         <button
                                             type="submit"
                                             disabled={processing || !canSubmit}
                                             className={buttonClass}
                                         >
-                                            {oauth
+                                            {oauth || noAuth
                                                 ? t('providers.buttons.connectProvider', 'Connect')
                                                 : t('providers.buttons.saveConnection', 'Save connection')}
                                         </button>

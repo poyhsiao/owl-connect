@@ -23,6 +23,8 @@ import (
 	"go.laravel.com/web"
 )
 
+const maxCredentialBytes = 50 * 1024
+
 type requestForm struct {
 	Provider             string            `json:"provider"`
 	Name                 string            `json:"name"`
@@ -38,7 +40,7 @@ func (f *requestForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
 		rule.Field(&f.AuthType, rule.Max(40)),
-		rule.Field(&f.Value, rule.Max(50*1024)),
+		rule.Field(&f.Value, rule.Max(maxCredentialBytes)),
 		rule.Field(&f.ReturnURI, rule.Max(2048)),
 		rule.Field(&f.AuthorizationOptions, rule.Max(50*500)),
 	)
@@ -180,14 +182,18 @@ func StoreRequest(r *web.Request) *web.Response {
 	if value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
-	request, err := services.From(r).Connections.StartRequest(r, connectionsvc.RequestInput{
+	requestInput := connectionsvc.RequestInput{
 		WorkspaceID: workspaceID,
 		Provider:    form.Provider,
 		Name:        form.Name,
 		AuthType:    authType,
 		Kind:        models.ConnectionRequestLocal,
 		Value:       &value,
-	})
+	}
+	if form.ReturnURI != "" {
+		requestInput.ReturnURI = &form.ReturnURI
+	}
+	request, err := services.From(r).Connections.StartRequest(r, requestInput)
 	if err != nil {
 		return web.Fail(connectionFlowError(err))
 	}
@@ -215,7 +221,7 @@ func credentialValuesJSON(provider *contract.Provider, authType models.Connectio
 	for _, v := range values {
 		total += len(v)
 	}
-	if total > 50*1024 {
+	if total > maxCredentialBytes {
 		return "", web.Invalid("values", "Credential values are too large.")
 	}
 	var fields []contract.AuthField
@@ -257,10 +263,8 @@ func credentialValuesJSON(provider *contract.Provider, authType models.Connectio
 			}
 		}
 	}
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		return "", web.Fail(err)
-	}
+	// payload is map[string]string, so marshaling cannot fail.
+	encoded, _ := json.Marshal(payload)
 
 	return string(encoded), nil
 }

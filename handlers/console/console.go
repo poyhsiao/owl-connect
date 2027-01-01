@@ -695,9 +695,6 @@ func messages(locale string) map[string]string {
 		"providers.title":                        "Providers",
 		"providers.views.discover":               "Discover",
 		"providers.views.manage":                 "Manage",
-		"providers.managedSources.all":           "All",
-		"providers.managedSources.ownKey":        "Own key",
-		"providers.managedSources.builtIn":       "Hosted",
 		"providers.discovery.browseByTask":       "Browse by task",
 		"providers.discovery.scenarios.ai.title": "AI",
 		"providers.discovery.scenarios.crossBorderEcommerce.title": "Cross-border commerce",
@@ -840,9 +837,6 @@ func messages(locale string) map[string]string {
 	all["providers.title"] = "服務提供者"
 	all["providers.views.discover"] = "探索"
 	all["providers.views.manage"] = "管理"
-	all["providers.managedSources.all"] = "全部"
-	all["providers.managedSources.ownKey"] = "自備金鑰"
-	all["providers.managedSources.builtIn"] = "託管"
 	all["providers.discovery.browseByTask"] = "依任務瀏覽"
 	all["providers.discovery.scenarios.ai.title"] = "AI"
 	all["providers.discovery.scenarios.crossBorderEcommerce.title"] = "跨境電商"

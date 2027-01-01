@@ -45,7 +45,7 @@ func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
-	oauth, err := oauthAppData(r, workspaceID)
+	oauthProviders, err := services.From(r).Connections.ListOAuthProviders(r, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -53,12 +53,15 @@ func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	return inertia.Props{
 		"providers":      providers,
 		"connections":    connections,
-		"oauthProviders": oauth["oauthProviders"],
+		"oauthProviders": oauthProviders,
 	}, nil
 }
 
 func providerDetailData(r *web.Request, workspaceID int64, service string) (inertia.Props, error) {
 	cat := services.From(r).Catalog
+	if cat == nil {
+		return nil, contract.ErrServiceNotFound
+	}
 	provider, ok := cat.Provider(service)
 	if !ok || !cat.EnabledProviders(r, workspaceID)[service] {
 		return nil, contract.ErrServiceNotFound
