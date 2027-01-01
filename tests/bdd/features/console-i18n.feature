@@ -90,3 +90,21 @@ Feature: Console 頁面、語系與時區
     Given 甲已建立一筆 provider 連線
     When 具 connections.write 的成員以目前 revision 與新欄位值送出表單
     Then 系統以新的 JSON 憑證輪替該連線、保存所選驗證方式並遞增 revision
+
+  Scenario: Console actions 依關鍵字與 provider 縮小清單並分頁
+    Given Workspace 甲可見多個 provider 的 action
+    When 甲的 Member 以關鍵字、provider 與頁碼瀏覽 /console/actions
+    Then 清單只列出符合條件的 action，且可接續載入後續頁
+    And 清單不包含甲已停用 provider 的 action
+
+  Scenario: Console 動作詳情顯示參數、用戶端範例與 Agent.md
+    Given 甲可見一個宣告輸入 schema 的 action
+    When 甲的 Member 選取該 action
+    Then 詳情顯示參數、SDK/CLI/cURL/MCP 範例與 agent.md 連結
+    And 連線選項只包含甲的連線
+
+  Scenario: Console debug runner 以工作區邊界與政策執行動作
+    Given 具 connections.write 的甲 Member 開啟可本機執行的 action
+    When 該 Member 輸入 JSON 並執行 debug runner
+    Then 系統以工作區邊界與政策執行動作並呈現結果
+    And 執行紀錄以 web 為 caller 且只歸屬於甲
