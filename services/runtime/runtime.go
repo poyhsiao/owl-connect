@@ -27,6 +27,12 @@ const (
 	// to keep the runtime's own depth error reachable on idempotent requests.
 	maxActionInputDepth   = 50
 	maxIdempotencyKeySize = 255
+
+	// ConsoleDebugTokenID identifies session-authenticated Console debug runs.
+	// A negative ID keeps Scope.synthetic false so deployment and workspace
+	// policy apply normally, without granting token-level permissions or
+	// referencing a persisted RuntimeToken row in the audit log.
+	ConsoleDebugTokenID = -1
 )
 
 // ExecuteActionInput is one POST /v1/actions/{actionId} call.

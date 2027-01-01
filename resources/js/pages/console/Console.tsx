@@ -1,6 +1,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
+import ActionsSection, { type ActionPage } from '@/components/ActionsSection';
 import { AccessPolicyTools } from '@/components/PolicyPanels';
 import ProvidersSection from '@/components/ProvidersSection';
 import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
@@ -88,15 +89,6 @@ type OAuthSource = {
 type InstanceIdentity = {
     id: number;
     instance_id: string;
-};
-
-type ActionItem = {
-    id: number;
-    service: string;
-    name: string;
-    description?: string;
-    operationType?: string;
-    requiredScopes?: string[];
 };
 
 type Member = {
@@ -454,51 +446,22 @@ export default function Console({
                 );
             }
             case 'actions': {
-                const actions = (data.actions ?? []) as ActionItem[];
+                const actionsData = data as Partial<ActionPage>;
                 return (
-                    <section>
-                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('actions.title', 'Actions')}
-                        </h2>
-                        {actions.length === 0 ? (
-                            emptyState
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" className={thClass}>
-                                                Service
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Name
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Description
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Operation
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Required scopes
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {actions.map((action) => (
-                                            <tr key={action.id}>
-                                                <td className={tdClass}>{action.service}</td>
-                                                <td className={tdClass}>{action.name}</td>
-                                                <td className={tdClass}>{action.description ?? '—'}</td>
-                                                <td className={tdClass}>{action.operationType ?? '—'}</td>
-                                                <td className={tdClass}>{action.requiredScopes?.join(', ') || '—'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
+                    <ActionsSection
+                        key={`${workspace?.id ?? 0}:${JSON.stringify(actionsData.filters ?? {})}`}
+                        initialPage={{
+                            actions: actionsData.actions ?? [],
+                            serviceOptions: actionsData.serviceOptions ?? [],
+                            connections: actionsData.connections ?? [],
+                            filters: actionsData.filters ?? { q: '', service: '', page: 1, limit: 120 },
+                            total: actionsData.total ?? 0,
+                            hasMore: actionsData.hasMore ?? false,
+                        }}
+                        translations={translations}
+                        permissions={permissions}
+                        workspaceId={workspace?.id ?? null}
+                    />
                 );
             }
             case 'runs': {

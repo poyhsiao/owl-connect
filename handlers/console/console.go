@@ -242,7 +242,7 @@ func sectionData(r *web.Request, section string, scope *WorkspaceScope, locale s
 	case "oauth-apps":
 		return oauthAppData(r, workspace.ID)
 	case "actions":
-		return actionData(r)
+		return actionData(r, workspace.ID)
 	case "runs":
 		return runData(r, workspace)
 	case "access":
@@ -336,15 +336,6 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		"providers":   providers,
 		"actions":     actions,
 	}}, nil
-}
-
-func actionData(r *web.Request) (inertia.Props, error) {
-	cat := services.From(r).Catalog
-	if cat == nil {
-		return inertia.Props{"actions": []any{}}, nil
-	}
-	return inertia.Props{"actions": cat.Actions()}, nil
-
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
@@ -764,6 +755,43 @@ func messages(locale string) map[string]string {
 		"oauthApps.redirectUri":                                    "Redirect URI override",
 		"oauthApps.delete":                                         "Delete",
 		"actions.title":                                            "Actions",
+		"actions.searchPlaceholder":                                "Search actions",
+		"actions.provider":                                         "Provider",
+		"actions.allProviders":                                     "All providers",
+		"actions.clear":                                            "Clear filters",
+		"actions.actionsCount":                                     "Actions ({count})",
+		"actions.noActionsTitle":                                   "No actions found",
+		"actions.noActionsDescription":                             "No actions match the current filters.",
+		"actions.showing":                                          "{shown} of {total} shown",
+		"actions.showMore":                                         "Show more",
+		"actions.locallyExecutable":                                "Locally executable",
+		"actions.catalogOnly":                                      "Catalog only",
+		"actions.noAuth":                                           "No auth",
+		"actions.needsCredential":                                  "Credential required",
+		"actions.debugAction":                                      "Debug action",
+		"actions.closeDebug":                                       "Close debug runner",
+		"actions.requiredScopes":                                   "Required scopes",
+		"actions.loadingDetails":                                   "Loading action details…",
+		"actions.parameters":                                       "Parameters",
+		"actions.noInputParameters":                                "No input parameters.",
+		"actions.required":                                         "required",
+		"actions.optional":                                         "optional",
+		"actions.useFromClient":                                    "Use from a client",
+		"actions.clientExampleHelp":                                "Examples use a Workspace Runtime Token.",
+		"actions.connection":                                       "Connection",
+		"actions.selectConnection":                                 "Select connection",
+		"actions.connectionRequired":                               "Select a connection before running.",
+		"actions.actionExamples":                                   "Action examples",
+		"actions.copyExample":                                      "Copy {label}",
+		"actions.copiedExample":                                    "Copied",
+		"actions.input":                                            "Input (JSON)",
+		"actions.run":                                              "Run",
+		"actions.running":                                          "Running…",
+		"actions.invalidInput":                                     "Input must be valid JSON.",
+		"actions.actionNotFound":                                   "Action not found.",
+		"actions.selectActionDescription":                          "Select an action to see its parameters and examples.",
+		"actions.loadError":                                        "Could not load actions.",
+		"actions.actionFailed":                                     "Action failed.",
 		"runs.title":                                               "Runs",
 		"runs.timezoneNote":                                        "Times are shown in the workspace timezone.",
 		"runs.action":                                              "Action",
@@ -906,6 +934,43 @@ func messages(locale string) map[string]string {
 	all["oauthApps.redirectUri"] = "Redirect URI 覆寫"
 	all["oauthApps.delete"] = "刪除"
 	all["actions.title"] = "動作"
+	all["actions.searchPlaceholder"] = "搜尋動作"
+	all["actions.provider"] = "Provider"
+	all["actions.allProviders"] = "所有 Provider"
+	all["actions.clear"] = "清除篩選"
+	all["actions.actionsCount"] = "動作（{count}）"
+	all["actions.noActionsTitle"] = "查無動作"
+	all["actions.noActionsDescription"] = "沒有符合目前篩選條件的動作。"
+	all["actions.showing"] = "已顯示 {shown} / {total}"
+	all["actions.showMore"] = "顯示更多"
+	all["actions.locallyExecutable"] = "可在本機執行"
+	all["actions.catalogOnly"] = "僅catalog"
+	all["actions.noAuth"] = "無需憑證"
+	all["actions.needsCredential"] = "需要憑證"
+	all["actions.debugAction"] = "測試執行動作"
+	all["actions.closeDebug"] = "關閉測試執行"
+	all["actions.requiredScopes"] = "必要 scopes"
+	all["actions.loadingDetails"] = "載入動作詳情…"
+	all["actions.parameters"] = "參數"
+	all["actions.noInputParameters"] = "無輸入參數。"
+	all["actions.required"] = "必填"
+	all["actions.optional"] = "選填"
+	all["actions.useFromClient"] = "從用戶端呼叫"
+	all["actions.clientExampleHelp"] = "範例使用 Workspace Runtime Token。"
+	all["actions.connection"] = "連線"
+	all["actions.selectConnection"] = "選擇連線"
+	all["actions.connectionRequired"] = "執行前請先選擇連線。"
+	all["actions.actionExamples"] = "動作範例"
+	all["actions.copyExample"] = "複製 {label}"
+	all["actions.copiedExample"] = "已複製"
+	all["actions.input"] = "輸入（JSON）"
+	all["actions.run"] = "執行"
+	all["actions.running"] = "執行中…"
+	all["actions.invalidInput"] = "輸入須為有效的 JSON。"
+	all["actions.actionNotFound"] = "找不到此動作。"
+	all["actions.selectActionDescription"] = "選擇動作以查看參數與範例。"
+	all["actions.loadError"] = "無法載入動作清單。"
+	all["actions.actionFailed"] = "動作執行失敗。"
 	all["runs.title"] = "執行紀錄"
 	all["runs.timezoneNote"] = "時間以工作區時區顯示。"
 	all["runs.action"] = "動作 ID"
