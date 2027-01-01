@@ -110,6 +110,15 @@ function authTypesOf(provider: ProviderItem): string[] {
     return provider.auth && provider.auth.length > 0 ? provider.auth.map((auth) => auth.type) : provider.authTypes;
 }
 
+function authFields(setup?: ProviderAuthSetup): CredentialField[] {
+    if (!setup || setup.type === 'oauth2' || setup.type === 'no_auth') return [];
+    const declared = setup.fields ?? [];
+    if (setup.type === 'api_key' && !declared.some((field) => field.key === 'apiKey')) {
+        return [{ key: 'apiKey', label: 'API key', inputType: 'password', required: true, secret: true }, ...declared];
+    }
+    return declared;
+}
+
 function resolveStatus(
     provider: ProviderItem,
     connections: ConsoleConnection[],
@@ -611,13 +620,15 @@ function ProviderDetail({
                 ? t('providers.connectionNameErrors.duplicate', 'A connection with this name already exists.')
                 : undefined
         : undefined;
-    const fields = auth?.type === 'oauth2' ? [] : (auth?.fields ?? []);
+    const fields = authFields(auth);
     const missingFields = fields.some((field) => field.required && !values[field.key]?.trim());
     const oauthConfigured = oauthProvider?.configured ?? false;
     const noAuth = auth?.type === 'no_auth';
     const oauth = auth?.type === 'oauth2';
     const canSubmit = canWrite && !nameError && (noAuth || (oauth ? oauthConfigured : !missingFields));
     const connectionEditorOpen = creating || selectedConnection !== undefined;
+    const editingLocalConnection =
+        !creating && selectedConnection !== undefined && selectedConnection.auth_type !== 'oauth2';
 
     const status = resolveStatus(provider, connections, oauthProvider ? [oauthProvider] : []);
     const authLabels = [...new Set(authTypesOf(provider))].map((type) => {
@@ -625,14 +636,6 @@ function ProviderDetail({
         return setup?.label && setup.type === 'custom_credential' ? setup.label : authTypeLabel(type, t);
     });
     const scopes = [...new Set((provider.actions ?? []).flatMap((action) => action.requiredScopes ?? []))];
-
-    function credentialsJSON(): string {
-        const payload: Record<string, string> = {};
-        for (const [key, value] of Object.entries(values)) {
-            if (value.trim() !== '') payload[key] = value;
-        }
-        return JSON.stringify(payload);
-    }
 
     return (
         <section className="space-y-6">
@@ -832,10 +835,10 @@ function ProviderDetail({
 
                 {creating || selectedConnection ? (
                     <Form
-                        key={`${selectedAuthType}:${creating ? 'new' : selectedConnection?.id}`}
+                        key={`${creating ? 'new' : selectedConnection?.id}:${selectedAuthType}`}
                         method="post"
                         action={
-                            !creating && selectedConnection && !oauth
+                            editingLocalConnection
                                 ? `/console/connections/${selectedConnection.id}/credential`
                                 : '/console/connections/requests'
                         }
@@ -861,11 +864,8 @@ function ProviderDetail({
                                 />
                                 <input type="hidden" name="auth_type" value={selectedAuthType} />
                                 <input type="hidden" name="return_uri" value={detailPath} />
-                                {!creating && selectedConnection && !oauth ? (
-                                    <>
-                                        <input type="hidden" name="revision" value={selectedConnection.revision} />
-                                        <input type="hidden" name="credentials" value={credentialsJSON()} />
-                                    </>
+                                {editingLocalConnection ? (
+                                    <input type="hidden" name="revision" value={selectedConnection.revision} />
                                 ) : null}
                                 {noAuth ? (
                                     <p className="rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
@@ -886,18 +886,14 @@ function ProviderDetail({
                                     <CredentialInput
                                         key={field.key}
                                         field={field}
-                                        name={
-                                            !creating && selectedConnection && !oauth
-                                                ? `field[${field.key}]`
-                                                : `values[${field.key}]`
-                                        }
+                                        name={`values[${field.key}]`}
                                         value={values[field.key] ?? ''}
                                         onChange={(value) =>
                                             setValues((current) => ({ ...current, [field.key]: value }))
                                         }
                                     />
                                 ))}
-                                {!creating && selectedConnection && !oauth && fields.length > 0 ? (
+                                {editingLocalConnection && fields.length > 0 ? (
                                     <p className="text-xs text-[#706f6c]">
                                         {t(
                                             'providers.connectionDescriptions.updateCredentials',

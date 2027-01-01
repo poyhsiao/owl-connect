@@ -223,8 +223,9 @@ func (s *Service) ExpireRequests(ctx context.Context, now time.Time) (int64, err
 
 // UpdateConnection replaces a Connection credential and bumps the revision.
 // expectedRevision makes the write compare-and-set, so two concurrent
-// updates cannot both win.
-func (s *Service) UpdateConnection(ctx context.Context, workspaceID, connectionID, expectedRevision int64, credentials string) (*models.Connection, error) {
+// updates cannot both win. An optional authType persists a method change with
+// the new credential.
+func (s *Service) UpdateConnection(ctx context.Context, workspaceID, connectionID, expectedRevision int64, credentials string, authType ...models.ConnectionAuthType) (*models.Connection, error) {
 	connection, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(workspaceID)).
 		WhereEq("id", connectionID).
@@ -235,10 +236,15 @@ func (s *Service) UpdateConnection(ctx context.Context, workspaceID, connectionI
 		}
 		return nil, err
 	}
+	var requestedAuthType models.ConnectionAuthType
+	if len(authType) > 0 {
+		requestedAuthType = authType[0]
+	}
 	outcome, err := connectionStates.apply(ctx, s, connectionTransition{
 		kind:             connectionWrite,
 		connection:       &connection,
 		credential:       credentials,
+		authType:         requestedAuthType,
 		validate:         !connection.UsesHostedCredentials(),
 		expectedRevision: expectedRevision,
 	})

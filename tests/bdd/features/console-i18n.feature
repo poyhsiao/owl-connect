@@ -83,9 +83,10 @@ Feature: Console 頁面、語系與時區
   Scenario: Console 憑證表單依宣告欄位建立連線並檢查必填欄位
     Given provider 宣告 api_key 或 custom_credential 憑證欄位
     When 具 connections.write 的成員以連線名稱與欄位值送出表單
-    Then 系統驗證必填欄位，並以欄位對應的 JSON 憑證建立加密 Connection
+    Then 系統驗證必填欄位、拒絕未宣告欄位，並以欄位對應的 JSON 憑證建立加密 Connection
+    And 明確選擇本機憑證時不進入託管 OAuth 流程
 
   Scenario: Console 僅在 revision 相符時輪替既有連線憑證
     Given 甲已建立一筆 provider 連線
     When 具 connections.write 的成員以目前 revision 與新欄位值送出表單
-    Then 系統以新的 JSON 憑證輪替該連線並遞增 revision
+    Then 系統以新的 JSON 憑證輪替該連線、保存所選驗證方式並遞增 revision

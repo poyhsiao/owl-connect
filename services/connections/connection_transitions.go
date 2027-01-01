@@ -270,9 +270,20 @@ func (connectionTransitions) rotate(ctx context.Context, t connectionTransition,
 	change := resolveConnectionIdentity(connection, identity)
 	revision := connection.Revision + 1
 	values := db.Values{"revision": revision, "credentials": t.credential}
-	if t.authType != "" {
+	if t.authType != "" && t.authType != connection.AuthType {
 		values["auth_type"] = t.authType
 		connection.AuthType = t.authType
+		if connection.Source == models.ConnectionSourceSaas {
+			// A local credential replaces the hosted one, so stale SaaS
+			// references must not remain on the Connection.
+			values["source"] = models.ConnectionSourceSelfHosted
+			values["managed_project_id"] = nil
+			values["provider_config_id"] = nil
+			values["external_user_id"] = nil
+			values["remote_account_id"] = nil
+			values["local_request_id"] = nil
+			connection.Source = models.ConnectionSourceSelfHosted
+		}
 	}
 	for column, value := range change.values {
 		values[column] = value

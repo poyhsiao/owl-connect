@@ -19,6 +19,7 @@ import (
 	"app/tests"
 
 	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 )
@@ -242,6 +243,13 @@ func TestConsoleProviderTypedCredentialConnectAndRotation(t *testing.T) {
 	if updated.Revision != conn.Revision+1 || updated.CredentialJSON() != rotated {
 		t.Fatalf("rotation = rev %d / %q, want rev %d / %q", updated.Revision, updated.CredentialJSON(), conn.Revision+1, rotated)
 	}
+	rotatedRaw, err := db.From(client.Context()).SelectOne[string](client.Context(), "SELECT credentials FROM connections WHERE id = ?", conn.ID)
+	if err != nil {
+		t.Fatalf("raw rotated credentials: %v", err)
+	}
+	if strings.Contains(rotatedRaw, "service_account_v2") {
+		t.Fatal("plaintext rotated credential found in connections.credentials")
+	}
 
 	// Invalid missing required field is rejected without creating a request.
 	browser.From("/console/providers/googledrive").Post("/console/connections/requests", url.Values{
@@ -278,5 +286,122 @@ func TestConsoleProviderApiKeyConnectAcceptsTypedFields(t *testing.T) {
 	}
 	if stored["apiKey"] != "xoxb-secret" {
 		t.Fatalf("apiKey = %q, want xoxb-secret", stored["apiKey"])
+	}
+
+	// Undeclared keys and missing declared keys cannot produce a usable credential.
+	browser.From("/console/providers/slack").Post("/console/connections/requests", url.Values{
+		"provider":    {"slack"},
+		"name":        {"undeclared"},
+		"auth_type":   {"api_key"},
+		"values[foo]": {"bar"},
+	}).AssertRedirectBack().AssertInvalidMessage("values[apiKey]", "is required")
+	browser.From("/console/providers/slack").Post("/console/connections/requests", url.Values{
+		"provider":       {"slack"},
+		"name":           {"undeclared"},
+		"auth_type":      {"api_key"},
+		"values[apiKey]": {"xoxb-secret"},
+		"values[foo]":    {"bar"},
+	}).AssertRedirectBack().AssertInvalid("values[foo]")
+}
+
+func TestConsoleProviderExplicitLocalCredentialBypassesHostedOAuth(t *testing.T) {
+	client, ws, _ := consoleProvisionedWorkspace(t)
+	writer := client.Create(factories.User)
+	memberWithRole(t, client, ws.ID, writer.ID, allPermissions(t, client))
+	createManagedProject(t, client, "https://saas.example")
+	createOAuthSource(t, client, "googledrive", "pc_drive")
+	fake := httpclienttest.New(client).PreventStrayRequests()
+
+	client.ActingAs(&writer).WithoutRedirects().
+		From("/console/providers/googledrive").Post("/console/connections/requests", url.Values{
+		"provider":                   {"googledrive"},
+		"name":                       {"service-account"},
+		"auth_type":                  {"custom_credential"},
+		"values[serviceAccountJson]": {`{"type":"service_account"}`},
+		"return_uri":                 {"/console/providers/googledrive"},
+	}).AssertRedirectBack()
+	fake.AssertNothingSent()
+
+	conn, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("provider", "googledrive").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("created connection: %v", err)
+	}
+	if conn.AuthType != models.AuthCustomCredential || conn.Source != models.ConnectionSourceSelfHosted {
+		t.Fatalf("connection = %s/%s, want custom_credential/local", conn.AuthType, conn.Source)
+	}
+}
+
+func TestConsoleProviderRotationPersistsAuthTypeWithRevisionGuard(t *testing.T) {
+	client, ws, _ := consoleProvisionedWorkspace(t)
+	writer := client.Create(factories.User)
+	memberWithRole(t, client, ws.ID, writer.ID, allPermissions(t, client))
+	browser := client.ActingAs(&writer)
+
+	browser.From("/console/providers/github").Post("/console/connections/requests", url.Values{
+		"provider":       {"github"},
+		"name":           {"default"},
+		"auth_type":      {"api_key"},
+		"values[apiKey]": {"ghp-secret"},
+	}).AssertRedirectBack()
+	conn, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(ws.ID)).
+		WhereEq("provider", "github").
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("created connection: %v", err)
+	}
+	if conn.AuthType != models.AuthAPIKey {
+		t.Fatalf("auth type = %s, want api_key", conn.AuthType)
+	}
+
+	path := "/console/connections/" + strconv.FormatInt(conn.ID, 10) + "/credential"
+	fields := url.Values{
+		"auth_type":              {"custom_credential"},
+		"values[appId]":          {"123"},
+		"values[installationId]": {"456"},
+		"values[privateKey]":     {"private-key-v2"},
+	}
+	stale := url.Values{"revision": {strconv.FormatInt(conn.Revision+1, 10)}}
+	for key, values := range fields {
+		stale[key] = values
+	}
+	browser.From("/console/providers/github").Post(path, stale).AssertRedirectBack()
+
+	current, err := model.Query[models.Connection]().WhereEq("id", conn.ID).First(client.Context())
+	if err != nil {
+		t.Fatalf("connection after stale rotation: %v", err)
+	}
+	if current.Revision != conn.Revision || current.AuthType != models.AuthAPIKey {
+		t.Fatalf("stale rotation changed connection to rev %d / %s", current.Revision, current.AuthType)
+	}
+
+	valid := url.Values{"revision": {strconv.FormatInt(conn.Revision, 10)}}
+	for key, values := range fields {
+		valid[key] = values
+	}
+	browser.From("/console/providers/github").Post(path, valid).AssertRedirectBack()
+	updated, err := model.Query[models.Connection]().WhereEq("id", conn.ID).First(client.Context())
+	if err != nil {
+		t.Fatalf("rotated connection: %v", err)
+	}
+	if updated.Revision != conn.Revision+1 || updated.AuthType != models.AuthCustomCredential {
+		t.Fatalf("rotation = rev %d / %s, want rev %d / custom_credential", updated.Revision, updated.AuthType, conn.Revision+1)
+	}
+	var stored map[string]string
+	if err := json.Unmarshal([]byte(updated.CredentialJSON()), &stored); err != nil {
+		t.Fatalf("rotated credential is not JSON values: %v (%q)", err, updated.CredentialJSON())
+	}
+	if stored["privateKey"] != "private-key-v2" || stored["apiKey"] != "" {
+		t.Fatalf("rotated credential values = %+v", stored)
+	}
+	raw, err := db.From(client.Context()).SelectOne[string](client.Context(), "SELECT credentials FROM connections WHERE id = ?", conn.ID)
+	if err != nil {
+		t.Fatalf("raw rotated credentials: %v", err)
+	}
+	if strings.Contains(raw, "private-key-v2") {
+		t.Fatal("plaintext rotated credential found in connections.credentials")
 	}
 }
