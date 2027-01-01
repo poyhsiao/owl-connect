@@ -18,7 +18,6 @@ import (
 	"app/policies"
 	"app/services"
 	"app/services/catalog"
-	"app/services/contract"
 	runsvc "app/services/runs"
 	"app/services/runtime"
 	"app/services/workspace"
@@ -238,6 +237,8 @@ func sectionData(r *web.Request, section string, scope *WorkspaceScope, locale s
 		return overviewData(r, workspace.ID)
 	case "providers":
 		return providerData(r, workspace.ID)
+	case "provider-detail":
+		return providerDetailData(r, workspace.ID, r.PathValue("service"))
 	case "oauth-apps":
 		return oauthAppData(r, workspace.ID)
 	case "actions":
@@ -335,22 +336,6 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		"providers":   providers,
 		"actions":     actions,
 	}}, nil
-}
-
-func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	cat := services.From(r).Catalog
-	if cat == nil {
-		return inertia.Props{"providers": []any{}}, nil
-	}
-	enabled := cat.EnabledProviders(r, workspaceID)
-	providers := []*contract.Provider{}
-	for _, provider := range cat.Providers() {
-		if enabled[provider.Service] {
-			providers = append(providers, provider)
-		}
-	}
-
-	return inertia.Props{"providers": providers}, nil
 }
 
 func actionData(r *web.Request) (inertia.Props, error) {
@@ -792,6 +777,67 @@ func messages(locale string) map[string]string {
 	all["common.failed"] = "失敗"
 	all["overview.title"] = "總覽"
 	all["providers.title"] = "服務提供者"
+	all["providers.views.discover"] = "探索"
+	all["providers.views.manage"] = "管理"
+	all["providers.managedSources.all"] = "全部"
+	all["providers.managedSources.ownKey"] = "自備金鑰"
+	all["providers.managedSources.builtIn"] = "託管"
+	all["providers.discovery.browseByTask"] = "依任務瀏覽"
+	all["providers.discovery.scenarios.ai.title"] = "AI"
+	all["providers.discovery.scenarios.crossBorderEcommerce.title"] = "跨境電商"
+	all["providers.discovery.scenarios.investment.title"] = "投資理財"
+	all["providers.discovery.scenarios.communication.title"] = "溝通協作"
+	all["providers.discovery.scenarios.productivity.title"] = "生產力"
+	all["providers.discovery.scenarios.marketing.title"] = "行銷"
+	all["providers.discovery.scenarios.dataStorage.title"] = "資料與儲存"
+	all["providers.discovery.scenarios.developer.title"] = "開發工具"
+	all["providers.searchPlaceholder"] = "搜尋服務提供者"
+	all["providers.resultCountSuffix"] = "個提供者"
+	all["providers.resetFilters"] = "重設篩選"
+	all["providers.statusFilterLabel"] = "狀態篩選"
+	all["providers.categoryFilterLabel"] = "分類篩選"
+	all["providers.categories.all"] = "所有分類"
+	all["providers.showMore"] = "顯示更多"
+	all["providers.configuredBadge"] = "已連線"
+	all["providers.noSetupBadge"] = "免設定"
+	all["providers.oauthClientRequiredBadge"] = "需設定 OAuth App"
+	all["providers.unconfiguredBadge"] = "未連線"
+	all["providers.authLabels.apiKey"] = "API 金鑰"
+	all["providers.authLabels.oauth"] = "OAuth"
+	all["providers.authLabels.custom"] = "自訂憑證"
+	all["providers.authLabels.noAuth"] = "免驗證"
+	all["providers.backToProviders"] = "返回服務提供者"
+	all["providers.notFound"] = "此工作區找不到該服務提供者。"
+	all["providers.providerHomepage"] = "提供者官網"
+	all["providers.connection"] = "連線"
+	all["providers.connectionDescriptions.noSetup"] = "此提供者不需要設定。"
+	all["providers.connectionDescriptions.connected"] = "更新或中斷此連線。"
+	all["providers.connectionDescriptions.notConnected"] = "連線後即可使用此提供者。"
+	all["providers.connectionDescriptions.updateCredentials"] = "請重新填寫所有憑證欄位以輪替密鑰。"
+	all["providers.savedConnections"] = "已儲存的連線"
+	all["providers.connectionName"] = "連線名稱"
+	all["providers.connectionNamePlaceholder"] = "default"
+	all["providers.connectionNameDescription"] = "可使用字母、數字、底線或連字號。"
+	all["providers.connectionNameErrors.required"] = "請填寫連線名稱。"
+	all["providers.connectionNameErrors.invalid"] = "請使用字母、數字、底線或連字號（最多 64 字）。"
+	all["providers.connectionNameErrors.duplicate"] = "已有相同名稱的連線。"
+	all["providers.buttons.selected"] = "已選取"
+	all["providers.buttons.manageConnection"] = "管理連線"
+	all["providers.buttons.cancel"] = "取消"
+	all["providers.buttons.addConnection"] = "新增連線"
+	all["providers.buttons.clearSelection"] = "清除選取"
+	all["providers.buttons.connectProvider"] = "連線"
+	all["providers.buttons.saveConnection"] = "儲存連線"
+	all["providers.buttons.disconnect"] = "中斷連線"
+	all["providers.buttons.configureOAuthClient"] = "設定 OAuth App"
+	all["providers.connectionMethod"] = "驗證方式"
+	all["providers.connectionMessages.configureOAuthFirst"] = "連線前請先設定此提供者的 OAuth App。"
+	all["providers.connectionMessages.noAuth"] = "不需要憑證。"
+	all["providers.connectionMessages.connectOAuth"] = "將導向提供者以授權存取。"
+	all["providers.scopes"] = "Scopes"
+	all["providers.noScopes"] = "未宣告 scopes。"
+	all["providers.actions"] = "動作"
+	all["providers.noActions"] = "無動作。"
 	all["oauthApps.title"] = "OAuth 應用程式"
 	all["oauthApps.configured"] = "已設定"
 	all["oauthApps.notConfigured"] = "未設定"

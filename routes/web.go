@@ -65,6 +65,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/console/overview", console.Overview)
 		route.Get("/console/providers", console.Providers)
+		route.Get("/console/providers/{service}", console.ProviderDetail)
+		route.Get("/providers/{service}", console.ProviderDetail)
 		route.Get("/console/oauth-apps", console.OAuthApps)
 		route.Post("/console/oauth-apps", oauthapps.Store)
 		route.Post("/console/oauth-apps/{app}/delete", oauthapps.Destroy)

@@ -54,3 +54,18 @@ Feature: Console 頁面、語系與時區
     Then 以 cursor 接續取得後續 Run 並顯示完整輸出結果
     And 每列顯示耗時、Connection/Policy/Token 脈絡、輸入摘要、錯誤碼與 Execution ID 複製
     And 只能讀取 Workspace 甲的 Run
+
+  Scenario: Console Providers 支援搜尋、狀態/分類/scenario 篩選與 discovery/manage 分頁
+    Given Workspace 甲有多個已就緒的 provider 與不同連線狀態
+    When 甲的 Member 以關鍵字、狀態、分類與 scenario 篩選 /console/providers，並切換 discovery/manage
+    Then 頁面只列出符合條件的 provider，且篩選條件保存於 URL，並可逐步顯示更多
+
+  Scenario: Console provider 詳情與連線管理依 Workspace 隔離
+    Given 甲與乙各有 provider 連線
+    When 甲的 Member 開啟 /console/providers/{service}
+    Then 只顯示甲工作區的連線、驗證方式與憑證欄位定義，未就緒或不存在的 provider 回 404
+
+  Scenario: Console 憑證表單依宣告欄位建立與輪替加密連線
+    Given provider 宣告 api_key 或 custom_credential 的 text/textarea/json/password 欄位
+    When 具 connections.write 的成員以連線名稱與欄位值送出表單
+    Then 系統驗證必填欄位，並以欄位對應的 JSON 憑證建立或輪替加密 Connection

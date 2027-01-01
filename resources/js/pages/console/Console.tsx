@@ -2,6 +2,7 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AccessPolicyTools } from '@/components/PolicyPanels';
+import ProvidersSection from '@/components/ProvidersSection';
 import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
 import { normalizePolicyRules } from '@/lib/policy';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
@@ -29,14 +30,6 @@ type Counts = {
     members: number;
     providers: number;
     actions: number;
-};
-
-type Provider = {
-    service: string;
-    displayName: string;
-    description?: string;
-    authTypes: string[];
-    actions: { id: number | string; name: string; description?: string }[];
 };
 
 type OAuthClientConfigField = {
@@ -214,44 +207,20 @@ export default function Console({
                     </section>
                 );
             }
-            case 'providers': {
-                const providers = (data.providers ?? []) as Provider[];
+            case 'providers':
+            case 'provider-detail': {
                 return (
-                    <section>
-                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('providers.title', 'Providers')}
-                        </h2>
-                        {providers.length === 0 ? (
-                            emptyState
-                        ) : (
-                            <ul className="divide-y divide-black/5">
-                                {providers.map((provider) => (
-                                    <li key={provider.service} className="py-3">
-                                        <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                            {provider.displayName}{' '}
-                                            <span className="font-normal text-[#706f6c]">{provider.service}</span>
-                                        </p>
-                                        {provider.description ? (
-                                            <p className="mt-1 text-sm text-[#706f6c]">{provider.description}</p>
-                                        ) : null}
-                                        <p className="mt-1 text-xs text-[#706f6c]">
-                                            Auth types: {provider.authTypes.join(', ') || '—'}
-                                        </p>
-                                        <ul className="mt-2 flex flex-wrap gap-2">
-                                            {provider.actions.map((action) => (
-                                                <li
-                                                    key={action.id}
-                                                    className="rounded border border-black/10 px-2 py-1 text-xs"
-                                                >
-                                                    {action.name}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </section>
+                    <ProvidersSection
+                        section={section}
+                        locale={locale}
+                        translations={translations}
+                        permissions={permissions}
+                        providers={data.providers}
+                        connections={data.connections}
+                        oauthProviders={data.oauthProviders}
+                        oauthProvider={data.oauthProvider}
+                        detail={data.detail}
+                    />
                 );
             }
             case 'oauth-apps': {
