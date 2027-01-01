@@ -213,3 +213,34 @@ func TestOutlookTriggerFullProcessedPage(t *testing.T) {
 		t.Fatalf("continued checkpoint = %+v", cp)
 	}
 }
+
+func TestOutlookTriggerShortProcessedPageFollowsNextLink(t *testing.T) {
+	ctx := context.Background()
+	config := outlookTriggerTestConfig()
+	checkpoint := map[string]any{
+		"boundaryMessageIds":   []any{"m1"},
+		"lastReceivedDateTime": "2026-01-01T00:00:00Z",
+	}
+	// Graph may return fewer rows than $top while still providing nextLink;
+	// a processed boundary page must follow it instead of stopping early.
+	executor := outlookTriggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		if r.URL.Query().Get("$skiptoken") == "skip1" {
+			_, _ = w.Write([]byte(`{"value":[{"id":"m2","receivedDateTime":"2026-01-01T00:00:05Z","subject":"Invoice #2"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"@odata.nextLink":"https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$skiptoken=skip1","value":[{"id":"m1","receivedDateTime":"2026-01-01T00:00:00Z","subject":"Invoice"}]}`))
+	})
+	out, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+		TriggerID: "outlook.on_message_received", Operation: models.TriggerRead,
+		Credentials: `{"accessToken":"ol-token"}`, Input: map[string]any{"config": config, "checkpoint": checkpoint},
+	})
+	if err != nil {
+		t.Fatalf("short processed page: %v", err)
+	}
+	result := out.(map[string]any)
+	events := result["events"].([]any)
+	if len(events) != 1 || events[0].(map[string]any)["payload"].(map[string]any)["messageId"] != "m2" {
+		t.Fatalf("short processed page events = %+v", result)
+	}
+}

@@ -362,6 +362,7 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 	rows := make([]map[string]any, 0)
 	var lastPage []map[string]any
 	skipToken := ""
+	hasMorePages := false
 	for {
 		query := url.Values{
 			"$filter":  {outlookFilter(config, checkpoint.lastReceivedDateTime)},
@@ -382,10 +383,11 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 		lastPage = outlookMessages(response.Data)
 		rows = append(rows, lastPage...)
 		token, hasNext := outlookNextLinkToken(response.Data)
-		if len(lastPage) < config.maxMessagesPerPoll || !hasNext || token == "" || token == skipToken {
+		if !hasNext || token == "" || token == skipToken {
 			break
 		}
 		if !outlookAllProcessed(rows, processed) {
+			hasMorePages = true
 			break
 		}
 		skipToken = token
@@ -437,7 +439,7 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 		}
 		events = append(events, outlookEvent(row, id))
 	}
-	hasMore := full && (moved || len(events) > 0)
+	hasMore := hasMorePages || (full && (moved || len(events) > 0))
 	next := outlookTriggerCheckpoint{boundaryMessageIDs: boundaryOrder, lastReceivedDateTime: watermark}
 	return triggerPollOutputs(outlookCheckpointMap(next), events, filtered, hasMore), nil
 }

@@ -268,16 +268,27 @@ func notionTriggerQueryBody(checkpoint notionTriggerCheckpoint, budget int, star
 	return body
 }
 
-func notionTriggerClassify(page map[string]any, cursorField string) string {
-	// Rows selected by the created_time cursor were created after the
-	// checkpoint, so they are page_added even if edited before the poll.
-	if cursorField == "created_time" {
-		return "page_added"
-	}
+func notionTriggerClassify(page map[string]any, checkpoint notionTriggerCheckpoint) string {
 	created, _ := page["created_time"].(string)
 	lastEdited, _ := page["last_edited_time"].(string)
 	createdISO, createdOK := triggerPollInstant(created)
 	editedISO, editedOK := triggerPollInstant(lastEdited)
+	// Rows selected by the created_time cursor that were created inside the
+	// checkpoint window are page_added even if edited before the poll. Rows
+	// created before the boundary keep the normal created/edited rule.
+	if checkpoint.cursorField == "created_time" {
+		createdTime, createdParsed := triggerPollTime(created)
+		sinceTime, sinceParsed := triggerPollTime(checkpoint.since)
+		if createdParsed && sinceParsed {
+			qualifies := createdTime.After(sinceTime)
+			if !checkpoint.sinceExclusive {
+				qualifies = !createdTime.Before(sinceTime)
+			}
+			if qualifies {
+				return "page_added"
+			}
+		}
+	}
 	if createdOK == editedOK && (!createdOK || createdISO == editedISO) {
 		return "page_added"
 	}
@@ -391,7 +402,7 @@ func notionTriggerAdvanceCheckpoint(checkpoint notionTriggerCheckpoint, ending, 
 	if closed {
 		escaped = notionTriggerAdvance{since: checkpoint.since, sinceExclusive: true}
 	}
-	if hasNewest && notionTriggerAfter(newest, checkpoint.since) {
+	if ending == "complete" && hasNewest && notionTriggerAfter(newest, checkpoint.since) {
 		return notionTriggerAdvance{since: newest}
 	}
 	switch ending {
@@ -451,7 +462,7 @@ func (e *NotionTriggerExecutor) drain(ctx context.Context, req contract.TriggerE
 			if timestamp != "" {
 				newest, hasNewest = notionTriggerLater(newest, hasNewest, timestamp)
 			}
-			kind := notionTriggerClassify(row, checkpoint.cursorField)
+			kind := notionTriggerClassify(row, checkpoint)
 			if !containsString(config.events, kind) {
 				filtered++
 			} else {

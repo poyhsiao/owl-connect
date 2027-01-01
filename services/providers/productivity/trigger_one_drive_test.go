@@ -79,11 +79,25 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 	}
 	seedOut := seed.(map[string]any)
 	seedCP := seedOut["checkpoint"].(map[string]any)
-	if seedCP["deltaToken"] != "tok1" || seedCP["lastPolledAt"] != "2026-01-02T00:00:00.000Z" {
+	if seedCP["deltaToken"] != "tok1" || seedCP["lastPolledAt"] != "2026-01-02T00:00:00.000Z" || seedCP["scope"] != "folder:parent-1" {
 		t.Fatalf("seed checkpoint = %+v", seedCP)
 	}
 	if len(seedOut["events"].([]any)) != 0 {
 		t.Fatalf("seed events = %+v", seedOut["events"])
+	}
+
+	// A persisted drive-scoped checkpoint (no scope) cannot continue on the
+	// folder-scoped feed; read reseeds instead of failing permanently.
+	legacy, err := call(config, map[string]any{
+		"deltaToken": "drive-token", "lastPolledAt": "2026-01-02T00:00:00.000Z",
+	})
+	if err != nil {
+		t.Fatalf("legacy checkpoint: %v", err)
+	}
+	legacyOut := legacy.(map[string]any)
+	legacyCP := legacyOut["checkpoint"].(map[string]any)
+	if legacyCP["deltaToken"] != "tok1" || legacyCP["scope"] != "folder:parent-1" || len(legacyOut["events"].([]any)) != 0 {
+		t.Fatalf("legacy reseed = %+v", legacyOut)
 	}
 
 	now = time.Date(2026, 1, 4, 12, 0, 0, 0, time.UTC)
@@ -139,7 +153,7 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 	if _, err := call(config, map[string]any{}); err == nil || !triggerPollIsPermanent(err) {
 		t.Fatalf("invalid checkpoint err = %v", err)
 	}
-	if _, err := call(config, map[string]any{"deltaToken": "expired", "lastPolledAt": "2026-01-02T00:00:00.000Z"}); err == nil || !triggerPollIsPermanent(err) {
+	if _, err := call(config, map[string]any{"deltaToken": "expired", "lastPolledAt": "2026-01-02T00:00:00.000Z", "scope": "folder:parent-1"}); err == nil || !triggerPollIsPermanent(err) {
 		t.Fatalf("expired token err = %v", err)
 	}
 	badItemConfig := onedriveTriggerTestConfig()

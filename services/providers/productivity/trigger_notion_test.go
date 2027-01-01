@@ -152,8 +152,8 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("checkpoint = %+v", cp)
 	}
 
-	// Restarted drain: initial page advances since via newest, then the
-	// 400 on the continuation cursor keeps hasMore without clearing events.
+	// Restarted drain: the 400 on the continuation cursor keeps the pinned
+	// boundary and hasMore without clearing events or skipping rows.
 	restarted, err := call(config, cp)
 	if err != nil {
 		t.Fatalf("restarted: %v", err)
@@ -163,12 +163,17 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("restarted events = %+v", got)
 	}
 	restartedCP := restartedOut["checkpoint"].(map[string]any)
-	if restartedCP["since"] != "2026-01-02T05:00:00Z" || restartedOut["hasMore"] != true {
+	if restartedCP["since"] != "2026-01-02T04:00:00Z" || restartedOut["hasMore"] != true {
 		t.Fatalf("restarted = %+v", restartedOut)
 	}
 
-	// Incomplete request_status truncates the drain after this page.
-	truncated, err := call(config, restartedCP)
+	// Incomplete request_status truncates the drain after this page; the
+	// pinned boundary must not jump to newest, or rows after since are lost.
+	truncatedCheckpoint := map[string]any{
+		"cursorField": "last_edited_time", "dataSourceId": "ds-1",
+		"since": "2026-01-02T05:00:00Z", "target": target,
+	}
+	truncated, err := call(config, truncatedCheckpoint)
 	if err != nil {
 		t.Fatalf("truncated: %v", err)
 	}
@@ -177,7 +182,7 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("truncated events = %+v", got)
 	}
 	truncatedCP := truncatedOut["checkpoint"].(map[string]any)
-	if truncatedCP["since"] != "2026-01-02T05:30:00Z" || truncatedOut["hasMore"] != true {
+	if truncatedCP["since"] != "2026-01-02T05:00:00Z" || truncatedCP["sinceOnly"] != true || truncatedOut["hasMore"] != true {
 		t.Fatalf("truncated = %+v", truncatedOut)
 	}
 
@@ -246,6 +251,25 @@ func TestNotionTriggerCreatedCursorEmitsPageAdded(t *testing.T) {
 	if result["checkpoint"].(map[string]any)["since"] != "2026-01-02T04:01:00Z" {
 		t.Fatalf("checkpoint = %+v", result["checkpoint"])
 	}
+
+	// A row whose created_time predates the boundary is not a new page, even
+	// if it was edited after the checkpoint.
+	oldExecutor := notionTriggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"has_more":false,"results":[{"id":"page-old","created_time":"2026-01-02T03:59:00Z","last_edited_time":"2026-01-02T04:02:00Z","properties":{}}]}`))
+	})
+	oldOut, err := oldExecutor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		TriggerID: "notion.on_database_page_event", Operation: models.TriggerRead,
+		Now: time.Date(2026, 1, 2, 4, 3, 0, 0, time.UTC), Credentials: `{"accessToken":"nt-token"}`,
+		Input: map[string]any{"config": config, "checkpoint": checkpoint},
+	})
+	if err != nil {
+		t.Fatalf("old read: %v", err)
+	}
+	oldResult := oldOut.(map[string]any)
+	if got := oldResult["events"].([]any); len(got) != 0 || oldResult["filtered"] != 1 {
+		t.Fatalf("old created row = %+v", oldResult)
+	}
 }
 
 func TestNotionTriggerAdvanceKeepsIncompleteBoundary(t *testing.T) {
@@ -256,8 +280,20 @@ func TestNotionTriggerAdvanceKeepsIncompleteBoundary(t *testing.T) {
 	if got.since != since || !got.sinceOnly || got.sinceExclusive {
 		t.Fatalf("truncated advance = %+v, want pinned inclusive boundary", got)
 	}
+	newer := notionTriggerAdvanceCheckpoint(checkpoint, "truncated", "2026-01-02T03:01:00Z", true, now)
+	if newer.since != since || !newer.sinceOnly || newer.sinceExclusive {
+		t.Fatalf("truncated newer advance = %+v, want pinned inclusive boundary", newer)
+	}
+	restarted := notionTriggerAdvanceCheckpoint(notionTriggerCheckpoint{cursorField: "last_edited_time", since: since}, "restarted", "2026-01-02T03:01:00Z", true, now)
+	if restarted.since != since || restarted.sinceOnly || restarted.sinceExclusive {
+		t.Fatalf("restarted newer advance = %+v, want pinned boundary", restarted)
+	}
 	complete := notionTriggerAdvanceCheckpoint(checkpoint, "complete", since, true, now)
 	if complete.since != since || complete.sinceOnly || !complete.sinceExclusive {
 		t.Fatalf("complete advance = %+v, want escaped exclusive boundary", complete)
+	}
+	advanced := notionTriggerAdvanceCheckpoint(notionTriggerCheckpoint{cursorField: "last_edited_time", since: since}, "complete", "2026-01-02T03:01:00Z", true, now)
+	if advanced.since != "2026-01-02T03:01:00Z" || advanced.sinceOnly || advanced.sinceExclusive {
+		t.Fatalf("complete newer advance = %+v, want advanced boundary", advanced)
 	}
 }

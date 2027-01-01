@@ -48,6 +48,7 @@ type oneDriveTriggerCheckpoint struct {
 	deltaToken   string
 	lastPolledAt string
 	pageToken    string
+	scope        string
 }
 
 func oneDriveTriggerResolveConfig(config map[string]any) oneDriveTriggerConfig {
@@ -160,6 +161,13 @@ func oneDriveTriggerDeltaEndpoint(config oneDriveTriggerConfig) string {
 	return "/me/drive/root/delta"
 }
 
+func oneDriveTriggerScope(config oneDriveTriggerConfig) string {
+	if config.parentFolderID == "" {
+		return "root"
+	}
+	return "folder:" + config.parentFolderID
+}
+
 func (e *OneDriveTriggerExecutor) seed(ctx context.Context, req contract.TriggerExecuteRequest, config oneDriveTriggerConfig) (map[string]any, error) {
 	if err := e.validateItem(ctx, req, "parentFolderId", config.parentFolderID); err != nil {
 		return nil, err
@@ -186,6 +194,7 @@ func (e *OneDriveTriggerExecutor) seed(ctx context.Context, req contract.Trigger
 	return map[string]any{
 		"deltaToken":   token,
 		"lastPolledAt": triggerPollISO(providers.TriggerNow(req)),
+		"scope":        oneDriveTriggerScope(config),
 	}, nil
 }
 
@@ -203,11 +212,17 @@ func oneDriveTriggerReadCheckpoint(value any) (oneDriveTriggerCheckpoint, error)
 		return oneDriveTriggerCheckpoint{}, triggerPollPermanent("OneDrive checkpoint is invalid; recreate the Trigger.")
 	}
 	pageToken, _ := object["pageToken"].(string)
-	return oneDriveTriggerCheckpoint{deltaToken: deltaToken, lastPolledAt: lastPolledAt, pageToken: pageToken}, nil
+	scope, _ := object["scope"].(string)
+	if scope == "" {
+		// Checkpoints written before delta feeds were folder-scoped carry a
+		// drive-wide token; only a root-scoped trigger can keep using them.
+		scope = "root"
+	}
+	return oneDriveTriggerCheckpoint{deltaToken: deltaToken, lastPolledAt: lastPolledAt, pageToken: pageToken, scope: scope}, nil
 }
 
 func oneDriveTriggerCheckpointMap(checkpoint oneDriveTriggerCheckpoint) map[string]any {
-	out := map[string]any{"deltaToken": checkpoint.deltaToken, "lastPolledAt": checkpoint.lastPolledAt}
+	out := map[string]any{"deltaToken": checkpoint.deltaToken, "lastPolledAt": checkpoint.lastPolledAt, "scope": checkpoint.scope}
 	if checkpoint.pageToken != "" {
 		out["pageToken"] = checkpoint.pageToken
 	}
@@ -320,6 +335,13 @@ func (e *OneDriveTriggerExecutor) read(ctx context.Context, req contract.Trigger
 	if err != nil {
 		return nil, err
 	}
+	if checkpoint.scope != oneDriveTriggerScope(config) {
+		seeded, err := e.seed(ctx, req, config)
+		if err != nil {
+			return nil, err
+		}
+		return triggerPollOutputs(seeded, nil, 0, false), nil
+	}
 	token := checkpoint.deltaToken
 	if checkpoint.pageToken != "" {
 		token = checkpoint.pageToken
@@ -356,13 +378,13 @@ func (e *OneDriveTriggerExecutor) read(ctx context.Context, req contract.Trigger
 		if err != nil {
 			return nil, err
 		}
-		next = oneDriveTriggerCheckpoint{deltaToken: newToken, lastPolledAt: now}
+		next = oneDriveTriggerCheckpoint{deltaToken: newToken, lastPolledAt: now, scope: checkpoint.scope}
 	} else if link, ok := object["@odata.nextLink"].(string); ok && link != "" {
 		pageToken, err := oneDriveTriggerRequireToken(link)
 		if err != nil {
 			return nil, err
 		}
-		next = oneDriveTriggerCheckpoint{deltaToken: checkpoint.deltaToken, lastPolledAt: checkpoint.lastPolledAt, pageToken: pageToken}
+		next = oneDriveTriggerCheckpoint{deltaToken: checkpoint.deltaToken, lastPolledAt: checkpoint.lastPolledAt, pageToken: pageToken, scope: checkpoint.scope}
 		hasMore = true
 	} else {
 		return nil, triggerPollTransient("OneDrive delta response has no continuation link.")
