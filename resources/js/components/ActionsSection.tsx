@@ -291,10 +291,13 @@ export default function ActionsSection({ initialPage, translations, permissions 
         setLoading(true);
         setListError(null);
         try {
-            const response = await fetch(actionPath(q, selectedService, 1, initialPage.filters.limit || 120), {
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' },
-            });
+            const response = await fetch(
+                actionPath(q, selectedService, targetPage, initialPage.filters?.limit ?? 120),
+                {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                },
+            );
             if (!response.ok) throw new Error(String(response.status));
             const next = (await response.json()) as ActionPage;
             if (requestGeneration !== generation.current) return;
@@ -376,9 +379,12 @@ export default function ActionsSection({ initialPage, translations, permissions 
                         </p>
                     ) : null}
                     {actions.length === 0 && !loading ? (
-                        <p className="p-3 text-sm text-[#706f6c]">
-                            {t('actions.noActionsDescription', 'No actions match the current filters.')}
-                        </p>
+                        <div className="space-y-1 p-3">
+                            <p className="text-sm font-medium">{t('actions.noActionsTitle', 'No actions found')}</p>
+                            <p className="text-sm text-[#706f6c]">
+                                {t('actions.noActionsDescription', 'No actions match the current filters.')}
+                            </p>
+                        </div>
                     ) : (
                         <ul className="max-h-[70vh] divide-y divide-black/5 overflow-y-auto dark:divide-white/10">
                             {actions.map((action) => {
@@ -432,7 +438,9 @@ export default function ActionsSection({ initialPage, translations, permissions 
                                 type="button"
                                 className={buttonClass}
                                 disabled={loading}
-                                onClick={() => void loadMore()}
+                                onClick={() =>
+                                    void fetchPage(query.trim(), service, page + 1, true, generation.current)
+                                }
                             >
                                 {t('actions.showMore', 'Show more')}
                             </button>

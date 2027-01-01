@@ -228,7 +228,7 @@ func TestConsoleActionDetailExposesSchemaParametersAndAgentMarkdown(t *testing.T
 		ProviderName  string `json:"providerName"`
 		AgentMdURL    string `json:"agentMdUrl"`
 		AgentMdAPIURL string `json:"agentMdApiUrl"`
-		Execution    struct {
+		Execution     struct {
 			LocallyExecutable bool `json:"locallyExecutable"`
 			NoAuthRunnable    bool `json:"noAuthRunnable"`
 		} `json:"execution"`
