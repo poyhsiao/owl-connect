@@ -338,7 +338,6 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	}}, nil
 }
 
-
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	providers, err := services.From(r).Connections.ListOAuthProviders(r, workspaceID)
 	if err != nil {
