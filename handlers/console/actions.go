@@ -19,8 +19,8 @@ import (
 	runtimesvc "app/services/runtime"
 )
 
-const defaultConsoleActionLimit = 120
-const maxConsoleActionLimit = 120
+// consoleActionLimit is both the default page size and the maximum page size.
+const consoleActionLimit = 120
 
 type actionExecution struct {
 	LocallyExecutable bool `json:"locallyExecutable"`
@@ -98,10 +98,10 @@ func buildConsoleActionPage(r *web.Request, workspaceID int64) consoleActionPage
 		Q:       strings.TrimSpace(query.Get("q")),
 		Service: strings.TrimSpace(query.Get("service")),
 		Page:    1,
-		Limit:   defaultConsoleActionLimit,
+		Limit:   consoleActionLimit,
 	}
-	if len(filters.Q) > 256 {
-		filters.Q = filters.Q[:256]
+	if runes := []rune(filters.Q); len(runes) > 256 {
+		filters.Q = string(runes[:256])
 	}
 	if raw := query.Get("page"); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
@@ -111,8 +111,8 @@ func buildConsoleActionPage(r *web.Request, workspaceID int64) consoleActionPage
 	if raw := query.Get("limit"); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
 			filters.Limit = parsed
-			if filters.Limit > maxConsoleActionLimit {
-				filters.Limit = maxConsoleActionLimit
+			if filters.Limit > consoleActionLimit {
+				filters.Limit = consoleActionLimit
 			}
 		}
 	}
@@ -164,15 +164,17 @@ func buildConsoleActionPage(r *web.Request, workspaceID int64) consoleActionPage
 
 	sort.Slice(matches, func(i, j int) bool { return matches[i].ID < matches[j].ID })
 	page.Total = len(matches)
-	start := (filters.Page - 1) * filters.Limit
-	if start < len(matches) {
+	// Check the page number before multiplying so a huge page cannot overflow
+	// start/end into a negative or wrapped slice index.
+	if filters.Page <= (page.Total+filters.Limit-1)/filters.Limit {
+		start := (filters.Page - 1) * filters.Limit
 		end := start + filters.Limit
-		if end > len(matches) {
-			end = len(matches)
+		if end > page.Total {
+			end = page.Total
 		}
 		page.Actions = matches[start:end]
+		page.HasMore = end < page.Total
 	}
-	page.HasMore = start+len(page.Actions) < page.Total
 
 	return page
 }
@@ -251,12 +253,13 @@ func actionNotFoundResponse() *web.Response {
 }
 
 type consoleActionDetail struct {
-	Action       contract.ActionDefinition `json:"action"`
-	ProviderName string                    `json:"providerName"`
-	Service      string                    `json:"service"`
-	Execution    actionExecution           `json:"execution"`
-	AgentMdURL   string                    `json:"agentMdUrl"`
-	Connections  []consoleActionConnection `json:"connections"`
+	Action        contract.ActionDefinition `json:"action"`
+	ProviderName  string                    `json:"providerName"`
+	Service       string                    `json:"service"`
+	Execution     actionExecution           `json:"execution"`
+	AgentMdURL    string                    `json:"agentMdUrl"`
+	AgentMdAPIURL string                    `json:"agentMdApiUrl"`
+	Connections   []consoleActionConnection `json:"connections"`
 }
 
 // ActionDetail serves GET /api/console/actions/{actionId}, including the full
@@ -271,13 +274,15 @@ func ActionDetail(r *web.Request) *web.Response {
 		return actionNotFoundResponse()
 	}
 
+	escapedID := url.PathEscape(action.ID)
 	return web.JSON(consoleActionDetail{
-		Action:       action,
-		ProviderName: provider.DisplayName,
-		Service:      provider.Service,
-		Execution:    actionExecutionFor(provider),
-		AgentMdURL:   "/console/actions/" + url.PathEscape(action.ID) + "/agent.md",
-		Connections:  consoleActionConnectionsForService(r, scope.WorkspaceID(), provider.Service),
+		Action:        action,
+		ProviderName:  provider.DisplayName,
+		Service:       provider.Service,
+		Execution:     actionExecutionFor(provider),
+		AgentMdURL:    "/console/actions/" + escapedID + "/agent.md",
+		AgentMdAPIURL: "/api/actions/" + escapedID + "/agent.md",
+		Connections:   consoleActionConnectionsForService(r, scope.WorkspaceID(), provider.Service),
 	})
 }
 

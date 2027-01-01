@@ -93,9 +93,8 @@ Feature: Console 頁面、語系與時區
 
   Scenario: Console actions 依關鍵字與 provider 縮小清單並分頁
     Given Workspace 甲可見多個 provider 的 action
-    When 甲的 Member 以關鍵字、provider 與頁碼瀏覽 /console/actions
-    Then 清單只列出符合條件的 action，且可接續載入後續頁
-    And 清單不包含甲已停用 provider 的 action
+    When 甲的 Member 以關鍵字與 provider 篩選 /console/actions，並以顯示更多載入後續頁
+    Then 清單只列出符合條件的 action，且不包含甲已停用 provider 的 action
 
   Scenario: Console 動作詳情顯示參數、用戶端範例與 Agent.md
     Given 甲可見一個宣告輸入 schema 的 action

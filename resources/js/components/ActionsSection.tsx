@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 type Translate = (key: string, fallback: string) => string;
@@ -53,6 +54,7 @@ export type ActionDetail = {
     service: string;
     execution: ActionExecution;
     agentMdUrl: string;
+    agentMdApiUrl: string;
     connections: ActionConnection[];
 };
 
@@ -141,7 +143,7 @@ function exampleValue(schema?: JsonSchema): unknown {
     return '';
 }
 
-export function exampleInput(schema?: JsonSchema): string {
+function exampleInput(schema?: JsonSchema): string {
     const properties = schema?.properties && typeof schema.properties === 'object' ? schema.properties : {};
     const requiredFields = Array.isArray(schema?.required)
         ? schema.required.filter((key): key is string => typeof key === 'string')
@@ -155,7 +157,7 @@ export function exampleInput(schema?: JsonSchema): string {
 
 type Parameter = { name: string; required: boolean; type: string; description: string };
 
-export function parameterSummaries(schema?: JsonSchema): Parameter[] {
+function parameterSummaries(schema?: JsonSchema): Parameter[] {
     const requiredFields = Array.isArray(schema?.required)
         ? schema.required.filter((key): key is string => typeof key === 'string')
         : [];
@@ -236,7 +238,7 @@ function buildExamples(detail: ActionDetail, origin: string, connectionName?: st
             `  -d ${shellSingleQuote(mcpBody)}`,
         ].join('\n'),
         agent: [
-            `Read ${origin}${detail.agentMdUrl} to discover the request contract for ${detail.action.name}.`,
+            `Read ${origin}${detail.agentMdApiUrl} to discover the request contract for ${detail.action.name}.`,
             `Then call ${endpoint} with JSON shaped as ${bodyJson}.`,
             'Use the runtime endpoint above. Do not call the provider API directly unless explicitly asked.',
         ].join('\n'),
@@ -256,6 +258,7 @@ export default function ActionsSection({ initialPage, translations, permissions 
     const [service, setService] = useState(initial.service);
     const [selectedActionId, setSelectedActionId] = useState(initial.action);
     const [actions, setActions] = useState<ActionSummary[]>(initialPage.actions);
+    const [serviceOptions, setServiceOptions] = useState(initialPage.serviceOptions);
     const [total, setTotal] = useState(initialPage.total);
     const [hasMore, setHasMore] = useState(initialPage.hasMore);
     const [page, setPage] = useState(initialPage.filters.page);
@@ -278,7 +281,13 @@ export default function ActionsSection({ initialPage, translations, permissions 
         return () => window.removeEventListener('popstate', onPopState);
     }, []);
 
-    async function loadFirstPage(q: string, selectedService: string, requestGeneration: number): Promise<void> {
+    async function fetchPage(
+        q: string,
+        selectedService: string,
+        targetPage: number,
+        append: boolean,
+        requestGeneration: number,
+    ): Promise<void> {
         setLoading(true);
         setListError(null);
         try {
@@ -289,10 +298,11 @@ export default function ActionsSection({ initialPage, translations, permissions 
             if (!response.ok) throw new Error(String(response.status));
             const next = (await response.json()) as ActionPage;
             if (requestGeneration !== generation.current) return;
-            setActions(next.actions);
+            setActions((current) => (append ? [...current, ...next.actions] : next.actions));
+            setServiceOptions(next.serviceOptions);
             setTotal(next.total);
             setHasMore(next.hasMore);
-            setPage(1);
+            setPage(targetPage);
         } catch {
             if (requestGeneration === generation.current) {
                 setListError(t('actions.loadError', 'Could not load actions.'));
@@ -305,38 +315,10 @@ export default function ActionsSection({ initialPage, translations, permissions 
     useEffect(() => {
         const timer = window.setTimeout(() => {
             const requestGeneration = ++generation.current;
-            void loadFirstPage(query.trim(), service, requestGeneration);
+            void fetchPage(query.trim(), service, 1, false, requestGeneration);
         }, 200);
         return () => window.clearTimeout(timer);
     }, [query, service]);
-
-    async function loadMore(): Promise<void> {
-        const nextPage = page + 1;
-        setLoading(true);
-        setListError(null);
-        const requestGeneration = generation.current;
-        try {
-            const response = await fetch(
-                actionPath(query.trim(), service, nextPage, initialPage.filters.limit || 120),
-                {
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json' },
-                },
-            );
-            if (!response.ok) throw new Error(String(response.status));
-            const next = (await response.json()) as ActionPage;
-            if (requestGeneration !== generation.current) return;
-            setActions((current) => [...current, ...next.actions]);
-            setHasMore(next.hasMore);
-            setPage(nextPage);
-        } catch {
-            if (requestGeneration === generation.current) {
-                setListError(t('actions.loadError', 'Could not load actions.'));
-            }
-        } finally {
-            if (requestGeneration === generation.current) setLoading(false);
-        }
-    }
 
     const filtersActive = query.trim() !== '' || service !== '';
 
@@ -359,7 +341,7 @@ export default function ActionsSection({ initialPage, translations, permissions 
                     {t('actions.provider', 'Provider')}
                     <select value={service} onChange={(event) => setService(event.target.value)} className={inputClass}>
                         <option value="">{t('actions.allProviders', 'All providers')}</option>
-                        {initialPage.serviceOptions.map((option) => (
+                        {serviceOptions.map((option) => (
                             <option key={option.service} value={option.service}>
                                 {option.displayName} ({option.service})
                             </option>
@@ -528,7 +510,7 @@ function ActionDetailPanel({
     }
 
     const parameters = parameterSummaries(detail.action.inputSchema);
-    const scopes = detail.action.requiredScopes ?? detail.action.providerPermissions ?? [];
+    const scopes = detail.action.requiredScopes ?? [];
 
     return (
         <div className="space-y-4">
@@ -567,9 +549,9 @@ function ActionDetailPanel({
                 <a href={detail.agentMdUrl} target="_blank" rel="noreferrer" className={buttonClass}>
                     Agent.md
                 </a>
-                <a href={`/console/providers/${encodeURIComponent(detail.service)}`} className={buttonClass}>
+                <Link href={`/console/providers/${encodeURIComponent(detail.service)}`} className={buttonClass}>
                     {t('actions.provider', 'Provider')}
-                </a>
+                </Link>
             </div>
 
             <div>

@@ -12,7 +12,7 @@ Phase 0 Console 提供上述七個頁面、成員/角色管理與 Workspace 設�
 
 ## 後果
 
-- Console 頁面不直接呼叫 Runtime；Providers/Actions 僅由 Catalog 讀取，Runs 僅由資料庫稽核紀錄讀取。
+- Console 頁面不直接呼叫 Runtime；Providers/Actions 僅由 Catalog 讀取，Runs 僅由資料庫稽核紀錄讀取。例外：Actions 頁的 debug runner（#325）由 session 驗證後直接呼叫 `Runtime.ExecuteAction`，以負號 sentinel token ID（`runtime.ConsoleDebugTokenID`）帶入 Workspace 與 `web` caller，維持部署→Workspace→token 政策鏈與 Workspace 連線邊界，且須 `connections.write`；Actions 清單與詳情仍只讀 Catalog。
 - 角色管理以 permission key 授權，角色名稱只是範本標籤；管理表單要求 `members.manage` 或 `roles.manage`。
 - Workspace 切換器沿用既有 membership-only session 路由。
 - Instance Identity 是 deployment singleton，只在 deployment 頁面顯示；Workspace 設定頁只顯示該 Workspace 使用的託管專案與 OAuth 來源。

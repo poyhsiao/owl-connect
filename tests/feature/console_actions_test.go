@@ -3,6 +3,7 @@ package feature_test
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -57,13 +58,22 @@ func TestConsoleActionsSearchFilterAndPagination(t *testing.T) {
 	client, _, user := consoleProvisionedWorkspace(t)
 	browser := client.ActingAs(&user)
 
-	page := browser.Get("/console/actions").AssertOK().AssertInertia("console/Console")
+	page := browser.Get("/console/actions?q=example.echo&service=example&limit=2&page=1").
+		AssertOK().AssertInertia("console/Console")
 	data := inertiaData(t, page.Body)
-	if _, ok := data["actions"]; !ok {
-		t.Fatal("console actions page is missing actions prop")
+	var initial consoleActionPage
+	if err := json.Unmarshal(data["actions"], &initial.Actions); err != nil {
+		t.Fatalf("decode console actions prop: %v", err)
+	}
+	if len(initial.Actions) != 1 || initial.Actions[0].ID != "example.echo" {
+		t.Fatalf("console actions prop = %+v, want example.echo", initial.Actions)
 	}
 	if _, ok := data["serviceOptions"]; !ok {
 		t.Fatal("console actions page is missing serviceOptions prop")
+	}
+	var total int
+	if err := json.Unmarshal(data["total"], &total); err != nil || total != 1 {
+		t.Fatalf("total prop = %v (err=%v), want 1", total, err)
 	}
 
 	search := browser.GetJSON("/api/console/actions?q=example.echo")
@@ -101,6 +111,26 @@ func TestConsoleActionsSearchFilterAndPagination(t *testing.T) {
 		if action.Service != "mail" {
 			t.Fatalf("provider filter leaked service %s", action.Service)
 		}
+	}
+
+	huge := browser.GetJSON("/api/console/actions?service=mail&limit=2&page=9223372036854775807")
+	huge.AssertOK()
+	var empty consoleActionPage
+	if err := json.Unmarshal([]byte(huge.Body), &empty); err != nil {
+		t.Fatalf("decode huge page: %v", err)
+	}
+	if len(empty.Actions) != 0 || empty.HasMore {
+		t.Fatalf("huge page = %+v, want empty and hasMore=false", empty)
+	}
+
+	utf8 := browser.GetJSON("/api/console/actions?q=" + url.QueryEscape(strings.Repeat("動", 300)))
+	utf8.AssertOK()
+	var unicodePage consoleActionPage
+	if err := json.Unmarshal([]byte(utf8.Body), &unicodePage); err != nil {
+		t.Fatalf("decode long unicode query: %v", err)
+	}
+	if unicodePage.Filters.Q != strings.Repeat("動", 256) {
+		t.Fatalf("unicode query truncated to %d runes, want 256", len([]rune(unicodePage.Filters.Q)))
 	}
 }
 
@@ -195,8 +225,9 @@ func TestConsoleActionDetailExposesSchemaParametersAndAgentMarkdown(t *testing.T
 			Name        string         `json:"name"`
 			InputSchema map[string]any `json:"inputSchema"`
 		} `json:"action"`
-		ProviderName string `json:"providerName"`
-		AgentMdURL   string `json:"agentMdUrl"`
+		ProviderName  string `json:"providerName"`
+		AgentMdURL    string `json:"agentMdUrl"`
+		AgentMdAPIURL string `json:"agentMdApiUrl"`
 		Execution    struct {
 			LocallyExecutable bool `json:"locallyExecutable"`
 			NoAuthRunnable    bool `json:"noAuthRunnable"`
@@ -217,6 +248,9 @@ func TestConsoleActionDetailExposesSchemaParametersAndAgentMarkdown(t *testing.T
 	}
 	if detail.AgentMdURL != "/console/actions/mail.send_email/agent.md" {
 		t.Fatalf("agentMdUrl = %q", detail.AgentMdURL)
+	}
+	if detail.AgentMdAPIURL != "/api/actions/mail.send_email/agent.md" {
+		t.Fatalf("agentMdApiUrl = %q", detail.AgentMdAPIURL)
 	}
 	if len(detail.Connections) != 1 || detail.Connections[0].Name != "team-mail" {
 		t.Fatalf("detail connections = %+v, want team-mail", detail.Connections)

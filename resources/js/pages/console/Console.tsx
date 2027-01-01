@@ -446,9 +446,18 @@ export default function Console({
                 );
             }
             case 'actions': {
+                const actionsData = data as Partial<ActionPage>;
                 return (
                     <ActionsSection
-                        initialPage={data as unknown as ActionPage}
+                        key={`${workspace?.id ?? 0}:${JSON.stringify(actionsData.filters ?? {})}`}
+                        initialPage={{
+                            actions: actionsData.actions ?? [],
+                            serviceOptions: actionsData.serviceOptions ?? [],
+                            connections: actionsData.connections ?? [],
+                            filters: actionsData.filters ?? { q: '', service: '', page: 1, limit: 120 },
+                            total: actionsData.total ?? 0,
+                            hasMore: actionsData.hasMore ?? false,
+                        }}
                         translations={translations}
                         permissions={permissions}
                     />
