@@ -2,6 +2,7 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AccessPolicyTools } from '@/components/PolicyPanels';
+import RunsPage, { type RunFilters, type RunLogView } from '@/components/RunsPage';
 import { normalizePolicyRules } from '@/lib/policy';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
 
@@ -103,18 +104,6 @@ type ActionItem = {
     description?: string;
     operationType?: string;
     requiredScopes?: string[];
-};
-
-type Run = {
-    id: number;
-    provider: string;
-    action: string;
-    kind: string;
-    caller: string;
-    status: string;
-    createdAtLabel: string;
-    durationMs?: number;
-    errorMessage?: string;
 };
 
 type Member = {
@@ -544,66 +533,14 @@ export default function Console({
                 );
             }
             case 'runs': {
-                const runs = (data.runs ?? []) as Run[];
                 return (
-                    <section>
-                        <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('runs.title', 'Runs')}
-                        </h2>
-                        <p className="mb-3 text-xs text-[#706f6c]">
-                            Times are shown in the workspace timezone ({workspace?.timezone ?? '—'}).
-                        </p>
-                        {runs.length === 0 ? (
-                            emptyState
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" className={thClass}>
-                                                Created
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Provider
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Action
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Kind
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Caller
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Status
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Duration (ms)
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Error
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {runs.map((run) => (
-                                            <tr key={run.id}>
-                                                <td className={tdClass}>{run.createdAtLabel}</td>
-                                                <td className={tdClass}>{run.provider}</td>
-                                                <td className={tdClass}>{run.action}</td>
-                                                <td className={tdClass}>{run.kind}</td>
-                                                <td className={tdClass}>{run.caller}</td>
-                                                <td className={tdClass}>{run.status}</td>
-                                                <td className={tdClass}>{run.durationMs ?? '—'}</td>
-                                                <td className={tdClass}>{run.errorMessage ?? '—'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
+                    <RunsPage
+                        key={`${workspace?.id ?? 0}:${JSON.stringify(data.filters ?? {})}`}
+                        initialRuns={(data.runs ?? []) as RunLogView[]}
+                        nextCursor={typeof data.nextCursor === 'string' ? data.nextCursor : undefined}
+                        filters={(data.filters ?? {}) as RunFilters}
+                        translations={translations}
+                    />
                 );
             }
             case 'access': {

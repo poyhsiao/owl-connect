@@ -140,7 +140,7 @@ func TestMemberCanSwitchBetweenOwnWorkspaces(t *testing.T) {
 	browser.Get("/dashboard").AssertOK().AssertInertia("Dashboard")
 
 	page := browser.Get("/console/runs").AssertOK().AssertInertia("console/Console")
-	page.AssertProp("data.runs.0.provider", "provider-"+itoa(ws2.ID))
+	page.AssertProp("data.runs.0.service", "provider-"+itoa(ws2.ID))
 	page.AssertPropMissing("data.runs.1")
 }
 

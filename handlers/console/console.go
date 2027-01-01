@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
-	_ "time/tzdata"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -20,6 +19,7 @@ import (
 	"app/services"
 	"app/services/catalog"
 	"app/services/contract"
+	runsvc "app/services/runs"
 	"app/services/runtime"
 	"app/services/workspace"
 )
@@ -89,18 +89,6 @@ func (f *settingsForm) Rules() validation.Rules {
 		rule.Field(&f.Timezone, rule.Required, rule.Max(100)),
 		rule.Field(&f.Locale, rule.Max(20)),
 	)
-}
-
-type runView struct {
-	ID             int64   `json:"id"`
-	Provider       string  `json:"provider"`
-	Action         string  `json:"action"`
-	Kind           string  `json:"kind"`
-	Caller         string  `json:"caller"`
-	Status         string  `json:"status"`
-	CreatedAtLabel string  `json:"createdAtLabel"`
-	DurationMs     *int    `json:"durationMs,omitempty"`
-	ErrorMessage   *string `json:"errorMessage,omitempty"`
 }
 
 type memberView struct {
@@ -383,25 +371,19 @@ func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
-	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspace.ID)).OrderBy("id").Limit(100).Get(r)
+	query, err := runsvc.ParseQuery(r.URL.Query())
+	if err != nil {
+		query, _ = runsvc.ParseQuery(nil)
+	}
+	page, err := runsvc.List(r, workspace, query)
 	if err != nil {
 		return nil, err
 	}
-	views := make([]runView, 0, len(runs))
-	for _, run := range runs {
-		views = append(views, runView{
-			ID:             run.ID,
-			Provider:       run.Provider,
-			Action:         run.Action,
-			Kind:           string(run.Kind),
-			Caller:         string(run.Caller),
-			Status:         string(run.Status),
-			CreatedAtLabel: formatTime(run.CreatedAt, workspace.Timezone),
-			DurationMs:     run.DurationMs,
-			ErrorMessage:   run.ErrorMessage,
-		})
-	}
-	return inertia.Props{"runs": views}, nil
+	return inertia.Props{
+		"runs":       page.Items,
+		"nextCursor": page.NextCursor,
+		"filters":    query.Filters(),
+	}, nil
 }
 
 func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
@@ -706,66 +688,87 @@ func isNotFound(err error) bool {
 	return errors.As(err, &notFound)
 }
 
-func formatTime(value time.Time, timezone string) string {
-	if timezone == "" {
-		return value.In(time.UTC).Format("2006-01-02 15:04 MST")
-	}
-	location, err := time.LoadLocation(timezone)
-	if err != nil {
-		return value.In(time.UTC).Format("2006-01-02 15:04 MST")
-	}
-	return value.In(location).Format("2006-01-02 15:04 MST")
-}
-
 func messages(locale string) map[string]string {
 	all := map[string]string{
-		"nav.overview":                "Overview",
-		"nav.providers":               "Providers",
-		"nav.oauthApps":               "OAuth apps",
-		"nav.actions":                 "Actions",
-		"nav.runs":                    "Runs",
-		"nav.access":                  "Access",
-		"nav.resources":               "Resources",
-		"nav.settings":                "Settings",
-		"nav.deployment":              "Deployment",
-		"common.save":                 "Save",
-		"common.empty":                "Nothing here yet.",
-		"common.create":               "Create",
-		"overview.title":              "Overview",
-		"providers.title":             "Providers",
-		"oauthApps.title":             "OAuth apps",
-		"oauthApps.configured":        "Configured",
-		"oauthApps.notConfigured":     "Not configured",
-		"oauthApps.secretStored":      " · secret stored",
-		"oauthApps.missingFields":     "Missing fields",
-		"oauthApps.callbackUrl":       "Callback URL",
-		"oauthApps.clientId":          "Client ID",
-		"oauthApps.clientSecret":      "Client secret",
-		"oauthApps.secretPlaceholder": "Stored; leave blank to keep",
-		"oauthApps.requestedScopes":   "Requested scopes",
-		"oauthApps.redirectUri":       "Redirect URI override",
-		"oauthApps.delete":            "Delete",
-		"actions.title":               "Actions",
-		"runs.title":                  "Runs",
-		"access.title":                "Access",
-		"resources.title":             "Resources",
-		"settings.title":              "Workspace settings",
-		"settings.timezone":           "Timezone",
-		"settings.locale":             "Language",
-		"settings.suggestion":         "Browser suggestions",
-		"settings.adopt":              "Use suggestion",
-		"settings.managedProjects":    "Managed projects",
-		"settings.oauthSources":       "OAuth sources",
-		"deployment.title":            "Deployment",
-		"deployment.instanceIdentity": "Deployment identity",
-		"deployment.description":      "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
-		"members.title":               "Members",
-		"roles.title":                 "Roles",
-		"member.email":                "Email",
-		"member.role":                 "Role",
-		"role.name":                   "Role name",
-		"role.permissions":            "Permissions",
-		"workspace.none":              "You do not belong to a workspace yet.",
+		"nav.overview":                     "Overview",
+		"nav.providers":                    "Providers",
+		"nav.oauthApps":                    "OAuth apps",
+		"nav.actions":                      "Actions",
+		"nav.runs":                         "Runs",
+		"nav.access":                       "Access",
+		"nav.resources":                    "Resources",
+		"nav.settings":                     "Settings",
+		"nav.deployment":                   "Deployment",
+		"common.save":                      "Save",
+		"common.empty":                     "Nothing here yet.",
+		"common.create":                    "Create",
+		"common.success":                   "Success",
+		"common.failed":                    "Failed",
+		"overview.title":                   "Overview",
+		"providers.title":                  "Providers",
+		"oauthApps.title":                  "OAuth apps",
+		"oauthApps.configured":             "Configured",
+		"oauthApps.notConfigured":          "Not configured",
+		"oauthApps.secretStored":           " · secret stored",
+		"oauthApps.missingFields":          "Missing fields",
+		"oauthApps.callbackUrl":            "Callback URL",
+		"oauthApps.clientId":               "Client ID",
+		"oauthApps.clientSecret":           "Client secret",
+		"oauthApps.secretPlaceholder":      "Stored; leave blank to keep",
+		"oauthApps.requestedScopes":        "Requested scopes",
+		"oauthApps.redirectUri":            "Redirect URI override",
+		"oauthApps.delete":                 "Delete",
+		"actions.title":                    "Actions",
+		"runs.title":                       "Runs",
+		"runs.action":                      "Action",
+		"runs.actionPlaceholder":           "Filter by action ID",
+		"runs.applyActionFilter":           "Apply action filter",
+		"runs.service":                     "Service",
+		"runs.allServices":                 "All services",
+		"runs.caller":                      "Caller",
+		"runs.allCallers":                  "All callers",
+		"runs.status":                      "Status",
+		"runs.allStatuses":                 "All statuses",
+		"runs.noRunsTitle":                 "No runs found",
+		"runs.noRunsDescription":           "Try clearing or changing the filters.",
+		"runs.table.timing":                "Timing",
+		"runs.table.status":                "Status",
+		"runs.table.action":                "Action",
+		"runs.table.context":               "Context",
+		"runs.table.input":                 "Input",
+		"runs.table.result":                "Result",
+		"runs.copyExecutionId":             "Copy execution ID",
+		"runs.copiedExecutionId":           "Execution ID copied",
+		"runs.copyFailed":                  "Could not copy execution ID.",
+		"runs.policyAllowed":               "Policy allowed",
+		"runs.policyBlocked":               "Policy blocked",
+		"runs.runtimeToken":                "Token",
+		"runs.expandResult":                "Expand result",
+		"runs.collapseResult":              "Collapse result",
+		"runs.loadMore":                    "Load more",
+		"runs.loadMoreFailed":              "Could not load runs.",
+		"access.policy.sources.deployment": "Deployment constraint",
+		"access.policy.sources.runtime":    "Runtime policy",
+		"access.policy.sources.token":      "Token policy",
+		"access.title":                     "Access",
+		"resources.title":                  "Resources",
+		"settings.title":                   "Workspace settings",
+		"settings.timezone":                "Timezone",
+		"settings.locale":                  "Language",
+		"settings.suggestion":              "Browser suggestions",
+		"settings.adopt":                   "Use suggestion",
+		"settings.managedProjects":         "Managed projects",
+		"settings.oauthSources":            "OAuth sources",
+		"deployment.title":                 "Deployment",
+		"deployment.instanceIdentity":      "Deployment identity",
+		"deployment.description":           "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
+		"members.title":                    "Members",
+		"roles.title":                      "Roles",
+		"member.email":                     "Email",
+		"member.role":                      "Role",
+		"role.name":                        "Role name",
+		"role.permissions":                 "Permissions",
+		"workspace.none":                   "You do not belong to a workspace yet.",
 	}
 	if locale != "zh-TW" {
 		return all
@@ -782,6 +785,8 @@ func messages(locale string) map[string]string {
 	all["common.save"] = "儲存"
 	all["common.empty"] = "尚無資料。"
 	all["common.create"] = "建立"
+	all["common.success"] = "成功"
+	all["common.failed"] = "失敗"
 	all["overview.title"] = "總覽"
 	all["providers.title"] = "服務提供者"
 	all["oauthApps.title"] = "OAuth 應用程式"
@@ -798,6 +803,36 @@ func messages(locale string) map[string]string {
 	all["oauthApps.delete"] = "刪除"
 	all["actions.title"] = "動作"
 	all["runs.title"] = "執行紀錄"
+	all["runs.action"] = "動作 ID"
+	all["runs.actionPlaceholder"] = "篩選動作 ID"
+	all["runs.applyActionFilter"] = "套用動作篩選"
+	all["runs.service"] = "服務"
+	all["runs.allServices"] = "所有服務"
+	all["runs.caller"] = "呼叫來源"
+	all["runs.allCallers"] = "所有呼叫來源"
+	all["runs.status"] = "狀態"
+	all["runs.allStatuses"] = "所有狀態"
+	all["runs.noRunsTitle"] = "查無執行紀錄"
+	all["runs.noRunsDescription"] = "試著清除或調整篩選條件。"
+	all["runs.table.timing"] = "時間"
+	all["runs.table.status"] = "狀態"
+	all["runs.table.action"] = "動作"
+	all["runs.table.context"] = "脈絡"
+	all["runs.table.input"] = "輸入"
+	all["runs.table.result"] = "結果"
+	all["runs.copyExecutionId"] = "複製 Execution ID"
+	all["runs.copiedExecutionId"] = "已複製 Execution ID"
+	all["runs.copyFailed"] = "無法複製 Execution ID。"
+	all["runs.policyAllowed"] = "政策允許"
+	all["runs.policyBlocked"] = "政策封鎖"
+	all["runs.runtimeToken"] = "Token"
+	all["runs.expandResult"] = "展開結果"
+	all["runs.collapseResult"] = "收合結果"
+	all["runs.loadMore"] = "載入更多"
+	all["runs.loadMoreFailed"] = "無法載入執行紀錄。"
+	all["access.policy.sources.deployment"] = "部署限制"
+	all["access.policy.sources.runtime"] = "執行政策"
+	all["access.policy.sources.token"] = "Token 政策"
 	all["access.title"] = "成員與權限"
 	all["resources.title"] = "資源"
 	all["settings.title"] = "工作區設定"

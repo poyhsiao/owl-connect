@@ -218,7 +218,7 @@ func TestRunAuditIsNotReadableAcrossWorkspaces(t *testing.T) {
 	}
 
 	page := client.ActingAs(&member).Get("/console/runs").AssertOK().AssertInertia("console/Console")
-	page.AssertProp("data.runs.0.provider", "own-provider")
+	page.AssertProp("data.runs.0.service", "own-provider")
 	if strings.Contains(page.Body, "foreign-provider") {
 		t.Fatal("console leaked a run from another workspace")
 	}
