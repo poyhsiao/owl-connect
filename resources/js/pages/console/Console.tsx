@@ -1007,8 +1007,16 @@ export default function Console({
                             <Link
                                 key={item.key}
                                 href={`/console/${item.key}?locale=${locale}`}
-                                className={section === item.key ? 'text-sm font-semibold underline' : 'text-sm'}
-                                aria-current={section === item.key ? 'page' : undefined}
+                                className={
+                                    section === item.key || (section === 'provider-detail' && item.key === 'providers')
+                                        ? 'text-sm font-semibold underline'
+                                        : 'text-sm'
+                                }
+                                aria-current={
+                                    section === item.key || (section === 'provider-detail' && item.key === 'providers')
+                                        ? 'page'
+                                        : undefined
+                                }
                             >
                                 {item.label}
                             </Link>
