@@ -468,12 +468,18 @@ func UpdateCredential(r *web.Request) *web.Response {
 	}
 	provider, providerKnown := services.From(r).Catalog.Provider(connection.Provider)
 	authType := models.ConnectionAuthType(form.AuthType)
+	if authType != "" && authType != models.AuthAPIKey && authType != models.AuthCustomCredential {
+		return web.Invalid("auth_type", "Choose a supported authentication method.")
+	}
+	if !providerKnown && len(form.Values) > 0 {
+		return web.Invalid("values", "Credential fields are not declared for this provider.")
+	}
 	if providerKnown {
 		requested := authType
 		if requested == "" {
 			requested = connection.AuthType
 		}
-		if _, supported := credentialFields(provider, requested); !supported || (requested != models.AuthAPIKey && requested != models.AuthCustomCredential) {
+		if _, supported := credentialFields(provider, requested); !supported {
 			return web.Invalid("auth_type", "Provider does not support this authentication method.")
 		}
 		if len(form.Values) > 0 {

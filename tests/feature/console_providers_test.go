@@ -404,4 +404,82 @@ func TestConsoleProviderRotationPersistsAuthTypeWithRevisionGuard(t *testing.T) 
 	if strings.Contains(raw, "private-key-v2") {
 		t.Fatal("plaintext rotated credential found in connections.credentials")
 	}
+
+	// Switching from a local credential to OAuth2 must not use the credential-only
+	// rotation endpoint.
+	browser.From("/console/providers/github").Post(path, url.Values{
+		"revision":  {strconv.FormatInt(updated.Revision, 10)},
+		"auth_type": {"oauth2"},
+	}).AssertRedirectBack().AssertInvalid("auth_type")
+}
+
+func TestConsoleProviderRotationFromHostedOAuthQueuesCleanup(t *testing.T) {
+	client, ws, _ := consoleProvisionedWorkspace(t)
+	writer := client.Create(factories.User)
+	memberWithRole(t, client, ws.ID, writer.ID, allPermissions(t, client))
+	createManagedProject(t, client, "https://saas.example")
+
+	conn := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "github"
+		c.Name = "hosted"
+		c.AuthType = models.AuthOAuth2
+		c.Source = models.ConnectionSourceSaas
+		c.ManagedProjectID = new("mp_1")
+		c.ProviderConfigID = new("pc_1")
+		c.ExternalUserID = new("user_1")
+		c.RemoteAccountID = new("remote_1")
+		c.ProviderAccountID = new("account_1")
+		c.Revision = 1
+	})
+
+	client.ActingAs(&writer).From("/console/providers/github").
+		Post("/console/connections/"+strconv.FormatInt(conn.ID, 10)+"/credential", url.Values{
+			"revision":       {"1"},
+			"auth_type":      {"api_key"},
+			"values[apiKey]": {"ghp-local"},
+		}).AssertRedirectBack()
+
+	updated, err := model.Query[models.Connection]().WhereEq("id", conn.ID).First(client.Context())
+	if err != nil {
+		t.Fatalf("rotated connection: %v", err)
+	}
+	if updated.AuthType != models.AuthAPIKey || updated.Source != models.ConnectionSourceSelfHosted ||
+		updated.ManagedProjectID != nil || updated.ProviderConfigID != nil || updated.ExternalUserID != nil ||
+		updated.RemoteAccountID != nil || updated.ProviderAccountID != nil {
+		t.Fatalf("hosted references remain after local switch: %+v", updated)
+	}
+	cleanup, err := model.Query[models.SaasCleanup]().WhereEq("id", "account:mp_1:remote_1").First(client.Context())
+	if err != nil {
+		t.Fatalf("expected queued SaaS account cleanup: %v", err)
+	}
+	if cleanup.RemoteAccountID == nil || *cleanup.RemoteAccountID != "remote_1" {
+		t.Fatalf("cleanup = %+v, want remote_1", cleanup)
+	}
+}
+
+func TestConsoleProviderRotationRejectsUnknownProviderValues(t *testing.T) {
+	client, ws, _ := consoleProvisionedWorkspace(t)
+	writer := client.Create(factories.User)
+	memberWithRole(t, client, ws.ID, writer.ID, allPermissions(t, client))
+
+	conn := client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "removed-provider"
+		c.Name = "default"
+		c.AuthType = models.AuthAPIKey
+		c.Revision = 1
+	})
+
+	client.ActingAs(&writer).From("/console/providers/removed-provider").
+		Post("/console/connections/"+strconv.FormatInt(conn.ID, 10)+"/credential", url.Values{
+			"revision":    {"1"},
+			"auth_type":   {"oauth2"},
+			"values[foo]": {"bar"},
+		}).AssertRedirectBack().AssertInvalid("auth_type")
+	client.ActingAs(&writer).From("/console/providers/removed-provider").
+		Post("/console/connections/"+strconv.FormatInt(conn.ID, 10)+"/credential", url.Values{
+			"revision":    {"1"},
+			"values[foo]": {"bar"},
+		}).AssertRedirectBack().AssertInvalid("values")
 }

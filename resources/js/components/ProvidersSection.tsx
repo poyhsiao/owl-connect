@@ -628,7 +628,10 @@ function ProviderDetail({
     const canSubmit = canWrite && !nameError && (noAuth || (oauth ? oauthConfigured : !missingFields));
     const connectionEditorOpen = creating || selectedConnection !== undefined;
     const editingLocalConnection =
-        !creating && selectedConnection !== undefined && selectedConnection.auth_type !== 'oauth2';
+        !creating &&
+        selectedConnection !== undefined &&
+        selectedConnection.auth_type !== 'oauth2' &&
+        selectedAuthType !== 'oauth2';
 
     const status = resolveStatus(provider, connections, oauthProvider ? [oauthProvider] : []);
     const authLabels = [...new Set(authTypesOf(provider))].map((type) => {
