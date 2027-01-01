@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 type Translations = Record<string, string>;
 
+type SeriesKey = `series${1 | 2 | 3 | 4}`;
+
 type OverviewData = {
     providerCount: number;
     locallyExecutableActionCount: number;
@@ -12,8 +14,8 @@ type OverviewData = {
     providerIcons: { service: string; displayName: string; iconUrl?: string }[];
     recentCalls: { service: string; name: string; count: number }[];
     callTrend: {
-        days: { dateKey: string; tick: string; [seriesKey: string]: string | number }[];
-        series: { service: string; dataKey: string; name: string; total: number }[];
+        days: ({ dateKey: string; tick: string } & Record<SeriesKey, number>)[];
+        series: { service: string; dataKey: SeriesKey; name: string; total: number }[];
     };
 };
 
@@ -186,7 +188,7 @@ export default function OverviewSection({ data, locale, translations }: Overview
                                     <div key={series.service} className="flex items-center gap-1.5">
                                         <span
                                             className="inline-block h-2.5 w-2.5 rounded-sm"
-                                            style={{ backgroundColor: seriesColors[index] ?? seriesColors[0] }}
+                                            style={{ backgroundColor: seriesColors[index] }}
                                         />
                                         <span>{series.name}</span>
                                         <strong>{callCount(series.total)}</strong>
@@ -266,7 +268,7 @@ function CallTrendChart({
     data: OverviewData['callTrend'];
     callCount: (count: number) => string;
 }): ReactNode {
-    const totals = data.days.map((day) => data.series.reduce((sum, item) => sum + Number(day[item.dataKey] ?? 0), 0));
+    const totals = data.days.map((day) => data.series.reduce((sum, item) => sum + day[item.dataKey], 0));
     const max = Math.max(1, ...totals);
 
     return (
@@ -288,7 +290,7 @@ function CallTrendChart({
                     {data.days.map((day, index) => (
                         <div key={day.dateKey} className="flex h-full flex-1 flex-col justify-end" title={day.dateKey}>
                             {data.series.map((series, seriesIndex) => {
-                                const count = Number(day[series.dataKey] ?? 0);
+                                const count = day[series.dataKey];
                                 if (count === 0) return null;
                                 return (
                                     <div
@@ -297,7 +299,7 @@ function CallTrendChart({
                                         className="w-full"
                                         style={{
                                             height: `${(count / max) * 100}%`,
-                                            backgroundColor: seriesColors[seriesIndex] ?? seriesColors[0],
+                                            backgroundColor: seriesColors[seriesIndex],
                                         }}
                                     />
                                 );

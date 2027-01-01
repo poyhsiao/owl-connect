@@ -34,6 +34,23 @@ const tabClass = 'rounded-md border px-3 py-1.5 text-sm text-[#1b1b18] dark:text
 const thClass = 'border-b border-black/10 px-2 py-2 text-left font-medium';
 const tdClass = 'border-b border-black/5 px-2 py-2 align-top';
 
+const methodLabels: Record<ClientMethod, string> = { mcp: 'MCP', cli: 'oo CLI', sdk: 'TypeScript' };
+const methodFallbackTitles: Record<ClientMethod, string> = {
+    mcp: 'Give your agent access to the gateway',
+    cli: 'Run actions from your terminal',
+    sdk: 'Call actions from your application',
+};
+const methodStepKeys: Record<ClientMethod, string[]> = {
+    mcp: ['mcpConfigure', 'mcpDiscover', 'mcpExecute'],
+    cli: ['cliInstall', 'cliConfigure', 'cliExecute'],
+    sdk: ['sdkInstall', 'sdkConfigure', 'sdkExecute'],
+};
+const guideUrls: Record<ClientMethod, string> = {
+    mcp: 'https://github.com/oomol-lab/open-connector/blob/main/docs/runtime-api.md#mcp',
+    cli: 'https://github.com/oomol-lab/oo-cli/blob/main/docs/self-hosted-connector.md',
+    sdk: 'https://github.com/oomol-lab/connector-sdk#self-hosted-runtime',
+};
+
 export default function ResourcesSection({ files, locale, translations }: ResourcesSectionProps): ReactNode {
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
     const [method, setMethod] = useState<ClientMethod>('mcp');
@@ -62,6 +79,46 @@ export default function ResourcesSection({ files, locale, translations }: Resour
         await navigator.clipboard.writeText(value);
         setCopiedKey(key);
         window.setTimeout(() => setCopiedKey((current) => (current === key ? null : current)), 1500);
+    }
+
+    const mcpFirstAction = JSON.stringify({ actionId: exampleAction, input: {} }, null, 2);
+    const cliInstallCode =
+        platform === 'unix'
+            ? 'curl -fsSL https://cli.oomol.com/install.sh | bash'
+            : 'irm https://cli.oomol.com/install.ps1 | iex';
+    const cliSetupCode =
+        platform === 'unix'
+            ? buildCliClientSetup(exampleUrl, authenticated)
+            : buildPowerShellClientSetup(exampleUrl, authenticated);
+    const cliFirstActionCode = `oo connector search "top stories"\noo connector schema ${exampleAction}\noo connector run hackernews --action get_top_stories --data '{}'`;
+    const sdkTokenEnvCode =
+        platform === 'unix'
+            ? "export OOMOL_CONNECT_RUNTIME_TOKEN='<RUNTIME_TOKEN>'"
+            : '$env:OOMOL_CONNECT_RUNTIME_TOKEN = "<RUNTIME_TOKEN>"';
+
+    function snippet(copyKey: string, title: string, code: string, disabled = false): ReactNode {
+        const copied = copiedKey === copyKey;
+        const copyLabel = t('resources.onboarding.copy', 'Copy code');
+        const copiedLabel = t('resources.onboarding.copied', 'Code copied');
+        return (
+            <section key={copyKey} className="overflow-hidden rounded-md border border-black/10 dark:border-white/15">
+                <div className="flex items-center justify-between gap-2 bg-black/5 px-3 py-1.5 dark:bg-white/5">
+                    <strong className="text-xs font-medium">{title}</strong>
+                    <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => void copy(copyKey, code)}
+                        aria-label={`${copied ? copiedLabel : copyLabel} · ${title}`}
+                        className="text-xs text-[#706f6c] dark:text-[#a1a1a0] hover:underline disabled:opacity-40"
+                    >
+                        {copied ? '✓' : '⧉'} {copied ? copiedLabel : copyLabel}
+                    </button>
+                </div>
+                <pre className="overflow-x-auto px-3 py-2 text-xs leading-relaxed">
+                    <code>{code}</code>
+                </pre>
+            </section>
+        );
     }
 
     const methods: { key: ClientMethod; label: string; audience: string }[] = [
@@ -255,31 +312,16 @@ export default function ResourcesSection({ files, locale, translations }: Resour
                 <div className="mt-4 grid gap-4 lg:grid-cols-2" role="tabpanel">
                     <div className="space-y-2 text-sm">
                         <span className="inline-block rounded bg-black/5 px-2 py-0.5 text-xs font-medium dark:bg-white/10">
-                            {method === 'mcp' ? 'MCP' : method === 'cli' ? 'oo CLI' : 'TypeScript'}
+                            {methodLabels[method]}
                         </span>
                         <h4 className="text-base font-medium">
-                            {t(
-                                `resources.onboarding.${method}Title`,
-                                method === 'mcp'
-                                    ? 'Give your agent access to the gateway'
-                                    : method === 'cli'
-                                      ? 'Run actions from your terminal'
-                                      : 'Call actions from your application',
-                            )}
+                            {t(`resources.onboarding.${method}Title`, methodFallbackTitles[method])}
                         </h4>
                         <p className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                            {t(
-                                `resources.onboarding.${method}Help`,
-                                'Connect your client to this gateway and run an action.',
-                            )}
+                            {t(`resources.onboarding.${method}Help`, 'Connect your client to this gateway.')}
                         </p>
                         <ol className="list-decimal space-y-1 pl-5 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                            {(method === 'mcp'
-                                ? ['mcpConfigure', 'mcpDiscover', 'mcpExecute']
-                                : method === 'cli'
-                                  ? ['cliInstall', 'cliConfigure', 'cliExecute']
-                                  : ['sdkInstall', 'sdkConfigure', 'sdkExecute']
-                            ).map((key) => (
+                            {methodStepKeys[method].map((key) => (
                                 <li key={key}>{t(`resources.onboarding.${key}`, key)}</li>
                             ))}
                         </ol>
@@ -289,13 +331,7 @@ export default function ResourcesSection({ files, locale, translations }: Resour
                             </code>
                         ) : null}
                         <a
-                            href={
-                                method === 'mcp'
-                                    ? 'https://github.com/oomol-lab/open-connector/blob/main/docs/runtime-api.md#mcp'
-                                    : method === 'cli'
-                                      ? 'https://github.com/oomol-lab/oo-cli/blob/main/docs/self-hosted-connector.md'
-                                      : 'https://github.com/oomol-lab/connector-sdk#self-hosted-runtime'
-                            }
+                            href={guideUrls[method]}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-block text-xs underline"
@@ -304,151 +340,87 @@ export default function ResourcesSection({ files, locale, translations }: Resour
                         </a>
                     </div>
                     <div className="space-y-3">
-                        {method !== 'mcp' ? (
+                        {method === 'cli' || (method === 'sdk' && authenticated) ? (
                             <PlatformToggle
                                 value={platform}
                                 onChange={setPlatform}
                                 label={t('resources.onboarding.platform', 'Client operating system')}
                             />
                         ) : null}
-                        {method === 'mcp' ? (
-                            <>
-                                <CodeBlock
-                                    title={t('resources.onboarding.configure', 'Connect to your gateway')}
-                                    code={buildMcpClientConfig(exampleUrl, authenticated)}
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'mcp-config'}
-                                    onCopy={() => copy('mcp-config', buildMcpClientConfig(exampleUrl, authenticated))}
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                                <CodeBlock
-                                    title={t('resources.onboarding.firstAction', `Try ${exampleAction}`)}
-                                    code={JSON.stringify({ actionId: exampleAction, input: {} }, null, 2)}
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'mcp-action'}
-                                    onCopy={() =>
-                                        copy(
-                                            'mcp-action',
-                                            JSON.stringify({ actionId: exampleAction, input: {} }, null, 2),
+                        {method === 'mcp'
+                            ? [
+                                  snippet(
+                                      'mcp-config',
+                                      t('resources.onboarding.configure', 'Connect to your gateway'),
+                                      buildMcpClientConfig(exampleUrl, authenticated),
+                                      !baseUrl,
+                                  ),
+                                  snippet(
+                                      'mcp-action',
+                                      t('resources.onboarding.firstAction', `Try ${exampleAction}`),
+                                      mcpFirstAction,
+                                      !baseUrl,
+                                  ),
+                              ]
+                            : null}
+                        {method === 'cli'
+                            ? [
+                                  snippet(
+                                      'cli-install',
+                                      t('resources.onboarding.install', 'Install the client'),
+                                      cliInstallCode,
+                                  ),
+                                  snippet(
+                                      'cli-config',
+                                      t('resources.onboarding.configure', 'Connect to your gateway'),
+                                      cliSetupCode,
+                                      !baseUrl,
+                                  ),
+                                  snippet(
+                                      'cli-action',
+                                      t('resources.onboarding.firstAction', `Try ${exampleAction}`),
+                                      cliFirstActionCode,
+                                      !baseUrl,
+                                  ),
+                              ]
+                            : null}
+                        {method === 'sdk'
+                            ? [
+                                  snippet(
+                                      'sdk-install',
+                                      t('resources.onboarding.install', 'Install the client'),
+                                      'npm install @oomol-lab/connector',
+                                  ),
+                                  authenticated
+                                      ? snippet(
+                                            'sdk-token',
+                                            t(
+                                                'resources.onboarding.tokenEnv',
+                                                'Runtime Token in your application environment',
+                                            ),
+                                            sdkTokenEnvCode,
                                         )
-                                    }
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                            </>
-                        ) : null}
-                        {method === 'cli' ? (
-                            <>
-                                <CodeBlock
-                                    title={t('resources.onboarding.install', 'Install the client')}
-                                    code={
-                                        platform === 'unix'
-                                            ? 'curl -fsSL https://cli.oomol.com/install.sh | bash'
-                                            : 'irm https://cli.oomol.com/install.ps1 | iex'
-                                    }
-                                    copied={copiedKey === 'cli-install'}
-                                    onCopy={() =>
-                                        copy(
-                                            'cli-install',
-                                            platform === 'unix'
-                                                ? 'curl -fsSL https://cli.oomol.com/install.sh | bash'
-                                                : 'irm https://cli.oomol.com/install.ps1 | iex',
-                                        )
-                                    }
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                                <CodeBlock
-                                    title={t('resources.onboarding.configure', 'Connect to your gateway')}
-                                    code={
-                                        platform === 'unix'
-                                            ? buildCliClientSetup(exampleUrl, authenticated)
-                                            : buildPowerShellClientSetup(exampleUrl, authenticated)
-                                    }
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'cli-config'}
-                                    onCopy={() =>
-                                        copy(
-                                            'cli-config',
-                                            platform === 'unix'
-                                                ? buildCliClientSetup(exampleUrl, authenticated)
-                                                : buildPowerShellClientSetup(exampleUrl, authenticated),
-                                        )
-                                    }
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                                <CodeBlock
-                                    title={t('resources.onboarding.firstAction', `Try ${exampleAction}`)}
-                                    code={`oo connector search "top stories"\noo connector schema ${exampleAction}\noo connector run hackernews --action get_top_stories --data '{}'`}
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'cli-action'}
-                                    onCopy={() =>
-                                        copy(
-                                            'cli-action',
-                                            `oo connector search "top stories"\noo connector schema ${exampleAction}\noo connector run hackernews --action get_top_stories --data '{}'`,
-                                        )
-                                    }
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                            </>
-                        ) : null}
-                        {method === 'sdk' ? (
-                            <>
-                                <CodeBlock
-                                    title={t('resources.onboarding.install', 'Install the client')}
-                                    code="npm install @oomol-lab/connector"
-                                    copied={copiedKey === 'sdk-install'}
-                                    onCopy={() => copy('sdk-install', 'npm install @oomol-lab/connector')}
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                                {authenticated ? (
-                                    <CodeBlock
-                                        title={t(
-                                            'resources.onboarding.tokenEnv',
-                                            'Runtime Token in your application environment',
-                                        )}
-                                        code={
-                                            platform === 'unix'
-                                                ? "export OOMOL_CONNECT_RUNTIME_TOKEN='<RUNTIME_TOKEN>'"
-                                                : '$env:OOMOL_CONNECT_RUNTIME_TOKEN = "<RUNTIME_TOKEN>"'
-                                        }
-                                        copied={copiedKey === 'sdk-token'}
-                                        onCopy={() =>
-                                            copy(
-                                                'sdk-token',
-                                                platform === 'unix'
-                                                    ? "export OOMOL_CONNECT_RUNTIME_TOKEN='<RUNTIME_TOKEN>'"
-                                                    : '$env:OOMOL_CONNECT_RUNTIME_TOKEN = "<RUNTIME_TOKEN>"',
-                                            )
-                                        }
-                                        copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                        copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                    />
-                                ) : null}
-                                <CodeBlock
-                                    title={t('resources.onboarding.firstAction', `Try ${exampleAction}`)}
-                                    code={sdkCode}
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'sdk-code'}
-                                    onCopy={() => copy('sdk-code', sdkCode)}
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                                <CodeBlock
-                                    title={t('resources.onboarding.runExample', 'Run the example')}
-                                    code="node client.mjs"
-                                    disabled={!baseUrl}
-                                    copied={copiedKey === 'sdk-run'}
-                                    onCopy={() => copy('sdk-run', 'node client.mjs')}
-                                    copyLabel={t('resources.onboarding.copy', 'Copy code')}
-                                    copiedLabel={t('resources.onboarding.copied', 'Code copied')}
-                                />
-                            </>
-                        ) : null}
+                                      : null,
+                                  snippet(
+                                      'sdk-code',
+                                      t('resources.onboarding.firstAction', `Try ${exampleAction}`),
+                                      sdkCode,
+                                      !baseUrl,
+                                  ),
+                                  <p key="sdk-run-help" className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                      {t(
+                                          'resources.onboarding.sdkRunHelp',
+                                          'Save the code above as client.mjs, then run it from the same terminal.',
+                                      )}
+                                  </p>,
+                                  snippet(
+                                      'sdk-run',
+                                      t('resources.onboarding.runExample', 'Run the example'),
+                                      'node client.mjs',
+                                      !baseUrl,
+                                  ),
+                              ]
+                            : null}
                     </div>
                 </div>
             </section>
@@ -597,44 +569,6 @@ function PlatformToggle({
                 ))}
             </div>
         </div>
-    );
-}
-
-function CodeBlock({
-    title,
-    code,
-    disabled = false,
-    copied,
-    onCopy,
-    copyLabel,
-    copiedLabel,
-}: {
-    title: string;
-    code: string;
-    disabled?: boolean;
-    copied: boolean;
-    onCopy: () => void;
-    copyLabel: string;
-    copiedLabel: string;
-}): ReactNode {
-    return (
-        <section className="overflow-hidden rounded-md border border-black/10 dark:border-white/15">
-            <div className="flex items-center justify-between gap-2 bg-black/5 px-3 py-1.5 dark:bg-white/5">
-                <strong className="text-xs font-medium">{title}</strong>
-                <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={onCopy}
-                    aria-label={`${copied ? copiedLabel : copyLabel} · ${title}`}
-                    className="text-xs text-[#706f6c] dark:text-[#a1a1a0] hover:underline disabled:opacity-40"
-                >
-                    {copied ? '✓' : '⧉'} {copied ? copiedLabel : copyLabel}
-                </button>
-            </div>
-            <pre className="overflow-x-auto px-3 py-2 text-xs leading-relaxed">
-                <code>{code}</code>
-            </pre>
-        </section>
     );
 }
 

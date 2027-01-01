@@ -158,7 +158,11 @@ export default function Console({
     function renderSection() {
         switch (section) {
             case 'overview': {
-                return <OverviewSection data={data.overview} locale={locale} translations={translations} />;
+                return data.overview ? (
+                    <OverviewSection data={data.overview} locale={locale} translations={translations} />
+                ) : (
+                    <section>{emptyState}</section>
+                );
             }
             case 'providers':
             case 'provider-detail': {

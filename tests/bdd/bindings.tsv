@@ -10,4 +10,4 @@ runtime-api.feature	/v1 非破壞性新增（新增欄位/端點）	design check
 runtime-api.feature	刪除/改名/改語意開 /v2 並行	design check (ADR-0006): parallel /v2 versioning is an interface contract
 connection-lifecycle.feature	Console 顯示 reauth_required	design check: the status column renders the stored status; no frontend test harness
 workspace-isolation.feature	切換 Workspace 後 OAuth App 表單不保留前一個 Workspace 的輸入	design check: provider form remounts by workspace key; no frontend browser test harness
-console-i18n.feature	Console resources 提供客戶端接入指引	UI interactions covered by scripts/client-onboarding.test.mjs and browser check; no frontend test harness
+console-i18n.feature	Console resources 提供客戶端接入與文件指引	design check: no frontend test harness; pure helper logic covered by scripts/client-onboarding.test.mjs

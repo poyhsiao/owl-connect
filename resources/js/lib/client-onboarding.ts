@@ -1,4 +1,3 @@
-/** Accepts a client-reachable gateway base URL, including a reverse-proxy path prefix. */
 export function normalizeGatewayUrl(value: string): string | undefined {
     try {
         const url = new URL(value.trim());
@@ -16,7 +15,6 @@ export function normalizeGatewayUrl(value: string): string | undefined {
     }
 }
 
-/** Quote example values for a POSIX shell without evaluating substitutions. */
 export function shellSingleQuote(value: string): string {
     return `'${value.replace(/'/g, "'\\''")}'`;
 }

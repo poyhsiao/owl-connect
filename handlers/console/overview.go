@@ -48,36 +48,27 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 	if err != nil {
 		return nil, err
 	}
-	count, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Count(r)
-	if err != nil {
-		return nil, err
-	}
-	members, err := model.Query[models.WorkspaceMember]().Scope(models.WorkspaceMemberForWorkspace(workspaceID)).Count(r)
-	if err != nil {
-		return nil, err
-	}
 	runs, err := model.Query[models.Run]().
 		Scope(models.RunForWorkspace(workspaceID)).
-		OrderByDesc("id").Limit(overviewRunLimit).Get(r)
+		OrderByDesc("created_at").OrderByDesc("id").Limit(overviewRunLimit).Get(r)
 	if err != nil {
 		return nil, err
 	}
 
 	connected, connectedCount := map[string]bool{}, 0
 	for _, connection := range connections {
-		if connection.Status == models.ConnectionActive {
+		if connection.Status == models.ConnectionActive && connection.AuthType != models.AuthNoAuth {
 			connectedCount++
 			connected[connection.Provider] = true
 		}
 	}
 
 	cat := services.From(r).Catalog
-	providerCount, executableActions := 0, 0
+	executableActions := 0
 	displayNames := map[string]string{}
 	providerIcons := []overviewProviderIcon{}
 	if cat != nil {
 		providers := cat.Providers()
-		providerCount = len(providers)
 		for _, provider := range providers {
 			displayNames[provider.Service] = provider.DisplayName
 			for range provider.Actions {
@@ -103,13 +94,6 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 	}
 
 	return inertia.Props{
-		"counts": inertia.Props{
-			"connections": connectedCount,
-			"runs":        count,
-			"members":     members,
-			"providers":   providerCount,
-			"actions":     executableActions,
-		},
 		"overview": overviewSummary(runs, displayNames, providerIcons, workspace.Timezone, connectedCount, executableActions),
 	}, nil
 }
@@ -145,7 +129,15 @@ func overviewSummary(
 		})
 	}
 
-	failedRuns, allTotals, windowTotals, dayCounts := 0, map[string]int{}, map[string]int{}, map[string]map[string]int{}
+	nameOf := func(service string) string {
+		if name := displayNames[service]; name != "" {
+			return name
+		}
+		return service
+	}
+	failedRuns, windowTotals, dayCounts := 0, map[string]int{}, map[string]map[string]int{}
+	recentCalls := []overviewRecentCall{}
+	recentIndex := map[string]int{}
 	for _, run := range runs {
 		if run.Status != models.RunSuccess {
 			failedRuns++
@@ -157,7 +149,12 @@ func overviewSummary(
 		if service == "" {
 			continue
 		}
-		allTotals[service]++
+		if index, ok := recentIndex[service]; ok {
+			recentCalls[index].Count++
+		} else if len(recentCalls) < overviewRecentCallLimit {
+			recentIndex[service] = len(recentCalls)
+			recentCalls = append(recentCalls, overviewRecentCall{Service: service, Name: nameOf(service), Count: 1})
+		}
 		key := startOfLocalDay(run.CreatedAt.In(location)).Format("2006-01-02")
 		if _, ok := dayIndex[key]; !ok {
 			continue
@@ -169,12 +166,6 @@ func overviewSummary(
 		dayCounts[service][key]++
 	}
 
-	nameOf := func(service string) string {
-		if name := displayNames[service]; name != "" {
-			return name
-		}
-		return service
-	}
 	ranked := func(totals map[string]int) []string {
 		services := make([]string, 0, len(totals))
 		for service := range totals {
@@ -205,18 +196,6 @@ func overviewSummary(
 		for key, index := range dayIndex {
 			days[index][item.DataKey] = dayCounts[item.Service][key]
 		}
-	}
-
-	recentCalls := []overviewRecentCall{}
-	for _, service := range ranked(allTotals) {
-		if len(recentCalls) >= overviewRecentCallLimit {
-			break
-		}
-		recentCalls = append(recentCalls, overviewRecentCall{
-			Service: service,
-			Name:    nameOf(service),
-			Count:   allTotals[service],
-		})
 	}
 
 	return inertia.Props{

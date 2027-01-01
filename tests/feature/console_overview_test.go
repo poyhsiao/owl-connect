@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/model"
 )
 
-// BDD console-i18n.feature scenarios 18
+// BDD console-i18n.feature scenarios 18-19
 func TestConsoleOverviewBuildsCallTrendAndRecentCalls(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -50,24 +50,34 @@ func TestConsoleOverviewBuildsCallTrendAndRecentCalls(t *testing.T) {
 		}
 	}
 
-	// 16:30 UTC is already the next local day in Asia/Taipei (UTC+8).
 	createRun(ws.ID, "alpha", "alpha.first", models.RunSuccess, at(-3, 16))
 	createRun(ws.ID, "alpha", "alpha.second", models.RunSuccess, at(-2, 16))
 	createRun(ws.ID, "alpha", "alpha.third", models.RunSuccess, at(-2, 17))
 	createRun(ws.ID, "beta", "beta.first", models.RunFailed, at(-1, 3))
 	for index := range 8 {
 		service := fmt.Sprintf("svc-%02d", index)
-		createRun(ws.ID, service, service+".action", models.RunSuccess, at(0, 4))
+		createRun(ws.ID, service, service+".action", models.RunSuccess, at(0, 4+index))
 	}
+
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "alpha"
+		c.AuthType = models.AuthNoAuth
+	})
+	client.Create(factories.Connection, func(c *models.Connection) {
+		c.WorkspaceID = ws.ID
+		c.Provider = "beta"
+	})
 
 	other := client.Create(factories.Workspace)
 	createRun(other.ID, "foreign", "foreign.action", models.RunFailed, at(0, 4))
 
 	page := client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.overview.connectedCount", 1)
 	page.AssertProp("data.overview.failedRunCount", 1)
-	page.AssertProp("data.overview.recentCalls.0.service", "alpha")
-	page.AssertProp("data.overview.recentCalls.0.count", 3)
-	page.AssertProp("data.overview.recentCalls.6.service", "svc-04")
+	page.AssertProp("data.overview.recentCalls.0.service", "svc-07")
+	page.AssertProp("data.overview.recentCalls.0.count", 1)
+	page.AssertProp("data.overview.recentCalls.6.service", "svc-01")
 	page.AssertPropMissing("data.overview.recentCalls.7")
 	page.AssertProp("data.overview.callTrend.series.0.service", "alpha")
 	page.AssertProp("data.overview.callTrend.series.0.total", 3)
@@ -91,7 +101,6 @@ func TestConsoleOverviewBuildsCallTrendAndRecentCalls(t *testing.T) {
 		row := item.(map[string]any)
 		counts[row["dateKey"].(string)] = row["series1"]
 	}
-	// 16:30 UTC runs belong to the next local day in Asia/Taipei (UTC+8).
 	if counts[localKey(at(-2, 16))] != float64(2) || counts[localKey(at(-3, 16))] != float64(1) {
 		t.Fatalf("alpha calls are not bucketed by workspace timezone: %v", counts)
 	}
