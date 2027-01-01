@@ -35,7 +35,7 @@ func Update(r *web.Request) *web.Response {
 		return policyFail(err)
 	}
 
-	return web.JSON(policy)
+	return web.JSON(runtimesvc.PolicyRulesFromModel(policy))
 }
 
 // UpdateTokenGrants handles POST /workspaces/{workspace}/tokens/{token}/grants.
@@ -61,14 +61,7 @@ func UpdateTokenGrants(r *web.Request) *web.Response {
 		return policyFail(err)
 	}
 
-	return web.JSON(map[string]any{
-		"id":                 token.ID,
-		"name":               token.Name,
-		"allowedActions":     token.AllowedActions.V,
-		"allowedProxies":     token.AllowedProxies.V,
-		"allowedTriggers":    token.AllowedTriggers.V,
-		"allowedConnections": token.AllowedConnections.V,
-	})
+	return web.JSON(runtimesvc.TokenScopeViewFor(token))
 }
 
 // ReadAPI handles GET /api/runtime-policy with a runtime token (read-only).
@@ -79,15 +72,7 @@ func ReadAPI(r *web.Request) *web.Response {
 		return policyFail(err)
 	}
 
-	return web.JSON(map[string]any{
-		"allowedActions":     policy.AllowedActions.V,
-		"blockedActions":     policy.BlockedActions.V,
-		"allowedProxies":     policy.AllowedProxies.V,
-		"blockedProxies":     policy.BlockedProxies.V,
-		"allowedTriggers":    policy.AllowedTriggers.V,
-		"blockedTriggers":    policy.BlockedTriggers.V,
-		"blockedConnections": policy.BlockedConnections.V,
-	})
+	return web.JSON(runtimesvc.PolicyRulesFromModel(policy))
 }
 
 func policyFail(err error) *web.Response {

@@ -1,6 +1,10 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
+import { AccessPolicyTools } from '@/components/PolicyPanels';
+import { normalizePolicyRules } from '@/lib/policy';
+import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
+
 type ConsoleProps = {
     section: string;
     locale: string;
@@ -135,27 +139,6 @@ type Permission = {
     id: number;
     key: string;
     label?: string;
-};
-
-type RuntimePolicy = {
-    allowedActions: string[];
-    blockedActions: string[];
-    allowedProxies: string[];
-    blockedProxies: string[];
-    allowedTriggers: string[];
-    blockedTriggers: string[];
-    blockedConnections: string[];
-};
-
-type RuntimeTokenScope = {
-    id: number;
-    name: string;
-    tokenPrefix: string;
-    revoked: boolean;
-    allowedActions: string[];
-    allowedProxies: string[];
-    allowedTriggers: string[];
-    allowedConnections: string[];
 };
 
 type ResourceFile = {
@@ -627,8 +610,14 @@ export default function Console({
                 const members = (data.members ?? []) as Member[];
                 const roles = (data.roles ?? []) as Role[];
                 const allPermissions = (data.allPermissions ?? []) as Permission[];
-                const runtimePolicy = data.runtimePolicy as RuntimePolicy | undefined;
-                const runtimeTokens = (data.runtimeTokens ?? []) as RuntimeTokenScope[];
+                const runtimePolicy = data.runtimePolicy as Partial<PolicyRules> | undefined;
+                const deploymentPolicy = normalizePolicyRules(
+                    data.deploymentPolicy as Partial<PolicyRules> | undefined,
+                );
+                const runtimeTokens = (data.runtimeTokens ?? []) as PolicyToken[];
+                const policyProviders = (data.policyProviders ?? []) as PolicyProvider[];
+                const policyConnections = (data.policyConnections ?? []) as ConnectionOption[];
+                const canManageTokens = permissions.includes('tokens.manage');
                 return (
                     <section className="space-y-6">
                         <h2 className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
@@ -832,120 +821,18 @@ export default function Console({
                             ) : null}
                         </div>
 
-                        <div>
-                            <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                {t('runtimePolicy.title', 'Runtime policy')}
-                            </h3>
-                            {runtimePolicy ? (
-                                <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-[#706f6c]">
-                                    {(
-                                        [
-                                            [
-                                                t('runtimePolicy.allowedActions', 'Allowed actions'),
-                                                runtimePolicy.allowedActions,
-                                            ],
-                                            [
-                                                t('runtimePolicy.blockedActions', 'Blocked actions'),
-                                                runtimePolicy.blockedActions,
-                                            ],
-                                            [
-                                                t('runtimePolicy.allowedProxies', 'Allowed proxies'),
-                                                runtimePolicy.allowedProxies,
-                                            ],
-                                            [
-                                                t('runtimePolicy.blockedProxies', 'Blocked proxies'),
-                                                runtimePolicy.blockedProxies,
-                                            ],
-                                            [
-                                                t('runtimePolicy.allowedTriggers', 'Allowed triggers'),
-                                                runtimePolicy.allowedTriggers,
-                                            ],
-                                            [
-                                                t('runtimePolicy.blockedTriggers', 'Blocked triggers'),
-                                                runtimePolicy.blockedTriggers,
-                                            ],
-                                            [
-                                                t('runtimePolicy.blockedConnections', 'Blocked connections'),
-                                                runtimePolicy.blockedConnections,
-                                            ],
-                                        ] as [string, string[]][]
-                                    ).map(([label, values]) => (
-                                        <div key={label} className="contents">
-                                            <dt className="font-medium text-[#1b1b18] dark:text-[#EDEDEC]">{label}</dt>
-                                            <dd>{values.join(', ') || '—'}</dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            ) : (
-                                emptyState
-                            )}
-                        </div>
-
-                        <div>
-                            <h3 className="mb-2 text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                {t('runtimeTokens.title', 'Runtime token scopes')}
-                            </h3>
-                            {runtimeTokens.length === 0 ? (
-                                emptyState
-                            ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-sm">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.name', 'Token')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.prefix', 'Prefix')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.status', 'Status')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.actions', 'Actions')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.proxies', 'Proxies')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.triggers', 'Triggers')}
-                                                </th>
-                                                <th scope="col" className={thClass}>
-                                                    {t('runtimeToken.connections', 'Connections')}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {runtimeTokens.map((token) => (
-                                                <tr key={token.id}>
-                                                    <td className={tdClass}>{token.name}</td>
-                                                    <td className={tdClass}>
-                                                        <code>{token.tokenPrefix}…</code>
-                                                    </td>
-                                                    <td className={tdClass}>
-                                                        {token.revoked
-                                                            ? t('runtimeToken.revoked', 'revoked')
-                                                            : t('runtimeToken.active', 'active')}
-                                                    </td>
-                                                    <td className={tdClass}>
-                                                        {token.allowedActions.join(', ') || '—'}
-                                                    </td>
-                                                    <td className={tdClass}>
-                                                        {token.allowedProxies.join(', ') || '—'}
-                                                    </td>
-                                                    <td className={tdClass}>
-                                                        {token.allowedTriggers.join(', ') || '—'}
-                                                    </td>
-                                                    <td className={tdClass}>
-                                                        {token.allowedConnections.join(', ') || '—'}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </div>
+                        {/* Remount on workspace switch so an in-flight policy save for the
+                            previous workspace cannot commit into the newly selected one. */}
+                        <AccessPolicyTools
+                            key={workspace?.id ?? 'none'}
+                            workspaceId={workspace?.id ?? null}
+                            runtimePolicy={runtimePolicy}
+                            deploymentPolicy={deploymentPolicy}
+                            providers={policyProviders}
+                            connections={policyConnections}
+                            tokens={runtimeTokens}
+                            canManage={canManageTokens}
+                        />
                     </section>
                 );
             }
