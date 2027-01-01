@@ -4043,14 +4043,7 @@
         }
       ],
       "provider": "notion",
-      "type": "poll",
-      "id": "notion.on_database_page_event",
-      "service": "notion",
-      "operations": [
-        "options",
-        "reconcile",
-        "receive"
-      ]
+      "type": "poll"
     }
   ],
   "triggerPermissions": [

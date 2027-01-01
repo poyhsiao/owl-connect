@@ -34,6 +34,17 @@ func triggerPollCall(
 	return triggerPollCallAuth(ctx, client, baseURL, credentials, label, false, method, path, query, body)
 }
 
+func triggerPollCallWithHeaders(
+	ctx context.Context,
+	client *http.Client,
+	baseURL, credentials, label, method, path string,
+	query url.Values,
+	body any,
+	extraHeaders map[string]string,
+) (triggerPollResponse, error) {
+	return triggerPollCallAuthHeaders(ctx, client, baseURL, credentials, label, false, method, path, query, body, extraHeaders)
+}
+
 func triggerPollCallAuth(
 	ctx context.Context,
 	client *http.Client,
@@ -42,6 +53,19 @@ func triggerPollCallAuth(
 	method, path string,
 	query url.Values,
 	body any,
+) (triggerPollResponse, error) {
+	return triggerPollCallAuthHeaders(ctx, client, baseURL, credentials, label, rawAPIKey, method, path, query, body, nil)
+}
+
+func triggerPollCallAuthHeaders(
+	ctx context.Context,
+	client *http.Client,
+	baseURL, credentials, label string,
+	rawAPIKey bool,
+	method, path string,
+	query url.Values,
+	body any,
+	extraHeaders map[string]string,
 ) (triggerPollResponse, error) {
 	secret, tokenType, _, err := providers.ProviderOAuthCredential(credentials, label)
 	if err != nil {
@@ -52,6 +76,9 @@ func triggerPollCallAuth(
 		authorization = secret
 	}
 	headers := map[string]string{"accept": "application/json", "authorization": authorization}
+	for key, value := range extraHeaders {
+		headers[key] = value
+	}
 	call := providers.ProviderCall{
 		Method:  method,
 		URL:     providers.ProviderURL(strings.TrimRight(baseURL, "/"), path, query),
