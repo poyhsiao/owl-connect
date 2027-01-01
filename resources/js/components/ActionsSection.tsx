@@ -249,9 +249,10 @@ export type ActionsSectionProps = {
     initialPage: ActionPage;
     translations: Record<string, string>;
     permissions: string[];
+    workspaceId: number | null;
 };
 
-export default function ActionsSection({ initialPage, translations, permissions }: ActionsSectionProps) {
+export default function ActionsSection({ initialPage, translations, permissions, workspaceId }: ActionsSectionProps) {
     const t: Translate = (key, fallback) => translations[key] ?? fallback;
     const [initial] = useState(readInitialQuery);
     const [query, setQuery] = useState(initial.q);
@@ -454,6 +455,7 @@ export default function ActionsSection({ initialPage, translations, permissions 
                             actionId={selectedActionId}
                             translations={translations}
                             canDebug={permissions.includes('connections.write')}
+                            workspaceId={workspaceId}
                         />
                     ) : (
                         <p className="text-sm text-[#706f6c]">
@@ -473,10 +475,12 @@ function ActionDetailPanel({
     actionId,
     translations,
     canDebug,
+    workspaceId,
 }: {
     actionId: string;
     translations: Record<string, string>;
     canDebug: boolean;
+    workspaceId: number | null;
 }) {
     const t: Translate = (key, fallback) => translations[key] ?? fallback;
     const [detail, setDetail] = useState<ActionDetail | null>(null);
@@ -609,7 +613,9 @@ function ActionDetailPanel({
 
             <ExampleTabs detail={detail} translations={translations} />
 
-            {debugOpen && canDebug ? <DebugRunner detail={detail} translations={translations} /> : null}
+            {debugOpen && canDebug ? (
+                <DebugRunner detail={detail} translations={translations} workspaceId={workspaceId} />
+            ) : null}
         </div>
     );
 }
@@ -707,7 +713,15 @@ function ExampleTabs({ detail, translations }: { detail: ActionDetail; translati
     );
 }
 
-function DebugRunner({ detail, translations }: { detail: ActionDetail; translations: Record<string, string> }) {
+function DebugRunner({
+    detail,
+    translations,
+    workspaceId,
+}: {
+    detail: ActionDetail;
+    translations: Record<string, string>;
+    workspaceId: number | null;
+}) {
     const t: Translate = (key, fallback) => translations[key] ?? fallback;
     const [input, setInput] = useState(() => exampleInput(detail.action.inputSchema));
     const [connectionName, setConnectionName] = useState<string | undefined>(() =>
@@ -729,11 +743,21 @@ function DebugRunner({ detail, translations }: { detail: ActionDetail; translati
         setRunning(true);
         setResult(null);
         try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
             const response = await fetch(`/api/console/actions/${encodeURIComponent(detail.action.id)}/debug`, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { 'content-type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ input: parsed, ...(connectionName ? { connectionName } : {}) }),
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}),
+                },
+                body: JSON.stringify({
+                    workspaceId,
+                    input: parsed,
+                    ...(connectionName ? { connectionName } : {}),
+                }),
             });
             const payload = (await response.json()) as unknown;
             const body = response.ok && typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);

@@ -270,7 +270,8 @@ func TestConsoleDebugRunnerExecutesActionInWorkspace(t *testing.T) {
 	browser := client.ActingAs(&user)
 
 	resp := browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
-		"input": map[string]any{"message": "hello"},
+		"workspaceId": ws.ID,
+		"input":       map[string]any{"message": "hello"},
 	})
 	resp.AssertOK()
 	var out struct {
@@ -313,6 +314,7 @@ func TestConsoleDebugRunnerEnforcesPolicyAndWorkspaceConnections(t *testing.T) {
 	}
 
 	foreign := browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
+		"workspaceId":    ws.ID,
 		"connectionName": "foreign",
 		"input":          map[string]any{},
 	})
@@ -328,7 +330,8 @@ func TestConsoleDebugRunnerEnforcesPolicyAndWorkspaceConnections(t *testing.T) {
 		t.Fatalf("block action: %v", err)
 	}
 	blocked := browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
-		"input": map[string]any{},
+		"workspaceId": ws.ID,
+		"input":       map[string]any{},
 	})
 	blocked.AssertStatus(403)
 	if !strings.Contains(blocked.Body, "policy_denied") || !strings.Contains(blocked.Body, "workspace policy") {
@@ -346,6 +349,37 @@ func TestConsoleDebugRunnerRequiresConnectionsWrite(t *testing.T) {
 
 	browser.GetJSON("/api/console/actions/example.echo").AssertOK()
 	browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
-		"input": map[string]any{},
+		"workspaceId": ws.ID,
+		"input":       map[string]any{},
 	}).AssertForbidden()
+}
+
+func TestConsoleDebugRunnerRejectsWorkspaceMismatch(t *testing.T) {
+	client, ws, user := consoleProvisionedWorkspace(t)
+	browser := client.ActingAs(&user)
+
+	mismatch := browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
+		"workspaceId": ws.ID + 1,
+		"input":       map[string]any{},
+	})
+	mismatch.AssertStatus(409)
+	if !strings.Contains(mismatch.Body, "workspace_mismatch") {
+		t.Fatalf("mismatch response = %s, want workspace_mismatch", mismatch.Body)
+	}
+
+	missing := browser.PostJSON("/api/console/actions/example.echo/debug", map[string]any{
+		"input": map[string]any{},
+	})
+	missing.AssertStatus(409)
+	if !strings.Contains(missing.Body, "workspace_mismatch") {
+		t.Fatalf("missing workspace response = %s, want workspace_mismatch", missing.Body)
+	}
+
+	runCount, err := model.Query[models.Run]().Scope(models.RunForWorkspace(ws.ID)).Count(client.Context())
+	if err != nil {
+		t.Fatalf("count runs: %v", err)
+	}
+	if runCount != 0 {
+		t.Fatalf("rejected debug requests recorded %d runs", runCount)
+	}
 }

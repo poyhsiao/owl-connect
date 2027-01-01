@@ -460,6 +460,7 @@ export default function Console({
                         }}
                         translations={translations}
                         permissions={permissions}
+                        workspaceId={workspace?.id ?? null}
                     />
                 );
             }

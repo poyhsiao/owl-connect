@@ -317,6 +317,7 @@ func consoleActionConnectionsForService(r *web.Request, workspaceID int64, servi
 }
 
 type debugActionRequest struct {
+	WorkspaceID    int64          `json:"workspaceId"`
 	Input          map[string]any `json:"input"`
 	ConnectionName string         `json:"connectionName"`
 }
@@ -327,6 +328,20 @@ func DebugAction(r *web.Request) *web.Response {
 	scope, failure := guard(r, models.PermissionConnectionsWrite, true)
 	if failure != nil {
 		return failure
+	}
+	body, err := r.JSON[debugActionRequest]()
+	if err != nil {
+		return consoleRuntimeError(&contract.RuntimeError{
+			Code: "invalid_input", Status: http.StatusBadRequest, Message: "Invalid debug request body.",
+		})
+	}
+	// The client-supplied ID only detects a stale tab after the session
+	// workspace changed; authorization always uses the session-resolved scope.
+	if body.WorkspaceID != scope.WorkspaceID() {
+		return consoleRuntimeError(&contract.RuntimeError{
+			Code: "workspace_mismatch", Status: http.StatusConflict,
+			Message: "Workspace changed; reload the Console before running an action.",
+		})
 	}
 	action, provider, ok := enabledAction(r, r.PathValue("actionId"), scope.WorkspaceID())
 	if !ok {
@@ -339,12 +354,9 @@ func DebugAction(r *web.Request) *web.Response {
 		})
 	}
 
-	body, err := r.JSON[debugActionRequest]()
-	if err != nil && r.ContentLength > 0 {
-		return consoleRuntimeError(&contract.RuntimeError{
-			Code: "invalid_input", Status: http.StatusBadRequest, Message: "Invalid debug request body.",
-		})
-	}
+	// Debug runs stay on local executors: SaaS/Marketplace providers have no
+	// local executor, and connectionName must name an active connection in the
+	// session's workspace before ExecuteAction is called.
 	name := strings.TrimSpace(body.ConnectionName)
 	connections := consoleActionConnectionsForService(r, scope.WorkspaceID(), provider.Service)
 	if name != "" {
