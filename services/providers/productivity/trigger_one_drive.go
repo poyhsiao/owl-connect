@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"app/services/contract"
 	"app/services/providers"
@@ -103,7 +104,7 @@ func oneDriveTriggerParseToken(link string) (string, bool) {
 	} else {
 		return "", false
 	}
-	if decoded, err := url.PathUnescape(raw); err == nil {
+	if decoded, err := url.PathUnescape(raw); err == nil && utf8.ValidString(decoded) {
 		return decoded, true
 	}
 	return raw, true
@@ -222,7 +223,9 @@ func oneDriveTriggerItemType(item map[string]any) (string, bool) {
 	return "", false
 }
 
-func oneDriveTriggerCreatedAfter(value any, boundary string) bool {
+// oneDriveTriggerCreatedAtOrAfter mirrors the reference createdAfter,
+// which classifies items created at or after the watermark as created.
+func oneDriveTriggerCreatedAtOrAfter(value any, boundary string) bool {
 	text, ok := value.(string)
 	if !ok || text == "" {
 		return false
@@ -362,7 +365,7 @@ func (e *OneDriveTriggerExecutor) read(ctx context.Context, req contract.Trigger
 		change := "updated"
 		if item["deleted"] != nil {
 			change = "deleted"
-		} else if oneDriveTriggerCreatedAfter(item["createdDateTime"], checkpoint.lastPolledAt) {
+		} else if oneDriveTriggerCreatedAtOrAfter(item["createdDateTime"], checkpoint.lastPolledAt) {
 			change = "created"
 		}
 		if !containsString(config.events, change) || !containsString(config.itemTypes, itemType) {

@@ -106,7 +106,11 @@ func slackSuccess(response triggerPollResponse, operation string) error {
 	}
 	code, _ := object["error"].(string)
 	if code == "missing_scope" {
-		return contract.Errorf(contract.ErrScopeMissing, "Slack history permission is missing for the selected conversation")
+		// The reference surfaces scope_missing as a 403; the shared
+		// ErrScopeMissing status (422) is for OAuth flow failures.
+		err := contract.Errorf(contract.ErrScopeMissing, "Slack history permission is missing for the selected conversation")
+		err.Status = http.StatusForbidden
+		return err
 	}
 	if slackCredentialErrors[code] {
 		return triggerPollConnection("Slack " + operation + " rejected with " + code + ".")
@@ -281,9 +285,15 @@ func (e *SlackTriggerExecutor) seed(ctx context.Context, req contract.TriggerExe
 	if err := slackSuccess(response, "baseline history fetch"); err != nil {
 		return nil, err
 	}
-	page := slackHistory(response)
-	if len(page.messages) > 0 {
-		return map[string]any{"lastTs": page.messages[0].ts}, nil
+	// The reference only trusts the first message's ts (limit=1); an
+	// unusable ts falls back to the seed backoff below.
+	object, _ := providers.TriggerMap(response.Data)
+	if raw, ok := object["messages"].([]any); ok && len(raw) > 0 {
+		if first, ok := providers.TriggerMap(raw[0]); ok {
+			if ts, ok := first["ts"].(string); ok && slackValidTs(ts) {
+				return map[string]any{"lastTs": ts}, nil
+			}
+		}
 	}
 	// Reference falls back to now minus a 60s seed backoff when the newest
 	// message has no valid ts.

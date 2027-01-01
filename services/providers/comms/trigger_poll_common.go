@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -163,8 +162,4 @@ func triggerPollMessage(format string, args ...any) string {
 func triggerPollStringValue(value any) string {
 	text, _ := value.(string)
 	return text
-}
-
-func triggerPollIntString(value int) string {
-	return strconv.Itoa(value)
 }

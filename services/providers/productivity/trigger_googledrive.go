@@ -1053,7 +1053,7 @@ func googleDriveFileChangeReadCheckpoint(value any) (googleDriveFileChangeCheckp
 		return googleDriveFileChangeCheckpoint{}, googleDrivePermanent("Google Drive checkpoint is invalid; recreate the Trigger.")
 	}
 	since, _ := object["since"].(string)
-	if _, valid := googleDriveParseTime(since); !valid {
+	if _, valid := triggerPollTime(since); !valid {
 		return googleDriveFileChangeCheckpoint{}, googleDrivePermanent("Google Drive checkpoint is invalid; recreate the Trigger.")
 	}
 	checkpoint := googleDriveFileChangeCheckpoint{
@@ -1149,20 +1149,24 @@ func googleDriveFileChangeEscape(value string) string {
 }
 
 func googleDriveFileChangeWindowStart(since, floor string) int64 {
-	started, _ := googleDriveParseTime(since)
+	started, _ := triggerPollTime(since)
 	start := started.UnixMilli() - 60_000
-	minimum, ok := googleDriveParseTime(floor)
+	minimum, ok := triggerPollTime(floor)
 	if !ok {
 		return start
 	}
 	return max(start, minimum.UnixMilli())
 }
 
-func googleDriveFileChangeQuery(config googleDriveFileChangeConfig, since, floor string) string {
-	field := "modifiedTime"
-	if config.changeType == "created" {
-		field = "createdTime"
+func googleDriveFileChangeTimeField(change string) string {
+	if change == "created" {
+		return "createdTime"
 	}
+	return "modifiedTime"
+}
+
+func googleDriveFileChangeQuery(config googleDriveFileChangeConfig, since, floor string) string {
+	field := googleDriveFileChangeTimeField(config.changeType)
 	window := triggerPollISO(time.UnixMilli(googleDriveFileChangeWindowStart(since, floor)).UTC())
 	terms := []string{
 		"'" + googleDriveFileChangeEscape(config.folderID) + "' in parents",
@@ -1204,7 +1208,7 @@ func googleDriveFileChangeCheckpointValue(previous googleDriveFileChangeCheckpoi
 		if index := strings.Index(key, ":"); index >= 0 {
 			timestamp = key[index+1:]
 		}
-		parsed, ok := googleDriveParseTime(timestamp)
+		parsed, ok := triggerPollTime(timestamp)
 		if !ok || parsed.UnixMilli() < window {
 			continue
 		}
@@ -1215,8 +1219,8 @@ func googleDriveFileChangeCheckpointValue(previous googleDriveFileChangeCheckpoi
 		entries = entries[:200]
 	}
 	out := map[string]any{"changeType": change, "since": since}
-	if floorTime, ok := googleDriveParseTime(previous.floor); ok {
-		sinceTime, sinceOK := googleDriveParseTime(since)
+	if floorTime, ok := triggerPollTime(previous.floor); ok {
+		sinceTime, sinceOK := triggerPollTime(since)
 		if !sinceOK || sinceTime.UnixMilli()-60_000 < floorTime.UnixMilli() {
 			out["floor"] = previous.floor
 		}
@@ -1243,15 +1247,11 @@ func googleDriveFileChangePageState(pageToken, fingerprint, maxSeen string, hasM
 }
 
 func googleDriveFileChangeTrackedTime(file map[string]any, change string) string {
-	key := "modifiedTime"
-	if change == "created" {
-		key = "createdTime"
-	}
-	value, _ := file[key].(string)
+	value, _ := file[googleDriveFileChangeTimeField(change)].(string)
 	if value == "" {
 		return ""
 	}
-	if _, ok := googleDriveParseTime(value); !ok {
+	if _, ok := triggerPollTime(value); !ok {
 		return ""
 	}
 	return value
@@ -1300,14 +1300,14 @@ func googleDriveNullableString(item map[string]any, key string) any {
 }
 
 func googleDriveFileChangeLater(candidate, current string, hasCurrent bool) (string, bool) {
-	candidateTime, ok := googleDriveParseTime(candidate)
+	candidateTime, ok := triggerPollTime(candidate)
 	if !ok {
 		return current, hasCurrent
 	}
 	if !hasCurrent {
 		return candidate, true
 	}
-	currentTime, currentOK := googleDriveParseTime(current)
+	currentTime, currentOK := triggerPollTime(current)
 	if !currentOK || candidateTime.After(currentTime) {
 		return candidate, true
 	}

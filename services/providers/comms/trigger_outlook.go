@@ -154,7 +154,7 @@ func outlookMessages(data any) []map[string]any {
 	return rows
 }
 
-func outlookIsoMs(value any) (int64, bool) {
+func outlookTimeMillis(value any) (int64, bool) {
 	text, ok := value.(string)
 	if !ok || text == "" {
 		return 0, false
@@ -172,7 +172,7 @@ func outlookReadCheckpoint(value any) (outlookTriggerCheckpoint, error) {
 		return outlookTriggerCheckpoint{}, triggerPollPermanent("Outlook checkpoint is invalid; recreate the Trigger.")
 	}
 	watermark, _ := object["lastReceivedDateTime"].(string)
-	if _, valid := outlookIsoMs(watermark); !valid {
+	if _, valid := outlookTimeMillis(watermark); !valid {
 		return outlookTriggerCheckpoint{}, triggerPollPermanent("Outlook checkpoint is invalid; recreate the Trigger.")
 	}
 	boundary := []string{}
@@ -194,7 +194,7 @@ func outlookCheckpointMap(checkpoint outlookTriggerCheckpoint) map[string]any {
 	return map[string]any{"boundaryMessageIds": ids, "lastReceivedDateTime": checkpoint.lastReceivedDateTime}
 }
 
-func outlookSeed(ctx context.Context, e *OutlookTriggerExecutor, req contract.TriggerExecuteRequest, config outlookTriggerConfig) (outlookTriggerCheckpoint, error) {
+func (e *OutlookTriggerExecutor) seed(ctx context.Context, req contract.TriggerExecuteRequest, config outlookTriggerConfig) (outlookTriggerCheckpoint, error) {
 	endpoint := outlookEndpoint(config.folder)
 	marker, err := e.get(ctx, req, endpoint, url.Values{
 		"$orderby": {"receivedDateTime desc"},
@@ -223,7 +223,7 @@ func outlookSeed(ctx context.Context, e *OutlookTriggerExecutor, req contract.Tr
 	var newestISO string
 	found := false
 	for _, row := range rows {
-		if ms, ok := outlookIsoMs(row["receivedDateTime"]); ok {
+		if ms, ok := outlookTimeMillis(row["receivedDateTime"]); ok {
 			if text, _ := row["receivedDateTime"].(string); text != "" && (!found || ms > newestMs) {
 				newestMs, newestISO, found = ms, text, true
 			}
@@ -234,7 +234,7 @@ func outlookSeed(ctx context.Context, e *OutlookTriggerExecutor, req contract.Tr
 	}
 	boundaryRows := make([]map[string]any, 0)
 	for _, row := range rows {
-		if ms, ok := outlookIsoMs(row["receivedDateTime"]); ok && ms == newestMs {
+		if ms, ok := outlookTimeMillis(row["receivedDateTime"]); ok && ms == newestMs {
 			boundaryRows = append(boundaryRows, row)
 		}
 	}
@@ -313,7 +313,7 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 	config := outlookResolveConfig(providers.TriggerInputConfig(req))
 	checkpointValue, hasCheckpoint := triggerPollCheckpoint(req.Input)
 	if !hasCheckpoint {
-		checkpoint, err := outlookSeed(ctx, e, req, config)
+		checkpoint, err := e.seed(ctx, req, config)
 		if err != nil {
 			return nil, err
 		}
@@ -339,11 +339,11 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 	if len(rows) == 0 {
 		return triggerPollOutputs(outlookCheckpointMap(checkpoint), nil, 0, false), nil
 	}
-	previousMs, _ := outlookIsoMs(checkpoint.lastReceivedDateTime)
+	previousMs, _ := outlookTimeMillis(checkpoint.lastReceivedDateTime)
 	watermarkMs := previousMs
 	watermark := checkpoint.lastReceivedDateTime
 	for _, row := range rows {
-		ms, ok := outlookIsoMs(row["receivedDateTime"])
+		ms, ok := outlookTimeMillis(row["receivedDateTime"])
 		if _, hasText := row["receivedDateTime"].(string); hasText && ok && ms > watermarkMs {
 			watermarkMs = ms
 			watermark = row["receivedDateTime"].(string)
@@ -388,7 +388,7 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 		if id == "" {
 			continue
 		}
-		if ms, ok := outlookIsoMs(row["receivedDateTime"]); ok && ms == watermarkMs {
+		if ms, ok := outlookTimeMillis(row["receivedDateTime"]); ok && ms == watermarkMs {
 			addBoundary(id)
 		}
 		if processed[id] {

@@ -153,7 +153,7 @@ func TestSlackTriggerMissingScope(t *testing.T) {
 		Credentials: `{"accessToken":"sl-token"}`, Input: map[string]any{"config": slackTriggerTestConfig()},
 	})
 	var runtimeErr *contract.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != contract.ErrScopeMissing.Code {
+	if !errors.As(err, &runtimeErr) || runtimeErr.Code != contract.ErrScopeMissing.Code || runtimeErr.Status != http.StatusForbidden {
 		t.Fatalf("missing_scope err = %v", err)
 	}
 }

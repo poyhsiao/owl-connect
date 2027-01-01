@@ -272,22 +272,11 @@ func notionTriggerQueryBody(checkpoint notionTriggerCheckpoint, budget int, star
 	return body
 }
 
-func notionTriggerInstant(value string) (string, bool) {
-	if value == "" {
-		return "", false
-	}
-	parsed, ok := triggerPollTime(value)
-	if !ok {
-		return "", false
-	}
-	return triggerPollISO(parsed), true
-}
-
 func notionTriggerClassify(page map[string]any) string {
 	created, _ := page["created_time"].(string)
 	lastEdited, _ := page["last_edited_time"].(string)
-	createdISO, createdOK := notionTriggerInstant(created)
-	editedISO, editedOK := notionTriggerInstant(lastEdited)
+	createdISO, createdOK := triggerPollInstant(created)
+	editedISO, editedOK := triggerPollInstant(lastEdited)
 	if createdOK == editedOK && (!createdOK || createdISO == editedISO) {
 		return "page_added"
 	}
@@ -340,7 +329,7 @@ func notionTriggerEvent(page map[string]any, kind string, config notionTriggerCo
 		dedupeKey = "added:" + id
 	} else {
 		lastEdited, _ := page["last_edited_time"].(string)
-		detail, ok := notionTriggerInstant(lastEdited)
+		detail, ok := triggerPollInstant(lastEdited)
 		if !ok {
 			detail = lastEdited
 		}
