@@ -371,18 +371,20 @@ func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 }
 
 func runData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
-	query, err := runsvc.ParseQuery(r.URL.Query())
+	query := runsvc.ParseFilters(r.URL.Query())
+	page, err := runsvc.ListForConsole(r, workspace, query)
 	if err != nil {
-		query, _ = runsvc.ParseQuery(nil)
+		return nil, err
 	}
-	page, err := runsvc.List(r, workspace, query)
+	options, err := runsvc.ServiceOptions(r, workspace.ID)
 	if err != nil {
 		return nil, err
 	}
 	return inertia.Props{
-		"runs":       page.Items,
-		"nextCursor": page.NextCursor,
-		"filters":    query.Filters(),
+		"runs":           page.Items,
+		"nextCursor":     page.NextCursor,
+		"filters":        query.Filters(),
+		"serviceOptions": options,
 	}, nil
 }
 
@@ -690,85 +692,86 @@ func isNotFound(err error) bool {
 
 func messages(locale string) map[string]string {
 	all := map[string]string{
-		"nav.overview":                     "Overview",
-		"nav.providers":                    "Providers",
-		"nav.oauthApps":                    "OAuth apps",
-		"nav.actions":                      "Actions",
-		"nav.runs":                         "Runs",
-		"nav.access":                       "Access",
-		"nav.resources":                    "Resources",
-		"nav.settings":                     "Settings",
-		"nav.deployment":                   "Deployment",
-		"common.save":                      "Save",
-		"common.empty":                     "Nothing here yet.",
-		"common.create":                    "Create",
-		"common.success":                   "Success",
-		"common.failed":                    "Failed",
-		"overview.title":                   "Overview",
-		"providers.title":                  "Providers",
-		"oauthApps.title":                  "OAuth apps",
-		"oauthApps.configured":             "Configured",
-		"oauthApps.notConfigured":          "Not configured",
-		"oauthApps.secretStored":           " · secret stored",
-		"oauthApps.missingFields":          "Missing fields",
-		"oauthApps.callbackUrl":            "Callback URL",
-		"oauthApps.clientId":               "Client ID",
-		"oauthApps.clientSecret":           "Client secret",
-		"oauthApps.secretPlaceholder":      "Stored; leave blank to keep",
-		"oauthApps.requestedScopes":        "Requested scopes",
-		"oauthApps.redirectUri":            "Redirect URI override",
-		"oauthApps.delete":                 "Delete",
-		"actions.title":                    "Actions",
-		"runs.title":                       "Runs",
-		"runs.action":                      "Action",
-		"runs.actionPlaceholder":           "Filter by action ID",
-		"runs.applyActionFilter":           "Apply action filter",
-		"runs.service":                     "Service",
-		"runs.allServices":                 "All services",
-		"runs.caller":                      "Caller",
-		"runs.allCallers":                  "All callers",
-		"runs.status":                      "Status",
-		"runs.allStatuses":                 "All statuses",
-		"runs.noRunsTitle":                 "No runs found",
-		"runs.noRunsDescription":           "Try clearing or changing the filters.",
-		"runs.table.timing":                "Timing",
-		"runs.table.status":                "Status",
-		"runs.table.action":                "Action",
-		"runs.table.context":               "Context",
-		"runs.table.input":                 "Input",
-		"runs.table.result":                "Result",
-		"runs.copyExecutionId":             "Copy execution ID",
-		"runs.copiedExecutionId":           "Execution ID copied",
-		"runs.copyFailed":                  "Could not copy execution ID.",
-		"runs.policyAllowed":               "Policy allowed",
-		"runs.policyBlocked":               "Policy blocked",
-		"runs.runtimeToken":                "Token",
-		"runs.expandResult":                "Expand result",
-		"runs.collapseResult":              "Collapse result",
-		"runs.loadMore":                    "Load more",
-		"runs.loadMoreFailed":              "Could not load runs.",
-		"access.policy.sources.deployment": "Deployment constraint",
-		"access.policy.sources.runtime":    "Runtime policy",
-		"access.policy.sources.token":      "Token policy",
-		"access.title":                     "Access",
-		"resources.title":                  "Resources",
-		"settings.title":                   "Workspace settings",
-		"settings.timezone":                "Timezone",
-		"settings.locale":                  "Language",
-		"settings.suggestion":              "Browser suggestions",
-		"settings.adopt":                   "Use suggestion",
-		"settings.managedProjects":         "Managed projects",
-		"settings.oauthSources":            "OAuth sources",
-		"deployment.title":                 "Deployment",
-		"deployment.instanceIdentity":      "Deployment identity",
-		"deployment.description":           "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
-		"members.title":                    "Members",
-		"roles.title":                      "Roles",
-		"member.email":                     "Email",
-		"member.role":                      "Role",
-		"role.name":                        "Role name",
-		"role.permissions":                 "Permissions",
-		"workspace.none":                   "You do not belong to a workspace yet.",
+		"nav.overview":                            "Overview",
+		"nav.providers":                           "Providers",
+		"nav.oauthApps":                           "OAuth apps",
+		"nav.actions":                             "Actions",
+		"nav.runs":                                "Runs",
+		"nav.access":                              "Access",
+		"nav.resources":                           "Resources",
+		"nav.settings":                            "Settings",
+		"nav.deployment":                          "Deployment",
+		"common.save":                             "Save",
+		"common.empty":                            "Nothing here yet.",
+		"common.create":                           "Create",
+		"common.success":                          "Success",
+		"common.failed":                           "Failed",
+		"overview.title":                          "Overview",
+		"providers.title":                         "Providers",
+		"oauthApps.title":                         "OAuth apps",
+		"oauthApps.configured":                    "Configured",
+		"oauthApps.notConfigured":                 "Not configured",
+		"oauthApps.secretStored":                  " · secret stored",
+		"oauthApps.missingFields":                 "Missing fields",
+		"oauthApps.callbackUrl":                   "Callback URL",
+		"oauthApps.clientId":                      "Client ID",
+		"oauthApps.clientSecret":                  "Client secret",
+		"oauthApps.secretPlaceholder":             "Stored; leave blank to keep",
+		"oauthApps.requestedScopes":               "Requested scopes",
+		"oauthApps.redirectUri":                   "Redirect URI override",
+		"oauthApps.delete":                        "Delete",
+		"actions.title":                           "Actions",
+		"runs.title":                              "Runs",
+		"runs.timezoneNote":                       "Times are shown in the workspace timezone.",
+		"runs.action":                             "Action",
+		"runs.actionPlaceholder":                  "Filter by action ID",
+		"runs.applyActionFilter":                  "Apply action filter",
+		"runs.service":                            "Service",
+		"runs.allServices":                        "All services",
+		"runs.caller":                             "Caller",
+		"runs.allCallers":                         "All callers",
+		"runs.status":                             "Status",
+		"runs.allStatuses":                        "All statuses",
+		"runs.noRunsTitle":                        "No runs found",
+		"runs.noRunsDescription":                  "Try clearing or changing the filters.",
+		"runs.table.timing":                       "Timing",
+		"runs.table.status":                       "Status",
+		"runs.table.action":                       "Action",
+		"runs.table.context":                      "Context",
+		"runs.table.input":                        "Input",
+		"runs.table.result":                       "Result",
+		"runs.copyExecutionId":                    "Copy execution ID",
+		"runs.copiedExecutionId":                  "Execution ID copied",
+		"runs.copyFailed":                         "Could not copy execution ID.",
+		"runs.policyAllowed":                      "Policy allowed",
+		"runs.policyBlocked":                      "Policy blocked",
+		"runs.runtimeToken":                       "Token",
+		"runs.expandResult":                       "Expand result",
+		"runs.collapseResult":                     "Collapse result",
+		"runs.loadMore":                           "Load more",
+		"runs.loadMoreFailed":                     "Could not load runs.",
+		"access.policy.sources.deployment policy": "Deployment constraint",
+		"access.policy.sources.workspace policy":  "Workspace policy",
+		"access.policy.sources.runtime token":     "Runtime token policy",
+		"access.title":                            "Access",
+		"resources.title":                         "Resources",
+		"settings.title":                          "Workspace settings",
+		"settings.timezone":                       "Timezone",
+		"settings.locale":                         "Language",
+		"settings.suggestion":                     "Browser suggestions",
+		"settings.adopt":                          "Use suggestion",
+		"settings.managedProjects":                "Managed projects",
+		"settings.oauthSources":                   "OAuth sources",
+		"deployment.title":                        "Deployment",
+		"deployment.instanceIdentity":             "Deployment identity",
+		"deployment.description":                  "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
+		"members.title":                           "Members",
+		"roles.title":                             "Roles",
+		"member.email":                            "Email",
+		"member.role":                             "Role",
+		"role.name":                               "Role name",
+		"role.permissions":                        "Permissions",
+		"workspace.none":                          "You do not belong to a workspace yet.",
 	}
 	if locale != "zh-TW" {
 		return all
@@ -803,6 +806,7 @@ func messages(locale string) map[string]string {
 	all["oauthApps.delete"] = "刪除"
 	all["actions.title"] = "動作"
 	all["runs.title"] = "執行紀錄"
+	all["runs.timezoneNote"] = "時間以工作區時區顯示。"
 	all["runs.action"] = "動作 ID"
 	all["runs.actionPlaceholder"] = "篩選動作 ID"
 	all["runs.applyActionFilter"] = "套用動作篩選"
@@ -830,9 +834,9 @@ func messages(locale string) map[string]string {
 	all["runs.collapseResult"] = "收合結果"
 	all["runs.loadMore"] = "載入更多"
 	all["runs.loadMoreFailed"] = "無法載入執行紀錄。"
-	all["access.policy.sources.deployment"] = "部署限制"
-	all["access.policy.sources.runtime"] = "執行政策"
-	all["access.policy.sources.token"] = "Token 政策"
+	all["access.policy.sources.deployment policy"] = "部署限制"
+	all["access.policy.sources.workspace policy"] = "工作區政策"
+	all["access.policy.sources.runtime token"] = "Token 政策"
 	all["access.title"] = "成員與權限"
 	all["resources.title"] = "資源"
 	all["settings.title"] = "工作區設定"

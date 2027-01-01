@@ -2,7 +2,7 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AccessPolicyTools } from '@/components/PolicyPanels';
-import RunsPage, { type RunFilters, type RunLogView } from '@/components/RunsPage';
+import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
 import { normalizePolicyRules } from '@/lib/policy';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
 
@@ -539,6 +539,7 @@ export default function Console({
                         initialRuns={(data.runs ?? []) as RunLogView[]}
                         nextCursor={typeof data.nextCursor === 'string' ? data.nextCursor : undefined}
                         filters={(data.filters ?? {}) as RunFilters}
+                        serviceOptions={(data.serviceOptions ?? []) as ServiceOption[]}
                         translations={translations}
                     />
                 );

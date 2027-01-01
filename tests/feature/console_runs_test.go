@@ -1,4 +1,4 @@
-// BDD console-i18n.feature scenario 6: Console Runs filtering, cursor paging and detail.
+// BDD console-i18n.feature scenarios 6-7: Console Runs filtering, cursor paging and detail.
 
 package feature_test
 
@@ -99,6 +99,9 @@ func TestConsoleRunsInertiaProvidesFilteredInitialPage(t *testing.T) {
 	page.AssertProp("data.runs.1.connectionName", "team-hook")
 	page.AssertProp("data.filters.service", "")
 	page.AssertProp("data.nextCursor", "")
+	if !strings.Contains(page.Body, `"serviceOptions"`) || !strings.Contains(page.Body, `"service":"gmail"`) {
+		t.Fatal("console runs page is missing service filter options")
+	}
 
 	filtered := browser.Get("/console/runs?service=slack&actionId=slack.post_message&caller=http&ok=true").
 		AssertOK().AssertInertia("console/Console")
@@ -110,9 +113,16 @@ func TestConsoleRunsInertiaProvidesFilteredInitialPage(t *testing.T) {
 	if strings.Contains(filtered.Body, "gmail.send") {
 		t.Fatal("filtered console runs included a non-matching action")
 	}
+	if !strings.Contains(filtered.Body, `"service":"gmail"`) {
+		t.Fatal("filtered console runs dropped other services from filter options")
+	}
+
+	invalid := browser.Get("/console/runs?service=slack&ok=maybe").AssertOK().AssertInertia("console/Console")
+	invalid.AssertProp("data.filters.service", "slack")
+	invalid.AssertProp("data.filters.ok", "")
 }
 
-func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
+func TestConsoleRunsJSONFiltersPagination(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
 
@@ -133,7 +143,7 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 	token := client.Create(factories.RuntimeToken, func(rt *models.RuntimeToken) { rt.WorkspaceID = ws.ID })
 	created := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 	duration := 17
-	input, output, policy := `{"hello":"world"}`, `{"result":"done"}`, `{"allowed":true,"checks":[{"source":"runtime","outcome":"allow_match"}]}`
+	input, output, policy := `{"hello":"world"}`, `{"result":"done"}`, `{"allowed":true,"checks":[{"source":"workspace policy","outcome":"allow_match"}]}`
 	first := createRun(t, client, &models.Run{
 		WorkspaceID: ws.ID, Provider: "example", Service: "example", Action: "example.echo",
 		Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess,
@@ -142,7 +152,7 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 		InputSummary: &input, OutputSummary: &output, Policy: &policy,
 	})
 	failedMessage := "policy_denied: action not allowed"
-	failedPolicy := `{"allowed":false,"code":"action_not_allowed","checks":[{"source":"runtime","outcome":"block_match","rule":"example.*"}]}`
+	failedPolicy := `{"allowed":false,"code":"action_not_allowed","checks":[{"source":"workspace policy","outcome":"block_match","rule":"example.*"}]}`
 	second := createRun(t, client, &models.Run{
 		WorkspaceID: ws.ID, Provider: "example", Service: "example", Action: "example.blocked",
 		Kind: models.RunKindAction, Caller: models.CallerMCP, Status: models.RunFailed,
@@ -154,7 +164,7 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 		Kind: models.RunKindAction, Caller: models.CallerWeb, Status: models.RunSuccess,
 		CreatedAt: created.Add(2 * time.Second), UpdatedAt: created.Add(2 * time.Second),
 	})
-	foreign := createRun(t, client, &models.Run{
+	createRun(t, client, &models.Run{
 		WorkspaceID: other.ID, Provider: "example", Service: "example", Action: "example.echo",
 		Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess,
 		CreatedAt: created.Add(3 * time.Second), UpdatedAt: created.Add(3 * time.Second),
@@ -178,6 +188,9 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 	}
 	if len(page2.Items) != 1 || page2.Items[0].ID != strconv.FormatInt(second.ID, 10) || page2.NextCursor == "" {
 		t.Fatalf("page 2 = %s, want second run and cursor", res.Body)
+	}
+	if page2.Items[0].ErrorCode != "policy_denied" || !strings.Contains(string(page2.Items[0].Policy), "action_not_allowed") {
+		t.Fatalf("failed run = %+v, want error code and policy checks", page2.Items[0])
 	}
 	var page3 consoleRunPage
 	res = browser.GetJSON("/api/console/runs?limit=1&cursor=" + page2.NextCursor)
@@ -205,21 +218,13 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 		t.Fatalf("runtime token missing: %+v", matches.Items[0])
 	}
 
-	detail := browser.GetJSON("/api/console/runs/" + strconv.FormatInt(second.ID, 10))
-	detail.AssertStatus(200)
-	var failedRun consoleRunView
-	if err := json.Unmarshal([]byte(detail.Body), &failedRun); err != nil {
-		t.Fatalf("decode detail: %v", err)
-	}
-	if failedRun.ErrorCode != "policy_denied" || !strings.Contains(string(failedRun.Policy), "action_not_allowed") {
-		t.Fatalf("detail = %s, want error code and policy checks", detail.Body)
-	}
-
-	browser.GetJSON("/api/console/runs/" + strconv.FormatInt(foreign.ID, 10)).AssertStatus(404)
-	browser.GetJSON("/api/console/runs/999999").AssertStatus(404)
-	browser.GetJSON("/api/console/runs/not-a-number").AssertStatus(404)
 	for _, bad := range []string{"limit=0", "limit=101", "caller=invalid", "ok=maybe", "cursor=invalid"} {
 		browser.GetJSON("/api/console/runs?" + bad).AssertStatus(400)
+	}
+
+	chinese := browser.Get("/console/runs?locale=zh-TW").AssertOK().AssertInertia("console/Console")
+	if !strings.Contains(chinese.Body, "工作區政策") {
+		t.Fatal("zh-TW policy source translation is missing for real workspace policy checks")
 	}
 
 	// A member without runs.read cannot read Console run data.
@@ -236,6 +241,5 @@ func TestConsoleRunsJSONFiltersPaginationAndDetail(t *testing.T) {
 		t.Fatalf("member: %v", err)
 	}
 	client.ActingAs(&auditor).GetJSON("/api/console/runs").AssertForbidden()
-	client.ActingAs(&auditor).GetJSON("/api/console/runs/" + strconv.FormatInt(first.ID, 10)).AssertForbidden()
 	client.ActingAs(&auditor).Get("/console/runs").AssertForbidden()
 }

@@ -71,7 +71,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/console/actions", console.Actions)
 		route.Get("/console/runs", console.Runs)
 		route.Get("/api/console/runs", console.RunsIndex)
-		route.Get("/api/console/runs/{id}", console.RunsShow)
 		route.Get("/console/access", console.Access)
 		route.Get("/console/resources", console.Resources)
 		route.Get("/console/settings", console.Settings)

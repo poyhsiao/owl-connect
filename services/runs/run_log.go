@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	_ "time/tzdata"
 
 	"go.laravel.com/model"
-	"go.laravel.com/web"
 
 	"app/models"
 	"app/services/contract"
@@ -46,41 +46,46 @@ type Page struct {
 	NextCursor string `json:"nextCursor,omitempty"`
 }
 
-type Cursor struct {
+type ServiceOption struct {
+	Service string `json:"service"`
+	Count   int    `json:"count"`
+}
+
+type runsCursor struct {
 	CreatedAt time.Time
 	ID        int64
 }
 
-func encodeCursor(c Cursor) string {
+func encodeCursor(c runsCursor) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(c.CreatedAt.Format(time.RFC3339Nano) + "|" + strconv.FormatInt(c.ID, 10)))
 }
 
-func decodeCursor(raw string) (Cursor, bool) {
+func decodeCursor(raw string) (runsCursor, bool) {
 	data, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return Cursor{}, false
+		return runsCursor{}, false
 	}
 	parts := strings.Split(string(data), "|")
 	if len(parts) != 2 {
-		return Cursor{}, false
+		return runsCursor{}, false
 	}
 	ts, err := time.Parse(time.RFC3339Nano, parts[0])
 	id, idErr := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil || idErr != nil || id <= 0 {
-		return Cursor{}, false
+		return runsCursor{}, false
 	}
 
-	return Cursor{CreatedAt: ts, ID: id}, true
+	return runsCursor{CreatedAt: ts, ID: id}, true
 }
 
 // Query holds the validated filter and keyset paging inputs.
 type Query struct {
 	Limit    int
-	Cursor   *Cursor
+	Cursor   *runsCursor
 	Service  string
 	ActionID string
-	Caller   string
-	OK       string
+	Caller   models.RunCaller
+	OK       *bool
 }
 
 func invalidQuery(message string) error {
@@ -89,7 +94,7 @@ func invalidQuery(message string) error {
 
 // ParseQuery validates run listing query parameters.
 func ParseQuery(values url.Values) (Query, error) {
-	q := Query{Limit: 50}
+	q := ParseFilters(values)
 	if raw := values.Get("limit"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 || parsed > 100 {
@@ -104,34 +109,63 @@ func ParseQuery(values url.Values) (Query, error) {
 		}
 		q.Cursor = &decoded
 	}
+	if len(values.Get("actionId")) > 256 {
+		return q, invalidQuery("actionId must be at most 256 characters.")
+	}
+	if raw := strings.TrimSpace(values.Get("caller")); raw != "" &&
+		raw != string(models.CallerHTTP) && raw != string(models.CallerMCP) && raw != string(models.CallerWeb) {
+		return q, invalidQuery("caller must be http, mcp or web.")
+	}
+	if raw := strings.TrimSpace(values.Get("ok")); raw != "" && raw != "true" && raw != "false" {
+		return q, invalidQuery("ok must be true or false.")
+	}
+	return q, nil
+}
+
+// ParseFilters normalizes individual filter parameters, dropping only invalid
+// fields. It backs the Console page's URL state so one bad parameter does not
+// erase the remaining filters.
+func ParseFilters(values url.Values) Query {
+	q := Query{Limit: 50}
 	q.Service = strings.TrimSpace(values.Get("service"))
 	q.ActionID = strings.TrimSpace(values.Get("actionId"))
 	if len(q.ActionID) > 256 {
-		return q, invalidQuery("actionId must be at most 256 characters.")
+		q.ActionID = ""
 	}
-	q.Caller = strings.TrimSpace(values.Get("caller"))
-	if q.Caller != "" && q.Caller != string(models.CallerHTTP) && q.Caller != string(models.CallerMCP) && q.Caller != string(models.CallerWeb) {
-		return q, invalidQuery("caller must be http, mcp or web.")
+	switch strings.TrimSpace(values.Get("caller")) {
+	case string(models.CallerHTTP):
+		q.Caller = models.CallerHTTP
+	case string(models.CallerMCP):
+		q.Caller = models.CallerMCP
+	case string(models.CallerWeb):
+		q.Caller = models.CallerWeb
 	}
-	q.OK = strings.TrimSpace(values.Get("ok"))
-	if q.OK != "" && q.OK != "true" && q.OK != "false" {
-		return q, invalidQuery("ok must be true or false.")
+	switch strings.TrimSpace(values.Get("ok")) {
+	case "true":
+		ok := true
+		q.OK = &ok
+	case "false":
+		ok := false
+		q.OK = &ok
 	}
-
-	return q, nil
+	return q
 }
 
 // Filters returns the normalized filter values for URL state.
 func (q Query) Filters() map[string]string {
-	return map[string]string{
+	filters := map[string]string{
 		"service":  q.Service,
 		"actionId": q.ActionID,
-		"caller":   q.Caller,
-		"ok":       q.OK,
+		"caller":   string(q.Caller),
+		"ok":       "",
 	}
+	if q.OK != nil {
+		filters["ok"] = strconv.FormatBool(*q.OK)
+	}
+	return filters
 }
 
-func FormatTime(value time.Time, timezone string) string {
+func formatTime(value time.Time, timezone string) string {
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		return value.In(time.UTC).Format("2006-01-02 15:04 MST")
@@ -146,7 +180,6 @@ func toView(row models.Run, timezone string, connectionNames map[int64]string) V
 		ActionID:          row.Action,
 		Caller:            row.Caller,
 		StartedAt:         row.CreatedAt,
-		CreatedAtLabel:    FormatTime(row.CreatedAt, timezone),
 		DurationMs:        row.DurationMs,
 		OK:                row.Status == models.RunSuccess,
 		ConnectionID:      row.ConnectionID,
@@ -181,7 +214,7 @@ func toView(row models.Run, timezone string, connectionNames map[int64]string) V
 	return view
 }
 
-func buildQuery(workspaceID int64, q Query, cursor *Cursor) *model.Builder[models.Run] {
+func buildQuery(workspaceID int64, q Query, cursor *runsCursor) *model.Builder[models.Run] {
 	b := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID))
 	if q.Service != "" {
 		b = b.WhereEq("service", q.Service)
@@ -192,9 +225,9 @@ func buildQuery(workspaceID int64, q Query, cursor *Cursor) *model.Builder[model
 	if q.Caller != "" {
 		b = b.WhereEq("caller", q.Caller)
 	}
-	if q.OK != "" {
+	if q.OK != nil {
 		status := models.RunFailed
-		if q.OK == "true" {
+		if *q.OK {
 			status = models.RunSuccess
 		}
 		b = b.WhereEq("status", status)
@@ -211,8 +244,18 @@ func buildQuery(workspaceID int64, q Query, cursor *Cursor) *model.Builder[model
 }
 
 // List returns one filtered, keyset-paged page of runs scoped to a Workspace.
-func List(r *web.Request, workspace *models.Workspace, q Query) (Page, error) {
-	rows, err := buildQuery(workspace.ID, q, q.Cursor).Limit(q.Limit + 1).Get(r)
+func List(ctx context.Context, workspace *models.Workspace, q Query) (Page, error) {
+	return list(ctx, workspace, q, false)
+}
+
+// ListForConsole enriches a page with the Workspace timezone label and
+// connection display names for Console row rendering.
+func ListForConsole(ctx context.Context, workspace *models.Workspace, q Query) (Page, error) {
+	return list(ctx, workspace, q, true)
+}
+
+func list(ctx context.Context, workspace *models.Workspace, q Query, console bool) (Page, error) {
+	rows, err := buildQuery(workspace.ID, q, q.Cursor).Limit(q.Limit + 1).Get(ctx)
 	if err != nil {
 		return Page{}, err
 	}
@@ -221,40 +264,64 @@ func List(r *web.Request, workspace *models.Workspace, q Query) (Page, error) {
 		rows = rows[:q.Limit]
 	}
 
-	names, err := connectionNamesFor(r, workspace.ID, rows)
-	if err != nil {
-		return Page{}, err
+	names := make(map[int64]string)
+	if console {
+		names, err = connectionNamesFor(ctx, workspace.ID, rows)
+		if err != nil {
+			return Page{}, err
+		}
 	}
 
 	page := Page{Items: make([]View, 0, len(rows))}
 	for _, row := range rows {
-		page.Items = append(page.Items, toView(row, workspace.Timezone, names))
+		view := toView(row, workspace.Timezone, names)
+		if console {
+			view.CreatedAtLabel = formatTime(row.CreatedAt, workspace.Timezone)
+		}
+		page.Items = append(page.Items, view)
 	}
 	if hasMore {
 		last := rows[len(rows)-1]
-		page.NextCursor = encodeCursor(Cursor{CreatedAt: last.CreatedAt, ID: last.ID})
+		page.NextCursor = encodeCursor(runsCursor{CreatedAt: last.CreatedAt, ID: last.ID})
 	}
 
 	return page, nil
 }
 
 // Find returns the full audit view of one run inside a Workspace.
-func Find(r *web.Request, workspace *models.Workspace, id int64) (View, error) {
+func Find(ctx context.Context, workspace *models.Workspace, id int64) (View, error) {
 	row, err := model.Query[models.Run]().
 		Scope(models.RunForWorkspace(workspace.ID)).
 		WhereEq("id", id).
-		First(r)
+		First(ctx)
 	if err != nil {
 		return View{}, err
 	}
-	names, err := connectionNamesFor(r, workspace.ID, []models.Run{row})
-	if err != nil {
-		return View{}, err
-	}
-	return toView(row, workspace.Timezone, names), nil
+	return toView(row, workspace.Timezone, nil), nil
 }
 
-func connectionNamesFor(r *web.Request, workspaceID int64, rows []models.Run) (map[int64]string, error) {
+// ServiceOptions counts a Workspace's runs by service for Console filter menus.
+func ServiceOptions(ctx context.Context, workspaceID int64) ([]ServiceOption, error) {
+	rows, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[string]int)
+	for _, row := range rows {
+		service := row.Service
+		if service == "" {
+			service = row.Provider
+		}
+		counts[service]++
+	}
+	options := make([]ServiceOption, 0, len(counts))
+	for service, count := range counts {
+		options = append(options, ServiceOption{Service: service, Count: count})
+	}
+	return options, nil
+}
+
+func connectionNamesFor(ctx context.Context, workspaceID int64, rows []models.Run) (map[int64]string, error) {
 	seen := make(map[int64]bool)
 	ids := make([]int64, 0)
 	for _, row := range rows {
@@ -270,7 +337,7 @@ func connectionNamesFor(r *web.Request, workspaceID int64, rows []models.Run) (m
 	connections, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(workspaceID)).
 		WhereIn("id", ids).
-		Get(r)
+		Get(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -31,10 +31,16 @@ export type RunLogView = {
     errorMessage?: string;
 };
 
+export type ServiceOption = {
+    service: string;
+    count: number;
+};
+
 type RunsPageProps = {
     initialRuns: RunLogView[];
     nextCursor?: string;
     filters: RunFilters;
+    serviceOptions?: ServiceOption[];
     translations: Record<string, string>;
 };
 
@@ -49,7 +55,7 @@ const buttonClass =
 const thClass = 'border-b border-black/10 px-2 py-2 text-left font-medium whitespace-nowrap dark:border-white/15';
 const tdClass = 'border-b border-black/5 px-2 py-2 align-top dark:border-white/10';
 
-function parseFilters(input: Partial<RunFilters> | undefined): RunFilters {
+function parseFilters(input: Partial<RunFilters> | Record<string, string> | undefined): RunFilters {
     const caller = input?.caller ?? '';
     const ok = input?.ok ?? '';
     return {
@@ -78,7 +84,7 @@ function syncUrl(filters: RunFilters): void {
         else query.delete(key);
     }
     const suffix = query.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${suffix ? `?${suffix}` : ''}`);
+    window.history.pushState(null, '', `${window.location.pathname}${suffix ? `?${suffix}` : ''}`);
 }
 
 function compactSummary(value?: string | null): string {
@@ -108,6 +114,7 @@ export default function RunsPage({
     initialRuns,
     nextCursor: initialCursor = '',
     filters: initialFilters,
+    serviceOptions: initialServiceOptions = [],
     translations,
 }: RunsPageProps) {
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
@@ -126,6 +133,17 @@ export default function RunsPage({
         const timeout = window.setTimeout(() => setCopiedID(null), 1500);
         return () => window.clearTimeout(timeout);
     }, [copiedID]);
+
+    useEffect(() => {
+        function onPopState(): void {
+            const next = parseFilters(Object.fromEntries(new URLSearchParams(window.location.search)));
+            setFilters(next);
+            setActionDraft(next.actionId);
+            void fetchPage(next);
+        }
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
 
     async function fetchPage(nextFilters: RunFilters, cursor?: string, append = false): Promise<void> {
         const generation = ++requestGeneration.current;
@@ -198,6 +216,9 @@ export default function RunsPage({
         serviceCounts.set(run.service, (serviceCounts.get(run.service) ?? 0) + 1);
         callers.add(run.caller);
     }
+    for (const option of initialServiceOptions) {
+        serviceCounts.set(option.service, Math.max(serviceCounts.get(option.service) ?? 0, option.count));
+    }
     if (filters.service && !serviceCounts.has(filters.service)) {
         serviceCounts.set(filters.service, 0);
     }
@@ -210,7 +231,9 @@ export default function RunsPage({
                 <h2 className="mb-1 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
                     {t('runs.title', 'Runs')}
                 </h2>
-                <p className="text-xs text-[#706f6c] dark:text-[#A3A39F]">Times are shown in the workspace timezone.</p>
+                <p className="text-xs text-[#706f6c] dark:text-[#A3A39F]">
+                    {t('runs.timezoneNote', 'Times are shown in the workspace timezone.')}
+                </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

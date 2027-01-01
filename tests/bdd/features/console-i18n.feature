@@ -43,11 +43,14 @@ Feature: Console 頁面、語系與時區
     Then 只顯示甲使用的 managed_project 與 oauth_source
     And Instance Identity 僅對 Platform SuperAdmin 以 deployment 層級顯示
 
-  Scenario: Console Runs 支援篩選、cursor 分頁與明細
+  Scenario: Console Runs 支援篩選與 URL 狀態
     Given Workspace 甲有多筆不同 action、service、caller 與結果的 Run
     When 甲的 Member 以 action、service、caller、ok 篩選 /console/runs
     Then 篩選條件保存於 URL，且只列出符合條件的 Run
-    And 每列顯示耗時、Connection/Policy/Token 脈絡、輸入與結果摘要、錯誤碼與 Execution ID 複製
-    When Member 以 cursor 載入更多或展開結果
-    Then 接續取得後續 Run，並顯示完整輸出結果
+
+  Scenario: Console Runs 以 cursor 分頁並顯示明細
+    Given Workspace 甲有多筆 Run 與一筆失敗的政策拒絕 Run
+    When 甲的 Member 載入更多並展開結果
+    Then 以 cursor 接續取得後續 Run 並顯示完整輸出結果
+    And 每列顯示耗時、Connection/Policy/Token 脈絡、輸入摘要、錯誤碼與 Execution ID 複製
     And 只能讀取 Workspace 甲的 Run
