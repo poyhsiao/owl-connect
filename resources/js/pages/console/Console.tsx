@@ -821,7 +821,10 @@ export default function Console({
                             ) : null}
                         </div>
 
+                        {/* Remount on workspace switch so an in-flight policy save for the
+                            previous workspace cannot commit into the newly selected one. */}
                         <AccessPolicyTools
+                            key={workspace?.id ?? 'none'}
                             workspaceId={workspace?.id ?? null}
                             runtimePolicy={runtimePolicy}
                             deploymentPolicy={deploymentPolicy}
