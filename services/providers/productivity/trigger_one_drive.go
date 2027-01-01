@@ -93,7 +93,9 @@ func oneDriveTriggerDeltaSuccess(response triggerPollResponse) error {
 }
 
 var oneDriveTriggerTokenPattern = regexp.MustCompile(`[?&]token=([^&#]+)`)
-var oneDriveTriggerParenTokenPattern = regexp.MustCompile(`\(token='([^']+)'\)`)
+
+// Graph documents both (token='...') and (token=...) continuation forms.
+var oneDriveTriggerParenTokenPattern = regexp.MustCompile(`\(token=(?:'([^']+)'|([^)\s]+))\)`)
 
 func oneDriveTriggerParseToken(link string) (string, bool) {
 	raw := ""
@@ -101,6 +103,9 @@ func oneDriveTriggerParseToken(link string) (string, bool) {
 		raw = match[1]
 	} else if match := oneDriveTriggerParenTokenPattern.FindStringSubmatch(link); match != nil {
 		raw = match[1]
+		if raw == "" {
+			raw = match[2]
+		}
 	} else {
 		return "", false
 	}
@@ -144,8 +149,25 @@ func (e *OneDriveTriggerExecutor) validateItem(ctx context.Context, req contract
 	return oneDriveTriggerSuccess(response, field+" validation")
 }
 
+// oneDriveTriggerDeltaEndpoint scopes the feed to the configured folder
+// when one is set: delta tombstones for items in that folder may omit
+// parentReference, so a drive-wide feed cannot tell whether they belong
+// to the folder, while the folder-scoped feed guarantees membership.
+func oneDriveTriggerDeltaEndpoint(config oneDriveTriggerConfig) string {
+	if config.parentFolderID != "" {
+		return "/me/drive/items/" + url.PathEscape(config.parentFolderID) + "/delta"
+	}
+	return "/me/drive/root/delta"
+}
+
 func (e *OneDriveTriggerExecutor) seed(ctx context.Context, req contract.TriggerExecuteRequest, config oneDriveTriggerConfig) (map[string]any, error) {
-	response, err := e.get(ctx, req, "/me/drive/root/delta", url.Values{"token": {"latest"}})
+	if err := e.validateItem(ctx, req, "parentFolderId", config.parentFolderID); err != nil {
+		return nil, err
+	}
+	if err := e.validateItem(ctx, req, "itemId", config.itemID); err != nil {
+		return nil, err
+	}
+	response, err := e.get(ctx, req, oneDriveTriggerDeltaEndpoint(config), url.Values{"token": {"latest"}})
 	if err != nil {
 		return nil, err
 	}
@@ -160,12 +182,6 @@ func (e *OneDriveTriggerExecutor) seed(ctx context.Context, req contract.Trigger
 	token, ok := oneDriveTriggerParseToken(link)
 	if !ok {
 		return nil, triggerPollTransient("OneDrive delta seeding response has no delta token.")
-	}
-	if err := e.validateItem(ctx, req, "parentFolderId", config.parentFolderID); err != nil {
-		return nil, err
-	}
-	if err := e.validateItem(ctx, req, "itemId", config.itemID); err != nil {
-		return nil, err
 	}
 	return map[string]any{
 		"deltaToken":   token,
@@ -309,7 +325,7 @@ func (e *OneDriveTriggerExecutor) read(ctx context.Context, req contract.Trigger
 		token = checkpoint.pageToken
 	}
 	pageSize := min(config.maxItemsPerPoll, maximumPollEventsPerPage)
-	response, err := e.get(ctx, req, "/me/drive/root/delta", url.Values{
+	response, err := e.get(ctx, req, oneDriveTriggerDeltaEndpoint(config), url.Values{
 		"$top":  {strconv.Itoa(pageSize)},
 		"token": {token},
 	})
@@ -373,7 +389,10 @@ func (e *OneDriveTriggerExecutor) read(ctx context.Context, req contract.Trigger
 			continue
 		}
 		parent, _ := providers.TriggerMap(item["parentReference"])
-		if config.parentFolderID != "" && stringValue(parent["id"]) != config.parentFolderID {
+		parentID := stringValue(parent["id"])
+		// A parentless tombstone from the folder-scoped feed is in scope by
+		// construction; every other item must name the configured parent.
+		if config.parentFolderID != "" && parentID != config.parentFolderID && (item["deleted"] == nil || parentID != "") {
 			filtered++
 			continue
 		}

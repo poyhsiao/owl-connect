@@ -1433,7 +1433,9 @@ func (e *GoogledriveTriggerExecutor) readFileChange(ctx context.Context, req con
 	}
 	since := checkpoint.since
 	if hasMaxSeen {
-		since = maxSeen
+		// The watermark must never regress: a remaining lookback-window file
+		// older than the checkpoint must not reopen the pre-seed window.
+		since, _ = googleDriveFileChangeLater(maxSeen, checkpoint.since, true)
 	}
 	next := googleDriveFileChangeCheckpointValue(checkpoint, config.changeType, since, consumed, map[string]any{})
 	return triggerPollOutputs(next, events, 0, false), nil

@@ -53,15 +53,15 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 			_, _ = w.Write([]byte(`{"id":"parent-1"}`))
 		case r.URL.Path == "/me/drive/items/missing":
 			w.WriteHeader(http.StatusNotFound)
-		case r.URL.Path == "/me/drive/root/delta" && q.Get("token") == "latest":
-			_, _ = w.Write([]byte(`{"@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/root/delta?token=tok1","value":[]}`))
-		case r.URL.Path == "/me/drive/root/delta" && q.Get("token") == "expired":
+		case r.URL.Path == "/me/drive/items/parent-1/delta" && q.Get("token") == "latest":
+			_, _ = w.Write([]byte(`{"@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/items/parent-1/delta?token=tok1","value":[]}`))
+		case r.URL.Path == "/me/drive/items/parent-1/delta" && q.Get("token") == "expired":
 			w.WriteHeader(http.StatusGone)
-		case r.URL.Path == "/me/drive/root/delta" && q.Get("token") == "tok1":
+		case r.URL.Path == "/me/drive/items/parent-1/delta" && q.Get("token") == "tok1":
 			top = q.Get("$top")
-			_, _ = w.Write([]byte(`{"@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/root/delta?token=tok2","value":[{"id":"f1","createdDateTime":"2026-01-03T00:00:00Z","eTag":"etag1","file":{"mimeType":"text/plain"},"name":"a.txt","parentReference":{"driveId":"d1","id":"parent-1"},"size":12,"webUrl":"https://example.com/a"},{"id":"f2","createdDateTime":"2026-01-01T00:00:00Z","eTag":"etag2","file":{},"name":"b.txt","parentReference":{"id":"other"}},{"id":"f3","deleted":{},"name":"gone.txt","parentReference":{"id":"parent-1"}},{"id":"root","root":{},"name":"root"}]}`))
-		case r.URL.Path == "/me/drive/root/delta" && q.Get("token") == "tok2":
-			_, _ = w.Write([]byte(`{"@odata.nextLink":"https://graph.microsoft.com/v1.0/me/drive/root/delta?token=page2","value":[{"id":"f1","createdDateTime":"2026-01-03T00:00:00Z","eTag":"etag9","file":{},"name":"a.txt","parentReference":{"id":"parent-1"}}]}`))
+			_, _ = w.Write([]byte(`{"@odata.deltaLink":"https://graph.microsoft.com/v1.0/me/drive/items/parent-1/delta?token=tok2","value":[{"id":"f1","createdDateTime":"2026-01-03T00:00:00Z","eTag":"etag1","file":{"mimeType":"text/plain"},"name":"a.txt","parentReference":{"driveId":"d1","id":"parent-1"},"size":12,"webUrl":"https://example.com/a"},{"id":"f2","createdDateTime":"2026-01-01T00:00:00Z","eTag":"etag2","file":{},"name":"b.txt","parentReference":{"id":"other"}},{"id":"f3","deleted":{},"name":"gone.txt","parentReference":{"id":"parent-1"}},{"id":"f4","deleted":{},"name":"gone2.txt"},{"id":"root","root":{},"name":"root"}]}`))
+		case r.URL.Path == "/me/drive/items/parent-1/delta" && q.Get("token") == "tok2":
+			_, _ = w.Write([]byte(`{"@odata.nextLink":"https://graph.microsoft.com/v1.0/me/drive/items/parent-1/delta?token=page2","value":[{"id":"f1","createdDateTime":"2026-01-03T00:00:00Z","eTag":"etag9","file":{},"name":"a.txt","parentReference":{"id":"parent-1"}}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -93,7 +93,7 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 	}
 	out := read.(map[string]any)
 	events := out["events"].([]any)
-	if len(events) != 2 || out["filtered"] != 1 {
+	if len(events) != 3 || out["filtered"] != 1 {
 		t.Fatalf("events = %d filtered = %v (%+v)", len(events), out["filtered"], out)
 	}
 	if top != "50" {
@@ -111,6 +111,12 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 	deletedPayload := events[1].(map[string]any)["payload"].(map[string]any)
 	if deletedPayload["changeType"] != "deleted" || deletedPayload["itemType"] != "file" || deletedPayload["eTag"] != nil {
 		t.Fatalf("deleted payload = %+v", deletedPayload)
+	}
+	// A tombstone without parentReference from the folder-scoped feed must
+	// not be dropped while the checkpoint advances past it.
+	parentlessPayload := events[2].(map[string]any)["payload"].(map[string]any)
+	if parentlessPayload["changeType"] != "deleted" || parentlessPayload["itemId"] != "f4" {
+		t.Fatalf("parentless tombstone payload = %+v", parentlessPayload)
 	}
 	cp := out["checkpoint"].(map[string]any)
 	if cp["deltaToken"] != "tok2" {
@@ -146,5 +152,24 @@ func TestOneDriveTriggerSeedPollAndFailures(t *testing.T) {
 		Credentials: `{"accessToken":"wrong"}`, Input: map[string]any{"config": config},
 	}); err == nil || !triggerPollIsConnection(err) {
 		t.Fatalf("bad credentials err = %v", err)
+	}
+}
+
+func TestOneDriveTriggerParseTokenForms(t *testing.T) {
+	cases := []struct {
+		link string
+		want string
+		ok   bool
+	}{
+		{"https://graph.microsoft.com/v1.0/me/drive/root/delta(token=1230919asd190410jlka)", "1230919asd190410jlka", true},
+		{"https://graph.microsoft.com/v1.0/me/drive/root/delta?(token='MzslMjM0')", "MzslMjM0", true},
+		{"https://graph.microsoft.com/v1.0/me/drive/root/delta?token=tok1", "tok1", true},
+		{"https://graph.microsoft.com/v1.0/me/drive/root/delta", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := oneDriveTriggerParseToken(tc.link)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("parseToken(%q) = %q, %v; want %q, %v", tc.link, got, ok, tc.want, tc.ok)
+		}
 	}
 }

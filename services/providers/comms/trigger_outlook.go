@@ -142,6 +142,32 @@ func outlookSuccess(response triggerPollResponse, operation string) error {
 	return triggerPollTransient(triggerPollMessage("Outlook %s failed with status %d.", operation, response.Status))
 }
 
+func outlookNextLinkToken(data any) (string, bool) {
+	object, _ := providers.TriggerMap(data)
+	link, _ := object["@odata.nextLink"].(string)
+	if link == "" {
+		return "", false
+	}
+	parsed, err := url.Parse(link)
+	if err != nil {
+		return "", true
+	}
+	return parsed.Query().Get("$skiptoken"), true
+}
+
+func outlookAllProcessed(rows []map[string]any, processed map[string]bool) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	for _, row := range rows {
+		id, ok := row["id"].(string)
+		if !ok || !processed[id] {
+			return false
+		}
+	}
+	return true
+}
+
 func outlookMessages(data any) []map[string]any {
 	object, _ := providers.TriggerMap(data)
 	raw, _ := object["value"].([]any)
@@ -323,19 +349,47 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 	if err != nil {
 		return nil, err
 	}
-	response, err := e.get(ctx, req, outlookEndpoint(config.folder), url.Values{
-		"$filter":  {outlookFilter(config, checkpoint.lastReceivedDateTime)},
-		"$orderby": {"receivedDateTime asc"},
-		"$select":  {outlookMessageSelect},
-		"$top":     {strconv.Itoa(config.maxMessagesPerPoll)},
-	})
-	if err != nil {
-		return nil, err
+	processed := make(map[string]bool, len(checkpoint.boundaryMessageIDs))
+	for _, id := range checkpoint.boundaryMessageIDs {
+		processed[id] = true
 	}
-	if err := outlookSuccess(response, "message list"); err != nil {
-		return nil, err
+	// A full page of only already-processed boundary messages does not mean
+	// the cursor is stuck: the page may simply be exhausted, or unread
+	// messages may follow it via @odata.nextLink. Follow the continuation
+	// only while every row seen so far is already processed, so unread
+	// messages after a full boundary page stay reachable; an exhausted
+	// processed page then falls through to an empty successful poll.
+	rows := make([]map[string]any, 0)
+	var lastPage []map[string]any
+	skipToken := ""
+	for {
+		query := url.Values{
+			"$filter":  {outlookFilter(config, checkpoint.lastReceivedDateTime)},
+			"$orderby": {"receivedDateTime asc"},
+			"$select":  {outlookMessageSelect},
+			"$top":     {strconv.Itoa(config.maxMessagesPerPoll)},
+		}
+		if skipToken != "" {
+			query.Set("$skiptoken", skipToken)
+		}
+		response, err := e.get(ctx, req, outlookEndpoint(config.folder), query)
+		if err != nil {
+			return nil, err
+		}
+		if err := outlookSuccess(response, "message list"); err != nil {
+			return nil, err
+		}
+		lastPage = outlookMessages(response.Data)
+		rows = append(rows, lastPage...)
+		token, hasNext := outlookNextLinkToken(response.Data)
+		if len(lastPage) < config.maxMessagesPerPoll || !hasNext || token == "" || token == skipToken {
+			break
+		}
+		if !outlookAllProcessed(rows, processed) {
+			break
+		}
+		skipToken = token
 	}
-	rows := outlookMessages(response.Data)
 	if len(rows) == 0 {
 		return triggerPollOutputs(outlookCheckpointMap(checkpoint), nil, 0, false), nil
 	}
@@ -350,24 +404,7 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 		}
 	}
 	moved := watermarkMs > previousMs
-	processed := make(map[string]bool, len(checkpoint.boundaryMessageIDs))
-	for _, id := range checkpoint.boundaryMessageIDs {
-		processed[id] = true
-	}
-	full := len(rows) >= config.maxMessagesPerPoll
-	if full && !moved {
-		allProcessed := true
-		for _, row := range rows {
-			id, ok := row["id"].(string)
-			if !ok || !processed[id] {
-				allProcessed = false
-				break
-			}
-		}
-		if allProcessed {
-			return nil, triggerPollPermanent("Outlook cursor is stuck on a full timestamp boundary; increase maxMessagesPerPoll and resume the Trigger.")
-		}
-	}
+	full := len(lastPage) >= config.maxMessagesPerPoll
 	boundarySet := make(map[string]bool)
 	boundaryOrder := []string{}
 	addBoundary := func(id string) {

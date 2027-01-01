@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -322,6 +323,12 @@ func TestGoogleDriveFileChangeSeedPollAndFailures(t *testing.T) {
 					_, _ = w.Write([]byte(`{"files":[]}`))
 					return
 				}
+				if strings.Contains(q.Get("q"), "createdTime >= '2026-01-03T00:59:00.000Z'") {
+					// Only the older lookback-window file remains; the
+					// watermark must not regress to its timestamp.
+					_, _ = w.Write([]byte(`{"files":[{"id":"f2","name":"b.txt","mimeType":"text/plain","createdTime":"2026-01-03T00:30:00Z","modifiedTime":"2026-01-03T00:30:00Z","parents":["folder123"]}]}`))
+					return
+				}
 				_, _ = w.Write([]byte(`{"files":[{"id":"f1","name":"a.txt","mimeType":"text/plain","createdTime":"2026-01-03T01:00:00Z","modifiedTime":"2026-01-03T02:00:00Z","parents":["folder123"],"webViewLink":"https://example.com/a","driveId":"d1","size":"12","lastModifyingUser":{"displayName":"Ann","emailAddress":"a@example.com"}},{"id":"f2","name":"b.txt","mimeType":"text/plain","createdTime":"2026-01-03T00:30:00Z","modifiedTime":"2026-01-03T00:30:00Z","parents":["folder123"]}]}`))
 			}
 		default:
@@ -394,6 +401,15 @@ func TestGoogleDriveFileChangeSeedPollAndFailures(t *testing.T) {
 	}
 	if !foundQuery {
 		t.Fatalf("queries = %v want q=%q", listQueries, wantQuery)
+	}
+
+	// A remaining older lookback file must not move the watermark backward.
+	again, err := call(config, cp)
+	if err != nil {
+		t.Fatalf("again: %v", err)
+	}
+	if got := again.(map[string]any)["checkpoint"].(map[string]any)["since"]; got != "2026-01-03T01:00:00Z" {
+		t.Fatalf("since regressed to %v", got)
 	}
 
 	// Paged continuation keeps the page token and maxSeen in the checkpoint.

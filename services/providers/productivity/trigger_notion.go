@@ -216,12 +216,6 @@ func (e *NotionTriggerExecutor) resolveDataSource(ctx context.Context, req contr
 	return "", triggerPollPermanent("The Notion database has multiple data sources; configure dataSourceId.")
 }
 
-func notionTriggerCeilMinute(now time.Time) string {
-	ms := now.UnixMilli()
-	ceiled := ((ms + 59_999) / 60_000) * 60_000
-	return triggerPollISO(time.UnixMilli(ceiled).UTC())
-}
-
 func (e *NotionTriggerExecutor) seed(ctx context.Context, req contract.TriggerExecuteRequest, config notionTriggerConfig) (map[string]any, error) {
 	dataSourceID, err := e.resolveDataSource(ctx, req, config)
 	if err != nil {
@@ -240,9 +234,11 @@ func (e *NotionTriggerExecutor) seed(ctx context.Context, req contract.TriggerEx
 	if err := notionTriggerSuccess(response, "seed probe query"); err != nil {
 		return nil, err
 	}
+	// The seed watermark must not be in the future: a ceiled boundary would
+	// permanently skip pages created between seeding and that boundary.
 	checkpoint := notionTriggerCheckpoint{
 		cursorField: field, dataSourceID: dataSourceID,
-		since: notionTriggerCeilMinute(providers.TriggerNow(req)), target: notionTriggerTarget(config),
+		since: triggerPollISO(providers.TriggerNow(req)), target: notionTriggerTarget(config),
 	}
 	return notionTriggerCheckpointMap(checkpoint), nil
 }
@@ -272,7 +268,12 @@ func notionTriggerQueryBody(checkpoint notionTriggerCheckpoint, budget int, star
 	return body
 }
 
-func notionTriggerClassify(page map[string]any) string {
+func notionTriggerClassify(page map[string]any, cursorField string) string {
+	// Rows selected by the created_time cursor were created after the
+	// checkpoint, so they are page_added even if edited before the poll.
+	if cursorField == "created_time" {
+		return "page_added"
+	}
 	created, _ := page["created_time"].(string)
 	lastEdited, _ := page["last_edited_time"].(string)
 	createdISO, createdOK := triggerPollInstant(created)
@@ -406,7 +407,9 @@ func notionTriggerAdvanceCheckpoint(checkpoint notionTriggerCheckpoint, ending, 
 		return pinned
 	}
 	if checkpoint.sinceOnly {
-		return escaped
+		// An incomplete drain may not have read every row at this timestamp;
+		// keep the inclusive pinned boundary until a complete drain escapes.
+		return pinned
 	}
 	return notionTriggerAdvance{since: checkpoint.since, sinceOnly: true}
 }
@@ -448,7 +451,7 @@ func (e *NotionTriggerExecutor) drain(ctx context.Context, req contract.TriggerE
 			if timestamp != "" {
 				newest, hasNewest = notionTriggerLater(newest, hasNewest, timestamp)
 			}
-			kind := notionTriggerClassify(row)
+			kind := notionTriggerClassify(row, checkpoint.cursorField)
 			if !containsString(config.events, kind) {
 				filtered++
 			} else {

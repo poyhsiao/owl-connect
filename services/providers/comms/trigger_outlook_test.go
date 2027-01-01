@@ -152,3 +152,64 @@ func TestOutlookTriggerSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("bad credentials err = %v", err)
 	}
 }
+
+func TestOutlookTriggerFullProcessedPage(t *testing.T) {
+	ctx := context.Background()
+	config := outlookTriggerTestConfig()
+	config["maxMessagesPerPoll"] = float64(1)
+	checkpoint := map[string]any{
+		"boundaryMessageIds":   []any{"m1"},
+		"lastReceivedDateTime": "2026-01-01T00:00:00Z",
+	}
+	call := func(executor *OutlookTriggerExecutor) (map[string]any, error) {
+		out, err := executor.Execute(ctx, contract.TriggerExecuteRequest{
+			TriggerID: "outlook.on_message_received", Operation: models.TriggerRead,
+			Credentials: `{"accessToken":"ol-token"}`, Input: map[string]any{"config": config, "checkpoint": checkpoint},
+		})
+		if err != nil {
+			return nil, err
+		}
+		return out.(map[string]any), nil
+	}
+
+	// Exhausted full page of processed boundary messages: empty success, not
+	// a permanent stuck-cursor error.
+	exhausted := outlookTriggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"value":[{"id":"m1","receivedDateTime":"2026-01-01T00:00:00Z","subject":"Invoice"}]}`))
+	})
+	out, err := call(exhausted)
+	if err != nil {
+		t.Fatalf("exhausted full processed page: %v", err)
+	}
+	if got := out["events"].([]any); len(got) != 0 || out["hasMore"] == true {
+		t.Fatalf("exhausted out = %+v", out)
+	}
+	if got := out["checkpoint"].(map[string]any)["lastReceivedDateTime"]; got != "2026-01-01T00:00:00Z" {
+		t.Fatalf("exhausted checkpoint = %+v", out["checkpoint"])
+	}
+
+	// The same processed page with a continuation must reach the unread
+	// message on the next page instead of failing or repeating page one.
+	continued := outlookTriggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		if r.URL.Query().Get("$skiptoken") == "skip1" {
+			_, _ = w.Write([]byte(`{"value":[{"id":"m2","receivedDateTime":"2026-01-01T00:00:05Z","subject":"Invoice #2"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"@odata.nextLink":"https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$skiptoken=skip1","value":[{"id":"m1","receivedDateTime":"2026-01-01T00:00:00Z","subject":"Invoice"}]}`))
+	})
+	out, err = call(continued)
+	if err != nil {
+		t.Fatalf("continued full processed page: %v", err)
+	}
+	events := out["events"].([]any)
+	if len(events) != 1 || events[0].(map[string]any)["payload"].(map[string]any)["messageId"] != "m2" {
+		t.Fatalf("continued events = %+v", out)
+	}
+	cp := out["checkpoint"].(map[string]any)
+	boundary, _ := cp["boundaryMessageIds"].([]any)
+	if cp["lastReceivedDateTime"] != "2026-01-01T00:00:05Z" || len(boundary) != 1 || boundary[0] != "m2" {
+		t.Fatalf("continued checkpoint = %+v", cp)
+	}
+}

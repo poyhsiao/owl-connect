@@ -110,7 +110,7 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 	}
 	seedOut := seed.(map[string]any)
 	seedCP := seedOut["checkpoint"].(map[string]any)
-	if seedCP["cursorField"] != "last_edited_time" || seedCP["dataSourceId"] != "ds-1" || seedCP["since"] != "2026-01-02T03:05:00.000Z" || seedCP["target"] != target {
+	if seedCP["cursorField"] != "last_edited_time" || seedCP["dataSourceId"] != "ds-1" || seedCP["since"] != "2026-01-02T03:04:30.000Z" || seedCP["target"] != target {
 		t.Fatalf("seed checkpoint = %+v", seedCP)
 	}
 	if len(seedOut["events"].([]any)) != 0 {
@@ -190,7 +190,7 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 		t.Fatalf("reseeded: %v", err)
 	}
 	rsCP := reseeded.(map[string]any)["checkpoint"].(map[string]any)
-	if rsCP["since"] != "2026-01-02T03:05:00.000Z" || rsCP["target"] != target {
+	if rsCP["since"] != "2026-01-02T03:04:30.000Z" || rsCP["target"] != target {
 		t.Fatalf("reseeded checkpoint = %+v", rsCP)
 	}
 
@@ -212,5 +212,52 @@ func TestNotionTriggerSeedPollAndFailures(t *testing.T) {
 		Credentials: `{"accessToken":"wrong"}`, Input: map[string]any{"config": config},
 	}); err == nil || !triggerPollIsConnection(err) {
 		t.Fatalf("bad credentials err = %v", err)
+	}
+}
+
+func TestNotionTriggerCreatedCursorEmitsPageAdded(t *testing.T) {
+	executor := notionTriggerTestExecutor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"has_more":false,"results":[{"id":"page-new","created_time":"2026-01-02T04:01:00Z","last_edited_time":"2026-01-02T04:02:00Z","properties":{}}]}`))
+	})
+	config := notionTriggerTestConfig()
+	config["events"] = []any{"page_added"}
+	checkpoint := map[string]any{
+		"cursorField": "created_time", "dataSourceId": "ds-1", "since": "2026-01-02T04:00:00Z",
+		"target": "12345678-1234-1234-1234-123456789ABC|",
+	}
+	out, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		TriggerID: "notion.on_database_page_event", Operation: models.TriggerRead,
+		Now: time.Date(2026, 1, 2, 4, 3, 0, 0, time.UTC), Credentials: `{"accessToken":"nt-token"}`,
+		Input: map[string]any{"config": config, "checkpoint": checkpoint},
+	})
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	result := out.(map[string]any)
+	events := result["events"].([]any)
+	if len(events) != 1 || result["filtered"] != 0 {
+		t.Fatalf("events = %+v", result)
+	}
+	event := events[0].(map[string]any)
+	if event["dedupeKey"] != "added:page-new" || event["payload"].(map[string]any)["event"] != "page_added" {
+		t.Fatalf("event = %+v", event)
+	}
+	if result["checkpoint"].(map[string]any)["since"] != "2026-01-02T04:01:00Z" {
+		t.Fatalf("checkpoint = %+v", result["checkpoint"])
+	}
+}
+
+func TestNotionTriggerAdvanceKeepsIncompleteBoundary(t *testing.T) {
+	since := "2026-01-02T03:00:00Z"
+	checkpoint := notionTriggerCheckpoint{cursorField: "last_edited_time", since: since, sinceOnly: true}
+	now := time.Date(2026, 1, 2, 3, 2, 0, 0, time.UTC)
+	got := notionTriggerAdvanceCheckpoint(checkpoint, "truncated", since, true, now)
+	if got.since != since || !got.sinceOnly || got.sinceExclusive {
+		t.Fatalf("truncated advance = %+v, want pinned inclusive boundary", got)
+	}
+	complete := notionTriggerAdvanceCheckpoint(checkpoint, "complete", since, true, now)
+	if complete.since != since || complete.sinceOnly || !complete.sinceExclusive {
+		t.Fatalf("complete advance = %+v, want escaped exclusive boundary", complete)
 	}
 }
