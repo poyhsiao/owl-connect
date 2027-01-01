@@ -49,6 +49,50 @@ type consoleRunPage struct {
 	NextCursor string           `json:"nextCursor"`
 }
 
+func TestConsoleRunsServiceOptionsAggregateLegacyAndFullHistory(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+
+	user := client.Create(factories.User)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	browser := client.ActingAs(&user)
+
+	created := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	for i := 1; i <= 60; i++ {
+		createRun(t, client, &models.Run{
+			WorkspaceID: ws.ID, Provider: "example", Service: "example", Action: "example.echo",
+			Kind: models.RunKindAction, Caller: models.CallerHTTP, Status: models.RunSuccess,
+			CreatedAt: created.Add(time.Duration(i) * time.Second), UpdatedAt: created.Add(time.Duration(i) * time.Second),
+		})
+	}
+	for i := 1; i <= 2; i++ {
+		createRun(t, client, &models.Run{
+			WorkspaceID: ws.ID, Provider: "slack", Service: "", Action: "slack.post_message",
+			Kind: models.RunKindAction, Caller: models.CallerMCP, Status: models.RunSuccess,
+			CreatedAt: created.Add(time.Duration(60+i) * time.Second), UpdatedAt: created.Add(time.Duration(60+i) * time.Second),
+		})
+	}
+
+	page := browser.Get("/console/runs").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.serviceOptions.0.service", "example")
+	page.AssertProp("data.serviceOptions.0.count", float64(60))
+	page.AssertProp("data.serviceOptions.1.service", "slack")
+	page.AssertProp("data.serviceOptions.1.count", float64(2))
+
+	filtered := browser.GetJSON("/api/console/runs?service=slack")
+	filtered.AssertStatus(200)
+	var legacyPage consoleRunPage
+	if err := json.Unmarshal([]byte(filtered.Body), &legacyPage); err != nil {
+		t.Fatalf("decode legacy runs: %v", err)
+	}
+	if len(legacyPage.Items) != 2 || legacyPage.Items[0].Service != "slack" {
+		t.Fatalf("legacy service filter = %s, want 2 slack runs", filtered.Body)
+	}
+}
+
 func TestConsoleRunsInertiaProvidesFilteredInitialPage(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")

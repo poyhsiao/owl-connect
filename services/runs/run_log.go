@@ -11,6 +11,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -217,7 +218,7 @@ func toView(row models.Run, timezone string, connectionNames map[int64]string) V
 func buildQuery(workspaceID int64, q Query, cursor *runsCursor) *model.Builder[models.Run] {
 	b := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID))
 	if q.Service != "" {
-		b = b.WhereEq("service", q.Service)
+		b = b.WhereRaw("coalesce(nullif(service, ''), provider) = ?", q.Service)
 	}
 	if q.ActionID != "" {
 		b = b.WhereEq("action", q.ActionID)
@@ -300,23 +301,27 @@ func Find(ctx context.Context, workspace *models.Workspace, id int64) (View, err
 	return toView(row, workspace.Timezone, nil), nil
 }
 
-// ServiceOptions counts a Workspace's runs by service for Console filter menus.
+// ServiceOptions counts a Workspace's runs by displayed service for Console
+// filter menus. The aggregation runs in the database so page loads never
+// materialize retained run payloads; legacy rows with an empty service fall
+// back to provider, matching toView and buildQuery.
 func ServiceOptions(ctx context.Context, workspaceID int64) ([]ServiceOption, error) {
-	rows, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Get(ctx)
+	type row struct {
+		Service string `db:"service"`
+		Count   int    `db:"count"`
+	}
+	rows, err := db.From(ctx).Select[row](ctx, `
+		select coalesce(nullif(service, ''), provider) as service, count(*) as count
+		from runs
+		where workspace_id = ?
+		group by coalesce(nullif(service, ''), provider)
+		order by count desc, service asc`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
-	counts := make(map[string]int)
-	for _, row := range rows {
-		service := row.Service
-		if service == "" {
-			service = row.Provider
-		}
-		counts[service]++
-	}
-	options := make([]ServiceOption, 0, len(counts))
-	for service, count := range counts {
-		options = append(options, ServiceOption{Service: service, Count: count})
+	options := make([]ServiceOption, 0, len(rows))
+	for _, item := range rows {
+		options = append(options, ServiceOption{Service: item.Service, Count: item.Count})
 	}
 	return options, nil
 }
