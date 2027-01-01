@@ -103,7 +103,7 @@ func TestRuntimePolicyUpdateReturnsCamelCaseRuleLists(t *testing.T) {
 	}
 }
 
-// BDD runtime-access.feature scenario 13.
+// BDD runtime-access.feature scenario 14.
 func TestTokenGrantsUpdateReturnsBlockedActions(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -134,7 +134,7 @@ func TestTokenGrantsUpdateReturnsBlockedActions(t *testing.T) {
 	}
 }
 
-// BDD runtime-access.feature scenario 12.
+// BDD runtime-access.feature scenarios 12-13.
 func TestRuntimeTokenCreateValidatesPolicyRulesAndStoresScopes(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -180,7 +180,7 @@ func TestRuntimeTokenCreateValidatesPolicyRulesAndStoresScopes(t *testing.T) {
 	}
 }
 
-// BDD runtime-access.feature scenario 14.
+// BDD runtime-access.feature scenarios 15-16.
 func TestConsoleAccessAndTokenPagesExposePolicyEditorContext(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -202,13 +202,11 @@ func TestConsoleAccessAndTokenPagesExposePolicyEditorContext(t *testing.T) {
 		c.AuthType = models.AuthNoAuth
 		c.Status = models.ConnectionActive
 	})
-	policy, err := runtime.UpdateWorkspacePolicy(client.Context(), ws.ID, runtime.PolicyInput{
+	if _, err := runtime.UpdateWorkspacePolicy(client.Context(), ws.ID, runtime.PolicyInput{
 		AllowedConnections: []string{"policy-conn"},
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
-	_ = policy
 	token, _, err := runtime.IssueRuntimeToken(client.Context(), ws.ID, runtime.IssueRuntimeTokenInput{Name: "scoped"})
 	if err != nil {
 		t.Fatalf("issue: %v", err)

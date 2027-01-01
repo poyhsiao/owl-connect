@@ -17,7 +17,8 @@ import type {
     PolicyEditorDraft,
     PolicyProvider,
     PolicyToken,
-} from '@/lib/policy';
+    TokenGrantPayload,
+} from '@/types/policy';
 
 type Workspace = { id: number; name: string };
 
@@ -34,6 +35,16 @@ type PageProps = {
 
 const inputClass = 'rounded-md border border-[#1b1b18]/15 px-2 py-1.5 text-sm';
 const buttonClass = 'rounded-md border border-[#1b1b18]/15 px-3 py-1.5 text-sm disabled:opacity-50';
+
+function grantFields(payload: TokenGrantPayload): [string, string[]][] {
+    return [
+        ['allowed_actions', payload.allowedActions],
+        ['blocked_actions', payload.blockedActions],
+        ['allowed_proxies', payload.allowedProxies],
+        ['allowed_triggers', payload.allowedTriggers],
+        ['allowed_connections', payload.allowedConnections],
+    ];
+}
 
 export default function Tokens() {
     const page = usePage<PageProps>();
@@ -126,46 +137,11 @@ export default function Tokens() {
                                 }
                                 onChange={setDraft}
                             />
-                            {payload.allowedActions.map((rule, index) => (
-                                <input
-                                    key={`allowed-action-${index}`}
-                                    type="hidden"
-                                    name="allowed_actions[]"
-                                    value={rule}
-                                />
-                            ))}
-                            {payload.blockedActions.map((rule, index) => (
-                                <input
-                                    key={`blocked-action-${index}`}
-                                    type="hidden"
-                                    name="blocked_actions[]"
-                                    value={rule}
-                                />
-                            ))}
-                            {payload.allowedProxies.map((rule, index) => (
-                                <input
-                                    key={`allowed-proxy-${index}`}
-                                    type="hidden"
-                                    name="allowed_proxies[]"
-                                    value={rule}
-                                />
-                            ))}
-                            {payload.allowedTriggers.map((rule, index) => (
-                                <input
-                                    key={`allowed-trigger-${index}`}
-                                    type="hidden"
-                                    name="allowed_triggers[]"
-                                    value={rule}
-                                />
-                            ))}
-                            {payload.allowedConnections.map((rule, index) => (
-                                <input
-                                    key={`allowed-connection-${index}`}
-                                    type="hidden"
-                                    name="allowed_connections[]"
-                                    value={rule}
-                                />
-                            ))}
+                            {grantFields(payload).map(([field, values]) =>
+                                values.map((rule, index) => (
+                                    <input key={`${field}-${index}`} type="hidden" name={`${field}[]`} value={rule} />
+                                )),
+                            )}
                             {issues.length > 0 || connectionIssue ? (
                                 <p role="alert" className="text-sm text-red-700">
                                     Fix the policy validation errors before creating the token.

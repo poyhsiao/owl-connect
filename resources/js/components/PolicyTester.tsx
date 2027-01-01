@@ -2,20 +2,19 @@ import { useMemo, useState } from 'react';
 
 import PolicySuggestionInput from '@/components/PolicySuggestionInput';
 import { evaluatePolicy, filterPolicyRuleCandidates, policyLayers, policyRuleCandidates } from '@/lib/policy';
-import type { PolicyEvaluation, PolicyProvider, PolicyRules, PolicyToken } from '@/lib/policy';
+import type { PolicyEvaluation, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
 
 type PolicyTesterProps = {
     deployment: PolicyRules;
     runtime: PolicyRules;
     providers: PolicyProvider[];
     tokens: PolicyToken[];
-    compact?: boolean;
 };
 
 const buttonClass = 'rounded-md border border-[#1b1b18]/15 px-3 py-1.5 text-sm disabled:opacity-50';
 const selectClass = 'rounded-md border border-[#1b1b18]/15 px-2 py-1.5 text-sm';
 
-export default function PolicyTester({ deployment, runtime, providers, tokens, compact = false }: PolicyTesterProps) {
+export default function PolicyTester({ deployment, runtime, providers, tokens }: PolicyTesterProps) {
     const [resource, setResource] = useState<'action' | 'proxy'>('action');
     const [tokenId, setTokenId] = useState('none');
     const [input, setInput] = useState('');
@@ -45,11 +44,9 @@ export default function PolicyTester({ deployment, runtime, providers, tokens, c
         <section className="mt-4 space-y-3 rounded-md border border-black/10 p-3">
             <div>
                 <h3 className="text-sm font-medium">Permission tester</h3>
-                {!compact ? (
-                    <p className="text-xs text-[#706f6c]">
-                        Check an action or provider against the same layered policy used at execution time.
-                    </p>
-                ) : null}
+                <p className="text-xs text-[#706f6c]">
+                    Check an action or provider against the same layered policy used at execution time.
+                </p>
             </div>
             <form
                 className="flex flex-wrap items-start gap-2"
@@ -63,7 +60,7 @@ export default function PolicyTester({ deployment, runtime, providers, tokens, c
                     <label className="flex items-center gap-1">
                         <input
                             type="radio"
-                            name={`policy-tester-resource-${compact ? 'compact' : 'default'}`}
+                            name="policy-tester-resource"
                             value="action"
                             checked={resource === 'action'}
                             onChange={() => changeResource('action')}
@@ -73,7 +70,7 @@ export default function PolicyTester({ deployment, runtime, providers, tokens, c
                     <label className="flex items-center gap-1">
                         <input
                             type="radio"
-                            name={`policy-tester-resource-${compact ? 'compact' : 'default'}`}
+                            name="policy-tester-resource"
                             value="proxy"
                             checked={resource === 'proxy'}
                             onChange={() => changeResource('proxy')}
@@ -98,11 +95,11 @@ export default function PolicyTester({ deployment, runtime, providers, tokens, c
                     </select>
                 ) : null}
                 <div className="min-w-48 flex-1">
-                    <label className="sr-only" htmlFor={`policy-tester-${compact ? 'compact' : 'default'}-${resource}`}>
+                    <label className="sr-only" htmlFor={`policy-tester-${resource}`}>
                         Action or provider id
                     </label>
                     <PolicySuggestionInput
-                        id={`policy-tester-${compact ? 'compact' : 'default'}-${resource}`}
+                        id={`policy-tester-${resource}`}
                         value={input}
                         suggestions={suggestions}
                         placeholder={resource === 'action' ? 'github.create_issue' : 'github'}

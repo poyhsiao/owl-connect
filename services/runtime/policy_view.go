@@ -25,16 +25,16 @@ type PolicyRulesView struct {
 
 // PolicyRulesFromModel renders a workspace policy for JSON clients.
 func PolicyRulesFromModel(policy *models.RuntimePolicy) PolicyRulesView {
-	return PolicyRulesView{
-		AllowedActions:     nonNil(policy.AllowedActions.V),
-		BlockedActions:     nonNil(policy.BlockedActions.V),
-		AllowedProxies:     nonNil(policy.AllowedProxies.V),
-		BlockedProxies:     nonNil(policy.BlockedProxies.V),
-		AllowedTriggers:    nonNil(policy.AllowedTriggers.V),
-		BlockedTriggers:    nonNil(policy.BlockedTriggers.V),
-		AllowedConnections: nonNil(policy.AllowedConnections.V),
-		BlockedConnections: nonNil(policy.BlockedConnections.V),
-	}
+	return PolicyRulesFromInput(PolicyInput{
+		AllowedActions:     policy.AllowedActions.V,
+		BlockedActions:     policy.BlockedActions.V,
+		AllowedProxies:     policy.AllowedProxies.V,
+		BlockedProxies:     policy.BlockedProxies.V,
+		AllowedTriggers:    policy.AllowedTriggers.V,
+		BlockedTriggers:    policy.BlockedTriggers.V,
+		AllowedConnections: policy.AllowedConnections.V,
+		BlockedConnections: policy.BlockedConnections.V,
+	})
 }
 
 // PolicyRulesFromInput renders policy rules for JSON clients.
@@ -75,9 +75,23 @@ type TokenScopeView struct {
 	AllowedProxies     []string   `json:"allowedProxies"`
 	AllowedTriggers    []string   `json:"allowedTriggers"`
 	AllowedConnections []string   `json:"allowedConnections"`
-	CreatedAt          time.Time  `json:"createdAt"`
 	LastUsedAt         *time.Time `json:"lastUsedAt,omitempty"`
-	RevokedAt          *time.Time `json:"revokedAt,omitempty"`
+}
+
+// TokenScopeViewFor renders one runtime token with its grant lists.
+func TokenScopeViewFor(token *models.RuntimeToken) TokenScopeView {
+	return TokenScopeView{
+		ID:                 token.ID,
+		Name:               token.Name,
+		TokenPrefix:        token.TokenPrefix,
+		Revoked:            token.IsRevoked(),
+		AllowedActions:     nonNil(token.AllowedActions.V),
+		BlockedActions:     nonNil(token.BlockedActions.V),
+		AllowedProxies:     nonNil(token.AllowedProxies.V),
+		AllowedTriggers:    nonNil(token.AllowedTriggers.V),
+		AllowedConnections: nonNil(token.AllowedConnections.V),
+		LastUsedAt:         token.LastUsedAt,
+	}
 }
 
 // TokenScopeViews lists a workspace's runtime tokens with their grant lists.
@@ -90,21 +104,8 @@ func TokenScopeViews(ctx context.Context, workspaceID int64) ([]TokenScopeView, 
 		return nil, err
 	}
 	views := make([]TokenScopeView, 0, len(tokens))
-	for _, token := range tokens {
-		views = append(views, TokenScopeView{
-			ID:                 token.ID,
-			Name:               token.Name,
-			TokenPrefix:        token.TokenPrefix,
-			Revoked:            token.IsRevoked(),
-			AllowedActions:     nonNil(token.AllowedActions.V),
-			BlockedActions:     nonNil(token.BlockedActions.V),
-			AllowedProxies:     nonNil(token.AllowedProxies.V),
-			AllowedTriggers:    nonNil(token.AllowedTriggers.V),
-			AllowedConnections: nonNil(token.AllowedConnections.V),
-			CreatedAt:          token.CreatedAt,
-			LastUsedAt:         token.LastUsedAt,
-			RevokedAt:          token.RevokedAt,
-		})
+	for i := range tokens {
+		views = append(views, TokenScopeViewFor(&tokens[i]))
 	}
 
 	return views, nil
@@ -130,18 +131,11 @@ func PolicyProviderViewsForWorkspace(ctx context.Context, cat *catalog.Catalog, 
 	if cat == nil {
 		return []PolicyProviderView{}
 	}
-	return PolicyProviderViews(cat, cat.EnabledProviders(ctx, workspaceID))
-}
-
-// PolicyProviderViews compacts the enabled catalog providers for policy UIs.
-func PolicyProviderViews(cat *catalog.Catalog, enabled map[string]bool) []PolicyProviderView {
-	if cat == nil {
-		return []PolicyProviderView{}
-	}
+	enabled := cat.EnabledProviders(ctx, workspaceID)
 	all := cat.Providers()
 	views := make([]PolicyProviderView, 0, len(enabled))
 	for _, provider := range all {
-		if enabled != nil && !enabled[provider.Service] {
+		if !enabled[provider.Service] {
 			continue
 		}
 		actions := make([]PolicyActionView, 0, len(provider.Actions))

@@ -1,114 +1,49 @@
-export type PolicyResource = 'action' | 'proxy' | 'connection';
-export type AllowMode = 'unrestricted' | 'restricted';
-
-export type PolicyRules = {
-    allowedActions: string[];
-    blockedActions: string[];
-    allowedProxies: string[];
-    blockedProxies: string[];
-    allowedTriggers: string[];
-    blockedTriggers: string[];
-    allowedConnections: string[];
-    blockedConnections: string[];
-};
-
-export type PolicyLayerSource = 'deployment' | 'runtime' | 'token';
-
-export type PolicyLayer = {
-    source: PolicyLayerSource;
-    rules: PolicyRules;
-};
-
-export type PolicyTraceOutcome = 'unrestricted' | 'allow_match' | 'allow_miss' | 'block_match';
-
-export type PolicyTrace = {
-    source: PolicyLayerSource;
-    outcome: PolicyTraceOutcome;
-    rule?: string;
-};
-
-export type PolicyEvaluation = {
-    allowed: boolean;
-    code?: 'action_not_allowed' | 'action_blocked' | 'proxy_not_allowed' | 'proxy_blocked';
-    trace: PolicyTrace[];
-};
-
-export type PolicyEditorDraft = {
-    rules: PolicyRules;
-    actionAllowMode: AllowMode;
-    proxyAllowMode: AllowMode;
-};
-
-export type PolicyDraftIssue = {
-    field: keyof PolicyRules;
-    code: 'required' | 'invalid' | 'too_long' | 'too_many';
-    rule?: string;
-};
-
-export type PolicyProvider = {
-    service: string;
-    displayName: string;
-    actions: { id: string; name: string }[];
-};
-
-export type ConnectionOption = {
-    name: string;
-    provider: string;
-    status?: string;
-};
-
-export type ConnectionGrantDraft = {
-    mode: AllowMode;
-    names: string[];
-};
-
-export type PolicyToken = {
-    id: number;
-    name: string;
-    tokenPrefix?: string;
-    revoked: boolean;
-    allowedActions: string[];
-    blockedActions: string[];
-    allowedProxies: string[];
-    allowedTriggers: string[];
-    allowedConnections: string[];
-    createdAt?: string;
-    lastUsedAt?: string;
-    revokedAt?: string;
-};
+import type {
+    ConnectionGrantDraft,
+    ConnectionOption,
+    PolicyDraftIssue,
+    PolicyEditorDraft,
+    PolicyEvaluation,
+    PolicyLayer,
+    PolicyProvider,
+    PolicyResource,
+    PolicyRules,
+    PolicyToken,
+    PolicyTrace,
+    TokenGrantPayload,
+} from '@/types/policy';
 
 export const maxPolicyRules = 128;
 export const maxPolicyRuleBytes = 256;
 const connectionNamePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const policyFields: (keyof PolicyRules)[] = [
+    'allowedActions',
+    'blockedActions',
+    'allowedProxies',
+    'blockedProxies',
+    'allowedTriggers',
+    'blockedTriggers',
+    'allowedConnections',
+    'blockedConnections',
+];
 
 function emptyPolicyRules(): PolicyRules {
-    return {
-        allowedActions: [],
-        blockedActions: [],
-        allowedProxies: [],
-        blockedProxies: [],
-        allowedTriggers: [],
-        blockedTriggers: [],
-        allowedConnections: [],
-        blockedConnections: [],
-    };
+    const rules = {} as PolicyRules;
+    for (const field of policyFields) {
+        rules[field] = [];
+    }
+    return rules;
 }
 
 export function normalizePolicyRules(rules: Partial<PolicyRules> | null | undefined): PolicyRules {
-    const base = emptyPolicyRules();
+    const normalized = emptyPolicyRules();
     if (!rules) {
-        return base;
+        return normalized;
     }
-    return {
-        allowedActions: [...(rules.allowedActions ?? [])],
-        blockedActions: [...(rules.blockedActions ?? [])],
-        allowedProxies: [...(rules.allowedProxies ?? [])],
-        blockedProxies: [...(rules.blockedProxies ?? [])],
-        allowedTriggers: [...(rules.allowedTriggers ?? [])],
-        blockedTriggers: [...(rules.blockedTriggers ?? [])],
-        allowedConnections: [...(rules.allowedConnections ?? [])],
-        blockedConnections: [...(rules.blockedConnections ?? [])],
-    };
+    for (const field of policyFields) {
+        normalized[field] = [...(rules[field] ?? [])];
+    }
+    return normalized;
 }
 
 export function createPolicyEditorDraft(rules: Partial<PolicyRules> | null | undefined): PolicyEditorDraft {
@@ -117,44 +52,40 @@ export function createPolicyEditorDraft(rules: Partial<PolicyRules> | null | und
         rules: cloned,
         actionAllowMode: cloned.allowedActions.length > 0 ? 'restricted' : 'unrestricted',
         proxyAllowMode: cloned.allowedProxies.length > 0 ? 'restricted' : 'unrestricted',
+        connectionAllowMode: cloned.allowedConnections.length > 0 ? 'restricted' : 'unrestricted',
     };
 }
 
 export function policyRulesFromEditorDraft(draft: PolicyEditorDraft): PolicyRules {
+    const rules = normalizePolicyRules(draft.rules);
     return {
-        allowedActions: draft.actionAllowMode === 'restricted' ? [...draft.rules.allowedActions] : [],
-        blockedActions: [...draft.rules.blockedActions],
-        allowedProxies: draft.proxyAllowMode === 'restricted' ? [...draft.rules.allowedProxies] : [],
-        blockedProxies: [...draft.rules.blockedProxies],
-        allowedTriggers: [...(draft.rules.allowedTriggers ?? [])],
-        blockedTriggers: [...(draft.rules.blockedTriggers ?? [])],
-        allowedConnections: [...(draft.rules.allowedConnections ?? [])],
-        blockedConnections: [...(draft.rules.blockedConnections ?? [])],
+        ...rules,
+        allowedActions: draft.actionAllowMode === 'restricted' ? [...rules.allowedActions] : [],
+        allowedProxies: draft.proxyAllowMode === 'restricted' ? [...rules.allowedProxies] : [],
+        allowedConnections: draft.connectionAllowMode === 'restricted' ? [...rules.allowedConnections] : [],
     };
 }
 
 export function policyEditorDraftEquals(left: PolicyEditorDraft, right: PolicyEditorDraft): boolean {
-    if (left.actionAllowMode !== right.actionAllowMode || left.proxyAllowMode !== right.proxyAllowMode) {
+    if (
+        left.actionAllowMode !== right.actionAllowMode ||
+        left.proxyAllowMode !== right.proxyAllowMode ||
+        left.connectionAllowMode !== right.connectionAllowMode
+    ) {
         return false;
     }
-    const fields: (keyof PolicyRules)[] = [
-        'allowedActions',
-        'blockedActions',
-        'allowedProxies',
-        'blockedProxies',
-        'allowedTriggers',
-        'blockedTriggers',
-        'allowedConnections',
-        'blockedConnections',
-    ];
-    return fields.every((field) => {
+    return policyFields.every((field) => {
         const a = left.rules[field] ?? [];
         const b = right.rules[field] ?? [];
         return a.length === b.length && a.every((value, index) => value === b[index]);
     });
 }
 
-export function validatePolicyEditorDraft(draft: PolicyEditorDraft, includeProxies: boolean): PolicyDraftIssue[] {
+export function validatePolicyEditorDraft(
+    draft: PolicyEditorDraft,
+    includeProxies: boolean,
+    includeConnections = false,
+): PolicyDraftIssue[] {
     const rules = policyRulesFromEditorDraft(draft);
     const issues: PolicyDraftIssue[] = [];
     if (draft.actionAllowMode === 'restricted' && rules.allowedActions.length === 0) {
@@ -162,6 +93,9 @@ export function validatePolicyEditorDraft(draft: PolicyEditorDraft, includeProxi
     }
     if (includeProxies && draft.proxyAllowMode === 'restricted' && rules.allowedProxies.length === 0) {
         issues.push({ field: 'allowedProxies', code: 'required' });
+    }
+    if (includeConnections && draft.connectionAllowMode === 'restricted' && rules.allowedConnections.length === 0) {
+        issues.push({ field: 'allowedConnections', code: 'required' });
     }
 
     const fields: [keyof PolicyRules, PolicyResource][] = [
@@ -171,6 +105,12 @@ export function validatePolicyEditorDraft(draft: PolicyEditorDraft, includeProxi
             ? ([
                   ['allowedProxies', 'proxy'],
                   ['blockedProxies', 'proxy'],
+              ] as [keyof PolicyRules, PolicyResource][])
+            : []),
+        ...(includeConnections
+            ? ([
+                  ['allowedConnections', 'connection'],
+                  ['blockedConnections', 'connection'],
               ] as [keyof PolicyRules, PolicyResource][])
             : []),
     ];
@@ -241,9 +181,16 @@ export function policyRuleIssue(rule: string, resource: PolicyResource): 'invali
     return undefined;
 }
 
-export function policyRuleCandidates(providers: PolicyProvider[], resource: 'action' | 'proxy'): string[] {
+export function policyRuleCandidates(
+    providers: PolicyProvider[],
+    resource: PolicyResource,
+    connections: ConnectionOption[] = [],
+): string[] {
     if (resource === 'proxy') {
         return ['*', ...providers.map((provider) => provider.service)];
+    }
+    if (resource === 'connection') {
+        return ['*', ...connectionOptions(connections, providers).map((option) => option.name)];
     }
     return [
         '*',
@@ -284,13 +231,21 @@ export function filterPolicyRuleCandidates(candidates: string[], query: string, 
     return matches.flat().slice(0, limit);
 }
 
-export function isKnownPolicyRule(rule: string, resource: 'action' | 'proxy', providers: PolicyProvider[]): boolean {
+export function isKnownPolicyRule(
+    rule: string,
+    resource: PolicyResource,
+    providers: PolicyProvider[],
+    connections: ConnectionOption[] = [],
+): boolean {
     if (rule === '*') {
         return true;
     }
     if (resource === 'proxy') {
         const service = rule.endsWith('.*') ? rule.slice(0, -2) : rule;
         return providers.some((provider) => provider.service === service);
+    }
+    if (resource === 'connection') {
+        return connectionOptions(connections, providers).some((option) => option.name === rule);
     }
     if (rule.endsWith('.*')) {
         const service = rule.slice(0, -2);
@@ -409,21 +364,12 @@ export function connectionOptions(
     return Array.from(grouped.entries()).map(([name, list]) => ({ name, providers: list }));
 }
 
-export function tokenGrantPayload(
-    rules: PolicyRules,
-    connections: ConnectionGrantDraft,
-): {
-    allowedActions: string[];
-    blockedActions: string[];
-    allowedProxies: string[];
-    allowedTriggers: string[];
-    allowedConnections: string[];
-} {
+export function tokenGrantPayload(rules: PolicyRules, connections: ConnectionGrantDraft): TokenGrantPayload {
     return {
         allowedActions: [...rules.allowedActions],
         blockedActions: [...rules.blockedActions],
         allowedProxies: [...rules.allowedProxies],
-        allowedTriggers: [...(rules.allowedTriggers ?? [])],
+        allowedTriggers: [...rules.allowedTriggers],
         allowedConnections: allowedConnectionsFromDraft(connections),
     };
 }

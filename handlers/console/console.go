@@ -459,14 +459,14 @@ func accessData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 	}
 
 	return inertia.Props{
-		"members":          memberViews,
-		"roles":            roleViews,
-		"allPermissions":   permissions,
-		"runtimePolicy":    runtime.PolicyRulesFromModel(policy),
-		"deploymentPolicy": runtime.PolicyRulesFromInput(runtime.DeploymentPolicyRules()),
-		"runtimeTokens":    tokens,
-		"providers":        runtime.PolicyProviderViewsForWorkspace(r, services.From(r).Catalog, workspaceID),
-		"connections":      connections,
+		"members":           memberViews,
+		"roles":             roleViews,
+		"allPermissions":    permissions,
+		"runtimePolicy":     runtime.PolicyRulesFromModel(policy),
+		"deploymentPolicy":  runtime.PolicyRulesFromInput(runtime.DeploymentPolicyRules()),
+		"runtimeTokens":     tokens,
+		"policyProviders":   runtime.PolicyProviderViewsForWorkspace(r, services.From(r).Catalog, workspaceID),
+		"policyConnections": connections,
 	}, nil
 }
 

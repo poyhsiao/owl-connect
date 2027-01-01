@@ -20,16 +20,17 @@ import type {
     PolicyDraftIssue,
     PolicyEditorDraft,
     PolicyProvider,
+    PolicyResource,
     PolicyRules,
-} from '@/lib/policy';
-
-type EditablePolicyResource = 'action' | 'proxy';
+} from '@/types/policy';
 
 type PolicyEditorProps = {
     draft: PolicyEditorDraft;
     providers: PolicyProvider[];
     includeProxies: boolean;
+    includeConnections?: boolean;
     proxyAccess?: 'constraint' | 'grant';
+    connections?: ConnectionOption[];
     connectionEditor?: ReactNode;
     connectionInvalid?: boolean;
     onChange: (draft: PolicyEditorDraft) => void;
@@ -42,20 +43,28 @@ export default function PolicyEditor({
     draft,
     providers,
     includeProxies,
+    includeConnections = false,
     proxyAccess = 'constraint',
+    connections = [],
     connectionEditor,
     connectionInvalid = false,
     onChange,
 }: PolicyEditorProps) {
-    const issues = validatePolicyEditorDraft(draft, includeProxies);
+    const issues = validatePolicyEditorDraft(draft, includeProxies, includeConnections);
     const actionIssue = issues.find((issue) => issue.field === 'allowedActions' || issue.field === 'blockedActions');
     const proxyIssue = issues.find((issue) => issue.field === 'allowedProxies' || issue.field === 'blockedProxies');
-    const [activeTab, setActiveTab] = useState<'action' | 'proxy' | 'connection'>('action');
-    const tabs: { key: 'action' | 'proxy' | 'connection'; label: string; issue?: boolean }[] = [
+    const connectionIssue = issues.find(
+        (issue) => issue.field === 'allowedConnections' || issue.field === 'blockedConnections',
+    );
+    const [activeTab, setActiveTab] = useState<'action' | 'proxy' | 'connections' | 'connection'>('action');
+    const tabs: { key: 'action' | 'proxy' | 'connections' | 'connection'; label: string; issue?: boolean }[] = [
         { key: 'action', label: 'Action permissions', issue: Boolean(actionIssue) },
     ];
     if (includeProxies) {
         tabs.push({ key: 'proxy', label: 'Provider proxy', issue: Boolean(proxyIssue) });
+    }
+    if (includeConnections) {
+        tabs.push({ key: 'connections', label: 'Connection permissions', issue: Boolean(connectionIssue) });
     }
     if (connectionEditor) {
         tabs.push({ key: 'connection', label: 'Connection access', issue: connectionInvalid });
@@ -87,9 +96,15 @@ export default function PolicyEditor({
                 ))}
             </div>
 
-            {activeTab === 'action' || !includeProxies ? (
+            {activeTab === 'action' ? (
                 <div role="tabpanel" className="space-y-3">
-                    <PolicyResourceEditor resource="action" draft={draft} providers={providers} onChange={onChange} />
+                    <PolicyResourceEditor
+                        resource="action"
+                        draft={draft}
+                        providers={providers}
+                        connections={connections}
+                        onChange={onChange}
+                    />
                     {actionIssue ? <PolicyEditorError issue={actionIssue} /> : null}
                 </div>
             ) : null}
@@ -100,10 +115,24 @@ export default function PolicyEditor({
                         resource="proxy"
                         draft={draft}
                         providers={providers}
+                        connections={connections}
                         proxyAccess={proxyAccess}
                         onChange={onChange}
                     />
                     {proxyIssue ? <PolicyEditorError issue={proxyIssue} /> : null}
+                </div>
+            ) : null}
+
+            {activeTab === 'connections' && includeConnections ? (
+                <div role="tabpanel" className="space-y-3">
+                    <PolicyResourceEditor
+                        resource="connection"
+                        draft={draft}
+                        providers={providers}
+                        connections={connections}
+                        onChange={onChange}
+                    />
+                    {connectionIssue ? <PolicyEditorError issue={connectionIssue} /> : null}
                 </div>
             ) : null}
 
@@ -115,16 +144,19 @@ export default function PolicyEditor({
 function PolicyEditorError({ issue }: { issue: PolicyDraftIssue }) {
     let message = 'Use *, provider.*, an exact provider.action id, or an exact provider id for proxy rules.';
     if (issue.code === 'required') {
-        message =
-            issue.field === 'allowedActions'
-                ? 'Add at least one action allow rule, or choose no additional restriction.'
-                : 'Add at least one provider allow rule, or choose no additional restriction.';
+        if (issue.field === 'allowedActions') {
+            message = 'Add at least one action allow rule, or choose no additional restriction.';
+        } else if (issue.field === 'allowedConnections') {
+            message = 'Add at least one connection allow rule, or choose no additional restriction.';
+        } else {
+            message = 'Add at least one provider allow rule, or choose no additional restriction.';
+        }
     } else if (issue.code === 'too_long') {
         message = 'Rules must not exceed 256 UTF-8 bytes.';
     } else if (issue.code === 'too_many') {
         message = 'A rule list cannot contain more than 128 rules.';
     } else if (issue.field === 'allowedConnections' || issue.field === 'blockedConnections') {
-        message = 'Use * or a valid connection name.';
+        message = 'Use * or a valid connection name (letters, digits, underscores, or hyphens).';
     }
     return (
         <p role="alert" className="text-sm text-red-700">
@@ -135,9 +167,10 @@ function PolicyEditorError({ issue }: { issue: PolicyDraftIssue }) {
 }
 
 type PolicyResourceEditorProps = {
-    resource: EditablePolicyResource;
+    resource: PolicyResource;
     draft: PolicyEditorDraft;
     providers: PolicyProvider[];
+    connections: ConnectionOption[];
     proxyAccess?: 'constraint' | 'grant';
     onChange: (draft: PolicyEditorDraft) => void;
 };
@@ -146,6 +179,7 @@ function PolicyResourceEditor({
     resource,
     draft,
     providers,
+    connections,
     proxyAccess = 'constraint',
     onChange,
 }: PolicyResourceEditorProps) {
@@ -191,7 +225,9 @@ function PolicyResourceEditor({
                             <small className="text-[#706f6c]">
                                 {resource === 'action'
                                     ? 'Keep the action scope inherited from deployment constraints.'
-                                    : 'Keep the provider scope inherited from deployment constraints.'}
+                                    : resource === 'connection'
+                                      ? 'Keep the connection scope inherited from workspace policy defaults.'
+                                      : 'Keep the provider scope inherited from deployment constraints.'}
                             </small>
                         </span>
                     </label>
@@ -208,19 +244,27 @@ function PolicyResourceEditor({
                             <small className="text-[#706f6c]">
                                 {resource === 'action'
                                     ? 'Require every action to match at least one runtime allow rule.'
-                                    : 'Require every provider proxy to match at least one runtime allow rule.'}
+                                    : resource === 'connection'
+                                      ? 'Require every connection to match at least one allow rule.'
+                                      : 'Require every provider proxy to match at least one runtime allow rule.'}
                             </small>
                         </span>
                     </label>
                 </fieldset>
             ) : null}
 
+            {grantsProxy ? (
+                <p className="text-xs text-[#706f6c]">
+                    An empty list denies all provider proxy requests for this token.
+                </p>
+            ) : null}
             {allowVisible ? (
                 <RuleListEditor
                     resource={resource}
                     effect="allow"
                     values={draft.rules[fields.allowed]}
                     providers={providers}
+                    connections={connections}
                     onChange={(values) => setRules(fields.allowed, values)}
                 />
             ) : null}
@@ -230,6 +274,7 @@ function PolicyResourceEditor({
                     effect="block"
                     values={draft.rules[fields.blocked]}
                     providers={providers}
+                    connections={connections}
                     onChange={(values) => setRules(fields.blocked, values)}
                 />
             ) : null}
@@ -237,7 +282,9 @@ function PolicyResourceEditor({
             <details className="rounded-md border border-black/10 p-3">
                 <summary className="cursor-pointer text-sm font-medium">Advanced text editing</summary>
                 <p className="mt-1 text-xs text-[#706f6c]">
-                    Enter one raw rule per line. Empty allow rules mean this layer adds no restriction.
+                    {grantsProxy
+                        ? 'Enter one raw rule per line. An empty proxy grant denies all proxy requests for this token.'
+                        : 'Enter one raw rule per line. Empty allow rules mean this layer adds no restriction.'}
                 </p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                     <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
@@ -245,7 +292,7 @@ function PolicyResourceEditor({
                         <AdvancedRuleTextarea
                             value={allowVisible ? draft.rules[fields.allowed] : []}
                             placeholder={
-                                resource === 'action' ? 'github.*' : resource === 'proxy' ? 'github' : 'default'
+                                resource === 'action' ? 'github.*' : resource === 'connection' ? 'default' : 'github'
                             }
                             onChange={(values) => {
                                 onChange({
@@ -302,18 +349,22 @@ function AdvancedRuleTextarea({
 }
 
 type RuleListEditorProps = {
-    resource: EditablePolicyResource;
+    resource: PolicyResource;
     effect: 'allow' | 'block';
     values: string[];
     providers: PolicyProvider[];
+    connections: ConnectionOption[];
     onChange: (values: string[]) => void;
 };
 
-function RuleListEditor({ resource, effect, values, providers, onChange }: RuleListEditorProps) {
+function RuleListEditor({ resource, effect, values, providers, connections, onChange }: RuleListEditorProps) {
     const listId = useId();
     const [input, setInput] = useState('');
     const [error, setError] = useState<string | null>(null);
-    const candidates = useMemo(() => policyRuleCandidates(providers, resource), [providers, resource]);
+    const candidates = useMemo(
+        () => policyRuleCandidates(providers, resource, connections),
+        [providers, resource, connections],
+    );
     const suggestions = useMemo(
         () => (input.trim() ? filterPolicyRuleCandidates(candidates, input, 6) : []),
         [candidates, input],
@@ -395,7 +446,7 @@ function RuleListEditor({ resource, effect, values, providers, onChange }: RuleL
             {values.length > 0 ? (
                 <ul className="divide-y divide-black/5 rounded-md border border-black/10">
                     {values.map((rule) => {
-                        const known = isKnownPolicyRule(rule, resource, providers);
+                        const known = isKnownPolicyRule(rule, resource, providers, connections);
                         return (
                             <li key={rule} className="flex flex-wrap items-center gap-2 px-2 py-1.5 text-sm">
                                 <code>{rule}</code>
@@ -422,13 +473,20 @@ function RuleListEditor({ resource, effect, values, providers, onChange }: RuleL
     );
 }
 
-function resourceFields(resource: EditablePolicyResource): {
-    allowed: 'allowedActions' | 'allowedProxies';
-    blocked: 'blockedActions' | 'blockedProxies';
-    allowMode: 'actionAllowMode' | 'proxyAllowMode';
+function resourceFields(resource: PolicyResource): {
+    allowed: 'allowedActions' | 'allowedProxies' | 'allowedConnections';
+    blocked: 'blockedActions' | 'blockedProxies' | 'blockedConnections';
+    allowMode: 'actionAllowMode' | 'proxyAllowMode' | 'connectionAllowMode';
 } {
     if (resource === 'proxy') {
         return { allowed: 'allowedProxies', blocked: 'blockedProxies', allowMode: 'proxyAllowMode' };
+    }
+    if (resource === 'connection') {
+        return {
+            allowed: 'allowedConnections',
+            blocked: 'blockedConnections',
+            allowMode: 'connectionAllowMode',
+        };
     }
     return { allowed: 'allowedActions', blocked: 'blockedActions', allowMode: 'actionAllowMode' };
 }

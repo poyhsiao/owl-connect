@@ -31,19 +31,42 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connections, err := runtime.ConnectionOptionViews(r, scope.WorkspaceID())
+	props, err := tokensPageProps(r, workspace, scope, tokens, nil, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("workspaces/Tokens", inertia.Props{
+	return inertia.Render("workspaces/Tokens", props)
+}
+
+func tokensPageProps(
+	r *web.Request,
+	workspace models.Workspace,
+	scope *middleware.WorkspaceScope,
+	tokens []runtime.TokenScopeView,
+	newToken *string,
+	tokenID *int64,
+) (inertia.Props, error) {
+	connections, err := runtime.ConnectionOptionViews(r, scope.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	props := inertia.Props{
 		"workspace":   workspace,
 		"tokens":      tokens,
 		"newToken":    nil,
 		"providers":   runtime.PolicyProviderViewsForWorkspace(r, services.From(r).Catalog, scope.WorkspaceID()),
 		"connections": connections,
 		"canManage":   scope.Access.HasPermission(models.PermissionTokensManage),
-	})
+	}
+	if newToken != nil {
+		props["newToken"] = *newToken
+	}
+	if tokenID != nil {
+		props["tokenId"] = *tokenID
+	}
+
+	return props, nil
 }
 
 type issueInput struct {
@@ -107,22 +130,14 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connections, err := runtime.ConnectionOptionViews(r, scope.WorkspaceID())
+	props, err := tokensPageProps(r, workspace, scope, tokens, &plaintext, &token.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	inertia.Flash(r, "status", "Runtime token created. Copy it now — it will not be shown again.")
 
-	return inertia.Render("workspaces/Tokens", inertia.Props{
-		"workspace":   workspace,
-		"tokens":      tokens,
-		"newToken":    plaintext,
-		"tokenId":     token.ID,
-		"providers":   runtime.PolicyProviderViewsForWorkspace(r, services.From(r).Catalog, scope.WorkspaceID()),
-		"connections": connections,
-		"canManage":   scope.Access.HasPermission(models.PermissionTokensManage),
-	})
+	return inertia.Render("workspaces/Tokens", props)
 }
 
 // Revoke marks one workspace token revoked. Requires tokens.manage.

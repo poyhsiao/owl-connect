@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { AccessPolicyTools } from '@/components/PolicyPanels';
 import { normalizePolicyRules } from '@/lib/policy';
-import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/lib/policy';
+import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
 
 type ConsoleProps = {
     section: string;
@@ -615,8 +615,8 @@ export default function Console({
                     data.deploymentPolicy as Partial<PolicyRules> | undefined,
                 );
                 const runtimeTokens = (data.runtimeTokens ?? []) as PolicyToken[];
-                const policyProviders = (data.providers ?? []) as PolicyProvider[];
-                const policyConnections = (data.connections ?? []) as ConnectionOption[];
+                const policyProviders = (data.policyProviders ?? []) as PolicyProvider[];
+                const policyConnections = (data.policyConnections ?? []) as ConnectionOption[];
                 const canManageTokens = permissions.includes('tokens.manage');
                 return (
                     <section className="space-y-6">

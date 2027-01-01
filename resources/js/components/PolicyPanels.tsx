@@ -17,15 +17,32 @@ import {
 import type {
     ConnectionGrantDraft,
     ConnectionOption,
+    PolicyDraftIssue,
     PolicyEditorDraft,
     PolicyProvider,
     PolicyRules,
     PolicyToken,
-} from '@/lib/policy';
+} from '@/types/policy';
 
 const buttonClass = 'rounded-md border border-[#1b1b18]/15 px-3 py-1.5 text-sm disabled:opacity-50';
 const thClass = 'border-b border-black/10 px-2 py-2 text-left font-medium';
 const tdClass = 'border-b border-black/5 px-2 py-2 align-top';
+
+function ValidationIssues({ issues }: { issues: PolicyDraftIssue[] }) {
+    if (issues.length === 0) {
+        return null;
+    }
+    return (
+        <ul role="alert" className="text-sm text-red-700">
+            {issues.map((issue, index) => (
+                <li key={`${issue.field}-${issue.code}-${issue.rule ?? index}`}>
+                    {issue.field}: {issue.code}
+                    {issue.rule ? ` (${issue.rule})` : ''}
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 type AccessPolicyToolsProps = {
     workspaceId: number | null;
@@ -62,6 +79,7 @@ export function AccessPolicyTools({
                         runtimePolicy={runtimePolicy}
                         deploymentPolicy={deploymentPolicy}
                         providers={providers}
+                        connections={connections}
                         tokens={liveTokens}
                         canManage={canManage}
                     />
@@ -93,15 +111,17 @@ type RuntimePolicyPanelProps = {
     runtimePolicy: Partial<PolicyRules> | undefined;
     deploymentPolicy: PolicyRules;
     providers: PolicyProvider[];
+    connections: ConnectionOption[];
     tokens: PolicyToken[];
     canManage: boolean;
 };
 
-export function RuntimePolicyPanel({
+function RuntimePolicyPanel({
     workspaceId,
     runtimePolicy,
     deploymentPolicy,
     providers,
+    connections,
     tokens,
     canManage,
 }: RuntimePolicyPanelProps) {
@@ -121,7 +141,7 @@ export function RuntimePolicyPanel({
 
     const savedDraft = useMemo(() => createPolicyEditorDraft(saved), [saved]);
     const dirty = !policyEditorDraftEquals(draft, savedDraft);
-    const issues = validatePolicyEditorDraft(draft, true);
+    const issues = validatePolicyEditorDraft(draft, true, true);
     const draftRules = useMemo(() => policyRulesFromEditorDraft(draft), [draft]);
     const previewRuntime = editing ? draftRules : saved;
     const readout: [string, string[]][] = [
@@ -172,8 +192,7 @@ export function RuntimePolicyPanel({
 
     return (
         <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">Runtime policy</h3>
+            <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
                 {!editing ? (
                     <button
                         type="button"
@@ -206,17 +225,15 @@ export function RuntimePolicyPanel({
                 </dl>
             ) : (
                 <div className="space-y-3">
-                    <PolicyEditor draft={draft} providers={providers} includeProxies onChange={setDraft} />
-                    {issues.length > 0 ? (
-                        <ul role="alert" className="text-sm text-red-700">
-                            {issues.map((issue, index) => (
-                                <li key={`${issue.field}-${issue.code}-${issue.rule ?? index}`}>
-                                    {issue.field}: {issue.code}
-                                    {issue.rule ? ` (${issue.rule})` : ''}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : null}
+                    <PolicyEditor
+                        draft={draft}
+                        providers={providers}
+                        includeProxies
+                        includeConnections
+                        connections={connections}
+                        onChange={setDraft}
+                    />
+                    <ValidationIssues issues={issues} />
                     <div className="flex flex-wrap items-center gap-2">
                         <button type="button" className={buttonClass} onClick={discard} disabled={saving}>
                             Discard changes
@@ -253,16 +270,6 @@ type TokenGrantsPanelProps = {
     connections: ConnectionOption[];
     canManage: boolean;
     onTokensChange?: (tokens: PolicyToken[]) => void;
-};
-
-type GrantResponse = {
-    id?: number;
-    name?: string;
-    allowedActions?: string[];
-    blockedActions?: string[];
-    allowedProxies?: string[];
-    allowedTriggers?: string[];
-    allowedConnections?: string[];
 };
 
 export function TokenGrantsPanel({
@@ -323,27 +330,25 @@ export function TokenGrantsPanel({
         const rules = policyRulesFromEditorDraft(draft);
         const payload = tokenGrantPayload(rules, connectionDraft);
         try {
-            const response = await postJson<GrantResponse>(
+            const response = await postJson<Partial<PolicyToken>>(
                 `/workspaces/${workspaceId}/tokens/${editingToken.id}/grants`,
                 payload,
             );
-            setItems((current) => {
-                const next = current.map((token) =>
-                    token.id === editingToken.id
-                        ? {
-                              ...token,
-                              name: response.name ?? token.name,
-                              allowedActions: response.allowedActions ?? payload.allowedActions,
-                              blockedActions: response.blockedActions ?? payload.blockedActions,
-                              allowedProxies: response.allowedProxies ?? payload.allowedProxies,
-                              allowedTriggers: response.allowedTriggers ?? payload.allowedTriggers,
-                              allowedConnections: response.allowedConnections ?? payload.allowedConnections,
-                          }
-                        : token,
-                );
-                onTokensChange?.(next);
-                return next;
-            });
+            const next = items.map((token) =>
+                token.id === editingToken.id
+                    ? {
+                          ...token,
+                          name: response.name ?? token.name,
+                          allowedActions: response.allowedActions ?? payload.allowedActions,
+                          blockedActions: response.blockedActions ?? payload.blockedActions,
+                          allowedProxies: response.allowedProxies ?? payload.allowedProxies,
+                          allowedTriggers: response.allowedTriggers ?? payload.allowedTriggers,
+                          allowedConnections: response.allowedConnections ?? payload.allowedConnections,
+                      }
+                    : token,
+            );
+            setItems(next);
+            onTokensChange?.(next);
             setEditingId(null);
             setStatus('Token policy saved.');
         } catch (caught) {
@@ -382,6 +387,9 @@ export function TokenGrantsPanel({
                                     Status
                                 </th>
                                 <th scope="col" className={thClass}>
+                                    Last used
+                                </th>
+                                <th scope="col" className={thClass}>
                                     Actions
                                 </th>
                                 <th scope="col" className={thClass}>
@@ -409,6 +417,9 @@ export function TokenGrantsPanel({
                                         <code>{token.tokenPrefix ?? '—'}…</code>
                                     </td>
                                     <td className={tdClass}>{token.revoked ? 'revoked' : 'active'}</td>
+                                    <td className={tdClass}>
+                                        {token.lastUsedAt ? new Date(token.lastUsedAt).toLocaleString() : '—'}
+                                    </td>
                                     <td className={tdClass}>{token.allowedActions.join(', ') || '—'}</td>
                                     <td className={tdClass}>{token.blockedActions.join(', ') || '—'}</td>
                                     <td className={tdClass}>{token.allowedProxies.join(', ') || '—'}</td>
@@ -473,16 +484,7 @@ export function TokenGrantsPanel({
                         }
                         onChange={setDraft}
                     />
-                    {issues.length > 0 ? (
-                        <ul role="alert" className="text-sm text-red-700">
-                            {issues.map((issue, index) => (
-                                <li key={`${issue.field}-${issue.code}-${issue.rule ?? index}`}>
-                                    {issue.field}: {issue.code}
-                                    {issue.rule ? ` (${issue.rule})` : ''}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : null}
+                    <ValidationIssues issues={issues} />
                     <div className="flex flex-wrap items-center gap-2">
                         <button type="button" className={buttonClass} onClick={closeEditor} disabled={saving}>
                             Cancel
