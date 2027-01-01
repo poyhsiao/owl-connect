@@ -1,6 +1,7 @@
 package productivity
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -8,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -276,4 +279,203 @@ func TestGoogleDriveTriggersReconcileReceiveAndRead(t *testing.T) {
 		t.Fatalf("deactivate = %+v err=%v stopCalls=%d", out, err, stopCalls)
 	}
 	_ = watchQuery
+}
+
+func TestGoogleDriveFileChangeSeedPollAndFailures(t *testing.T) {
+	now := time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)
+	credentials := `{"accessToken":"gd-token"}`
+	config := map[string]any{
+		"changeType": "created", "driveId": "", "folderId": "folder123",
+		"itemTypes": []any{"file"}, "maxFilesPerPoll": float64(50),
+		"mimeTypes": []any{}, "namePrefix": "",
+	}
+	var listQueries []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("authorization") != "Bearer gd-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("content-type", "application/json")
+		q := r.URL.Query()
+		switch {
+		case r.URL.Path == "/files/folder123":
+			if q.Get("supportsAllDrives") != "true" {
+				t.Errorf("seed supportsAllDrives = %q", q.Get("supportsAllDrives"))
+			}
+			_, _ = w.Write([]byte(`{"id":"folder123","name":"F","mimeType":"application/vnd.google-apps.folder","trashed":false}`))
+		case r.URL.Path == "/files/file999":
+			_, _ = w.Write([]byte(`{"id":"file999","mimeType":"text/plain","trashed":false}`))
+		case r.URL.Path == "/files/trash1":
+			_, _ = w.Write([]byte(`{"id":"trash1","mimeType":"application/vnd.google-apps.folder","trashed":true}`))
+		case r.URL.Path == "/files/ratelimited":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}`))
+		case r.URL.Path == "/files":
+			listQueries = append(listQueries, r.URL.RawQuery)
+			switch q.Get("pageToken") {
+			case "pt1":
+				_, _ = w.Write([]byte(`{"nextPageToken":"pt2","files":[{"id":"f3","name":"c.txt","mimeType":"text/plain","createdTime":"2026-01-03T01:30:00Z","modifiedTime":"2026-01-03T01:30:00Z","parents":["folder123"]}]}`))
+			case "pt-stale":
+				t.Errorf("stale pageToken was sent: %s", r.URL.RawQuery)
+				_, _ = w.Write([]byte(`{"files":[]}`))
+			default:
+				if q.Get("q") == "" {
+					_, _ = w.Write([]byte(`{"files":[]}`))
+					return
+				}
+				if strings.Contains(q.Get("q"), "createdTime >= '2026-01-03T00:59:00.000Z'") {
+					// Only the older lookback-window file remains; the
+					// watermark must not regress to its timestamp.
+					_, _ = w.Write([]byte(`{"files":[{"id":"f2","name":"b.txt","mimeType":"text/plain","createdTime":"2026-01-03T00:30:00Z","modifiedTime":"2026-01-03T00:30:00Z","parents":["folder123"]}]}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"files":[{"id":"f1","name":"a.txt","mimeType":"text/plain","createdTime":"2026-01-03T01:00:00Z","modifiedTime":"2026-01-03T02:00:00Z","parents":["folder123"],"webViewLink":"https://example.com/a","driveId":"d1","size":"12","lastModifyingUser":{"displayName":"Ann","emailAddress":"a@example.com"}},{"id":"f2","name":"b.txt","mimeType":"text/plain","createdTime":"2026-01-03T00:30:00Z","modifiedTime":"2026-01-03T00:30:00Z","parents":["folder123"]}]}`))
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	executor := NewGoogledriveTriggerExecutor()
+	executor.client = server.Client()
+	executor.baseURL = server.URL
+	call := func(cfg map[string]any, checkpoint any) (any, error) {
+		return executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+			TriggerID: "googledrive.on_file_change", Operation: models.TriggerRead, Now: now,
+			Credentials: credentials, Input: map[string]any{"config": cfg, "checkpoint": checkpoint},
+		})
+	}
+
+	seed, err := call(config, nil)
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	seedCP := seed.(map[string]any)["checkpoint"].(map[string]any)
+	if seedCP["since"] != "2026-01-03T00:00:00.000Z" || seedCP["floor"] != "2026-01-03T00:00:00.000Z" || seedCP["changeType"] != "created" {
+		t.Fatalf("seed checkpoint = %+v", seedCP)
+	}
+	if len(seed.(map[string]any)["events"].([]any)) != 0 {
+		t.Fatalf("seed events = %+v", seed)
+	}
+
+	read, err := call(config, seedCP)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	out := read.(map[string]any)
+	events := out["events"].([]any)
+	if len(events) != 2 {
+		t.Fatalf("events = %+v", out)
+	}
+	first := events[0].(map[string]any)["payload"].(map[string]any)
+	if first["eventType"] != "file_created" || first["fileId"] != "f1" || first["size"] != "12" || first["itemType"] != "file" {
+		t.Fatalf("payload = %+v", first)
+	}
+	if first["lastModifyingUser"].(map[string]any)["emailAddress"] != "a@example.com" {
+		t.Fatalf("lastModifyingUser = %+v", first["lastModifyingUser"])
+	}
+	if _, hasSize := events[1].(map[string]any)["payload"].(map[string]any)["size"]; hasSize {
+		t.Fatalf("second payload should omit size: %+v", events[1])
+	}
+	if events[0].(map[string]any)["dedupeKey"] != "f1:2026-01-03T01:00:00Z" {
+		t.Fatalf("dedupeKey = %+v", events[0])
+	}
+	cp := out["checkpoint"].(map[string]any)
+	if cp["since"] != "2026-01-03T01:00:00Z" {
+		t.Fatalf("checkpoint = %+v", cp)
+	}
+	boundary, _ := cp["boundaryKeys"].([]any)
+	if len(boundary) != 1 || boundary[0] != "f1:2026-01-03T01:00:00Z" {
+		t.Fatalf("boundaryKeys = %+v", boundary)
+	}
+	if _, hasFloor := cp["floor"]; hasFloor {
+		t.Fatalf("floor should be dropped once the window passes it: %+v", cp)
+	}
+	wantQuery := "'folder123' in parents and trashed = false and createdTime >= '2026-01-03T00:00:00.000Z' and mimeType != 'application/vnd.google-apps.folder'"
+	foundQuery := false
+	for _, raw := range listQueries {
+		values, _ := url.ParseQuery(raw)
+		if values.Get("q") == wantQuery && values.Get("pageSize") == "50" && values.Get("corpora") == "allDrives" && values.Get("spaces") == "drive" {
+			foundQuery = true
+		}
+	}
+	if !foundQuery {
+		t.Fatalf("queries = %v want q=%q", listQueries, wantQuery)
+	}
+
+	// A remaining older lookback file must not move the watermark backward.
+	again, err := call(config, cp)
+	if err != nil {
+		t.Fatalf("again: %v", err)
+	}
+	if got := again.(map[string]any)["checkpoint"].(map[string]any)["since"]; got != "2026-01-03T01:00:00Z" {
+		t.Fatalf("since regressed to %v", got)
+	}
+
+	// Paged continuation keeps the page token and maxSeen in the checkpoint.
+	pagedCheckpoint := map[string]any{
+		"changeType": "created", "since": "2026-01-03T01:00:00Z",
+		"pageToken": "pt1", "pageQuery": "|" + "'folder123' in parents and trashed = false and createdTime >= '2026-01-03T00:59:00.000Z' and mimeType != 'application/vnd.google-apps.folder'",
+		"maxSeen": "2026-01-03T01:00:00Z",
+	}
+	paged, err := call(config, pagedCheckpoint)
+	if err != nil {
+		t.Fatalf("paged: %v", err)
+	}
+	pagedOut := paged.(map[string]any)
+	pagedCP := pagedOut["checkpoint"].(map[string]any)
+	if pagedCP["pageToken"] != "pt2" || pagedCP["maxSeen"] != "2026-01-03T01:30:00Z" || pagedOut["hasMore"] != true {
+		t.Fatalf("paged = %+v", pagedOut)
+	}
+
+	// A checkpoint whose recorded query no longer matches must not send
+	// its stale page token.
+	staleCheckpoint := map[string]any{
+		"changeType": "created", "since": "2026-01-03T01:00:00Z",
+		"pageToken": "pt-stale", "pageQuery": "stale",
+	}
+	if _, err := call(config, staleCheckpoint); err != nil {
+		t.Fatalf("stale page: %v", err)
+	}
+
+	// A changeType flip reseeds instead of polling.
+	reseeded, err := call(config, map[string]any{"changeType": "updated", "since": "2026-01-03T01:00:00Z"})
+	if err != nil {
+		t.Fatalf("reseeded: %v", err)
+	}
+	rsCP := reseeded.(map[string]any)["checkpoint"].(map[string]any)
+	if rsCP["changeType"] != "created" || rsCP["since"] != "2026-01-03T00:00:00.000Z" {
+		t.Fatalf("reseeded checkpoint = %+v", rsCP)
+	}
+
+	if _, err := call(config, map[string]any{"since": "bad"}); err == nil || !triggerPollIsPermanent(err) {
+		t.Fatalf("invalid checkpoint err = %v", err)
+	}
+	notFolder := map[string]any{
+		"changeType": "created", "driveId": "", "folderId": "file999",
+		"itemTypes": []any{"file"}, "maxFilesPerPoll": float64(50), "mimeTypes": []any{}, "namePrefix": "",
+	}
+	if _, err := call(notFolder, nil); err == nil || !triggerPollIsPermanent(err) {
+		t.Fatalf("not-a-folder seed err = %v", err)
+	}
+	trashed := map[string]any{
+		"changeType": "created", "driveId": "", "folderId": "trash1",
+		"itemTypes": []any{"file"}, "maxFilesPerPoll": float64(50), "mimeTypes": []any{}, "namePrefix": "",
+	}
+	if _, err := call(trashed, nil); err == nil || !triggerPollIsPermanent(err) {
+		t.Fatalf("trashed seed err = %v", err)
+	}
+	rateLimited := map[string]any{
+		"changeType": "created", "driveId": "", "folderId": "ratelimited",
+		"itemTypes": []any{"file"}, "maxFilesPerPoll": float64(50), "mimeTypes": []any{}, "namePrefix": "",
+	}
+	if _, err := call(rateLimited, nil); err == nil || triggerPollIsPermanent(err) || triggerPollIsConnection(err) {
+		t.Fatalf("rate limited seed err = %v, want transient", err)
+	}
+	if _, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		TriggerID: "googledrive.on_file_change", Operation: models.TriggerRead, Now: now,
+		Credentials: `{"accessToken":"wrong"}`, Input: map[string]any{"config": config},
+	}); err == nil || !triggerPollIsConnection(err) {
+		t.Fatalf("bad credentials err = %v", err)
+	}
 }

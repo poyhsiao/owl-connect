@@ -30,13 +30,14 @@ const (
 
 const googleDriveChangeFields = "nextPageToken,newStartPageToken,changes(fileId,kind,changeType,removed,time,driveId,file(id,name,mimeType,webViewLink,createdTime,modifiedTime,size,driveId,parents,shared,starred,trashed))"
 
-// GoogledriveTriggerExecutor handles googledrive.changes_detected and
-// googledrive.watch_changes operations.
+// GoogledriveTriggerExecutor handles googledrive.changes_detected,
+// googledrive.watch_changes and googledrive.on_file_change operations.
 type GoogledriveTriggerExecutor struct {
-	client          *http.Client
-	baseURL         string
-	detectedTrigger *providers.TriggerExecutor
-	watchTrigger    *providers.TriggerExecutor
+	client            *http.Client
+	baseURL           string
+	detectedTrigger   *providers.TriggerExecutor
+	watchTrigger      *providers.TriggerExecutor
+	fileChangeTrigger *providers.TriggerExecutor
 }
 
 func NewGoogledriveTriggerExecutor() *GoogledriveTriggerExecutor {
@@ -54,6 +55,11 @@ func NewGoogledriveTriggerExecutor() *GoogledriveTriggerExecutor {
 		Read:      executor.readWatch,
 		Receive:   executor.receiveWatch,
 	}
+	executor.fileChangeTrigger = &providers.TriggerExecutor{
+		Service:   "googledrive",
+		TriggerID: "googledrive.on_file_change",
+		Read:      executor.readFileChange,
+	}
 	return executor
 }
 
@@ -61,13 +67,14 @@ func (e *GoogledriveTriggerExecutor) Execute(ctx context.Context, req contract.T
 	if req.TriggerID == "googledrive.watch_changes" {
 		return e.watchTrigger.Execute(ctx, req)
 	}
+	if req.TriggerID == "googledrive.on_file_change" {
+		return e.fileChangeTrigger.Execute(ctx, req)
+	}
 	return e.detectedTrigger.Execute(ctx, req)
 }
 
-// SupportedTriggerIDs limits publication to the integration triggers; the
-// poll trigger googledrive.on_file_change arrives in a later batch.
 func (e *GoogledriveTriggerExecutor) SupportedTriggerIDs() []string {
-	return []string{"googledrive.changes_detected", "googledrive.watch_changes"}
+	return []string{"googledrive.changes_detected", "googledrive.watch_changes", "googledrive.on_file_change"}
 }
 
 type googleDriveChannel struct {
@@ -986,4 +993,450 @@ func (e *GoogledriveTriggerExecutor) readWatch(ctx context.Context, req contract
 		"hasMore":    page.hasMore,
 		"outputs":    outputs,
 	}, nil
+}
+
+const googleDriveFolderMimeType = "application/vnd.google-apps.folder"
+const googleDriveFileListFields = "nextPageToken,incompleteSearch,files(id,name,mimeType,createdTime,modifiedTime,parents,trashed,webViewLink,driveId,size,version,lastModifyingUser(displayName,emailAddress))"
+
+var googleDriveFileChangeTransientReasons = map[string]bool{
+	"rateLimitExceeded": true, "userRateLimitExceeded": true,
+	"dailyLimitExceeded": true, "sharingRateLimitExceeded": true,
+}
+
+var googleDriveFileChangePermanentReasons = map[string]bool{
+	"insufficientFilePermissions": true, "appNotAuthorizedToFile": true,
+}
+
+type googleDriveFileChangeConfig struct {
+	changeType      string
+	driveID         string
+	folderID        string
+	itemTypes       map[string]bool
+	maxFilesPerPoll int
+	mimeTypes       []string
+	namePrefix      string
+}
+
+type googleDriveFileChangeCheckpoint struct {
+	boundaryKeys []string
+	changeType   string
+	floor        string
+	maxSeen      string
+	pageQuery    string
+	pageToken    string
+	since        string
+}
+
+func googleDriveFileChangeResolveConfig(config map[string]any) googleDriveFileChangeConfig {
+	changeType, _ := config["changeType"].(string)
+	driveID, _ := config["driveId"].(string)
+	folderID, _ := config["folderId"].(string)
+	namePrefix, _ := config["namePrefix"].(string)
+	itemTypes := make(map[string]bool)
+	for _, itemType := range triggerPollStringSlice(config["itemTypes"]) {
+		itemTypes[itemType] = true
+	}
+	return googleDriveFileChangeConfig{
+		changeType:      changeType,
+		driveID:         driveID,
+		folderID:        folderID,
+		itemTypes:       itemTypes,
+		maxFilesPerPoll: triggerPollClampInt(config["maxFilesPerPoll"], 50, 1, 200),
+		mimeTypes:       triggerPollStringSlice(config["mimeTypes"]),
+		namePrefix:      namePrefix,
+	}
+}
+
+func googleDriveFileChangeReadCheckpoint(value any) (googleDriveFileChangeCheckpoint, error) {
+	object, ok := providers.TriggerMap(value)
+	if !ok {
+		return googleDriveFileChangeCheckpoint{}, googleDrivePermanent("Google Drive checkpoint is invalid; recreate the Trigger.")
+	}
+	since, _ := object["since"].(string)
+	if _, valid := triggerPollTime(since); !valid {
+		return googleDriveFileChangeCheckpoint{}, googleDrivePermanent("Google Drive checkpoint is invalid; recreate the Trigger.")
+	}
+	checkpoint := googleDriveFileChangeCheckpoint{
+		changeType: stringValue(object["changeType"]),
+		floor:      stringValue(object["floor"]),
+		maxSeen:    stringValue(object["maxSeen"]),
+		pageQuery:  stringValue(object["pageQuery"]),
+		pageToken:  stringValue(object["pageToken"]),
+		since:      since,
+	}
+	if raw, ok := object["boundaryKeys"].([]any); ok {
+		for _, item := range raw {
+			if key, ok := item.(string); ok {
+				checkpoint.boundaryKeys = append(checkpoint.boundaryKeys, key)
+			}
+		}
+	}
+	return checkpoint, nil
+}
+
+func googleDriveFileChangeSeeded(now time.Time, change string) map[string]any {
+	since := triggerPollISO(now)
+	return map[string]any{"changeType": change, "floor": since, "since": since}
+}
+
+func googleDriveFileChangeReasons(data any) []string {
+	object, _ := providers.TriggerMap(data)
+	errorObject, _ := providers.TriggerMap(object["error"])
+	reasons := make([]string, 0)
+	for _, key := range []string{"errors", "details"} {
+		if raw, ok := errorObject[key].([]any); ok {
+			for _, item := range raw {
+				entry, _ := providers.TriggerMap(item)
+				if reason, ok := entry["reason"].(string); ok {
+					reasons = append(reasons, reason)
+				}
+			}
+		}
+	}
+	if status, ok := errorObject["status"].(string); ok {
+		reasons = append(reasons, status)
+	}
+	return reasons
+}
+
+func googleDriveFileChangeInsufficientScopes(data any) bool {
+	if providers.TriggerContainsString(googleDriveFileChangeReasons(data), "ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
+		return true
+	}
+	object, _ := providers.TriggerMap(data)
+	errorObject, _ := providers.TriggerMap(object["error"])
+	message, _ := errorObject["message"].(string)
+	return strings.Contains(strings.ToLower(message), "insufficient authentication scopes")
+}
+
+func googleDriveFileChangeSuccess(data any, status int, operation string) error {
+	switch {
+	case status >= 200 && status < 300:
+		return nil
+	case status == http.StatusBadRequest || status == http.StatusNotFound:
+		return googleDrivePermanent("Google Drive " + operation + " rejected the configuration.")
+	case status == http.StatusUnauthorized:
+		return triggerPollConnection("Google Drive " + operation + " rejected the Connection.")
+	case status == http.StatusForbidden:
+		reasons := googleDriveFileChangeReasons(data)
+		for _, reason := range reasons {
+			if googleDriveFileChangeTransientReasons[reason] {
+				return googleDriveTransient("Google Drive " + operation + " was rate limited.")
+			}
+		}
+		for _, reason := range reasons {
+			if googleDriveFileChangePermanentReasons[reason] {
+				return googleDrivePermanent("Google Drive " + operation + " was rejected by an ACL.")
+			}
+		}
+		if googleDriveFileChangeInsufficientScopes(data) {
+			return triggerPollConnection("Google Drive " + operation + " needs additional scopes.")
+		}
+	}
+	return googleDriveTransient(triggerPollMessage("Google Drive %s failed with status %d.", operation, status))
+}
+
+func (e *GoogledriveTriggerExecutor) fileChangeGet(ctx context.Context, req contract.TriggerExecuteRequest, path string, query url.Values) (any, int, error) {
+	data, status, err := e.callRaw(ctx, req, http.MethodGet, path, query, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	return data, status, nil
+}
+
+func googleDriveFileChangeEscape(value string) string {
+	return strings.NewReplacer("\\", "\\\\", "'", "\\'").Replace(value)
+}
+
+func googleDriveFileChangeWindowStart(since, floor string) int64 {
+	started, _ := triggerPollTime(since)
+	start := started.UnixMilli() - 60_000
+	minimum, ok := triggerPollTime(floor)
+	if !ok {
+		return start
+	}
+	return max(start, minimum.UnixMilli())
+}
+
+func googleDriveFileChangeTimeField(change string) string {
+	if change == "created" {
+		return "createdTime"
+	}
+	return "modifiedTime"
+}
+
+func googleDriveFileChangeQuery(config googleDriveFileChangeConfig, since, floor string) string {
+	field := googleDriveFileChangeTimeField(config.changeType)
+	window := triggerPollISO(time.UnixMilli(googleDriveFileChangeWindowStart(since, floor)).UTC())
+	terms := []string{
+		"'" + googleDriveFileChangeEscape(config.folderID) + "' in parents",
+		"trashed = false",
+		field + " >= '" + window + "'",
+	}
+	if !config.itemTypes["folder"] {
+		terms = append(terms, "mimeType != '"+googleDriveFolderMimeType+"'")
+	} else if !config.itemTypes["file"] {
+		terms = append(terms, "mimeType = '"+googleDriveFolderMimeType+"'")
+	}
+	if len(config.mimeTypes) > 0 {
+		parts := make([]string, 0, len(config.mimeTypes))
+		for _, mimeType := range config.mimeTypes {
+			parts = append(parts, "mimeType = '"+googleDriveFileChangeEscape(mimeType)+"'")
+		}
+		terms = append(terms, "("+strings.Join(parts, " or ")+")")
+	}
+	if config.namePrefix != "" {
+		terms = append(terms, "name contains '"+googleDriveFileChangeEscape(config.namePrefix)+"'")
+	}
+	return strings.Join(terms, " and ")
+}
+
+func googleDriveFileChangeCheckpointValue(previous googleDriveFileChangeCheckpoint, change, since string, consumed []string, page map[string]any) map[string]any {
+	seen := make(map[string]bool)
+	type keyed struct {
+		at  int64
+		key string
+	}
+	entries := make([]keyed, 0)
+	window := googleDriveFileChangeWindowStart(since, previous.floor)
+	for _, key := range append(append([]string(nil), previous.boundaryKeys...), consumed...) {
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		timestamp := key
+		if index := strings.Index(key, ":"); index >= 0 {
+			timestamp = key[index+1:]
+		}
+		parsed, ok := triggerPollTime(timestamp)
+		if !ok || parsed.UnixMilli() < window {
+			continue
+		}
+		entries = append(entries, keyed{at: parsed.UnixMilli(), key: key})
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].at > entries[j].at })
+	if len(entries) > 200 {
+		entries = entries[:200]
+	}
+	out := map[string]any{"changeType": change, "since": since}
+	if floorTime, ok := triggerPollTime(previous.floor); ok {
+		sinceTime, sinceOK := triggerPollTime(since)
+		if !sinceOK || sinceTime.UnixMilli()-60_000 < floorTime.UnixMilli() {
+			out["floor"] = previous.floor
+		}
+	}
+	for key, value := range page {
+		out[key] = value
+	}
+	if len(entries) > 0 {
+		keys := make([]any, 0, len(entries))
+		for _, entry := range entries {
+			keys = append(keys, entry.key)
+		}
+		out["boundaryKeys"] = keys
+	}
+	return out
+}
+
+func googleDriveFileChangePageState(pageToken, fingerprint, maxSeen string, hasMaxSeen bool) map[string]any {
+	out := map[string]any{"pageQuery": fingerprint, "pageToken": pageToken}
+	if hasMaxSeen {
+		out["maxSeen"] = maxSeen
+	}
+	return out
+}
+
+func googleDriveFileChangeTrackedTime(file map[string]any, change string) string {
+	value, _ := file[googleDriveFileChangeTimeField(change)].(string)
+	if value == "" {
+		return ""
+	}
+	if _, ok := triggerPollTime(value); !ok {
+		return ""
+	}
+	return value
+}
+
+func googleDriveFileChangeEvent(file map[string]any, id, timestamp, change string) map[string]any {
+	itemType := "file"
+	if file["mimeType"] == googleDriveFolderMimeType {
+		itemType = "folder"
+	}
+	var user any
+	if raw, ok := providers.TriggerMap(file["lastModifyingUser"]); ok {
+		user = map[string]any{
+			"displayName":  stringValue(raw["displayName"]),
+			"emailAddress": stringValue(raw["emailAddress"]),
+		}
+	}
+	parents := []any{}
+	if raw, ok := file["parents"].([]any); ok {
+		parents = raw
+	}
+	payload := map[string]any{
+		"createdTime":       googleDriveNullableString(file, "createdTime"),
+		"driveId":           googleDriveNullableString(file, "driveId"),
+		"eventType":         itemType + "_" + change,
+		"fileId":            id,
+		"itemType":          itemType,
+		"lastModifyingUser": user,
+		"mimeType":          stringValue(file["mimeType"]),
+		"modifiedTime":      googleDriveNullableString(file, "modifiedTime"),
+		"name":              stringValue(file["name"]),
+		"parents":           parents,
+		"webViewLink":       googleDriveNullableString(file, "webViewLink"),
+	}
+	if size, ok := file["size"].(string); ok {
+		payload["size"] = size
+	}
+	return triggerPollEvent(id+":"+timestamp, payload)
+}
+
+func googleDriveNullableString(item map[string]any, key string) any {
+	if text, ok := item[key].(string); ok {
+		return text
+	}
+	return nil
+}
+
+func googleDriveFileChangeLater(candidate, current string, hasCurrent bool) (string, bool) {
+	candidateTime, ok := triggerPollTime(candidate)
+	if !ok {
+		return current, hasCurrent
+	}
+	if !hasCurrent {
+		return candidate, true
+	}
+	currentTime, currentOK := triggerPollTime(current)
+	if !currentOK || candidateTime.After(currentTime) {
+		return candidate, true
+	}
+	return current, hasCurrent
+}
+
+func (e *GoogledriveTriggerExecutor) seedFileChange(ctx context.Context, req contract.TriggerExecuteRequest, config googleDriveFileChangeConfig) (map[string]any, error) {
+	query := url.Values{"fields": {"id,name,mimeType,driveId,trashed"}, "supportsAllDrives": {"true"}}
+	data, status, err := e.fileChangeGet(ctx, req, "/files/"+url.PathEscape(config.folderID), query)
+	if err != nil {
+		return nil, err
+	}
+	if err := googleDriveFileChangeSuccess(data, status, "folder probe"); err != nil {
+		return nil, err
+	}
+	probe, ok := providers.TriggerMap(data)
+	if !ok {
+		return nil, googleDriveTransient("Google Drive folder probe returned no payload.")
+	}
+	if probe["mimeType"] != googleDriveFolderMimeType {
+		return nil, googleDrivePermanent("Google Drive folderId does not point to a folder.")
+	}
+	if probe["trashed"] == true {
+		return nil, googleDrivePermanent("The Google Drive folder is in the trash.")
+	}
+	if config.driveID != "" && stringValue(probe["driveId"]) != config.driveID {
+		return nil, googleDrivePermanent("The configured Google Drive shared drive does not contain this folder.")
+	}
+	return googleDriveFileChangeSeeded(providers.TriggerNow(req), config.changeType), nil
+}
+
+func (e *GoogledriveTriggerExecutor) readFileChange(ctx context.Context, req contract.TriggerExecuteRequest) (any, error) {
+	config := googleDriveFileChangeResolveConfig(providers.TriggerInputConfig(req))
+	checkpointValue, hasCheckpoint := triggerPollCheckpoint(req.Input)
+	if !hasCheckpoint {
+		checkpoint, err := e.seedFileChange(ctx, req, config)
+		if err != nil {
+			return nil, err
+		}
+		return triggerPollOutputs(checkpoint, nil, 0, false), nil
+	}
+	checkpoint, err := googleDriveFileChangeReadCheckpoint(checkpointValue)
+	if err != nil {
+		return nil, err
+	}
+	if checkpoint.changeType != config.changeType {
+		return triggerPollOutputs(googleDriveFileChangeSeeded(providers.TriggerNow(req), config.changeType), nil, 0, false), nil
+	}
+	queryString := googleDriveFileChangeQuery(config, checkpoint.since, checkpoint.floor)
+	fingerprint := config.driveID + "|" + queryString
+	pageToken := ""
+	if checkpoint.pageQuery == fingerprint {
+		pageToken = checkpoint.pageToken
+	}
+	corpora := "allDrives"
+	query := url.Values{
+		"corpora":                   {corpora},
+		"fields":                    {googleDriveFileListFields},
+		"includeItemsFromAllDrives": {"true"},
+		"pageSize":                  {strconv.Itoa(min(config.maxFilesPerPoll, maximumPollEventsPerPage))},
+		"q":                         {queryString},
+		"spaces":                    {"drive"},
+		"supportsAllDrives":         {"true"},
+	}
+	if config.driveID != "" {
+		query.Set("corpora", "drive")
+		query.Set("driveId", config.driveID)
+	}
+	if pageToken != "" {
+		query.Set("pageToken", pageToken)
+	}
+	data, status, err := e.fileChangeGet(ctx, req, "/files", query)
+	if err != nil {
+		return nil, err
+	}
+	if err := googleDriveFileChangeSuccess(data, status, "files list"); err != nil {
+		return nil, err
+	}
+	page, _ := providers.TriggerMap(data)
+	if page == nil {
+		page = map[string]any{}
+	}
+	delivered := make(map[string]bool, len(checkpoint.boundaryKeys))
+	for _, key := range checkpoint.boundaryKeys {
+		delivered[key] = true
+	}
+	events := make([]map[string]any, 0)
+	consumed := make([]string, 0)
+	maxSeen := checkpoint.maxSeen
+	hasMaxSeen := pageToken != "" && checkpoint.maxSeen != ""
+	for _, item := range asArray(page["files"]) {
+		file, ok := providers.TriggerMap(item)
+		if !ok {
+			continue
+		}
+		id, _ := file["id"].(string)
+		if id == "" {
+			continue
+		}
+		timestamp := googleDriveFileChangeTrackedTime(file, config.changeType)
+		if timestamp == "" {
+			continue
+		}
+		event := googleDriveFileChangeEvent(file, id, timestamp, config.changeType)
+		key, _ := event["dedupeKey"].(string)
+		consumed = append(consumed, key)
+		maxSeen, hasMaxSeen = googleDriveFileChangeLater(timestamp, maxSeen, hasMaxSeen)
+		if !delivered[key] {
+			events = append(events, event)
+		}
+	}
+	if page["incompleteSearch"] == true {
+		pageState := map[string]any{}
+		if pageToken != "" {
+			pageState = googleDriveFileChangePageState(pageToken, fingerprint, maxSeen, hasMaxSeen)
+		}
+		next := googleDriveFileChangeCheckpointValue(checkpoint, config.changeType, checkpoint.since, consumed, pageState)
+		return triggerPollOutputs(next, events, 0, false), nil
+	}
+	if nextPageToken, _ := page["nextPageToken"].(string); nextPageToken != "" {
+		next := googleDriveFileChangeCheckpointValue(checkpoint, config.changeType, checkpoint.since, consumed, googleDriveFileChangePageState(nextPageToken, fingerprint, maxSeen, hasMaxSeen))
+		return triggerPollOutputs(next, events, 0, true), nil
+	}
+	since := checkpoint.since
+	if hasMaxSeen {
+		// The watermark must never regress: a remaining lookback-window file
+		// older than the checkpoint must not reopen the pre-seed window.
+		since, _ = googleDriveFileChangeLater(maxSeen, checkpoint.since, true)
+	}
+	next := googleDriveFileChangeCheckpointValue(checkpoint, config.changeType, since, consumed, map[string]any{})
+	return triggerPollOutputs(next, events, 0, false), nil
 }

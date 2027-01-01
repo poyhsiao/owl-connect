@@ -4515,14 +4515,7 @@
         }
       ],
       "provider": "one_drive",
-      "type": "poll",
-      "id": "one_drive.on_item_changed",
-      "service": "one_drive",
-      "operations": [
-        "options",
-        "reconcile",
-        "receive"
-      ]
+      "type": "poll"
     }
   ],
   "triggerPermissions": [

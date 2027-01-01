@@ -243,20 +243,10 @@ func TestDefaultCatalogExposesSevenTriggerSources(t *testing.T) {
 
 // A trigger without a Go executor is absent from the public catalog
 // (ADR-0001): it must not be looked up, listed, or exposed on its provider.
+// All 36 upstream triggers now have executors; the invariant that every
+// listed trigger resolves to an executor remains.
 func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 	cat := catalog.DefaultCatalog()
-	for _, id := range []string{"slack.on_message_posted"} {
-		if _, _, ok := cat.Trigger(id); ok {
-			t.Errorf("DefaultCatalog exposes %s without a Go trigger executor", id)
-		}
-	}
-	slack, ok := cat.Provider("slack")
-	if !ok {
-		t.Fatal("slack provider is missing")
-	}
-	if len(slack.Triggers) != 0 || len(slack.TriggerPermissions) != 0 {
-		t.Fatalf("slack triggers = %+v, permissions = %+v, want both hidden", slack.Triggers, slack.TriggerPermissions)
-	}
 	published := 0
 	for _, trigger := range cat.Triggers() {
 		_, provider, ok := cat.Trigger(trigger.ID)
@@ -265,8 +255,8 @@ func TestDefaultCatalogHidesTriggersWithoutExecutor(t *testing.T) {
 		}
 		published++
 	}
-	if published != 32 {
-		t.Fatalf("published triggers = %d, want 32 (31 upstream + example.event)", published)
+	if published != 37 {
+		t.Fatalf("published triggers = %d, want 37 (36 upstream + example.event)", published)
 	}
 }
 
@@ -304,9 +294,8 @@ func TestDefaultCatalogExposesBatchTwoTriggers(t *testing.T) {
 	}
 }
 
-// Trigger batch 3 registers the integration triggers for Asana, Calendly,
-// ClickUp, Typeform, Zendesk and Google Drive; the poll trigger
-// googledrive.on_file_change stays hidden until its batch.
+// Trigger batch 5 registers the poll trigger googledrive.on_file_change
+// alongside the integration triggers from batch 3.
 func TestDefaultCatalogExposesBatchThreeTriggers(t *testing.T) {
 	cat := catalog.DefaultCatalog()
 	for _, id := range []string{
@@ -318,11 +307,28 @@ func TestDefaultCatalogExposesBatchThreeTriggers(t *testing.T) {
 			t.Errorf("DefaultCatalog is missing trigger %s", id)
 		}
 	}
-	if _, _, ok := cat.Trigger("googledrive.on_file_change"); ok {
-		t.Error("DefaultCatalog exposes googledrive.on_file_change before its poll batch")
-	}
-	if drive, ok := cat.Provider("googledrive"); !ok || len(drive.Triggers) != 2 || len(drive.TriggerPermissions) != 2 {
+	if drive, ok := cat.Provider("googledrive"); !ok || len(drive.Triggers) != 3 || len(drive.TriggerPermissions) != 3 {
 		t.Fatalf("googledrive triggers = %+v permissions = %+v", drive.Triggers, drive.TriggerPermissions)
+	}
+}
+
+// Trigger batch 5 registers the poll triggers for Notion, OneDrive,
+// Outlook, Slack and Google Drive.
+func TestDefaultCatalogExposesBatchFiveTriggers(t *testing.T) {
+	cat := catalog.DefaultCatalog()
+	for _, id := range []string{
+		"notion.on_database_page_event", "one_drive.on_item_changed",
+		"outlook.on_message_received", "slack.on_message_posted",
+		"googledrive.on_file_change",
+	} {
+		def, provider, ok := cat.Trigger(id)
+		if !ok || provider.TriggerExecutor == nil {
+			t.Errorf("DefaultCatalog is missing trigger %s", id)
+			continue
+		}
+		if !slices.Contains(def.Operations, models.TriggerRead) {
+			t.Errorf("trigger %s operations = %v, want read", id, def.Operations)
+		}
 	}
 }
 

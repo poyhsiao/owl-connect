@@ -1695,7 +1695,7 @@ Upstream providers: 1680; ready: 1680; pending: 0; blocked: 0.
 
 ## Triggers
 
-Upstream triggers: 36; ready: 31; pending: 5.
+Upstream triggers: 36; ready: 36; pending: 0.
 
 | Provider | Trigger | Type | Status |
 |---|---|---|---|
@@ -1711,21 +1711,21 @@ Upstream triggers: 36; ready: 31; pending: 5.
 | `gmail` | `gmail.on_message_received` | poll | ready |
 | `googlecalendar` | `googlecalendar.on_event_changed` | poll | ready |
 | `googledrive` | `googledrive.changes_detected` | integration | ready |
-| `googledrive` | `googledrive.on_file_change` | poll | pending |
+| `googledrive` | `googledrive.on_file_change` | poll | ready |
 | `googledrive` | `googledrive.watch_changes` | integration | ready |
 | `googlesheets` | `googlesheets.on_row_added` | poll | ready |
 | `intercom` | `intercom.on_conversation_event` | integration | ready |
 | `jira` | `jira.on_issue_event` | integration | ready |
 | `linear` | `linear.on_issue_changed` | poll | ready |
-| `notion` | `notion.on_database_page_event` | poll | pending |
-| `one_drive` | `one_drive.on_item_changed` | poll | pending |
-| `outlook` | `outlook.on_message_received` | poll | pending |
+| `notion` | `notion.on_database_page_event` | poll | ready |
+| `one_drive` | `one_drive.on_item_changed` | poll | ready |
+| `outlook` | `outlook.on_message_received` | poll | ready |
 | `pandadoc` | `pandadoc.on_document_event` | integration | ready |
 | `pipedrive` | `pipedrive.on_crm_event` |  | ready |
 | `resend` | `resend.on_email_event` | integration | ready |
 | `sentry` | `sentry.on_issue_alert` | integration | ready |
 | `shopify` | `shopify.on_shop_event` | integration | ready |
-| `slack` | `slack.on_message_posted` | poll | pending |
+| `slack` | `slack.on_message_posted` | poll | ready |
 | `slackbot` | `slackbot.on_event` | integration | ready |
 | `stripe` | `stripe.on_event` | integration | ready |
 | `tally` | `tally.on_form_response` | integration | ready |
