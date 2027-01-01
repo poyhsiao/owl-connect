@@ -1,0 +1,107 @@
+package feature_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"app/database/factories"
+	"app/models"
+	"app/services/workspace"
+	"app/tests"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+// BDD console-i18n.feature scenarios 18
+func TestConsoleOverviewBuildsCallTrendAndRecentCalls(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+
+	user := client.Create(factories.User)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	if err := model.Update(client.Context(), ws, db.Values{"timezone": "Asia/Taipei"}); err != nil {
+		t.Fatalf("timezone: %v", err)
+	}
+
+	now := time.Now().UTC()
+	year, month, day := now.Date()
+	at := func(dayOffset, hour int) time.Time {
+		return time.Date(year, month, day+dayOffset, hour, 30, 0, 0, time.UTC)
+	}
+	createRun := func(workspaceID int64, service, action string, status models.RunStatus, created time.Time) {
+		run := &models.Run{
+			WorkspaceID: workspaceID,
+			Provider:    service,
+			Service:     service,
+			Action:      action,
+			Kind:        models.RunKindAction,
+			Caller:      models.CallerHTTP,
+			Status:      status,
+			CreatedAt:   created,
+			UpdatedAt:   created,
+		}
+		if err := model.Create(client.Context(), run); err != nil {
+			t.Fatalf("create run: %v", err)
+		}
+	}
+
+	// 16:30 UTC is already the next local day in Asia/Taipei (UTC+8).
+	createRun(ws.ID, "alpha", "alpha.first", models.RunSuccess, at(-3, 16))
+	createRun(ws.ID, "alpha", "alpha.second", models.RunSuccess, at(-2, 16))
+	createRun(ws.ID, "alpha", "alpha.third", models.RunSuccess, at(-2, 17))
+	createRun(ws.ID, "beta", "beta.first", models.RunFailed, at(-1, 3))
+	for index := range 8 {
+		service := fmt.Sprintf("svc-%02d", index)
+		createRun(ws.ID, service, service+".action", models.RunSuccess, at(0, 4))
+	}
+
+	other := client.Create(factories.Workspace)
+	createRun(other.ID, "foreign", "foreign.action", models.RunFailed, at(0, 4))
+
+	page := client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.overview.failedRunCount", 1)
+	page.AssertProp("data.overview.recentCalls.0.service", "alpha")
+	page.AssertProp("data.overview.recentCalls.0.count", 3)
+	page.AssertProp("data.overview.recentCalls.6.service", "svc-04")
+	page.AssertPropMissing("data.overview.recentCalls.7")
+	page.AssertProp("data.overview.callTrend.series.0.service", "alpha")
+	page.AssertProp("data.overview.callTrend.series.0.total", 3)
+	page.AssertProp("data.overview.callTrend.series.0.name", "alpha")
+	page.AssertProp("data.overview.callTrend.series.1.service", "beta")
+	page.AssertPropMissing("data.overview.callTrend.series.4")
+
+	// Verify the 30-day window and local-day bucketing of the 16:30 UTC run.
+	days := page.Prop[[]any]("data.overview.callTrend.days")
+	if len(days) != 30 {
+		t.Fatalf("expected 30 trend days, got %d", len(days))
+	}
+	taipei := mustLoadLocation(t, "Asia/Taipei")
+	localKey := func(value time.Time) string { return value.In(taipei).Format("2006-01-02") }
+	last := days[len(days)-1].(map[string]any)
+	if last["dateKey"] != localKey(now) {
+		t.Fatalf("expected last trend day %s, got %v", localKey(now), last["dateKey"])
+	}
+	counts := map[string]any{}
+	for _, item := range days {
+		row := item.(map[string]any)
+		counts[row["dateKey"].(string)] = row["series1"]
+	}
+	// 16:30 UTC runs belong to the next local day in Asia/Taipei (UTC+8).
+	if counts[localKey(at(-2, 16))] != float64(2) || counts[localKey(at(-3, 16))] != float64(1) {
+		t.Fatalf("alpha calls are not bucketed by workspace timezone: %v", counts)
+	}
+}
+
+func mustLoadLocation(t *testing.T, name string) *time.Location {
+	t.Helper()
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		t.Fatalf("load location: %v", err)
+	}
+	return location
+}

@@ -234,7 +234,7 @@ func sectionData(r *web.Request, section string, scope *WorkspaceScope, locale s
 	workspace := scope.Access.Workspace
 	switch section {
 	case "overview":
-		return overviewData(r, workspace.ID)
+		return overviewData(r, workspace)
 	case "providers":
 		return providerData(r, workspace.ID)
 	case "provider-detail":
@@ -307,35 +307,6 @@ func settingsData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 		"managedProjects": managedProjects,
 		"oauthSources":    oauthSources,
 	}, nil
-}
-
-func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	connections, err := model.Query[models.Connection]().Scope(models.ConnectionForWorkspace(workspaceID)).Count(r)
-	if err != nil {
-		return nil, err
-	}
-	runs, err := model.Query[models.Run]().Scope(models.RunForWorkspace(workspaceID)).Count(r)
-	if err != nil {
-		return nil, err
-	}
-	members, err := model.Query[models.WorkspaceMember]().Scope(models.WorkspaceMemberForWorkspace(workspaceID)).Count(r)
-	if err != nil {
-		return nil, err
-	}
-	cat := services.From(r).Catalog
-	providers, actions := 0, 0
-	if cat != nil {
-		providers = len(cat.Providers())
-		actions = len(cat.Actions())
-	}
-
-	return inertia.Props{"counts": inertia.Props{
-		"connections": connections,
-		"runs":        runs,
-		"members":     members,
-		"providers":   providers,
-		"actions":     actions,
-	}}, nil
 }
 
 func oauthAppData(r *web.Request, workspaceID int64) (inertia.Props, error) {
@@ -682,7 +653,30 @@ func messages(locale string) map[string]string {
 		"common.create":                          "Create",
 		"common.success":                         "Success",
 		"common.failed":                          "Failed",
+		"common.refresh":                         "Refresh",
 		"overview.title":                         "Overview",
+		"overview.callCountOne":                  "{count} call",
+		"overview.callCountMany":                 "{count} calls",
+		"overview.runtimeReady":                  "Runtime ready",
+		"overview.connectedProviders":            "{count} connected providers",
+		"overview.capabilityStatus":              "Capability Status",
+		"overview.metrics.providers":             "Providers",
+		"overview.metrics.executable":            "Executable",
+		"overview.metrics.runHealth":             "Run Health",
+		"overview.availableServices":             "Available services",
+		"overview.localActions":                  "Local actions",
+		"overview.recentFailuresMeta":            "Recent failures",
+		"overview.ready":                         "Ready",
+		"overview.unavailable":                   "Unavailable",
+		"overview.needsAttention":                "Needs attention",
+		"overview.callTrend":                     "Tool Call Trend",
+		"overview.callTrendLegend":               "Services",
+		"overview.noCallTrendTitle":              "No call trend yet",
+		"overview.noCallTrendDescription":        "Run an action to see daily service call volume.",
+		"overview.recentCalls":                   "Recent Calls",
+		"overview.viewRuns":                      "View",
+		"overview.noRecentCallsTitle":            "No recent calls",
+		"overview.noRecentCallsDescription":      "Run an action to see provider call counts.",
 		"providers.title":                        "Providers",
 		"providers.views.discover":               "Discover",
 		"providers.views.manage":                 "Manage",
@@ -826,6 +820,64 @@ func messages(locale string) map[string]string {
 		"access.policy.sources.runtime token":                      "Runtime token policy",
 		"access.title":                                             "Access",
 		"resources.title":                                          "Resources",
+		"resources.files.title":                                    "Stored files",
+		"resources.onboarding.eyebrow":                             "Your gateway is ready. Connect a client.",
+		"resources.onboarding.title":                               "Bring your gateway to your apps and agents",
+		"resources.onboarding.description":                         "Choose how you want to use this self-hosted gateway. Start with one action, then explore the services you have connected.",
+		"resources.onboarding.stepAddress":                         "Confirm the gateway address",
+		"resources.onboarding.stepClient":                          "Choose a client",
+		"resources.onboarding.stepAction":                          "Run your first action",
+		"resources.onboarding.prepare":                             "Confirm your connection details",
+		"resources.onboarding.prepareHelp":                         "Set the address once. Every example below uses your gateway.",
+		"resources.onboarding.gatewayUrl":                          "Your gateway base URL",
+		"resources.onboarding.gatewayHelp":                         "Use an address reachable from the client. Do not append /v1 or /mcp.",
+		"resources.onboarding.urlError":                            "Enter a full HTTP or HTTPS URL without credentials, query parameters, or a fragment.",
+		"resources.onboarding.authLabel":                           "Runtime authentication",
+		"resources.onboarding.tokenAuth":                           "Use a Runtime Token",
+		"resources.onboarding.noAuth":                              "Authentication is off",
+		"resources.onboarding.tokenHelp":                           "Create a token, then replace <RUNTIME_TOKEN> in the examples. Tokens are never stored on this page.",
+		"resources.onboarding.createToken":                         "Create a Runtime Token",
+		"resources.onboarding.tokenDifferenceTitle":                "Which key do I need?",
+		"resources.onboarding.tokenDifference":                     "A Runtime Token authorizes clients to call your gateway. An OOMOL Key enables hosted services inside the gateway. Provider credentials stay on the gateway.",
+		"resources.onboarding.localhostHelp":                       "localhost refers to the client’s own device. Use your server address when the gateway runs on another machine.",
+		"resources.onboarding.clientTitle":                         "Choose how you will use the gateway",
+		"resources.onboarding.clientHelp":                          "All three clients discover and execute the same actions. Pick the workflow that fits your client.",
+		"resources.onboarding.mcpAudience":                         "Agent clients",
+		"resources.onboarding.cliAudience":                         "Terminal and scripts",
+		"resources.onboarding.sdkAudience":                         "Application code",
+		"resources.onboarding.mcpTitle":                            "Give your agent access to the gateway",
+		"resources.onboarding.mcpHelp":                             "Use an MCP client that supports remote HTTP servers and Authorization headers.",
+		"resources.onboarding.mcpConfigure":                        "Copy the configuration into your client’s MCP server settings. Replace the token placeholder if authentication is enabled.",
+		"resources.onboarding.mcpDiscover":                         "Ask the agent to use search_actions, then get_action_guide to inspect the selected action.",
+		"resources.onboarding.mcpExecute":                          "Try execute_action with the arguments shown on the right. list_connections helps select an account.",
+		"resources.onboarding.cliTitle":                            "Run actions from your terminal",
+		"resources.onboarding.cliHelp":                             "oo connector sends requests to your own gateway. You do not need to sign in to OOMOL for these commands.",
+		"resources.onboarding.cliInstall":                          "Install oo on the machine that will run your commands.",
+		"resources.onboarding.cliConfigure":                        "Set the gateway environment variables in the same terminal. They take precedence over saved connections and hosted keys.",
+		"resources.onboarding.cliExecute":                          "Search for an action, read its schema, and run it with JSON input.",
+		"resources.onboarding.sdkTitle":                            "Call actions from your application",
+		"resources.onboarding.sdkHelp":                             "Use OpenConnector for a self-hosted gateway. It is a thin client; credentials and provider requests stay on the gateway.",
+		"resources.onboarding.sdkInstall":                          "Install the SDK in your Node.js or TypeScript project.",
+		"resources.onboarding.sdkConfigure":                        "If authentication is enabled, set OOMOL_CONNECT_RUNTIME_TOKEN in your application environment.",
+		"resources.onboarding.sdkExecute":                          "Check health, inspect the catalog, and execute the same action from code.",
+		"resources.onboarding.fullGuide":                           "Read the complete guide",
+		"resources.onboarding.platform":                            "Client operating system",
+		"resources.onboarding.install":                             "Install the client",
+		"resources.onboarding.configure":                           "Connect to your gateway",
+		"resources.onboarding.firstAction":                         "Try hackernews.get_top_stories",
+		"resources.onboarding.copy":                                "Copy code",
+		"resources.onboarding.copied":                              "Code copied",
+		"resources.onboarding.tokenEnv":                            "Runtime Token in your application environment",
+		"resources.onboarding.runExample":                          "Run the example",
+		"resources.onboarding.nextTitle":                           "Ready for your own workflow?",
+		"resources.onboarding.nextHelp":                            "Hacker News needs no provider credentials. Next, choose one of your connected services. Every action has CLI and SDK examples.",
+		"resources.onboarding.browseActions":                       "Explore actions",
+		"resources.onboarding.actionDetails":                       "View this action",
+		"resources.onboarding.moreTitle":                           "Protocol references",
+		"resources.apiReference.title":                             "API Reference",
+		"resources.apiReference.description":                       "Browse the runtime routes and examples.",
+		"resources.openapi.title":                                  "OpenAPI JSON",
+		"resources.openapi.description":                            "Use the generated spec from scripts or tool importers.",
 		"settings.title":                                           "Workspace settings",
 		"settings.timezone":                                        "Timezone",
 		"settings.locale":                                          "Language",
@@ -861,7 +913,30 @@ func messages(locale string) map[string]string {
 	all["common.create"] = "建立"
 	all["common.success"] = "成功"
 	all["common.failed"] = "失敗"
+	all["common.refresh"] = "重新整理"
 	all["overview.title"] = "總覽"
+	all["overview.callCountOne"] = "{count} 次呼叫"
+	all["overview.callCountMany"] = "{count} 次呼叫"
+	all["overview.runtimeReady"] = "執行階段已就緒"
+	all["overview.connectedProviders"] = "已連線 {count} 個服務提供者"
+	all["overview.capabilityStatus"] = "功能狀態"
+	all["overview.metrics.providers"] = "服務提供者"
+	all["overview.metrics.executable"] = "可執行"
+	all["overview.metrics.runHealth"] = "執行健康情形"
+	all["overview.availableServices"] = "可用服務"
+	all["overview.localActions"] = "本機動作"
+	all["overview.recentFailuresMeta"] = "近期失敗"
+	all["overview.ready"] = "就緒"
+	all["overview.unavailable"] = "無法使用"
+	all["overview.needsAttention"] = "需要注意"
+	all["overview.callTrend"] = "工具呼叫趨勢"
+	all["overview.callTrendLegend"] = "服務"
+	all["overview.noCallTrendTitle"] = "尚無呼叫趨勢"
+	all["overview.noCallTrendDescription"] = "執行一個動作以查看每日服務呼叫量。"
+	all["overview.recentCalls"] = "近期呼叫"
+	all["overview.viewRuns"] = "檢視"
+	all["overview.noRecentCallsTitle"] = "沒有近期呼叫"
+	all["overview.noRecentCallsDescription"] = "執行一個動作以查看服務提供者的呼叫次數。"
 	all["providers.title"] = "服務提供者"
 	all["providers.views.discover"] = "探索"
 	all["providers.views.manage"] = "管理"
@@ -1005,6 +1080,64 @@ func messages(locale string) map[string]string {
 	all["access.policy.sources.runtime token"] = "Token 政策"
 	all["access.title"] = "成員與權限"
 	all["resources.title"] = "資源"
+	all["resources.files.title"] = "已儲存檔案"
+	all["resources.onboarding.eyebrow"] = "網關已部署，接下來連接你的客戶端"
+	all["resources.onboarding.title"] = "讓應用與 Agent 使用你的網關"
+	all["resources.onboarding.description"] = "選擇適合你的接入方式，先成功執行一個 Action，再使用已連接的服務。"
+	all["resources.onboarding.stepAddress"] = "確認網關地址"
+	all["resources.onboarding.stepClient"] = "選擇接入方式"
+	all["resources.onboarding.stepAction"] = "呼叫第一個 Action"
+	all["resources.onboarding.prepare"] = "確認連接資訊"
+	all["resources.onboarding.prepareHelp"] = "填寫一次網關地址，下方所有範例都會同步更新。"
+	all["resources.onboarding.gatewayUrl"] = "你的網關 Base URL"
+	all["resources.onboarding.gatewayHelp"] = "填寫客戶端可存取的地址，不要加上 /v1 或 /mcp。"
+	all["resources.onboarding.urlError"] = "請輸入完整的 HTTP 或 HTTPS 地址，不包含帳號密碼、查詢參數或片段。"
+	all["resources.onboarding.authLabel"] = "執行階段驗證"
+	all["resources.onboarding.tokenAuth"] = "使用 Runtime Token"
+	all["resources.onboarding.noAuth"] = "尚未啟用驗證"
+	all["resources.onboarding.tokenHelp"] = "建立 Token 後，替換程式碼中的 <RUNTIME_TOKEN>。此頁面不會儲存 Token。"
+	all["resources.onboarding.createToken"] = "建立 Runtime Token"
+	all["resources.onboarding.tokenDifferenceTitle"] = "這裡應該使用哪一種 Key？"
+	all["resources.onboarding.tokenDifference"] = "Runtime Token 用於存取你部署的網關；OOMOL Key 用於啟用網關裡的託管服務。服務提供者的憑證保存在網關內。"
+	all["resources.onboarding.localhostHelp"] = "localhost 指的是執行客戶端的裝置。如果網關在另一台伺服器上，請填寫該伺服器的存取地址。"
+	all["resources.onboarding.clientTitle"] = "選擇你使用網關的方式"
+	all["resources.onboarding.clientHelp"] = "三種方式都能探索和呼叫同一批 Action，選擇適合你的客戶端即可。"
+	all["resources.onboarding.mcpAudience"] = "Agent 客戶端"
+	all["resources.onboarding.cliAudience"] = "終端與指令碼"
+	all["resources.onboarding.sdkAudience"] = "應用程式碼"
+	all["resources.onboarding.mcpTitle"] = "讓 Agent 呼叫網關裡的能力"
+	all["resources.onboarding.mcpHelp"] = "適用於支援遠端 HTTP 服務和 Authorization 請求標頭的 MCP 客戶端。"
+	all["resources.onboarding.mcpConfigure"] = "將設定複製到客戶端的 MCP 服務設定中。啟用驗證時，替換 Token 預留值。"
+	all["resources.onboarding.mcpDiscover"] = "讓 Agent 先使用 search_actions 尋找能力，再用 get_action_guide 了解操作參數。"
+	all["resources.onboarding.mcpExecute"] = "使用右側參數呼叫 execute_action。需要選擇帳號時，可先呼叫 list_connections。"
+	all["resources.onboarding.cliTitle"] = "在終端裡呼叫 Action"
+	all["resources.onboarding.cliHelp"] = "oo connector 會向你自己的網關發出請求，這些命令不需要登入 OOMOL 帳號。"
+	all["resources.onboarding.cliInstall"] = "在準備執行命令的裝置上安裝 oo。"
+	all["resources.onboarding.cliConfigure"] = "在同一個終端設定網關環境變數。這些變數優先於已儲存的連接和託管 Key。"
+	all["resources.onboarding.cliExecute"] = "搜尋 Action，查看參數 Schema，再傳入 JSON 執行。"
+	all["resources.onboarding.sdkTitle"] = "從你的應用程式碼接入"
+	all["resources.onboarding.sdkHelp"] = "自部署網關使用 OpenConnector。SDK 負責請求，服務提供者的憑證和執行邏輯由網關管理。"
+	all["resources.onboarding.sdkInstall"] = "在 Node.js 或 TypeScript 專案裡安裝 SDK。"
+	all["resources.onboarding.sdkConfigure"] = "啟用驗證時，在應用執行環境設定 OOMOL_CONNECT_RUNTIME_TOKEN。"
+	all["resources.onboarding.sdkExecute"] = "檢查連接，讀取目錄，再從程式碼呼叫同一個 Action。"
+	all["resources.onboarding.fullGuide"] = "查看完整教學"
+	all["resources.onboarding.platform"] = "客戶端作業系統"
+	all["resources.onboarding.install"] = "安裝客戶端"
+	all["resources.onboarding.configure"] = "連接你的網關"
+	all["resources.onboarding.firstAction"] = "試用 hackernews.get_top_stories"
+	all["resources.onboarding.copy"] = "複製程式碼"
+	all["resources.onboarding.copied"] = "程式碼已複製"
+	all["resources.onboarding.tokenEnv"] = "設定應用環境的 Runtime Token"
+	all["resources.onboarding.runExample"] = "執行範例"
+	all["resources.onboarding.nextTitle"] = "接下來，用於你的業務流程"
+	all["resources.onboarding.nextHelp"] = "Hacker News 不需要服務提供者的憑證。成功執行後，可選擇已連接的服務；每個 Action 都有 CLI 和 SDK 範例。"
+	all["resources.onboarding.browseActions"] = "探索 Action"
+	all["resources.onboarding.actionDetails"] = "查看這個 Action"
+	all["resources.onboarding.moreTitle"] = "通訊協定與介面參考"
+	all["resources.apiReference.title"] = "API 參考文件"
+	all["resources.apiReference.description"] = "瀏覽執行階段路由與範例。"
+	all["resources.openapi.title"] = "OpenAPI JSON"
+	all["resources.openapi.description"] = "在指令碼或工具匯入器中使用產生的規格。"
 	all["settings.title"] = "工作區設定"
 	all["settings.timezone"] = "時區"
 	all["settings.locale"] = "語言"
