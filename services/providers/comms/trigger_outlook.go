@@ -142,23 +142,28 @@ func outlookSuccess(response triggerPollResponse, operation string) error {
 	return triggerPollTransient(triggerPollMessage("Outlook %s failed with status %d.", operation, response.Status))
 }
 
-func outlookNextLinkToken(data any) (string, bool) {
+// outlookNextLinkQuery preserves Graph's continuation query. Graph messages
+// paging may use $skip or $skiptoken depending on the endpoint, so replaying
+// only $skiptoken can strand later pages; the host is ignored and the
+// configured endpoint path is always reused.
+func outlookNextLinkQuery(data any) (url.Values, bool, error) {
 	object, _ := providers.TriggerMap(data)
 	link, _ := object["@odata.nextLink"].(string)
 	if link == "" {
-		return "", false
+		return nil, false, nil
 	}
 	parsed, err := url.Parse(link)
 	if err != nil {
-		return "", true
+		return nil, true, triggerPollTransient("Outlook nextLink could not be parsed.")
 	}
-	return parsed.Query().Get("$skiptoken"), true
+	query := parsed.Query()
+	if len(query) == 0 {
+		return nil, false, nil
+	}
+	return query, true, nil
 }
 
 func outlookAllProcessed(rows []map[string]any, processed map[string]bool) bool {
-	if len(rows) == 0 {
-		return false
-	}
 	for _, row := range rows {
 		id, ok := row["id"].(string)
 		if !ok || !processed[id] {
@@ -361,8 +366,9 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 	// processed page then falls through to an empty successful poll.
 	rows := make([]map[string]any, 0)
 	var lastPage []map[string]any
-	skipToken := ""
+	var nextQuery url.Values
 	hasMorePages := false
+	seenContinuations := make(map[string]bool)
 	for {
 		query := url.Values{
 			"$filter":  {outlookFilter(config, checkpoint.lastReceivedDateTime)},
@@ -370,8 +376,8 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 			"$select":  {outlookMessageSelect},
 			"$top":     {strconv.Itoa(config.maxMessagesPerPoll)},
 		}
-		if skipToken != "" {
-			query.Set("$skiptoken", skipToken)
+		if nextQuery != nil {
+			query = nextQuery
 		}
 		response, err := e.get(ctx, req, outlookEndpoint(config.folder), query)
 		if err != nil {
@@ -382,18 +388,26 @@ func (e *OutlookTriggerExecutor) read(ctx context.Context, req contract.TriggerE
 		}
 		lastPage = outlookMessages(response.Data)
 		rows = append(rows, lastPage...)
-		token, hasNext := outlookNextLinkToken(response.Data)
-		if !hasNext || token == "" || token == skipToken {
+		next, hasNext, err := outlookNextLinkQuery(response.Data)
+		if err != nil {
+			return nil, err
+		}
+		if !hasNext {
+			break
+		}
+		key := next.Encode()
+		if seenContinuations[key] {
 			break
 		}
 		if !outlookAllProcessed(rows, processed) {
 			hasMorePages = true
 			break
 		}
-		skipToken = token
+		seenContinuations[key] = true
+		nextQuery = next
 	}
 	if len(rows) == 0 {
-		return triggerPollOutputs(outlookCheckpointMap(checkpoint), nil, 0, false), nil
+		return triggerPollOutputs(outlookCheckpointMap(checkpoint), nil, 0, hasMorePages), nil
 	}
 	previousMs, _ := outlookTimeMillis(checkpoint.lastReceivedDateTime)
 	watermarkMs := previousMs
