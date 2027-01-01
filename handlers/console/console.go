@@ -18,7 +18,6 @@ import (
 	"app/policies"
 	"app/services"
 	"app/services/catalog"
-	"app/services/contract"
 	runsvc "app/services/runs"
 	"app/services/runtime"
 	"app/services/workspace"
@@ -238,6 +237,8 @@ func sectionData(r *web.Request, section string, scope *WorkspaceScope, locale s
 		return overviewData(r, workspace.ID)
 	case "providers":
 		return providerData(r, workspace.ID)
+	case "provider-detail":
+		return providerDetailData(r, workspace.ID, r.PathValue("service"))
 	case "oauth-apps":
 		return oauthAppData(r, workspace.ID)
 	case "actions":
@@ -335,22 +336,6 @@ func overviewData(r *web.Request, workspaceID int64) (inertia.Props, error) {
 		"providers":   providers,
 		"actions":     actions,
 	}}, nil
-}
-
-func providerData(r *web.Request, workspaceID int64) (inertia.Props, error) {
-	cat := services.From(r).Catalog
-	if cat == nil {
-		return inertia.Props{"providers": []any{}}, nil
-	}
-	enabled := cat.EnabledProviders(r, workspaceID)
-	providers := []*contract.Provider{}
-	for _, provider := range cat.Providers() {
-		if enabled[provider.Service] {
-			providers = append(providers, provider)
-		}
-	}
-
-	return inertia.Props{"providers": providers}, nil
 }
 
 func actionData(r *web.Request) (inertia.Props, error) {
@@ -692,86 +677,144 @@ func isNotFound(err error) bool {
 
 func messages(locale string) map[string]string {
 	all := map[string]string{
-		"nav.overview":                            "Overview",
-		"nav.providers":                           "Providers",
-		"nav.oauthApps":                           "OAuth apps",
-		"nav.actions":                             "Actions",
-		"nav.runs":                                "Runs",
-		"nav.access":                              "Access",
-		"nav.resources":                           "Resources",
-		"nav.settings":                            "Settings",
-		"nav.deployment":                          "Deployment",
-		"common.save":                             "Save",
-		"common.empty":                            "Nothing here yet.",
-		"common.create":                           "Create",
-		"common.success":                          "Success",
-		"common.failed":                           "Failed",
-		"overview.title":                          "Overview",
-		"providers.title":                         "Providers",
-		"oauthApps.title":                         "OAuth apps",
-		"oauthApps.configured":                    "Configured",
-		"oauthApps.notConfigured":                 "Not configured",
-		"oauthApps.secretStored":                  " · secret stored",
-		"oauthApps.missingFields":                 "Missing fields",
-		"oauthApps.callbackUrl":                   "Callback URL",
-		"oauthApps.clientId":                      "Client ID",
-		"oauthApps.clientSecret":                  "Client secret",
-		"oauthApps.secretPlaceholder":             "Stored; leave blank to keep",
-		"oauthApps.requestedScopes":               "Requested scopes",
-		"oauthApps.redirectUri":                   "Redirect URI override",
-		"oauthApps.delete":                        "Delete",
-		"actions.title":                           "Actions",
-		"runs.title":                              "Runs",
-		"runs.timezoneNote":                       "Times are shown in the workspace timezone.",
-		"runs.action":                             "Action",
-		"runs.actionPlaceholder":                  "Filter by action ID",
-		"runs.applyActionFilter":                  "Apply action filter",
-		"runs.service":                            "Service",
-		"runs.allServices":                        "All services",
-		"runs.caller":                             "Caller",
-		"runs.allCallers":                         "All callers",
-		"runs.status":                             "Status",
-		"runs.allStatuses":                        "All statuses",
-		"runs.noRunsTitle":                        "No runs found",
-		"runs.noRunsDescription":                  "Try clearing or changing the filters.",
-		"runs.table.timing":                       "Timing",
-		"runs.table.status":                       "Status",
-		"runs.table.action":                       "Action",
-		"runs.table.context":                      "Context",
-		"runs.table.input":                        "Input",
-		"runs.table.result":                       "Result",
-		"runs.copyExecutionId":                    "Copy execution ID",
-		"runs.copiedExecutionId":                  "Execution ID copied",
-		"runs.copyFailed":                         "Could not copy execution ID.",
-		"runs.policyAllowed":                      "Policy allowed",
-		"runs.policyBlocked":                      "Policy blocked",
-		"runs.runtimeToken":                       "Token",
-		"runs.expandResult":                       "Expand result",
-		"runs.collapseResult":                     "Collapse result",
-		"runs.loadMore":                           "Load more",
-		"runs.loadMoreFailed":                     "Could not load runs.",
-		"access.policy.sources.deployment policy": "Deployment constraint",
-		"access.policy.sources.workspace policy":  "Workspace policy",
-		"access.policy.sources.runtime token":     "Runtime token policy",
-		"access.title":                            "Access",
-		"resources.title":                         "Resources",
-		"settings.title":                          "Workspace settings",
-		"settings.timezone":                       "Timezone",
-		"settings.locale":                         "Language",
-		"settings.suggestion":                     "Browser suggestions",
-		"settings.adopt":                          "Use suggestion",
-		"settings.managedProjects":                "Managed projects",
-		"settings.oauthSources":                   "OAuth sources",
-		"deployment.title":                        "Deployment",
-		"deployment.instanceIdentity":             "Deployment identity",
-		"deployment.description":                  "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
-		"members.title":                           "Members",
-		"roles.title":                             "Roles",
-		"member.email":                            "Email",
-		"member.role":                             "Role",
-		"role.name":                               "Role name",
-		"role.permissions":                        "Permissions",
-		"workspace.none":                          "You do not belong to a workspace yet.",
+		"nav.overview":                           "Overview",
+		"nav.providers":                          "Providers",
+		"nav.oauthApps":                          "OAuth apps",
+		"nav.actions":                            "Actions",
+		"nav.runs":                               "Runs",
+		"nav.access":                             "Access",
+		"nav.resources":                          "Resources",
+		"nav.settings":                           "Settings",
+		"nav.deployment":                         "Deployment",
+		"common.save":                            "Save",
+		"common.empty":                           "Nothing here yet.",
+		"common.create":                          "Create",
+		"common.success":                         "Success",
+		"common.failed":                          "Failed",
+		"overview.title":                         "Overview",
+		"providers.title":                        "Providers",
+		"providers.views.discover":               "Discover",
+		"providers.views.manage":                 "Manage",
+		"providers.discovery.browseByTask":       "Browse by task",
+		"providers.discovery.scenarios.ai.title": "AI",
+		"providers.discovery.scenarios.crossBorderEcommerce.title": "Cross-border commerce",
+		"providers.discovery.scenarios.investment.title":           "Investment",
+		"providers.discovery.scenarios.communication.title":        "Communication",
+		"providers.discovery.scenarios.productivity.title":         "Productivity",
+		"providers.discovery.scenarios.marketing.title":            "Marketing",
+		"providers.discovery.scenarios.dataStorage.title":          "Data & storage",
+		"providers.discovery.scenarios.developer.title":            "Developer tools",
+		"providers.searchPlaceholder":                              "Search providers",
+		"providers.resultCountSuffix":                              "providers",
+		"providers.resetFilters":                                   "Reset filters",
+		"providers.statusFilterLabel":                              "Status filter",
+		"providers.categoryFilterLabel":                            "Category filter",
+		"providers.categories.all":                                 "All categories",
+		"providers.showMore":                                       "Show more",
+		"providers.configuredBadge":                                "Connected",
+		"providers.noSetupBadge":                                   "No setup",
+		"providers.oauthClientRequiredBadge":                       "OAuth app required",
+		"providers.unconfiguredBadge":                              "Not connected",
+		"providers.authLabels.apiKey":                              "API key",
+		"providers.authLabels.oauth":                               "OAuth",
+		"providers.authLabels.custom":                              "Custom credential",
+		"providers.authLabels.noAuth":                              "No auth",
+		"providers.backToProviders":                                "Back to providers",
+		"providers.notFound":                                       "Provider not found in this workspace.",
+		"providers.providerHomepage":                               "Provider homepage",
+		"providers.connection":                                     "Connection",
+		"providers.connectionDescriptions.noSetup":                 "No setup required for this provider.",
+		"providers.connectionDescriptions.connected":               "Update or disconnect this connection.",
+		"providers.connectionDescriptions.notConnected":            "Connect to use this provider.",
+		"providers.connectionDescriptions.updateCredentials":       "Enter all credential fields again to rotate the stored secret.",
+		"providers.savedConnections":                               "Saved connections",
+		"providers.connectionName":                                 "Connection name",
+		"providers.connectionNamePlaceholder":                      "default",
+		"providers.connectionNameDescription":                      "Letters, digits, underscores or hyphens.",
+		"providers.connectionNameErrors.required":                  "Connection name is required.",
+		"providers.connectionNameErrors.invalid":                   "Use letters, digits, underscores or hyphens (max 64).",
+		"providers.connectionNameErrors.duplicate":                 "A connection with this name already exists.",
+		"providers.buttons.selected":                               "Selected",
+		"providers.buttons.manageConnection":                       "Manage connection",
+		"providers.buttons.cancel":                                 "Cancel",
+		"providers.buttons.addConnection":                          "Add connection",
+		"providers.buttons.clearSelection":                         "Clear selection",
+		"providers.buttons.connectProvider":                        "Connect",
+		"providers.buttons.saveConnection":                         "Save connection",
+		"providers.buttons.disconnect":                             "Disconnect",
+		"providers.buttons.configureOAuthClient":                   "Configure OAuth app",
+		"providers.connectionMethod":                               "Authentication method",
+		"providers.connectionMessages.configureOAuthFirst":         "Configure this provider’s OAuth app before connecting.",
+		"providers.connectionMessages.noAuth":                      "No credential is needed.",
+		"providers.connectionMessages.connectOAuth":                "You will be redirected to the provider to authorize access.",
+		"providers.scopes":                                         "Scopes",
+		"providers.noScopes":                                       "No scopes declared.",
+		"providers.actions":                                        "Actions",
+		"providers.noActions":                                      "No actions.",
+		"oauthApps.title":                                          "OAuth apps",
+		"oauthApps.configured":                                     "Configured",
+		"oauthApps.notConfigured":                                  "Not configured",
+		"oauthApps.secretStored":                                   " · secret stored",
+		"oauthApps.missingFields":                                  "Missing fields",
+		"oauthApps.callbackUrl":                                    "Callback URL",
+		"oauthApps.clientId":                                       "Client ID",
+		"oauthApps.clientSecret":                                   "Client secret",
+		"oauthApps.secretPlaceholder":                              "Stored; leave blank to keep",
+		"oauthApps.requestedScopes":                                "Requested scopes",
+		"oauthApps.redirectUri":                                    "Redirect URI override",
+		"oauthApps.delete":                                         "Delete",
+		"actions.title":                                            "Actions",
+		"runs.title":                                               "Runs",
+		"runs.timezoneNote":                                        "Times are shown in the workspace timezone.",
+		"runs.action":                                              "Action",
+		"runs.actionPlaceholder":                                   "Filter by action ID",
+		"runs.applyActionFilter":                                   "Apply action filter",
+		"runs.service":                                             "Service",
+		"runs.allServices":                                         "All services",
+		"runs.caller":                                              "Caller",
+		"runs.allCallers":                                          "All callers",
+		"runs.status":                                              "Status",
+		"runs.allStatuses":                                         "All statuses",
+		"runs.noRunsTitle":                                         "No runs found",
+		"runs.noRunsDescription":                                   "Try clearing or changing the filters.",
+		"runs.table.timing":                                        "Timing",
+		"runs.table.status":                                        "Status",
+		"runs.table.action":                                        "Action",
+		"runs.table.context":                                       "Context",
+		"runs.table.input":                                         "Input",
+		"runs.table.result":                                        "Result",
+		"runs.copyExecutionId":                                     "Copy execution ID",
+		"runs.copiedExecutionId":                                   "Execution ID copied",
+		"runs.copyFailed":                                          "Could not copy execution ID.",
+		"runs.policyAllowed":                                       "Policy allowed",
+		"runs.policyBlocked":                                       "Policy blocked",
+		"runs.runtimeToken":                                        "Token",
+		"runs.expandResult":                                        "Expand result",
+		"runs.collapseResult":                                      "Collapse result",
+		"runs.loadMore":                                            "Load more",
+		"runs.loadMoreFailed":                                      "Could not load runs.",
+		"access.policy.sources.deployment policy":                  "Deployment constraint",
+		"access.policy.sources.workspace policy":                   "Workspace policy",
+		"access.policy.sources.runtime token":                      "Runtime token policy",
+		"access.title":                                             "Access",
+		"resources.title":                                          "Resources",
+		"settings.title":                                           "Workspace settings",
+		"settings.timezone":                                        "Timezone",
+		"settings.locale":                                          "Language",
+		"settings.suggestion":                                      "Browser suggestions",
+		"settings.adopt":                                           "Use suggestion",
+		"settings.managedProjects":                                 "Managed projects",
+		"settings.oauthSources":                                    "OAuth sources",
+		"deployment.title":                                         "Deployment",
+		"deployment.instanceIdentity":                              "Deployment identity",
+		"deployment.description":                                   "Deployment-level data shared by every Workspace; shown only to platform SuperAdmins.",
+		"members.title":                                            "Members",
+		"roles.title":                                              "Roles",
+		"member.email":                                             "Email",
+		"member.role":                                              "Role",
+		"role.name":                                                "Role name",
+		"role.permissions":                                         "Permissions",
+		"workspace.none":                                           "You do not belong to a workspace yet.",
 	}
 	if locale != "zh-TW" {
 		return all
@@ -792,6 +835,64 @@ func messages(locale string) map[string]string {
 	all["common.failed"] = "失敗"
 	all["overview.title"] = "總覽"
 	all["providers.title"] = "服務提供者"
+	all["providers.views.discover"] = "探索"
+	all["providers.views.manage"] = "管理"
+	all["providers.discovery.browseByTask"] = "依任務瀏覽"
+	all["providers.discovery.scenarios.ai.title"] = "AI"
+	all["providers.discovery.scenarios.crossBorderEcommerce.title"] = "跨境電商"
+	all["providers.discovery.scenarios.investment.title"] = "投資理財"
+	all["providers.discovery.scenarios.communication.title"] = "溝通協作"
+	all["providers.discovery.scenarios.productivity.title"] = "生產力"
+	all["providers.discovery.scenarios.marketing.title"] = "行銷"
+	all["providers.discovery.scenarios.dataStorage.title"] = "資料與儲存"
+	all["providers.discovery.scenarios.developer.title"] = "開發工具"
+	all["providers.searchPlaceholder"] = "搜尋服務提供者"
+	all["providers.resultCountSuffix"] = "個提供者"
+	all["providers.resetFilters"] = "重設篩選"
+	all["providers.statusFilterLabel"] = "狀態篩選"
+	all["providers.categoryFilterLabel"] = "分類篩選"
+	all["providers.categories.all"] = "所有分類"
+	all["providers.showMore"] = "顯示更多"
+	all["providers.configuredBadge"] = "已連線"
+	all["providers.noSetupBadge"] = "免設定"
+	all["providers.oauthClientRequiredBadge"] = "需設定 OAuth App"
+	all["providers.unconfiguredBadge"] = "未連線"
+	all["providers.authLabels.apiKey"] = "API 金鑰"
+	all["providers.authLabels.oauth"] = "OAuth"
+	all["providers.authLabels.custom"] = "自訂憑證"
+	all["providers.authLabels.noAuth"] = "免驗證"
+	all["providers.backToProviders"] = "返回服務提供者"
+	all["providers.notFound"] = "此工作區找不到該服務提供者。"
+	all["providers.providerHomepage"] = "提供者官網"
+	all["providers.connection"] = "連線"
+	all["providers.connectionDescriptions.noSetup"] = "此提供者不需要設定。"
+	all["providers.connectionDescriptions.connected"] = "更新或中斷此連線。"
+	all["providers.connectionDescriptions.notConnected"] = "連線後即可使用此提供者。"
+	all["providers.connectionDescriptions.updateCredentials"] = "請重新填寫所有憑證欄位以輪替密鑰。"
+	all["providers.savedConnections"] = "已儲存的連線"
+	all["providers.connectionName"] = "連線名稱"
+	all["providers.connectionNamePlaceholder"] = "default"
+	all["providers.connectionNameDescription"] = "可使用字母、數字、底線或連字號。"
+	all["providers.connectionNameErrors.required"] = "請填寫連線名稱。"
+	all["providers.connectionNameErrors.invalid"] = "請使用字母、數字、底線或連字號（最多 64 字）。"
+	all["providers.connectionNameErrors.duplicate"] = "已有相同名稱的連線。"
+	all["providers.buttons.selected"] = "已選取"
+	all["providers.buttons.manageConnection"] = "管理連線"
+	all["providers.buttons.cancel"] = "取消"
+	all["providers.buttons.addConnection"] = "新增連線"
+	all["providers.buttons.clearSelection"] = "清除選取"
+	all["providers.buttons.connectProvider"] = "連線"
+	all["providers.buttons.saveConnection"] = "儲存連線"
+	all["providers.buttons.disconnect"] = "中斷連線"
+	all["providers.buttons.configureOAuthClient"] = "設定 OAuth App"
+	all["providers.connectionMethod"] = "驗證方式"
+	all["providers.connectionMessages.configureOAuthFirst"] = "連線前請先設定此提供者的 OAuth App。"
+	all["providers.connectionMessages.noAuth"] = "不需要憑證。"
+	all["providers.connectionMessages.connectOAuth"] = "將導向提供者以授權存取。"
+	all["providers.scopes"] = "Scopes"
+	all["providers.noScopes"] = "未宣告 scopes。"
+	all["providers.actions"] = "動作"
+	all["providers.noActions"] = "無動作。"
 	all["oauthApps.title"] = "OAuth 應用程式"
 	all["oauthApps.configured"] = "已設定"
 	all["oauthApps.notConfigured"] = "未設定"

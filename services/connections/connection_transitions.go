@@ -267,13 +267,35 @@ func (connectionTransitions) create(ctx context.Context, t connectionTransition,
 func (connectionTransitions) rotate(ctx context.Context, t connectionTransition, identity contract.CredentialIdentity) (*models.Connection, connectionChange, error) {
 	connection := t.connection
 	expected := t.expectedRevision
-	change := resolveConnectionIdentity(connection, identity)
 	revision := connection.Revision + 1
 	values := db.Values{"revision": revision, "credentials": t.credential}
-	if t.authType != "" {
+	var cleanupManagedProjectID, cleanupProviderConfigID, cleanupExternalUserID *string
+	var cleanupRemoteAccountID string
+	if t.authType != "" && t.authType != connection.AuthType {
 		values["auth_type"] = t.authType
 		connection.AuthType = t.authType
+		if connection.Source == models.ConnectionSourceSaas {
+			// A local credential replaces the hosted one: queue its remote
+			// account for cleanup and drop every stale SaaS reference.
+			cleanupManagedProjectID, cleanupProviderConfigID = connection.ManagedProjectID, connection.ProviderConfigID
+			cleanupExternalUserID, cleanupRemoteAccountID = connection.ExternalUserID, ptrValue(connection.RemoteAccountID)
+			values["source"] = models.ConnectionSourceSelfHosted
+			values["managed_project_id"] = nil
+			values["provider_config_id"] = nil
+			values["external_user_id"] = nil
+			values["remote_account_id"] = nil
+			values["local_request_id"] = nil
+			values["provider_account_id"] = nil
+			connection.Source = models.ConnectionSourceSelfHosted
+			connection.ManagedProjectID = nil
+			connection.ProviderConfigID = nil
+			connection.ExternalUserID = nil
+			connection.RemoteAccountID = nil
+			connection.LocalRequestID = nil
+			connection.ProviderAccountID = nil
+		}
 	}
+	change := resolveConnectionIdentity(connection, identity)
 	for column, value := range change.values {
 		values[column] = value
 	}
@@ -288,6 +310,11 @@ func (connectionTransitions) rotate(ctx context.Context, t connectionTransition,
 		return nil, change, ErrConnectionStaleRevision
 	}
 	connection.Revision = revision
+	if cleanupManagedProjectID != nil {
+		if err := (connectionRequestTransitions{}).queueAccountCleanup(ctx, cleanupManagedProjectID, cleanupProviderConfigID, cleanupExternalUserID, connection.Provider, cleanupRemoteAccountID); err != nil {
+			return nil, change, err
+		}
+	}
 
 	return connection, change, nil
 }

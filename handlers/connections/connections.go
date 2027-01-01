@@ -1,6 +1,7 @@
 package connections
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -22,18 +23,24 @@ import (
 	"go.laravel.com/web"
 )
 
+const maxCredentialBytes = 50 * 1024
+
 type requestForm struct {
-	Provider             string `json:"provider"`
-	Name                 string `json:"name"`
-	Value                string `json:"value"`
-	ReturnURI            string `json:"return_uri"`
-	AuthorizationOptions string `json:"authorization_options"`
+	Provider             string            `json:"provider"`
+	Name                 string            `json:"name"`
+	AuthType             string            `json:"auth_type"`
+	Value                string            `json:"value"`
+	Values               map[string]string `json:"values"`
+	ReturnURI            string            `json:"return_uri"`
+	AuthorizationOptions string            `json:"authorization_options"`
 }
 
 func (f *requestForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Provider, rule.Required, rule.Max(100)),
 		rule.Field(&f.Name, rule.Max(100)),
+		rule.Field(&f.AuthType, rule.Max(40)),
+		rule.Field(&f.Value, rule.Max(maxCredentialBytes)),
 		rule.Field(&f.ReturnURI, rule.Max(2048)),
 		rule.Field(&f.AuthorizationOptions, rule.Max(50*500)),
 	)
@@ -105,19 +112,29 @@ func StoreRequest(r *web.Request) *web.Response {
 		}
 	}
 
-	input := saas.RequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
-	if form.ReturnURI != "" {
-		input.ReturnURI = &form.ReturnURI
+	provider, providerKnown := services.From(r).Catalog.Provider(form.Provider)
+	authType := models.ConnectionAuthType(form.AuthType)
+	if authType == "" {
+		authType = models.AuthAPIKey
 	}
-	hosted, err := services.From(r).Saas.StartRequest(r, input)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if hosted != nil {
-		return web.Redirect(hosted.AuthorizationURL)
+	// An explicit credential or local auth method stays on the local path even
+	// when the deployment has a hosted OAuth source for this provider.
+	localOAuth := (form.AuthType == "" || authType == models.AuthOAuth2) && form.Value == "" && len(form.Values) == 0
+	if localOAuth {
+		input := saas.RequestInput{WorkspaceID: workspaceID, Provider: form.Provider, Name: form.Name}
+		if form.ReturnURI != "" {
+			input.ReturnURI = &form.ReturnURI
+		}
+		hosted, err := services.From(r).Saas.StartRequest(r, input)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if hosted != nil {
+			return web.Redirect(hosted.AuthorizationURL)
+		}
 	}
 
-	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && provider.OAuth2 != nil && form.Value == "" {
+	if providerKnown && provider.OAuth2 != nil && localOAuth {
 		input := connectionsvc.StartOAuthInput{
 			WorkspaceID: workspaceID,
 			Provider:    form.Provider,
@@ -145,7 +162,8 @@ func StoreRequest(r *web.Request) *web.Response {
 
 	// A no_auth provider needs no credential: the connection is virtual and
 	// has no stored row (reference connection-service.ts connectWithoutAuth).
-	if provider, ok := services.From(r).Catalog.Provider(form.Provider); ok && runtimesvc.ProviderSupportsNoAuth(provider) && form.Value == "" {
+	if providerKnown && runtimesvc.ProviderSupportsNoAuth(provider) &&
+		(authType == models.AuthAPIKey || authType == models.AuthNoAuth) && form.Value == "" && len(form.Values) == 0 {
 		name := form.Name
 		if name == "" {
 			name = "default"
@@ -154,22 +172,135 @@ func StoreRequest(r *web.Request) *web.Response {
 		return web.Back()
 	}
 
-	if form.Value == "" {
+	if authType != models.AuthAPIKey && authType != models.AuthCustomCredential {
+		return web.Invalid("auth_type", "Choose a supported authentication method.")
+	}
+	if providerKnown {
+		if _, supported := credentialFields(provider, authType); !supported {
+			return web.Invalid("auth_type", "Provider does not support this authentication method.")
+		}
+	}
+	value := form.Value
+	if len(form.Values) > 0 {
+		encoded, invalid := credentialValuesJSON(provider, authType, form.Values)
+		if invalid != nil {
+			return invalid
+		}
+		value = encoded
+	}
+	if value == "" {
 		return web.Invalid("value", "The value field is required.")
 	}
-	request, err := services.From(r).Connections.StartRequest(r, connectionsvc.RequestInput{
+	requestInput := connectionsvc.RequestInput{
 		WorkspaceID: workspaceID,
 		Provider:    form.Provider,
 		Name:        form.Name,
+		AuthType:    authType,
 		Kind:        models.ConnectionRequestLocal,
-		Value:       &form.Value,
-	})
+		Value:       &value,
+	}
+	if form.ReturnURI != "" {
+		requestInput.ReturnURI = &form.ReturnURI
+	}
+	request, err := services.From(r).Connections.StartRequest(r, requestInput)
 	if err != nil {
-		return web.Fail(err)
+		return web.Fail(connectionFlowError(err))
+	}
+	if len(form.Values) > 0 {
+		// The typed credential form submits a complete credential set, so it
+		// settles the local request immediately instead of requiring a second
+		// completion step on the connections page.
+		if _, _, err := services.From(r).Connections.CompleteRequest(r, workspaceID, request.State); err != nil {
+			return web.Fail(connectionError(err))
+		}
+		inertia.Flash(r, "status", "Connected "+form.Provider+" ("+request.Name+").")
+		return web.Back()
 	}
 	r.Session().Put("request_state", request.State)
 
 	return web.Back()
+}
+
+// credentialFields returns the credential fields accepted for a provider's
+// auth method. Catalog metadata omits the implicit apiKey field for api_key
+// setups, so it is added here to match apiKeyCredentialFields in the reference
+// runtime.
+func credentialFields(provider *contract.Provider, authType models.ConnectionAuthType) ([]contract.AuthField, bool) {
+	if provider == nil {
+		return nil, false
+	}
+	supported := false
+	for _, candidate := range provider.AuthTypes {
+		if candidate == authType {
+			supported = true
+			break
+		}
+	}
+	if !supported {
+		return nil, false
+	}
+	var fields []contract.AuthField
+	for _, setup := range provider.Auth {
+		if setup.Type == authType {
+			fields = append(fields, setup.Fields...)
+			break
+		}
+	}
+	if authType == models.AuthAPIKey {
+		fields = append([]contract.AuthField{{
+			Key:       "apiKey",
+			Label:     "API key",
+			InputType: "password",
+			Required:  true,
+			Secret:    true,
+		}}, fields...)
+	}
+
+	return fields, true
+}
+
+// credentialValuesJSON turns typed credential form fields into the credential
+// payload stored and validated by the connection service. Only declared fields
+// are accepted and required fields must be present before any Connection
+// Request is created.
+func credentialValuesJSON(provider *contract.Provider, authType models.ConnectionAuthType, values map[string]string) (string, *web.Response) {
+	fields, supported := credentialFields(provider, authType)
+	if !supported {
+		return "", web.Invalid("auth_type", "Provider does not support this authentication method.")
+	}
+	allowed := make(map[string]contract.AuthField, len(fields))
+	total := 0
+	for _, field := range fields {
+		allowed[field.Key] = field
+		total += len(field.Key)
+	}
+	if len(allowed) == 0 {
+		return "", web.Invalid("values", "Credential fields are not declared for this provider.")
+	}
+	payload := map[string]string{}
+	for _, field := range fields {
+		v := values[field.Key]
+		trimmed := strings.TrimSpace(v)
+		if field.Required && trimmed == "" {
+			return "", web.Invalid("values["+field.Key+"]", field.Label+" is required.")
+		}
+		if trimmed != "" {
+			total += len(field.Key) + len(v)
+			payload[field.Key] = v
+		}
+	}
+	for key := range values {
+		if _, ok := allowed[key]; !ok {
+			return "", web.Invalid("values["+key+"]", "Unexpected credential field: "+key+".")
+		}
+	}
+	if total > maxCredentialBytes {
+		return "", web.Invalid("values", "Credential values are too large.")
+	}
+	// payload is map[string]string, so marshaling cannot fail.
+	encoded, _ := json.Marshal(payload)
+
+	return string(encoded), nil
 }
 
 // SaasComplete is the public completion callback the hosted OAuth returnUri
@@ -294,20 +425,24 @@ func Update(r *web.Request) *web.Response {
 }
 
 type credentialForm struct {
-	Revision    int64  `json:"revision"`
-	Credentials string `json:"credentials"`
+	Revision    int64                     `json:"revision"`
+	Credentials string                    `json:"credentials"`
+	AuthType    models.ConnectionAuthType `json:"auth_type"`
+	Values      map[string]string         `json:"values"`
 }
 
 func (f *credentialForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Revision, rule.Required),
-		rule.Field(&f.Credentials, rule.Required),
+		rule.Field(&f.Credentials, rule.Max(maxCredentialBytes)),
+		rule.Field(&f.AuthType, rule.Max(40)),
 	)
 }
 
-// UpdateCredential rotates one Connection credential. The submitted
-// revision must still be current, so a stale form cannot overwrite a newer
-// credential. Requires connections.write.
+// UpdateCredential rotates one Connection credential and, when submitted,
+// persists the selected auth type with it. The submitted revision must still
+// be current, so a stale form cannot overwrite a newer credential. Requires
+// connections.write.
 func UpdateCredential(r *web.Request) *web.Response {
 	scope, failure := middleware.GuardCurrent(r, models.PermissionConnectionsWrite, true)
 	if failure != nil {
@@ -321,7 +456,44 @@ func UpdateCredential(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := services.From(r).Connections.UpdateConnection(r, scope.WorkspaceID(), connectionID, form.Revision, form.Credentials); err != nil {
+	connection, err := model.Query[models.Connection]().
+		Scope(models.ConnectionForWorkspace(scope.WorkspaceID())).
+		WhereEq("id", connectionID).
+		First(r)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Fail(&db.NotFoundError{Table: "connections"})
+		}
+		return web.Fail(err)
+	}
+	provider, providerKnown := services.From(r).Catalog.Provider(connection.Provider)
+	authType := models.ConnectionAuthType(form.AuthType)
+	if authType != "" && authType != models.AuthAPIKey && authType != models.AuthCustomCredential {
+		return web.Invalid("auth_type", "Choose a supported authentication method.")
+	}
+	if !providerKnown && len(form.Values) > 0 {
+		return web.Invalid("values", "Credential fields are not declared for this provider.")
+	}
+	if providerKnown {
+		requested := authType
+		if requested == "" {
+			requested = connection.AuthType
+		}
+		if _, supported := credentialFields(provider, requested); !supported {
+			return web.Invalid("auth_type", "Provider does not support this authentication method.")
+		}
+		if len(form.Values) > 0 {
+			encoded, invalid := credentialValuesJSON(provider, requested, form.Values)
+			if invalid != nil {
+				return invalid
+			}
+			form.Credentials = encoded
+		}
+	}
+	if len(form.Values) == 0 && form.Credentials == "" {
+		return web.Invalid("credentials", "The credentials field is required.")
+	}
+	if _, err := services.From(r).Connections.UpdateConnection(r, scope.WorkspaceID(), connectionID, form.Revision, form.Credentials, authType); err != nil {
 		return web.Fail(connectionError(err))
 	}
 
