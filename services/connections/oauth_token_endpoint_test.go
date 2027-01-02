@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,22 @@ func oauthTestEndpoint(adapter oauthHTTPAdapter) *oauthTokenEndpoint {
 	endpoint.now = func(context.Context) time.Time { return time.Unix(1_800_000_000, 0) }
 
 	return endpoint
+}
+
+// httptestOAuthHTTPAdapter executes a request directly against an http.Handler
+// with httptest.NewRecorder, keeping token-endpoint unit tests socket-free.
+type httptestOAuthHTTPAdapter struct {
+	handler http.Handler
+}
+
+func (a httptestOAuthHTTPAdapter) Do(request *http.Request) (*http.Response, error) {
+	recorder := httptest.NewRecorder()
+	a.handler.ServeHTTP(recorder, request)
+	if err := request.Context().Err(); err != nil {
+		return nil, err
+	}
+
+	return recorder.Result(), nil
 }
 
 type recordedOAuthRequest struct {
@@ -60,13 +77,13 @@ func oauthTestRequestBody(t *testing.T, record recordedOAuthRequest, jsonBody bo
 	fields := map[string]string{}
 	if jsonBody {
 		if err := json.Unmarshal(record.Body, &fields); err != nil {
-			t.Fatalf("decode json body %q: %v", record.Body, err)
+			t.Fatalf("decode json body: %v", err)
 		}
 		return fields
 	}
 	values, err := url.ParseQuery(string(record.Body))
 	if err != nil {
-		t.Fatalf("parse form body %q: %v", record.Body, err)
+		t.Fatalf("parse form body: %v", err)
 	}
 	for key, list := range values {
 		if len(list) > 0 {
@@ -207,13 +224,13 @@ func TestOAuthTokenEndpointClientAuthMatrix(t *testing.T) {
 				t.Fatalf("token request: %v", err)
 			}
 			if result.AccessToken != "access-token" || result.RefreshToken != "refresh-token" {
-				t.Fatalf("result = %+v", result)
+				t.Fatalf("token result mismatch")
 			}
 			if recorded.Method != http.MethodPost || recorded.Path != "/token" {
-				t.Fatalf("request = %+v", recorded)
+				t.Fatalf("method/path mismatch")
 			}
 			if recorded.Authorization != tc.wantAuth {
-				t.Fatalf("authorization = %q, want %q", recorded.Authorization, tc.wantAuth)
+				t.Fatalf("authorization mismatch")
 			}
 			wantContentType := "application/x-www-form-urlencoded"
 			if tc.wantJSON {
@@ -225,12 +242,12 @@ func TestOAuthTokenEndpointClientAuthMatrix(t *testing.T) {
 			got := oauthTestRequestBody(t, recorded, tc.wantJSON)
 			for key, want := range tc.wantFields {
 				if got[key] != want {
-					t.Fatalf("field %q = %q, want %q (body %v)", key, got[key], want, got)
+					t.Fatalf("field %q mismatch", key)
 				}
 			}
 			for _, key := range tc.forbidden {
 				if _, exists := got[key]; exists {
-					t.Fatalf("forbidden field %q present in body %v", key, got)
+					t.Fatalf("forbidden field %q present", key)
 				}
 			}
 		})
@@ -248,7 +265,7 @@ func TestOAuthTokenEndpointPostKeepsEmptyClientSecret(t *testing.T) {
 	}
 	fields := oauthTestRequestBody(t, recorded, false)
 	if secret, exists := fields["client_secret"]; !exists || secret != "" {
-		t.Fatalf("fields = %v, want empty client_secret field", fields)
+		t.Fatalf("want empty client_secret field")
 	}
 }
 
@@ -267,13 +284,13 @@ func TestOAuthTokenEndpointMappedAuthorizationCodeFields(t *testing.T) {
 	if fields["auth_code"] != "the-code" || fields["oauth_state"] != "the-state" ||
 		fields["redirect_uri"] != "https://app.example/oauth/callback" ||
 		fields["code_verifier"] != "the-verifier" || fields["employer"] != "acme" {
-		t.Fatalf("fields = %v", fields)
+		t.Fatalf("mapped fields mismatch")
 	}
 	if _, exists := fields["grant"]; exists {
-		t.Fatalf("suppressed nested grant_type was included: %v", fields)
+		t.Fatalf("suppressed nested grant_type was included")
 	}
 	if _, exists := fields["grant_type"]; exists {
-		t.Fatalf("default grant_type was included: %v", fields)
+		t.Fatalf("default grant_type was included")
 	}
 }
 
@@ -290,27 +307,15 @@ func TestOAuthTokenEndpointNeverFollowsRedirects(t *testing.T) {
 	}))
 	t.Cleanup(origin.Close)
 
-	for _, tc := range []struct {
-		name    string
-		adapter oauthHTTPAdapter
-	}{
-		{"live", liveOAuthHTTPAdapter{}},
-		{"httptest", httptestOAuthHTTPAdapter{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, redirectTarget.URL, http.StatusFound)
-		})}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			endpoint := oauthTestEndpoint(tc.adapter)
-			auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "client_secret_basic"}
-			_, err := endpoint.Refresh(context.Background(), auth, oauthTestApp("client-secret"), origin.URL, "old-refresh", "", nil, time.Second)
-			var tokenError *OAuthTokenError
-			if !asOAuthTokenError(err, &tokenError) || tokenError.Status != http.StatusFound {
-				t.Fatalf("err = %v, want OAuthTokenError with 302", err)
-			}
-			if redirected != 0 {
-				t.Fatalf("redirect target was contacted %d times", redirected)
-			}
-		})
+	endpoint := oauthTestEndpoint(liveOAuthHTTPAdapter{})
+	auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "client_secret_basic"}
+	_, err := endpoint.Refresh(context.Background(), auth, oauthTestApp("client-secret"), origin.URL, "old-refresh", "", nil, time.Second)
+	var tokenError *OAuthTokenError
+	if !errors.As(err, &tokenError) || tokenError.Status != http.StatusFound {
+		t.Fatalf("err = %v, want OAuthTokenError with 302", err)
+	}
+	if redirected != 0 {
+		t.Fatalf("redirect target was contacted %d times", redirected)
 	}
 }
 
@@ -416,7 +421,7 @@ func TestOAuthTokenEndpointErrorParsingAndRedaction(t *testing.T) {
 				return
 			}
 			var tokenError *OAuthTokenError
-			if !asOAuthTokenError(err, &tokenError) {
+			if !errors.As(err, &tokenError) {
 				t.Fatalf("err = %v, want OAuthTokenError", err)
 			}
 			if tokenError.Message != tc.wantMessage {
@@ -443,6 +448,7 @@ func TestOAuthTokenEndpointRevocationResponses(t *testing.T) {
 	}{
 		{"success", http.StatusOK, `{}`, ""},
 		{"error code", http.StatusBadRequest, `{"error":"unsupported_token_type"}`, "OAuth token revocation failed (HTTP 400, unsupported_token_type)."},
+		{"redacts echoed token", http.StatusBadRequest, `{"error":"bad refresh-token from client-secret"}`, "OAuth token revocation failed (HTTP 400, bad [redacted] from [redacted])."},
 		{"non-json", http.StatusServiceUnavailable, `down`, "OAuth token revocation failed (HTTP 503)."},
 	}
 	for _, tc := range cases {
@@ -457,7 +463,7 @@ func TestOAuthTokenEndpointRevocationResponses(t *testing.T) {
 					t.Fatalf("revoke: %v", err)
 				}
 				if recorded.Authorization == "" || oauthTestRequestBody(t, recorded, false)["token"] != "refresh-token" {
-					t.Fatalf("request = %+v", recorded)
+					t.Fatalf("revocation request missing authorization or token")
 				}
 				return
 			}
@@ -474,7 +480,7 @@ func TestOAuthTokenEndpointResponseSizeLimit(t *testing.T) {
 	_, err := endpoint.Refresh(context.Background(), &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "none"}, nil,
 		"https://provider.example/token", "old-refresh", "", nil, time.Second)
 	var tokenError *OAuthTokenError
-	if !asOAuthTokenError(err, &tokenError) || tokenError.Message != "OAuth token response exceeds 1048576 bytes" {
+	if !errors.As(err, &tokenError) || tokenError.Message != "OAuth token response exceeds 1048576 bytes" {
 		t.Fatalf("err = %v, want size limit error", err)
 	}
 }
@@ -491,15 +497,4 @@ func TestOAuthTokenEndpointResolvesEndpointTemplates(t *testing.T) {
 	if _, err := resolveOAuthEndpointURL("http://provider.example/token", app); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Fatalf("err = %v, want https requirement", err)
 	}
-}
-
-func asOAuthTokenError(err error, target **OAuthTokenError) bool {
-	if err == nil {
-		return false
-	}
-	tokenError, ok := err.(*OAuthTokenError)
-	if ok {
-		*target = tokenError
-	}
-	return ok
 }

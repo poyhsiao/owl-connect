@@ -189,7 +189,7 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state, flowSecret s
 		return result, contract.Errorf(contract.ErrOAuthClientConfigRequired, "The provider %s no longer supports OAuth2.", oauthState.Provider)
 	}
 	auth := provider.OAuth2
-	app, err := oauthAppForWorkspace(ctx, oauthState.WorkspaceID, oauthAppSelector{ID: oauthState.OAuthAppID})
+	app, err := oauthAppForWorkspace(ctx, oauthState.WorkspaceID, oauthAppSelector{ID: new(oauthState.OAuthAppID)})
 	if db.IsNotFound(err) {
 		s.failOAuthRequest(ctx, request, contract.ErrOAuthClientConfigRequired.Code, "Configure an OAuth App before connecting.")
 		return result, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App for %s first.", provider.Service)
@@ -478,6 +478,12 @@ func missingRequiredOAuthScopes(auth *contract.OAuth2AuthDefinition, granted []s
 	}
 
 	return missing
+}
+
+func setMappedFieldValues(values url.Values, field *contract.OAuthFieldName, fallback, value string) {
+	if name, ok := field.Resolve(fallback); ok {
+		values.Set(name, value)
+	}
 }
 
 func buildOAuthAuthorizationURL(auth *contract.OAuth2AuthDefinition, app *models.OAuthApp, state, redirectURI, pkceVerifier string, scopes []string) (string, error) {

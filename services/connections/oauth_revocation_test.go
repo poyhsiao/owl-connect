@@ -35,13 +35,13 @@ func TestOAuthRevocationUsesBasicAuthHeader(t *testing.T) {
 		t.Fatalf("content-type = %q", gotContentType)
 	}
 	if gotAuthorization != "Basic Y2xpZW50LWlkOmNsaWVudC1zZWNyZXQ=" {
-		t.Fatalf("authorization = %q", gotAuthorization)
+		t.Fatalf("authorization mismatch")
 	}
 	if gotForm.Get("token") != "refresh-token" || gotForm.Get("token_type_hint") != "refresh_token" {
-		t.Fatalf("form = %v", gotForm)
+		t.Fatalf("token or token_type_hint mismatch")
 	}
 	if gotForm.Has("client_id") || gotForm.Has("client_secret") {
-		t.Fatalf("basic auth repeated client credentials in body: %v", gotForm)
+		t.Fatalf("basic auth repeated client credentials in body")
 	}
 }
 
@@ -59,7 +59,7 @@ func TestOAuthRevocationOmitsClientIDWhenAppHasNone(t *testing.T) {
 		t.Fatalf("revoke: %v", err)
 	}
 	if gotForm.Has("client_id") || gotForm.Has("client_secret") {
-		t.Fatalf("form = %v, want no client credentials", gotForm)
+		t.Fatalf("want no client credentials")
 	}
 }
 

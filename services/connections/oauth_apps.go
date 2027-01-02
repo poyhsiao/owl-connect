@@ -68,10 +68,10 @@ type OAuthProviderSummary struct {
 const oauthCallbackPath = "/oauth/callback"
 
 // oauthAppSelector narrows the single workspace-scoped OAuth App lookup.
-// At least one field must be set.
+// At least one field must be set; a non-nil ID always filters by that exact ID.
 type oauthAppSelector struct {
 	Provider string
-	ID       int64
+	ID       *int64
 }
 
 // oauthAppForWorkspace is the single workspace-scoped OAuth App query.
@@ -82,8 +82,8 @@ func oauthAppForWorkspace(ctx context.Context, workspaceID int64, selector oauth
 	if selector.Provider != "" {
 		query = query.WhereEq("provider", selector.Provider)
 	}
-	if selector.ID != 0 {
-		query = query.WhereEq("id", selector.ID)
+	if selector.ID != nil {
+		query = query.WhereEq("id", *selector.ID)
 	}
 	app, err := query.First(ctx)
 	if err != nil {
@@ -251,7 +251,7 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 // DeleteOAuthApp removes the Workspace's OAuth App. Existing Connections are
 // untouched; the next refresh fails with oauth_client_config_required.
 func (s *Service) DeleteOAuthApp(ctx context.Context, workspaceID, appID int64) error {
-	app, err := oauthAppForWorkspace(ctx, workspaceID, oauthAppSelector{ID: appID})
+	app, err := oauthAppForWorkspace(ctx, workspaceID, oauthAppSelector{ID: new(appID)})
 	if err != nil {
 		if db.IsNotFound(err) {
 			return ErrOAuthAppNotFound

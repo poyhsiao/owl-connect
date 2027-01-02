@@ -10,7 +10,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -48,22 +47,6 @@ func (liveOAuthHTTPAdapter) Do(request *http.Request) (*http.Response, error) {
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	return client.Do(request)
-}
-
-// httptestOAuthHTTPAdapter executes a request directly against an http.Handler
-// with httptest.NewRecorder, keeping token-endpoint unit tests socket-free.
-type httptestOAuthHTTPAdapter struct {
-	handler http.Handler
-}
-
-func (a httptestOAuthHTTPAdapter) Do(request *http.Request) (*http.Response, error) {
-	recorder := httptest.NewRecorder()
-	a.handler.ServeHTTP(recorder, request)
-	if err := request.Context().Err(); err != nil {
-		return nil, err
-	}
-
-	return recorder.Result(), nil
 }
 
 // oauthTokenEndpoint owns the provider token-endpoint protocol: client
@@ -111,7 +94,7 @@ func resolveOAuthEndpointURL(raw string, app *models.OAuthApp) (string, error) {
 }
 
 // ExchangeCode performs an authorization_code grant and normalizes the result.
-func (p *oauthTokenEndpoint) ExchangeCode(
+func (endpoint *oauthTokenEndpoint) ExchangeCode(
 	ctx context.Context,
 	auth *contract.OAuth2AuthDefinition,
 	app *models.OAuthApp,
@@ -126,11 +109,11 @@ func (p *oauthTokenEndpoint) ExchangeCode(
 	}
 	fields := authorizationCodeTokenFields(auth, code, redirectURI, state, codeVerifier, callbackParams)
 
-	return p.requestToken(ctx, auth, clientID, secret, tokenURL, fields, secrets, auth != nil && auth.TokenRequestFormat == "json", timeout)
+	return endpoint.requestToken(ctx, auth, clientID, secret, tokenURL, fields, secrets, auth.TokenRequestFormat == "json", timeout)
 }
 
 // Refresh performs a refresh_token grant and normalizes the result.
-func (p *oauthTokenEndpoint) Refresh(
+func (endpoint *oauthTokenEndpoint) Refresh(
 	ctx context.Context,
 	auth *contract.OAuth2AuthDefinition,
 	app *models.OAuthApp,
@@ -140,14 +123,14 @@ func (p *oauthTokenEndpoint) Refresh(
 ) (*OAuthTokenResult, error) {
 	clientID, secret := oauthAppCredentials(app)
 
-	return p.requestToken(ctx, auth, clientID, secret, tokenURL,
+	return endpoint.requestToken(ctx, auth, clientID, secret, tokenURL,
 		refreshTokenFields(auth, refreshToken, extra),
 		[]string{refreshToken, accessToken, secret},
-		auth != nil && auth.TokenRequestFormat == "json", timeout)
+		auth.TokenRequestFormat == "json", timeout)
 }
 
 // Revoke performs an RFC 7009 form revocation request.
-func (p *oauthTokenEndpoint) Revoke(
+func (endpoint *oauthTokenEndpoint) Revoke(
 	ctx context.Context,
 	auth *contract.OAuth2AuthDefinition,
 	app *models.OAuthApp,
@@ -156,30 +139,40 @@ func (p *oauthTokenEndpoint) Revoke(
 ) error {
 	clientID, secret := oauthAppCredentials(app)
 	fields := map[string]string{"token": token, "token_type_hint": tokenTypeHint}
-	status, raw, err := p.post(ctx, auth, clientID, secret, revocationURL, fields, false, timeout)
-	switch {
-	case errors.Is(err, errOAuthInvalidURL):
-		return fmt.Errorf("OAuth token revocation URL is invalid.")
-	case errors.Is(err, errOAuthTimeout):
-		return fmt.Errorf("OAuth token revocation timed out.")
-	case errors.Is(err, errOAuthTransport):
-		return fmt.Errorf("OAuth token revocation failed without an HTTP response.")
-	case errors.Is(err, errOAuthReadBody):
-		return fmt.Errorf("OAuth token revocation failed (HTTP %d, response body could not be read).", status)
-	case err != nil:
-		return fmt.Errorf("OAuth token revocation failed (HTTP %d).", status)
+	status, raw, err := endpoint.post(ctx, auth, clientID, secret, revocationURL, fields, false, timeout)
+	if err != nil {
+		message, ok := oauthEndpointFailureMessage(err, status, "OAuth token revocation")
+		if !ok {
+			message = fmt.Sprintf("OAuth token revocation failed (HTTP %d).", status)
+		}
+		return errors.New(message)
 	}
 	if status >= 200 && status < 300 {
 		return nil
 	}
-	if code := optionalString(decodeOAuthJSONObject(raw)["error"]); code != "" {
+	if code := redactOAuthSecrets(optionalString(decodeOAuthJSONObject(raw)["error"]), secret, token); code != "" {
 		return fmt.Errorf("OAuth token revocation failed (HTTP %d, %s).", status, code)
 	}
 
 	return fmt.Errorf("OAuth token revocation failed (HTTP %d).", status)
 }
 
-func (p *oauthTokenEndpoint) requestToken(
+func oauthEndpointFailureMessage(err error, status int, action string) (string, bool) {
+	switch {
+	case errors.Is(err, errOAuthInvalidURL):
+		return action + " URL is invalid.", true
+	case errors.Is(err, errOAuthTimeout):
+		return action + " timed out.", true
+	case errors.Is(err, errOAuthTransport):
+		return action + " failed without an HTTP response.", true
+	case errors.Is(err, errOAuthReadBody):
+		return fmt.Sprintf("%s failed (HTTP %d, response body could not be read).", action, status), true
+	default:
+		return "", false
+	}
+}
+
+func (endpoint *oauthTokenEndpoint) requestToken(
 	ctx context.Context,
 	auth *contract.OAuth2AuthDefinition,
 	clientID, secret, tokenURL string,
@@ -188,30 +181,25 @@ func (p *oauthTokenEndpoint) requestToken(
 	jsonBody bool,
 	timeout time.Duration,
 ) (*OAuthTokenResult, error) {
-	status, raw, err := p.post(ctx, auth, clientID, secret, tokenURL, fields, jsonBody, timeout)
-	switch {
-	case errors.Is(err, errOAuthInvalidURL):
-		return nil, &OAuthTokenError{Message: "OAuth token request URL is invalid."}
-	case errors.Is(err, errOAuthTimeout):
-		return nil, &OAuthTokenError{Message: "OAuth token request timed out."}
-	case errors.Is(err, errOAuthTransport):
-		return nil, &OAuthTokenError{Message: "OAuth token request failed without an HTTP response."}
-	case errors.Is(err, errOAuthResponseTooLarge):
-		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token response exceeds %d bytes", oauthTokenResponseMaxBytes)}
-	case errors.Is(err, errOAuthReadBody):
-		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token request failed (HTTP %d, response body could not be read).", status)}
-	case err != nil:
-		return nil, &OAuthTokenError{Status: status, Message: fmt.Sprintf("OAuth token request failed (HTTP %d).", status)}
+	status, raw, err := endpoint.post(ctx, auth, clientID, secret, tokenURL, fields, jsonBody, timeout)
+	if err != nil {
+		message, ok := oauthEndpointFailureMessage(err, status, "OAuth token request")
+		if !ok {
+			switch {
+			case errors.Is(err, errOAuthResponseTooLarge):
+				message = fmt.Sprintf("OAuth token response exceeds %d bytes", oauthTokenResponseMaxBytes)
+			default:
+				message = fmt.Sprintf("OAuth token request failed (HTTP %d).", status)
+			}
+		}
+		return nil, &OAuthTokenError{Status: status, Message: message}
 	}
 
-	return p.parseTokenResponse(ctx, auth, secrets, status, raw)
+	return endpoint.parseTokenResponse(ctx, auth, secrets, status, raw)
 }
 
 func oauthCallbackParameters(auth *contract.OAuth2AuthDefinition, query url.Values) map[string]string {
 	params := map[string]string{}
-	if auth == nil {
-		return params
-	}
 	for _, name := range auth.TokenRequestCallbackParameters {
 		if value := strings.TrimSpace(query.Get(name)); value != "" {
 			params[name] = value
@@ -234,18 +222,9 @@ func setMappedField(fields map[string]string, field *contract.OAuthFieldName, fa
 	}
 }
 
-func setMappedFieldValues(values url.Values, field *contract.OAuthFieldName, fallback, value string) {
-	if name, ok := field.Resolve(fallback); ok {
-		values.Set(name, value)
-	}
-}
-
 func authorizationCodeTokenFields(auth *contract.OAuth2AuthDefinition, code, redirectURI, state, codeVerifier string, callbackParams map[string]string) map[string]string {
 	fields := map[string]string{}
-	var requestFields *contract.OAuthTokenRequestFields
-	if auth != nil {
-		requestFields = auth.TokenRequestFields
-	}
+	requestFields := auth.TokenRequestFields
 	var nested *contract.OAuthAuthorizationCodeFields
 	var grantType, codeField, redirectField, stateField *contract.OAuthFieldName
 	if requestFields != nil {
@@ -282,10 +261,7 @@ func authorizationCodeTokenFields(auth *contract.OAuth2AuthDefinition, code, red
 
 func refreshTokenFields(auth *contract.OAuth2AuthDefinition, refreshToken string, extra map[string]string) map[string]string {
 	fields := map[string]string{}
-	var requestFields *contract.OAuthTokenRequestFields
-	if auth != nil {
-		requestFields = auth.TokenRequestFields
-	}
+	requestFields := auth.TokenRequestFields
 	var nested *contract.OAuthRefreshTokenRequestFields
 	var grantType, refreshField *contract.OAuthFieldName
 	if requestFields != nil {
@@ -314,13 +290,12 @@ func oauthClientAuthHeaders(auth *contract.OAuth2AuthDefinition, clientID, secre
 		"accept":     "application/json",
 		"user-agent": "Owl Connect",
 	}
-	if clientID == "" || auth == nil {
+	if clientID == "" {
 		return headers
 	}
-	var requestFields *contract.OAuthTokenRequestFields
+	requestFields := auth.TokenRequestFields
 	var clientIDField, clientSecretField *contract.OAuthFieldName
-	if auth.TokenRequestFields != nil {
-		requestFields = auth.TokenRequestFields
+	if requestFields != nil {
 		clientIDField, clientSecretField = requestFields.ClientID, requestFields.ClientSecret
 	}
 	switch auth.TokenEndpointAuthMethod {
@@ -337,7 +312,7 @@ func oauthClientAuthHeaders(auth *contract.OAuth2AuthDefinition, clientID, secre
 	return headers
 }
 
-func (p *oauthTokenEndpoint) post(
+func (endpoint *oauthTokenEndpoint) post(
 	ctx context.Context,
 	auth *contract.OAuth2AuthDefinition,
 	clientID, secret, target string,
@@ -378,7 +353,7 @@ func (p *oauthTokenEndpoint) post(
 	for name, value := range headers {
 		request.Header.Set(name, value)
 	}
-	response, err := p.adapter.Do(request)
+	response, err := endpoint.adapter.Do(request)
 	if err != nil {
 		if requestCtx.Err() != nil {
 			return 0, nil, errOAuthTimeout
@@ -401,7 +376,7 @@ func (p *oauthTokenEndpoint) post(
 	return response.StatusCode, raw, nil
 }
 
-func (p *oauthTokenEndpoint) parseTokenResponse(ctx context.Context, auth *contract.OAuth2AuthDefinition, secrets []string, status int, raw []byte) (*OAuthTokenResult, error) {
+func (endpoint *oauthTokenEndpoint) parseTokenResponse(ctx context.Context, auth *contract.OAuth2AuthDefinition, secrets []string, status int, raw []byte) (*OAuthTokenResult, error) {
 	rawPayload := decodeOAuthJSONObject(raw)
 	payload := rawPayload
 	envelope := auth.TokenResponseEnvelope
@@ -448,7 +423,7 @@ func (p *oauthTokenEndpoint) parseTokenResponse(ctx context.Context, auth *contr
 		Scopes:       parseOAuthScopes(firstString(payload["scope"])),
 	}
 	if lifetime, ok := parseExpiresIn(payload["expires_in"]); ok {
-		expiresAt := p.now(ctx).Add(lifetime)
+		expiresAt := endpoint.now(ctx).Add(lifetime)
 		result.ExpiresAt = &expiresAt
 		result.ExpiresIn = int64(lifetime / time.Second)
 	}
@@ -471,19 +446,13 @@ func decodeOAuthJSONObject(raw []byte) map[string]any {
 }
 
 func oauthCodeMatches(value any, want int) bool {
-	switch typed := value.(type) {
-	case json.Number:
-		parsed, err := typed.Int64()
-		return err == nil && parsed == int64(want)
-	case float64:
-		return typed == float64(want)
-	case int:
-		return typed == want
-	case int64:
-		return typed == int64(want)
-	default:
+	number, ok := value.(json.Number)
+	if !ok {
 		return false
 	}
+	parsed, err := number.Int64()
+
+	return err == nil && parsed == int64(want)
 }
 
 func oauthTokenErrorMessage(raw, payload map[string]any, envelope *contract.OAuthTokenResponseEnvelope, status int) string {
@@ -556,8 +525,6 @@ func parseOAuthScopes(raw string) []string {
 func parseExpiresIn(value any) (time.Duration, bool) {
 	var seconds float64
 	switch typed := value.(type) {
-	case float64:
-		seconds = typed
 	case json.Number:
 		parsed, err := typed.Float64()
 		if err != nil {
