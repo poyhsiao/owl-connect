@@ -51,9 +51,6 @@ test('client setup snippets switch between token and no-auth modes', () => {
         buildPowerShellClientSetup("https://a'b.example", false),
         "$env:OO_CONNECTOR_URL = 'https://a''b.example'\nRemove-Item Env:OO_CONNECTOR_TOKEN -ErrorAction SilentlyContinue",
     );
-    assert.equal(
-        buildSdkClientSetup(url, true).includes('runtimeToken: process.env.OOMOL_CONNECT_RUNTIME_TOKEN,'),
-        true,
-    );
+    assert.equal(buildSdkClientSetup(url, true).includes('runtimeToken: process.env.OO_CONNECTOR_TOKEN,'), true);
     assert.equal(buildSdkClientSetup(url, false).includes('runtimeToken'), false);
 });
