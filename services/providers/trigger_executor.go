@@ -142,9 +142,6 @@ func (e *TriggerExecutor) sharedSourceReceive(req contract.TriggerExecuteRequest
 			}
 		}
 	}
-	if !ok {
-		payload = nil
-	}
 	decoder, ok := e.Source.(TriggerReceiveDecoder)
 	if !ok {
 		return nil, contract.Errorf(contract.ErrInvalidInput, "This Trigger has no shared event source decoder.")

@@ -418,19 +418,19 @@ func (s *feishuAppBotSource) DecodeReceive(payload map[string]any) (string, map[
 	if err != nil {
 		return "", nil, err
 	}
-	invalid := contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
+	invalidPayloadErr := contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
 	if event, _ := payload["event"].(string); event == "" {
-		return "", nil, invalid
+		return "", nil, invalidPayloadErr
 	}
 	if appID, _ := payload["appId"].(string); appID == "" {
-		return "", nil, invalid
+		return "", nil, invalidPayloadErr
 	}
 	if tenantKey, _ := payload["tenantKey"].(string); tenantKey == "" {
-		return "", nil, invalid
+		return "", nil, invalidPayloadErr
 	}
 	if occurredAt, ok := payload["occurredAt"]; ok && occurredAt != nil {
 		if _, ok := occurredAt.(string); !ok {
-			return "", nil, invalid
+			return "", nil, invalidPayloadErr
 		}
 	}
 	return deliveryID, outputs, nil
