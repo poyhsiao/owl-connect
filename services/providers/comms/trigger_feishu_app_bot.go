@@ -409,28 +409,31 @@ func NewFeishuAppBotTriggerExecutor() *FeishuAppBotTriggerExecutor {
 		Service:   "feishu_app_bot",
 		TriggerID: "feishu_app_bot.on_event",
 		Source:    source,
-		ValidateReceive: func(payload map[string]any) error {
-			if event, _ := payload["event"].(string); event == "" {
-				return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
-			}
-			if appID, _ := payload["appId"].(string); appID == "" {
-				return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
-			}
-			if tenantKey, _ := payload["tenantKey"].(string); tenantKey == "" {
-				return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
-			}
-			if occurredAt, ok := payload["occurredAt"]; ok && occurredAt != nil {
-				if _, ok := occurredAt.(string); !ok {
-					return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
-				}
-			}
-			if body, ok := payload["body"].(map[string]any); !ok || body == nil {
-				return contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
-			}
-			return nil
-		},
 	}
 	return executor
+}
+
+func (s *feishuAppBotSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	deliveryID, outputs, err := providers.DecodeSharedSourceReceive(payload, "Invalid shared feishu event.")
+	if err != nil {
+		return "", nil, err
+	}
+	invalidPayloadErr := contract.Errorf(contract.ErrInvalidInput, "Invalid Feishu shared event payload.")
+	if event, _ := payload["event"].(string); event == "" {
+		return "", nil, invalidPayloadErr
+	}
+	if appID, _ := payload["appId"].(string); appID == "" {
+		return "", nil, invalidPayloadErr
+	}
+	if tenantKey, _ := payload["tenantKey"].(string); tenantKey == "" {
+		return "", nil, invalidPayloadErr
+	}
+	if occurredAt, ok := payload["occurredAt"]; ok && occurredAt != nil {
+		if _, ok := occurredAt.(string); !ok {
+			return "", nil, invalidPayloadErr
+		}
+	}
+	return deliveryID, outputs, nil
 }
 
 func (e *FeishuAppBotTriggerExecutor) Execute(ctx context.Context, req contract.TriggerExecuteRequest) (any, error) {

@@ -197,6 +197,10 @@ func (s *slackApplicationSource) Receive(_ context.Context, source contract.Trig
 	}, nil
 }
 
+func (s *slackApplicationSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared slack event.")
+}
+
 func (s *slackApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	if !providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type) {
 		return false

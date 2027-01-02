@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -255,4 +256,26 @@ func equalNumber(value any, want int64) bool {
 		return int64(typed) == want
 	}
 	return false
+}
+
+func TestJiraSharedReceivePayloadConvention(t *testing.T) {
+	executor := NewJiraTriggerExecutor()
+	valid := map[string]any{"deliveryId": "d1", "body": map[string]any{"issue": map[string]any{}}}
+	result, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": valid},
+	})
+	if err != nil {
+		t.Fatalf("valid receive: %v", err)
+	}
+	if result.(map[string]any)["dedupeKey"] != "d1" {
+		t.Fatalf("outcome = %+v", result)
+	}
+	_, err = executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": map[string]any{"deliveryId": "d1"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Invalid shared jira event.") {
+		t.Fatalf("invalid receive error = %v", err)
+	}
 }

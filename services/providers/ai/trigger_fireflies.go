@@ -182,6 +182,10 @@ func (s *firefliesAccountSource) Receive(ctx context.Context, source contract.Tr
 	}, nil
 }
 
+func (s *firefliesAccountSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared fireflies event.")
+}
+
 func (s *firefliesAccountSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	list, ok := providers.TriggerStringList(config["eventTypes"])
 	return ok && providers.TriggerContainsString(list, event.Type)

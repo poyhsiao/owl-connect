@@ -206,6 +206,85 @@ func TestFeishuSourceChallengeAndEvent(t *testing.T) {
 	}
 }
 
+// Seven shared sources own their normalized receive payload conventions.
+func TestSharedSourceReceivePayloadConventions(t *testing.T) {
+	valid := func(extra map[string]any) map[string]any {
+		payload := map[string]any{"deliveryId": "d1", "body": map[string]any{"id": "1"}}
+		for key, value := range extra {
+			payload[key] = value
+		}
+		return payload
+	}
+	feishuPayload := valid(map[string]any{
+		"event": "im.message.receive_v1", "appId": "cli_verified", "tenantKey": "tenant",
+	})
+	cases := []struct {
+		name    string
+		execute func(context.Context, contract.TriggerExecuteRequest) (any, error)
+		valid   map[string]any
+		invalid map[string]any
+		errMsg  string
+	}{
+		{
+			name:    "feishu",
+			execute: NewFeishuAppBotTriggerExecutor().Execute,
+			valid:   feishuPayload,
+			invalid: func() map[string]any {
+				p := map[string]any{}
+				for k, v := range feishuPayload {
+					p[k] = v
+				}
+				delete(p, "tenantKey")
+				return p
+			}(),
+			errMsg: "Invalid Feishu shared event payload.",
+		},
+		{
+			name:    "slack",
+			execute: NewSlackBotTriggerExecutor().Execute,
+			valid:   valid(map[string]any{"event": "message.im"}),
+			invalid: valid(map[string]any{"body": "not-an-object"}),
+			errMsg:  "Invalid shared slack event.",
+		},
+		{
+			name:    "zoom",
+			execute: NewZoomTriggerExecutor().Execute,
+			valid:   valid(map[string]any{"event": "recording.completed"}),
+			invalid: valid(map[string]any{"deliveryId": ""}),
+			errMsg:  "Invalid shared zoom event.",
+		},
+		{
+			name:    "intercom",
+			execute: NewIntercomTriggerExecutor().Execute,
+			valid:   valid(map[string]any{"event": "conversation.replied"}),
+			invalid: map[string]any{"deliveryId": "d1"},
+			errMsg:  "Invalid shared intercom event.",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ok, err := tc.execute(context.Background(), contract.TriggerExecuteRequest{
+				Operation: models.TriggerReceive,
+				Input:     map[string]any{"payload": tc.valid},
+			})
+			if err != nil {
+				t.Fatalf("valid receive: %v", err)
+			}
+			outcome := ok.(map[string]any)
+			if outcome["outcome"] != "event" || outcome["dedupeKey"] != "d1" {
+				t.Fatalf("outcome = %+v", outcome)
+			}
+			_, err = tc.execute(context.Background(), contract.TriggerExecuteRequest{
+				Operation: models.TriggerReceive,
+				Input:     map[string]any{"payload": tc.invalid},
+			})
+			if err == nil || !strings.Contains(err.Error(), tc.errMsg) {
+				t.Fatalf("invalid receive error = %v, want %q", err, tc.errMsg)
+			}
+		})
+	}
+}
+
 func slackSign(secret string, timestamp string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(fmt.Sprintf("v0:%s:%s", timestamp, string(body))))

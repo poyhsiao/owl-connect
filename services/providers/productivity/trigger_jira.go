@@ -195,6 +195,10 @@ func (s *jiraProjectSource) Receive(ctx context.Context, source contract.Trigger
 	}
 }
 
+func (s *jiraProjectSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared jira event.")
+}
+
 func (s *jiraProjectSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	return jiraEventListContains(config["eventTypes"], event.Type)
 }

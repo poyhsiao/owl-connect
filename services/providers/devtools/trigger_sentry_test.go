@@ -111,3 +111,25 @@ func TestSentrySourceVerifiesSignatureAndInstallation(t *testing.T) {
 		t.Fatalf("bad signature = %+v err=%v", bad, err)
 	}
 }
+
+func TestSentrySharedReceivePayloadConvention(t *testing.T) {
+	executor := NewSentryTriggerExecutor()
+	valid := map[string]any{"deliveryId": "d1", "body": map[string]any{"event": map[string]any{}}}
+	result, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": valid},
+	})
+	if err != nil {
+		t.Fatalf("valid receive: %v", err)
+	}
+	if result.(map[string]any)["dedupeKey"] != "d1" {
+		t.Fatalf("outcome = %+v", result)
+	}
+	_, err = executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": map[string]any{"deliveryId": "d1"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Invalid shared sentry event.") {
+		t.Fatalf("invalid receive error = %v", err)
+	}
+}

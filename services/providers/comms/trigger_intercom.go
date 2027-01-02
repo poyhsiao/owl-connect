@@ -152,6 +152,10 @@ func (s *intercomApplicationSource) Receive(_ context.Context, source contract.T
 	}, nil
 }
 
+func (s *intercomApplicationSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared intercom event.")
+}
+
 func (s *intercomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
 }
