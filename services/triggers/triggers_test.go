@@ -36,8 +36,31 @@ func TestNormalizePollPagePrefersHundredthEventCursorOverStaleNextCursor(t *test
 	if err != nil {
 		t.Fatalf("normalizePollPage: %v", err)
 	}
-	if page.Checkpoint != "cursor-100" {
-		t.Fatalf("checkpoint = %q, want cursor-100", page.Checkpoint)
+	record := page.Output.(map[string]any)
+	if page.Checkpoint != "cursor-100" || record["nextCursor"] != "cursor-100" {
+		t.Fatalf("checkpoint = %q, nextCursor = %v, want cursor-100", page.Checkpoint, record["nextCursor"])
+	}
+}
+
+func TestNormalizePollPageClearsStaleNextCursorAtHundredEventsWithoutEventCursor(t *testing.T) {
+	events := make([]any, maxEventsPerPoll)
+	for i := range events {
+		events[i] = map[string]any{"id": "evt-" + itoa(i+1)}
+	}
+	page, err := normalizePollPage(map[string]any{
+		"events":     events,
+		"nextCursor": "cursor-150",
+		"checkpoint": "checkpoint-150",
+	})
+	if err != nil {
+		t.Fatalf("normalizePollPage: %v", err)
+	}
+	record := page.Output.(map[string]any)
+	if page.Checkpoint != "" {
+		t.Fatalf("checkpoint = %q, want empty", page.Checkpoint)
+	}
+	if _, stale := record["nextCursor"]; stale {
+		t.Fatalf("stale nextCursor retained: %+v", record)
 	}
 }
 

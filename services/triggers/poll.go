@@ -45,23 +45,20 @@ func normalizePollPage(out any) (PollPage, error) {
 		return PollPage{}, err
 	}
 	if hasEvents && len(events) >= maxEventsPerPoll {
-		last, _ := events[maxEventsPerPoll-1].(map[string]any)
-		cursor, _ := last["cursor"].(string)
 		if len(events) > maxEventsPerPoll {
 			record["events"] = events[:maxEventsPerPoll]
 			record["hasMore"] = true
-			if cursor != "" {
-				record["nextCursor"] = cursor
-			} else {
-				delete(record, "nextCursor")
-			}
 		}
+		last, _ := events[maxEventsPerPoll-1].(map[string]any)
+		cursor, _ := last["cursor"].(string)
 		if cursor != "" {
 			checkpoint = cursor
-		} else if len(events) > maxEventsPerPoll {
+			if next, ok := record["nextCursor"].(string); ok && next != "" {
+				record["nextCursor"] = cursor
+			}
+		} else {
 			checkpoint = ""
-		} else if next, ok := record["nextCursor"].(string); ok {
-			checkpoint = next
+			delete(record, "nextCursor")
 		}
 	} else if next, ok := record["nextCursor"].(string); ok && next != "" {
 		checkpoint = next
