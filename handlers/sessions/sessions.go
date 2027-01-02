@@ -1,14 +1,10 @@
 package sessions
 
 import (
-	"errors"
-	"strings"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -35,23 +31,14 @@ func Create(r *web.Request) *web.Response {
 	return renderLogin(r)
 }
 
-// Store validates credentials with login throttling. Pending and suspended
-// accounts get a distinct message on the email field; unknown emails and
-// wrong passwords share the generic credentials error so the form does not
-// reveal which accounts exist.
+// Store validates credentials, relying on auth.Validate for the built-in
+// five-attempts-per-minute login throttle. Pending and suspended accounts
+// get a distinct message on the email field; unknown emails and wrong
+// passwords share the generic credentials error so the form does not reveal
+// which accounts exist.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
-		return web.Fail(err)
-	}
-
-	limit := rate.PerMinute(5)
-	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
-
-	if _, err := rate.Check(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again in :seconds seconds."))
-		}
 		return web.Fail(err)
 	}
 
@@ -68,15 +55,9 @@ func Store(r *web.Request) *web.Response {
 		// active-only provider, so a blocked account with the correct
 		// password still returns nil here; look it up directly to explain.
 		if blocked, berr := blockedAccount(r, form); berr == nil && blocked != nil {
-			_ = rate.Hit(r, key, limit)
 			return web.Invalid("email", blockedMessage(blocked))
 		}
-		_ = rate.Hit(r, key, limit)
 		return web.Invalid("email", "These credentials do not match our records.")
-	}
-
-	if err := rate.Clear(r, key); err != nil {
-		return web.Fail(err)
 	}
 
 	if err := auth.Login(r, user, form.Remember); err != nil {

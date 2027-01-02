@@ -40,3 +40,9 @@ Feature: 註冊與帳號審核（pending → 核准）
     When 一名新使用者完成註冊
     Then 「待審使用者」出現在 SuperAdmin 的站內 pending 清單
     And SuperAdmin 可在此核准該帳號
+
+  Scenario: 登入失敗節流以登入帳號與 IPv6 /64 網路為單位
+    Given 一名 active 使用者「甲」已存在
+    When 同一 IPv6 /64 網路內的不同位址對「甲」連續五次輸入錯誤密碼
+    And 該網路內另一位址以正確密碼嘗試登入
+    Then 系統因超過每分鐘五次嘗試而拒絕登入，JSON 回傳 429
