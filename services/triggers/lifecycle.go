@@ -2,10 +2,10 @@ package triggers
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"time"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -61,21 +61,14 @@ func (s *Service) CancelSubscription(ctx context.Context, token *models.RuntimeT
 	if trigger.Status == models.TriggerDeleted || trigger.Status == models.TriggerAbandoned {
 		return nil
 	}
-	now := time.Now()
-	owner, release, err := s.claimLease(ctx, trigger.ID, now)
-	if err != nil {
-		return err
-	}
-	defer release()
-	trigger.Status = models.TriggerDeleting
-	trigger.ReconcileAt = &now
-	if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-		return err
-	}
-	if err := s.cleanupSubscription(ctx, trigger, owner, now); err != nil {
-		return err
-	}
-	return nil
+	return withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		trigger.Status = models.TriggerDeleting
+		trigger.ReconcileAt = &lease.now
+		if err := lease.Save(); err != nil {
+			return err
+		}
+		return s.cleanupSubscription(ctx, trigger, lease)
+	})
 }
 
 // AbandonSubscription stops automatic cleanup and retains the record.
@@ -91,30 +84,26 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 	if trigger.Status == models.TriggerDeleted || trigger.Status == models.TriggerAbandoned {
 		return nil
 	}
-	now := time.Now()
-	owner, release, err := s.claimLease(ctx, trigger.ID, now)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if trigger.Mode == models.TriggerModeResource {
-		if _, provider, ok := s.Catalog.Trigger(trigger.TriggerID); ok && provider.Service == trigger.Provider {
-			if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
-				base := contract.TriggerExecuteRequest{
-					TriggerID:         trigger.TriggerID,
-					Operation:         models.TriggerResource,
-					WorkspaceID:       trigger.WorkspaceID,
-					Now:               now,
-					ProviderAccountID: derefString(trigger.ProviderAccountID),
-				}
-				if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, now, true); err != nil {
-					return err
+	return withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		if trigger.Mode == models.TriggerModeResource {
+			if _, provider, ok := s.Catalog.Trigger(trigger.TriggerID); ok && provider.Service == trigger.Provider {
+				if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
+					base := contract.TriggerExecuteRequest{
+						TriggerID:         trigger.TriggerID,
+						Operation:         models.TriggerResource,
+						WorkspaceID:       trigger.WorkspaceID,
+						Now:               lease.now,
+						ProviderAccountID: derefString(trigger.ProviderAccountID),
+					}
+					if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, lease.now, true); err != nil {
+						return err
+					}
 				}
 			}
 		}
-	}
-	trigger.Status = models.TriggerAbandoned
-	return s.saveSubscription(ctx, trigger, owner, now)
+		trigger.Status = models.TriggerAbandoned
+		return lease.Save()
+	})
 }
 
 func (s *Service) ownedSubscription(ctx context.Context, token *models.RuntimeToken, id int64) (*models.Trigger, error) {
@@ -133,7 +122,7 @@ func (s *Service) ownedSubscription(ctx context.Context, token *models.RuntimeTo
 	return &trigger, nil
 }
 
-func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) error {
+func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigger, lease *leaseSession) error {
 	def, provider, ok := s.Catalog.Trigger(trigger.TriggerID)
 	if !ok || provider.Service != trigger.Provider || provider.TriggerExecutor == nil {
 		return contract.Errorf(ErrTriggerNotFound, "Trigger %s does not exist.", trigger.TriggerID)
@@ -178,18 +167,18 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		ConnectionID:       connectionID(conn),
 		ConnectionRevision: connectionRevision(conn),
 		WorkspaceID:        trigger.WorkspaceID,
-		Now:                now,
+		Now:                lease.now,
 	}
 	if trigger.Mode == models.TriggerModeResource {
 		if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
-			if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, now, false); err != nil {
+			if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, lease.now, false); err != nil {
 				return err
 			}
 			trigger.Status = models.TriggerDeleted
-			return s.saveSubscription(ctx, trigger, owner, now)
+			return lease.Save()
 		}
 	}
-	state := s.triggerState(ctx, trigger, owner, now)
+	state := lease.State()
 	active := false
 	callbackURL := derefString(trigger.EndpointURL)
 	if trigger.CallbackNonce != nil && callbackURL != "" {
@@ -220,7 +209,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 		ConnectionID:       connectionID(conn),
 		ConnectionRevision: connectionRevision(conn),
 		WorkspaceID:        trigger.WorkspaceID,
-		Now:                now,
+		Now:                lease.now,
 		State:              state,
 	}
 	if trigger.Mode == models.TriggerModeResource || trigger.Operation == models.TriggerResource {
@@ -232,7 +221,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 	}
 	if record, ok := out.(map[string]any); ok && record["outcome"] == "ready" {
 		trigger.Status = models.TriggerDeleted
-		return s.saveSubscription(ctx, trigger, owner, now)
+		return lease.Save()
 	}
 	return nil
 }
@@ -273,34 +262,33 @@ func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limi
 		if onlyID != 0 && trigger.ID != onlyID {
 			continue
 		}
-		if err := s.maintainOne(ctx, trigger, now); err != nil {
+		if err := s.maintainOne(ctx, trigger); err != nil {
 			continue
 		}
 	}
 	return nil
 }
 
-func (s *Service) maintainOne(ctx context.Context, trigger *models.Trigger, now time.Time) error {
-	owner := randomToken(16)
-	claimed, err := s.claimSubscription(ctx, trigger.ID, owner, now, now.Add(time.Minute))
-	if err != nil || !claimed {
-		return err
-	}
-	defer func() { _ = s.releaseSubscription(ctx, trigger.ID, owner) }()
-	if trigger.Status == models.TriggerActive && s.subscriptionStillAllowed(ctx, trigger) {
-		maintenance := now.Add(time.Minute)
-		trigger.MaintenanceAt = &maintenance
-		_, err := model.Query[models.Trigger]().WhereEq("id", trigger.ID).Update(ctx, db.Values{"maintenance_at": maintenance})
-		return err
-	}
-	if trigger.Status == models.TriggerActive {
-		trigger.Status = models.TriggerDeleting
-		trigger.ReconcileAt = &now
-		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-			return err
+func (s *Service) maintainOne(ctx context.Context, trigger *models.Trigger) error {
+	err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		if trigger.Status == models.TriggerActive && s.subscriptionStillAllowed(ctx, trigger) {
+			maintenance := lease.now.Add(time.Minute)
+			trigger.MaintenanceAt = &maintenance
+			return lease.Save()
 		}
+		if trigger.Status == models.TriggerActive {
+			trigger.Status = models.TriggerDeleting
+			trigger.ReconcileAt = &lease.now
+			if err := lease.Save(); err != nil {
+				return err
+			}
+		}
+		return s.cleanupSubscription(ctx, trigger, lease)
+	})
+	if errors.Is(err, errLeaseBusy) {
+		return nil
 	}
-	return s.cleanupSubscription(ctx, trigger, owner, now)
+	return err
 }
 
 func (s *Service) subscriptionStillAllowed(ctx context.Context, trigger *models.Trigger) bool {
