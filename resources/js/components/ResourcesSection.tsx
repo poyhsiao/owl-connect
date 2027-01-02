@@ -67,7 +67,6 @@ export default function ResourcesSection({ files, locale, translations }: Resour
     const sdkCode = [
         buildSdkClientSetup(exampleUrl, authenticated),
         '',
-        'await gateway.health();',
         'const matches = await gateway.catalog.search("top stories");',
         `const action = await gateway.catalog.action("${exampleAction}");`,
         `const result = await gateway.execute("${exampleAction}", {});`,
@@ -93,8 +92,8 @@ export default function ResourcesSection({ files, locale, translations }: Resour
     const cliFirstActionCode = `oo connector search "top stories"\noo connector schema ${exampleAction}\noo connector run hackernews --action get_top_stories --data '{}'`;
     const sdkTokenEnvCode =
         platform === 'unix'
-            ? "export OOMOL_CONNECT_RUNTIME_TOKEN='<RUNTIME_TOKEN>'"
-            : '$env:OOMOL_CONNECT_RUNTIME_TOKEN = "<RUNTIME_TOKEN>"';
+            ? "export OO_CONNECTOR_TOKEN='<RUNTIME_TOKEN>'"
+            : '$env:OO_CONNECTOR_TOKEN = "<RUNTIME_TOKEN>"';
 
     function snippet(copyKey: string, title: string, code: string, disabled = false): ReactNode {
         const copied = copiedKey === copyKey;

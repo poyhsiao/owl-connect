@@ -48,7 +48,7 @@ export function buildSdkClientSetup(baseUrl: string, authenticated: boolean): st
         '',
         'const gateway = new OpenConnector({',
         `  baseUrl: ${JSON.stringify(baseUrl)},`,
-        ...(authenticated ? ['  runtimeToken: process.env.OOMOL_CONNECT_RUNTIME_TOKEN,'] : []),
+        ...(authenticated ? ['  runtimeToken: process.env.OO_CONNECTOR_TOKEN,'] : []),
         '});',
     ].join('\n');
 }

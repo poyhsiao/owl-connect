@@ -7,6 +7,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services"
 	"app/services/workspace"
 	"app/tests"
 
@@ -103,6 +104,71 @@ func TestConsoleOverviewBuildsCallTrendAndRecentCalls(t *testing.T) {
 	}
 	if counts[localKey(at(-2, 16))] != float64(2) || counts[localKey(at(-3, 16))] != float64(1) {
 		t.Fatalf("alpha calls are not bucketed by workspace timezone: %v", counts)
+	}
+}
+
+func TestConsoleOverviewAggregatesFullWindowAndEnabledProviders(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+
+	user := client.Create(factories.User)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	if err := model.Update(client.Context(), ws, db.Values{"timezone": "UTC"}); err != nil {
+		t.Fatalf("timezone: %v", err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	createRun := func(service string, status models.RunStatus, created time.Time) {
+		run := &models.Run{
+			WorkspaceID: ws.ID,
+			Provider:    service,
+			Service:     service,
+			Action:      service + ".action",
+			Kind:        models.RunKindAction,
+			Caller:      models.CallerHTTP,
+			Status:      status,
+			CreatedAt:   created,
+			UpdatedAt:   created,
+		}
+		if err := model.Create(client.Context(), run); err != nil {
+			t.Fatalf("create run: %v", err)
+		}
+	}
+
+	for index := range 1002 {
+		createRun("bulk", models.RunSuccess, now.Add(-time.Duration(index)*time.Second))
+	}
+	createRun("older", models.RunFailed, now.AddDate(0, 0, -25))
+
+	page := client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.overview.failedRunCount", 1)
+	page.AssertProp("data.overview.callTrend.series.0.service", "bulk")
+	page.AssertProp("data.overview.callTrend.series.0.total", 1002)
+	page.AssertProp("data.overview.callTrend.series.1.service", "older")
+	page.AssertProp("data.overview.callTrend.series.1.total", 1)
+
+	enabled := services.From(client.Context()).Catalog.EnabledProviders(client.Context(), ws.ID)
+	page.AssertProp("data.overview.providerCount", len(enabled))
+
+	if err := model.Create(client.Context(), &models.ProviderPreference{
+		WorkspaceID: ws.ID,
+		Service:     "mail",
+		Enabled:     false,
+	}); err != nil {
+		t.Fatalf("disable mail: %v", err)
+	}
+
+	page = client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	enabled = services.From(client.Context()).Catalog.EnabledProviders(client.Context(), ws.ID)
+	page.AssertProp("data.overview.providerCount", len(enabled))
+	icons := page.Prop[[]any]("data.overview.providerIcons")
+	for _, icon := range icons {
+		if icon.(map[string]any)["service"] == "mail" {
+			t.Fatalf("disabled provider mail still appears in overview providerIcons: %v", icons)
+		}
 	}
 }
 

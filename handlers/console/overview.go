@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -40,15 +41,55 @@ type overviewProviderIcon struct {
 	IconURL     string `json:"iconUrl,omitempty"`
 }
 
+type overviewWindowCount struct {
+	Service     string
+	Provider    string
+	DayKey      string
+	CallCount   int64
+	FailedCount int64
+}
+
 func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, error) {
 	workspaceID := workspace.ID
+	location, err := time.LoadLocation(workspace.Timezone)
+	if err != nil || location == nil {
+		location = time.UTC
+	}
 	connections, err := model.Query[models.Connection]().
 		Scope(models.ConnectionForWorkspace(workspaceID)).
 		OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
-	runs, err := model.Query[models.Run]().
+
+	latest, err := model.Query[models.Run]().
+		Scope(models.RunForWorkspace(workspaceID)).
+		Max[*time.Time](r, "created_at")
+	if err != nil {
+		return nil, err
+	}
+	endDate := startOfLocalDay(time.Now().In(location))
+	if latest != nil {
+		if day := startOfLocalDay((*latest).In(location)); day.After(endDate) {
+			endDate = day
+		}
+	}
+	startDate := startOfLocalDay(endDate.AddDate(0, 0, -(overviewTrendDayCount - 1)))
+
+	windowCounts, err := db.Table("runs").
+		Select("service", "provider").
+		SelectRaw("to_char(((created_at AT TIME ZONE 'UTC') AT TIME ZONE ?)::date, 'YYYY-MM-DD') as day_key", location.String()).
+		SelectRaw("count(*) as call_count").
+		SelectRaw("count(*) filter (where status <> ?) as failed_count", string(models.RunSuccess)).
+		WhereEq("workspace_id", workspaceID).
+		WhereGe("created_at", startDate.In(location)).
+		WhereLt("created_at", endDate.AddDate(0, 0, 1).In(location)).
+		GroupBy("service", "provider", "day_key").
+		Get[overviewWindowCount](r)
+	if err != nil {
+		return nil, err
+	}
+	recentRuns, err := model.Query[models.Run]().
 		Scope(models.RunForWorkspace(workspaceID)).
 		OrderByDesc("created_at").OrderByDesc("id").Limit(overviewRunLimit).Get(r)
 	if err != nil {
@@ -68,8 +109,11 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 	displayNames := map[string]string{}
 	providerIcons := []overviewProviderIcon{}
 	if cat != nil {
-		providers := cat.Providers()
-		for _, provider := range providers {
+		enabled := cat.EnabledProviders(r, workspaceID)
+		for _, provider := range cat.Providers() {
+			if !enabled[provider.Service] {
+				continue
+			}
 			displayNames[provider.Service] = provider.DisplayName
 			for range provider.Actions {
 				if provider.Executor != nil {
@@ -94,30 +138,18 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 	}
 
 	return inertia.Props{
-		"overview": overviewSummary(runs, displayNames, providerIcons, workspace.Timezone, connectedCount, executableActions),
+		"overview": overviewSummary(windowCounts, recentRuns, displayNames, providerIcons, startDate, endDate, connectedCount, executableActions),
 	}, nil
 }
 
 func overviewSummary(
-	runs []models.Run,
+	windowCounts []overviewWindowCount,
+	recentRuns []models.Run,
 	displayNames map[string]string,
 	providerIcons []overviewProviderIcon,
-	timezone string,
+	startDate, endDate time.Time,
 	connectedCount, executableActions int,
 ) inertia.Props {
-	location, err := time.LoadLocation(timezone)
-	if err != nil || location == nil {
-		location = time.UTC
-	}
-	endDate := startOfLocalDay(time.Now().In(location))
-	for _, run := range runs {
-		day := startOfLocalDay(run.CreatedAt.In(location))
-		if day.After(endDate) {
-			endDate = day
-		}
-	}
-	startDate := endDate.AddDate(0, 0, -(overviewTrendDayCount - 1))
-
 	days := make([]inertia.Props, 0, overviewTrendDayCount)
 	dayIndex := map[string]int{}
 	for day := startDate; !day.After(endDate); day = day.AddDate(0, 0, 1) {
@@ -136,12 +168,24 @@ func overviewSummary(
 		return service
 	}
 	failedRuns, windowTotals, dayCounts := 0, map[string]int{}, map[string]map[string]int{}
+	for _, row := range windowCounts {
+		failedRuns += int(row.FailedCount)
+		service := row.Service
+		if service == "" {
+			service = row.Provider
+		}
+		if service == "" {
+			continue
+		}
+		windowTotals[service] += int(row.CallCount)
+		if dayCounts[service] == nil {
+			dayCounts[service] = map[string]int{}
+		}
+		dayCounts[service][row.DayKey] += int(row.CallCount)
+	}
 	recentCalls := []overviewRecentCall{}
 	recentIndex := map[string]int{}
-	for _, run := range runs {
-		if run.Status != models.RunSuccess {
-			failedRuns++
-		}
+	for _, run := range recentRuns {
 		service := run.Service
 		if service == "" {
 			service = run.Provider
@@ -155,15 +199,6 @@ func overviewSummary(
 			recentIndex[service] = len(recentCalls)
 			recentCalls = append(recentCalls, overviewRecentCall{Service: service, Name: nameOf(service), Count: 1})
 		}
-		key := startOfLocalDay(run.CreatedAt.In(location)).Format("2006-01-02")
-		if _, ok := dayIndex[key]; !ok {
-			continue
-		}
-		windowTotals[service]++
-		if dayCounts[service] == nil {
-			dayCounts[service] = map[string]int{}
-		}
-		dayCounts[service][key]++
 	}
 
 	ranked := func(totals map[string]int) []string {

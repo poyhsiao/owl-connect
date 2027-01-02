@@ -858,8 +858,8 @@ func messages(locale string) map[string]string {
 		"resources.onboarding.sdkTitle":                            "Call actions from your application",
 		"resources.onboarding.sdkHelp":                             "Use OpenConnector for a self-hosted gateway. It is a thin client; credentials and provider requests stay on the gateway.",
 		"resources.onboarding.sdkInstall":                          "Install the SDK in your Node.js or TypeScript project.",
-		"resources.onboarding.sdkConfigure":                        "If authentication is enabled, set OOMOL_CONNECT_RUNTIME_TOKEN in your application environment.",
-		"resources.onboarding.sdkExecute":                          "Check health, inspect the catalog, and execute the same action from code.",
+		"resources.onboarding.sdkConfigure":                        "If authentication is enabled, set OO_CONNECTOR_TOKEN in your application environment.",
+		"resources.onboarding.sdkExecute":                          "Inspect the catalog and execute the same action from code.",
 		"resources.onboarding.fullGuide":                           "Read the complete guide",
 		"resources.onboarding.platform":                            "Client operating system",
 		"resources.onboarding.install":                             "Install the client",
@@ -1119,8 +1119,8 @@ func messages(locale string) map[string]string {
 	all["resources.onboarding.sdkTitle"] = "從你的應用程式碼接入"
 	all["resources.onboarding.sdkHelp"] = "自部署網關使用 OpenConnector。SDK 負責請求，服務提供者的憑證和執行邏輯由網關管理。"
 	all["resources.onboarding.sdkInstall"] = "在 Node.js 或 TypeScript 專案裡安裝 SDK。"
-	all["resources.onboarding.sdkConfigure"] = "啟用驗證時，在應用執行環境設定 OOMOL_CONNECT_RUNTIME_TOKEN。"
-	all["resources.onboarding.sdkExecute"] = "檢查連接，讀取目錄，再從程式碼呼叫同一個動作。"
+	all["resources.onboarding.sdkConfigure"] = "啟用驗證時，在應用執行環境設定 OO_CONNECTOR_TOKEN。"
+	all["resources.onboarding.sdkExecute"] = "讀取目錄，再從程式碼呼叫同一個動作。"
 	all["resources.onboarding.fullGuide"] = "查看完整教學"
 	all["resources.onboarding.platform"] = "客戶端作業系統"
 	all["resources.onboarding.install"] = "安裝客戶端"
