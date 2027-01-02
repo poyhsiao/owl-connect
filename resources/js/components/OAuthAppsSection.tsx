@@ -198,7 +198,7 @@ function OAuthAppDialog({
 }): ReactNode {
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
     const auth = provider.auth;
-    const clientFields = (auth.clientConfigFields ?? []).filter((field) => field.location !== undefined);
+    const clientFields = auth.clientConfigFields ?? [];
     const storedSecrets = new Set(provider.storedSecretFields ?? []);
     const scopes = Array.from(new Set([...(auth.scopes ?? []), ...(auth.optionalScopes ?? [])]));
 
@@ -308,160 +308,186 @@ function OAuthAppDialog({
                     onError={() => setStatus(t('oauthApps.failed', 'Could not save the OAuth app.'))}
                     className="mt-4 space-y-3"
                 >
-                    <input type="hidden" name="provider" value={provider.service} />
-                    <label className={labelClass}>
-                        {t('oauthApps.callbackUrl', 'Callback URL')}
-                        <input
-                            value={provider.expectedRedirectUri}
-                            readOnly
-                            className={inputClass + ' font-mono text-xs'}
-                        />
-                    </label>
-                    <label className={labelClass}>
-                        {t('oauthApps.clientId', 'Client ID')}
-                        <input
-                            name="client_id"
-                            value={clientId}
-                            onChange={(event) => setClientId(event.target.value)}
-                            required
-                            className={inputClass}
-                        />
-                    </label>
-                    <label className={labelClass}>
-                        {t('oauthApps.clientSecret', 'Client secret')}
-                        <input
-                            name="client_secret"
-                            type="password"
-                            value={clientSecret}
-                            onChange={(event) => setClientSecret(event.target.value)}
-                            required={!stillSameClient || provider.missingFields.includes('clientSecret')}
-                            placeholder={
-                                stillSameClient && provider.secretConfigured
-                                    ? t('oauthApps.secretPlaceholder', 'Stored; leave blank to keep')
-                                    : ''
-                            }
-                            className={inputClass}
-                        />
-                        {stillSameClient && provider.secretConfigured ? (
-                            <small>{t('oauthApps.storedSecretHint', 'Leave blank to keep the saved secret.')}</small>
-                        ) : null}
-                    </label>
-                    {scopes.length > 0 ? (
-                        <label className={labelClass}>
-                            {t('oauthApps.requestedScopes', 'Requested scopes')}
-                            <select
-                                name="requested_scopes[]"
-                                multiple
-                                value={requestedScopes}
-                                onChange={(event) =>
-                                    setRequestedScopes(
-                                        Array.from(event.target.selectedOptions, (option) => option.value),
-                                    )
-                                }
-                                size={Math.min(6, scopes.length)}
-                                className={inputClass}
-                            >
-                                {scopes.map((scope) => (
-                                    <option key={scope} value={scope}>
-                                        {scope}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    ) : null}
-                    <label className={labelClass}>
-                        {t('oauthApps.redirectUri', 'Redirect URI override')}
-                        <input
-                            name="redirect_uri"
-                            value={redirectUri}
-                            onChange={(event) => setRedirectUri(event.target.value)}
-                            placeholder={provider.expectedRedirectUri}
-                            className={inputClass}
-                        />
-                    </label>
-                    {clientFields.map((field) => {
-                        const secret = field.secret || field.location === 'secretExtra';
-                        const storedSecret =
-                            stillSameClient &&
-                            (field.key === 'clientSecret' ? provider.secretConfigured : storedSecrets.has(field.key));
-                        const storedValue = !secret && stillSameClient ? (provider.extra?.[field.key] ?? '') : '';
-                        const clearable = secret && storedSecret && !field.required;
-                        return (
-                            <div key={field.key} className="space-y-1">
+                    {({ errors }) => (
+                        <>
+                            {Object.keys(errors).length > 0 ? (
+                                <ul role="alert" className="text-xs text-red-700 dark:text-red-300">
+                                    {Object.entries(errors).map(([field, message]) => (
+                                        <li key={field}>
+                                            {field}: {message}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
+                            <input type="hidden" name="provider" value={provider.service} />
+                            <label className={labelClass}>
+                                {t('oauthApps.callbackUrl', 'Callback URL')}
+                                <input
+                                    value={provider.expectedRedirectUri}
+                                    readOnly
+                                    className={inputClass + ' font-mono text-xs'}
+                                />
+                            </label>
+                            <label className={labelClass}>
+                                {t('oauthApps.clientId', 'Client ID')}
+                                <input
+                                    name="client_id"
+                                    value={clientId}
+                                    onChange={(event) => setClientId(event.target.value)}
+                                    required
+                                    className={inputClass}
+                                />
+                            </label>
+                            {auth.tokenEndpointAuthMethod !== 'none' ? (
                                 <label className={labelClass}>
-                                    {field.label}
+                                    {t('oauthApps.clientSecret', 'Client secret')}
                                     <input
-                                        name={`extra[${field.key}]`}
-                                        type={secret || field.inputType === 'password' ? 'password' : 'text'}
-                                        value={extraValues[field.key] ?? ''}
-                                        onChange={(event) =>
-                                            setExtraValues((previous) => ({
-                                                ...previous,
-                                                [field.key]: event.target.value,
-                                            }))
-                                        }
-                                        required={
-                                            field.required &&
-                                            (!storedSecret || provider.missingFields.includes(field.key)) &&
-                                            (!storedValue || provider.missingFields.includes(field.key))
-                                        }
+                                        name="client_secret"
+                                        type="password"
+                                        value={clientSecret}
+                                        onChange={(event) => setClientSecret(event.target.value)}
+                                        required={!stillSameClient || provider.missingFields.includes('clientSecret')}
                                         placeholder={
-                                            secret && storedSecret
+                                            stillSameClient && provider.secretConfigured
                                                 ? t('oauthApps.secretPlaceholder', 'Stored; leave blank to keep')
-                                                : field.placeholder
+                                                : ''
                                         }
                                         className={inputClass}
                                     />
-                                    {field.description ? (
-                                        <span className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                                            {field.description}
-                                        </span>
+                                    {stillSameClient && provider.secretConfigured ? (
+                                        <small>
+                                            {t('oauthApps.storedSecretHint', 'Leave blank to keep the saved secret.')}
+                                        </small>
                                     ) : null}
                                 </label>
-                                {storedSecret ? (
-                                    <small className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                                        {t('oauthApps.storedSecretHint', 'Leave blank to keep the saved secret.')}
-                                    </small>
-                                ) : null}
-                                {clearable ? (
-                                    <label className="flex items-center gap-2 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                                        <input
-                                            type="checkbox"
-                                            name="clear_secrets[]"
-                                            value={field.key}
-                                            checked={!!clearedSecrets[field.key]}
-                                            onChange={(event) =>
-                                                setClearedSecrets((previous) => ({
-                                                    ...previous,
-                                                    [field.key]: event.target.checked,
-                                                }))
-                                            }
-                                        />
-                                        {t('oauthApps.clearSecret', 'Clear saved {name} when saving').replace(
-                                            '{name}',
-                                            field.label,
-                                        )}
-                                    </label>
-                                ) : null}
+                            ) : null}
+                            {scopes.length > 0 ? (
+                                <label className={labelClass}>
+                                    {t('oauthApps.requestedScopes', 'Requested scopes')}
+                                    <select
+                                        name="requested_scopes[]"
+                                        multiple
+                                        value={requestedScopes}
+                                        onChange={(event) =>
+                                            setRequestedScopes(
+                                                Array.from(event.target.selectedOptions, (option) => option.value),
+                                            )
+                                        }
+                                        size={Math.min(6, scopes.length)}
+                                        className={inputClass}
+                                    >
+                                        {scopes.map((scope) => (
+                                            <option key={scope} value={scope}>
+                                                {scope}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            ) : null}
+                            <label className={labelClass}>
+                                {t('oauthApps.redirectUri', 'Redirect URI override')}
+                                <input
+                                    name="redirect_uri"
+                                    value={redirectUri}
+                                    onChange={(event) => setRedirectUri(event.target.value)}
+                                    placeholder={provider.expectedRedirectUri}
+                                    className={inputClass}
+                                />
+                            </label>
+                            {clientFields.map((field) => {
+                                const secret = field.secret || field.location === 'secretExtra';
+                                const storedSecret =
+                                    stillSameClient &&
+                                    (field.key === 'clientSecret'
+                                        ? provider.secretConfigured
+                                        : storedSecrets.has(field.key));
+                                const storedValue =
+                                    !secret && stillSameClient ? (provider.extra?.[field.key] ?? '') : '';
+                                const clearable = secret && storedSecret && !field.required;
+                                return (
+                                    <div key={field.key} className="space-y-1">
+                                        <label className={labelClass}>
+                                            {field.label}
+                                            <input
+                                                name={`extra[${field.key}]`}
+                                                type={secret || field.inputType === 'password' ? 'password' : 'text'}
+                                                value={extraValues[field.key] ?? ''}
+                                                onChange={(event) =>
+                                                    setExtraValues((previous) => ({
+                                                        ...previous,
+                                                        [field.key]: event.target.value,
+                                                    }))
+                                                }
+                                                required={
+                                                    field.required &&
+                                                    (!storedSecret || provider.missingFields.includes(field.key)) &&
+                                                    (!storedValue || provider.missingFields.includes(field.key))
+                                                }
+                                                placeholder={
+                                                    secret && storedSecret
+                                                        ? t(
+                                                              'oauthApps.secretPlaceholder',
+                                                              'Stored; leave blank to keep',
+                                                          )
+                                                        : field.placeholder
+                                                }
+                                                className={inputClass}
+                                            />
+                                            {field.description ? (
+                                                <span className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                                    {field.description}
+                                                </span>
+                                            ) : null}
+                                        </label>
+                                        {storedSecret ? (
+                                            <small className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                                {t(
+                                                    'oauthApps.storedSecretHint',
+                                                    'Leave blank to keep the saved secret.',
+                                                )}
+                                            </small>
+                                        ) : null}
+                                        {clearable ? (
+                                            <label className="flex items-center gap-2 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                                <input
+                                                    type="checkbox"
+                                                    name="clear_secrets[]"
+                                                    value={field.key}
+                                                    checked={!!clearedSecrets[field.key]}
+                                                    onChange={(event) =>
+                                                        setClearedSecrets((previous) => ({
+                                                            ...previous,
+                                                            [field.key]: event.target.checked,
+                                                        }))
+                                                    }
+                                                />
+                                                {t('oauthApps.clearSecret', 'Clear saved {name} when saving').replace(
+                                                    '{name}',
+                                                    field.label,
+                                                )}
+                                            </label>
+                                        ) : null}
+                                    </div>
+                                );
+                            })}
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <button type="submit" className={buttonClass}>
+                                    {t(
+                                        provider.configured ? 'oauthApps.update' : 'common.save',
+                                        provider.configured ? 'Update' : 'Save',
+                                    )}
+                                </button>
+                                <button type="button" onClick={onClose} className={buttonClass}>
+                                    {t('oauthApps.cancel', 'Cancel')}
+                                </button>
                             </div>
-                        );
-                    })}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button type="submit" className={buttonClass}>
-                            {t(
-                                provider.configured ? 'oauthApps.update' : 'common.save',
-                                provider.configured ? 'Update' : 'Save',
-                            )}
-                        </button>
-                        <button type="button" onClick={onClose} className={buttonClass}>
-                            {t('oauthApps.cancel', 'Cancel')}
-                        </button>
-                    </div>
-                    {status ? (
-                        <p role="status" className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
-                            {status}
-                        </p>
-                    ) : null}
+                            {status ? (
+                                <p role="status" className="text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                    {status}
+                                </p>
+                            ) : null}
+                        </>
+                    )}
                 </Form>
                 {provider.configured && provider.appId ? (
                     <Form

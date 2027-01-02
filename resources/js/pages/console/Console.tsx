@@ -8,7 +8,7 @@ import { AccessPolicyTools } from '@/components/PolicyPanels';
 import ProvidersSection from '@/components/ProvidersSection';
 import ResourcesSection from '@/components/ResourcesSection';
 import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
-import { subscribeToOAuthCompletions } from '@/lib/oauth-completion';
+import { publishOAuthCompletion, subscribeToOAuthCompletions } from '@/lib/oauth-completion';
 import { normalizePolicyRules } from '@/lib/policy';
 import { useThemeMode, type ThemeMode } from '@/lib/theme';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
@@ -91,7 +91,10 @@ export default function Console({
     const page = usePage();
     const status = typeof page.props.status === 'string' ? page.props.status : undefined;
     const flashStatus = typeof page.flash?.status === 'string' ? page.flash.status : status;
-    const runtimeError = typeof page.flash?.error === 'string' ? page.flash.error : '';
+    const flashError = typeof page.flash?.error === 'string' ? page.flash.error : '';
+    const oauthCompletedService =
+        typeof page.flash?.oauth_completed_service === 'string' ? page.flash.oauth_completed_service : '';
+    const runtimeReady = typeof page.props.runtimeReady === 'boolean' ? page.props.runtimeReady : true;
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
 
     const { theme, setTheme } = useThemeMode();
@@ -113,13 +116,19 @@ export default function Console({
     }, [locale]);
 
     useEffect(() => {
-        const message = runtimeError || flashStatus;
+        const message = flashError || flashStatus;
         if (!message || message === lastNotice.current) {
             return;
         }
         lastNotice.current = message;
-        setToast({ message, error: Boolean(runtimeError) });
-    }, [flashStatus, runtimeError]);
+        setToast({ message, error: Boolean(flashError) });
+    }, [flashError, flashStatus]);
+
+    useEffect(() => {
+        if (oauthCompletedService) {
+            publishOAuthCompletion(oauthCompletedService);
+        }
+    }, [oauthCompletedService]);
 
     useEffect(() => {
         if (!toast) {
@@ -685,14 +694,14 @@ export default function Console({
                                 <span
                                     aria-hidden="true"
                                     className={
-                                        runtimeError
-                                            ? 'inline-block h-2 w-2 rounded-full bg-red-600'
-                                            : 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                        runtimeReady
+                                            ? 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                            : 'inline-block h-2 w-2 rounded-full bg-red-600'
                                     }
                                 />
                                 {t(
-                                    runtimeError ? 'shell.apiUnavailable' : 'shell.runtimeReady',
-                                    runtimeError ? 'Runtime unavailable' : 'Runtime ready',
+                                    runtimeReady ? 'shell.runtimeReady' : 'shell.apiUnavailable',
+                                    runtimeReady ? 'Runtime ready' : 'Runtime unavailable',
                                 )}
                             </span>
                             <button type="button" onClick={() => router.reload()} className={buttonClass + ' text-xs'}>
@@ -744,7 +753,7 @@ export default function Console({
                     translations={translations}
                     theme={theme}
                     onThemeChange={setTheme}
-                    runtimeError={runtimeError}
+                    runtimeReady={runtimeReady}
                     onClose={() => setSettingsOpen(false)}
                 />
             ) : null}
@@ -763,14 +772,14 @@ function SettingsDialog({
     translations,
     theme,
     onThemeChange,
-    runtimeError,
+    runtimeReady,
     onClose,
 }: {
     locale: string;
     translations: Record<string, string>;
     theme: ThemeMode;
     onThemeChange: (theme: ThemeMode) => void;
-    runtimeError: string;
+    runtimeReady: boolean;
     onClose: () => void;
 }): ReactNode {
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
@@ -822,12 +831,13 @@ function SettingsDialog({
                         {t('shell.language', 'Language')}
                         <select
                             value={locale}
-                            onChange={(event) =>
-                                router.visit(
-                                    `${window.location.pathname}?locale=${encodeURIComponent(event.target.value)}`,
-                                    { preserveScroll: true },
-                                )
-                            }
+                            onChange={(event) => {
+                                const params = new URLSearchParams(window.location.search);
+                                params.set('locale', event.target.value);
+                                router.visit(`${window.location.pathname}?${params.toString()}`, {
+                                    preserveScroll: true,
+                                });
+                            }}
                             className={inputClass}
                         >
                             <option value="en">{t('shell.language.en', 'English')}</option>
@@ -865,14 +875,14 @@ function SettingsDialog({
                             <span
                                 aria-hidden="true"
                                 className={
-                                    runtimeError
-                                        ? 'inline-block h-2 w-2 rounded-full bg-red-600'
-                                        : 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                    runtimeReady
+                                        ? 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                        : 'inline-block h-2 w-2 rounded-full bg-red-600'
                                 }
                             />
                             {t(
-                                runtimeError ? 'shell.apiUnavailable' : 'shell.runtimeReady',
-                                runtimeError ? 'Runtime unavailable' : 'Runtime ready',
+                                runtimeReady ? 'shell.runtimeReady' : 'shell.apiUnavailable',
+                                runtimeReady ? 'Runtime ready' : 'Runtime unavailable',
                             )}
                         </span>
                         <button type="button" onClick={() => router.reload()} className={buttonClass + ' text-xs'}>

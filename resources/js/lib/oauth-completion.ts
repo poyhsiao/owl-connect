@@ -5,6 +5,16 @@ export type OAuthCompletionMessage = {
     service: string;
 };
 
+export function publishOAuthCompletion(service: string): void {
+    if (typeof BroadcastChannel === 'undefined') {
+        return;
+    }
+
+    const channel = new BroadcastChannel(oauthCompletionChannelName);
+    channel.postMessage({ type: 'oauth.completed', service } satisfies OAuthCompletionMessage);
+    channel.close();
+}
+
 export function subscribeToOAuthCompletions(onComplete: (message: OAuthCompletionMessage) => void): () => void {
     if (typeof BroadcastChannel === 'undefined') {
         return () => {};

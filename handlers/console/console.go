@@ -163,6 +163,8 @@ func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 	if locale != "zh-TW" {
 		locale = "en"
 	}
+	svc := services.From(r)
+	runtimeReady := svc != nil && svc.Catalog != nil && len(svc.Catalog.Providers()) > 0
 
 	return inertia.Props{
 		"section":      section,
@@ -171,6 +173,7 @@ func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 		"workspaces":   workspaces,
 		"permissions":  []string{},
 		"isSuperAdmin": user.IsSuperAdmin,
+		"runtimeReady": runtimeReady,
 		"data":         inertia.Props{},
 	}, nil
 }

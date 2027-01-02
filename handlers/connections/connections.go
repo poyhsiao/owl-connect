@@ -359,6 +359,7 @@ func OAuthCallback(r *web.Request) *web.Response {
 
 	message := "Connected " + result.Connection.Provider + " (" + result.Connection.Name + ")."
 	inertia.Flash(r, "status", message)
+	inertia.Flash(r, "oauth_completed_service", result.Connection.Provider)
 
 	return web.Redirect(target)
 }
