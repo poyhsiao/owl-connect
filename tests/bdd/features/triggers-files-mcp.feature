@@ -53,9 +53,9 @@ Feature: Trigger、Webhook、檔案與 MCP 介面
     And 無效簽章被拒絕
 
   Scenario: poll 截斷時以上限事件的 cursor 推導 checkpoint
-    Given Provider 一次回傳超過 100 筆事件且上游 nextCursor 已過期
+    Given Provider 一次回傳至少 100 筆事件且上游 nextCursor 已過期
     When 系統正規化 poll 頁面
-    Then 頁面保留前 100 筆事件並標記 hasMore
+    Then 頁面最多保留前 100 筆事件
     And checkpoint 指向第 100 筆事件的 cursor
 
   Scenario: 沒有任何 cursor 時 poll checkpoint 不推進

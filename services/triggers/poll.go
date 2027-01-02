@@ -12,24 +12,21 @@ const maximumCheckpointBytes = 64 * 1024
 // maximumDedupeKeyBytes is the poll dedupe key ceiling.
 const maximumDedupeKeyBytes = 1024
 
-// PollPage is the bounded result of one trigger read and the continuation
-// checkpoint derived from that bounded page (ADR-0008).
 type PollPage struct {
 	Output     any
 	HasMore    bool
 	Checkpoint string
 }
 
-// normalizePollPage enforces the ADR-0008 page limits in one place: at most
-// 100 events, dedupe keys of 1..1024 bytes and a checkpoint of at most 64 KiB.
-// A truncated page derives its checkpoint from the 100th event so an upstream
-// nextCursor past the page cannot skip events.
+// Derives full-page checkpoints from the 100th event so a stale nextCursor
+// cannot skip events (ADR-0008).
 func normalizePollPage(out any) (PollPage, error) {
 	record, ok := out.(map[string]any)
 	if !ok {
 		return PollPage{Output: out}, nil
 	}
-	if events, ok := record["events"].([]any); ok {
+	events, hasEvents := record["events"].([]any)
+	if hasEvents {
 		for _, item := range events {
 			event, ok := item.(map[string]any)
 			if !ok {
@@ -43,30 +40,36 @@ func normalizePollPage(out any) (PollPage, error) {
 	if err := validateDedupeKey(record["dedupeKey"]); err != nil {
 		return PollPage{}, err
 	}
-	if _, err := encodedCheckpoint(record["checkpoint"]); err != nil {
+	checkpoint, err := encodedCheckpoint(record["checkpoint"])
+	if err != nil {
 		return PollPage{}, err
 	}
-
-	cursor := ""
-	if events, ok := record["events"].([]any); ok && len(events) > maxEventsPerPoll {
-		record["events"] = events[:maxEventsPerPoll]
-		record["hasMore"] = true
+	if hasEvents && len(events) >= maxEventsPerPoll {
 		last, _ := events[maxEventsPerPoll-1].(map[string]any)
-		cursor, _ = last["cursor"].(string)
-		if cursor != "" {
-			record["nextCursor"] = cursor
-		} else {
-			delete(record, "nextCursor")
+		cursor, _ := last["cursor"].(string)
+		if len(events) > maxEventsPerPoll {
+			record["events"] = events[:maxEventsPerPoll]
+			record["hasMore"] = true
+			if cursor != "" {
+				record["nextCursor"] = cursor
+			} else {
+				delete(record, "nextCursor")
+			}
 		}
-	} else if next, ok := record["nextCursor"].(string); ok {
-		cursor = next
-	} else {
-		cursor, _ = encodedCheckpoint(record["checkpoint"])
+		if cursor != "" {
+			checkpoint = cursor
+		} else if len(events) > maxEventsPerPoll {
+			checkpoint = ""
+		} else if next, ok := record["nextCursor"].(string); ok {
+			checkpoint = next
+		}
+	} else if next, ok := record["nextCursor"].(string); ok && next != "" {
+		checkpoint = next
 	}
-	if err := validateCheckpointSize(cursor); err != nil {
-		return PollPage{}, err
+	if len(checkpoint) > maximumCheckpointBytes {
+		return PollPage{}, contract.Errorf(contract.ErrInvalidInput, "Trigger checkpoint exceeds 64 KiB.")
 	}
-	return PollPage{Output: record, HasMore: record["hasMore"] == true, Checkpoint: cursor}, nil
+	return PollPage{Output: record, HasMore: record["hasMore"] == true, Checkpoint: checkpoint}, nil
 }
 
 func encodedCheckpoint(value any) (string, error) {
@@ -84,13 +87,6 @@ func encodedCheckpoint(value any) (string, error) {
 		return "", nil
 	}
 	return string(encoded), nil
-}
-
-func validateCheckpointSize(cursor string) error {
-	if len(cursor) > maximumCheckpointBytes {
-		return contract.Errorf(contract.ErrInvalidInput, "Trigger checkpoint exceeds 64 KiB.")
-	}
-	return nil
 }
 
 func validateDedupeKey(value any) error {

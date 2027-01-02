@@ -27,6 +27,20 @@ func TestNormalizePollPageTruncatesAndOverridesStaleNextCursor(t *testing.T) {
 	}
 }
 
+func TestNormalizePollPagePrefersHundredthEventCursorOverStaleNextCursor(t *testing.T) {
+	events := make([]any, maxEventsPerPoll)
+	for i := range events {
+		events[i] = map[string]any{"cursor": "cursor-" + itoa(i+1)}
+	}
+	page, err := normalizePollPage(map[string]any{"events": events, "nextCursor": "cursor-150"})
+	if err != nil {
+		t.Fatalf("normalizePollPage: %v", err)
+	}
+	if page.Checkpoint != "cursor-100" {
+		t.Fatalf("checkpoint = %q, want cursor-100", page.Checkpoint)
+	}
+}
+
 func TestNormalizePollPageClearsStaleNextCursorWhenTruncatedWithoutEventCursor(t *testing.T) {
 	events := make([]any, 150)
 	for i := range events {
