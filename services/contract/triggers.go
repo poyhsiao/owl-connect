@@ -97,10 +97,16 @@ type TriggerSourceIdentityVerifier interface {
 	VerifyIdentity(ctx context.Context, source TriggerSourceConfiguration, read TriggerSourceIdentityFunc) (TriggerSourceConfiguration, error)
 }
 
-// TriggerSource is the Go-native shared event source protocol.
+// TriggerSourceResourceProvider is optionally implemented by a source that
+// manages remote resource subscriptions for its consumers.
+type TriggerSourceResourceProvider interface {
+	Resources(source TriggerSourceConfiguration, config map[string]any, endpointURL string) ([]TriggerResourceSubscription, error)
+}
+
+// TriggerSource is the Go-native shared event source protocol implemented by
+// every source; optional capabilities live on separate small interfaces.
 type TriggerSource interface {
 	Kind() string
-	Provider() string
 	MaximumBodyBytes() int
 	Managed() bool
 	Initialize(input map[string]any, accountID string) (TriggerSourceConfiguration, error)
@@ -109,7 +115,6 @@ type TriggerSource interface {
 	Ready(source TriggerSourceConfiguration, now time.Time) bool
 	Receive(ctx context.Context, source TriggerSourceConfiguration, body []byte, headers map[string]string, now time.Time, hooks TriggerSourceHooks) (TriggerSourceReceiveResult, error)
 	Matches(config map[string]any, event TriggerSourceEvent) bool
-	Resources(source TriggerSourceConfiguration, config map[string]any, endpointURL string) ([]TriggerResourceSubscription, error)
 }
 
 // TriggerResourceExecutor is optionally implemented by a trigger executor

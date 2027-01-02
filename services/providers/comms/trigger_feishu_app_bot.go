@@ -31,7 +31,6 @@ type feishuAppBotSource struct{}
 func newFeishuAppBotSource() *feishuAppBotSource { return &feishuAppBotSource{} }
 
 func (s *feishuAppBotSource) Kind() string          { return "feishu" }
-func (s *feishuAppBotSource) Provider() string      { return "feishu_app_bot" }
 func (s *feishuAppBotSource) MaximumBodyBytes() int { return feishuSourceMaximumBodyBytes }
 func (s *feishuAppBotSource) Managed() bool         { return false }
 

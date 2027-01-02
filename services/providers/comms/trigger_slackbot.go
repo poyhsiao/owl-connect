@@ -28,7 +28,6 @@ type slackApplicationSource struct{}
 func newSlackApplicationSource() *slackApplicationSource { return &slackApplicationSource{} }
 
 func (s *slackApplicationSource) Kind() string          { return "slack" }
-func (s *slackApplicationSource) Provider() string      { return "slackbot" }
 func (s *slackApplicationSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *slackApplicationSource) Managed() bool         { return false }
 
@@ -211,10 +210,6 @@ func (s *slackApplicationSource) Matches(config map[string]any, event contract.T
 	}
 	channel, _ := event.Payload["channel"].(string)
 	return providers.TriggerContainsString(channels, channel)
-}
-
-func (s *slackApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
-	return []contract.TriggerResourceSubscription{}, nil
 }
 
 func slackEventTypes(input map[string]any) ([]string, error) {

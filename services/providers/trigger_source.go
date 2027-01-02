@@ -637,12 +637,15 @@ func ExecuteTriggerSourceOperation(
 				}
 			}
 		}
-		subscriptions, err := def.Resources(source, parsed.Config, parsed.EndpointURL)
-		if err != nil {
-			return nil, err
-		}
-		if subscriptions == nil {
-			subscriptions = []contract.TriggerResourceSubscription{}
+		subscriptions := []contract.TriggerResourceSubscription{}
+		if provider, ok := def.(contract.TriggerSourceResourceProvider); ok {
+			subscriptions, err = provider.Resources(source, parsed.Config, parsed.EndpointURL)
+			if err != nil {
+				return nil, err
+			}
+			if subscriptions == nil {
+				subscriptions = []contract.TriggerResourceSubscription{}
+			}
 		}
 		return map[string]any{
 			"source":        projectTriggerSource(def, source, now),
