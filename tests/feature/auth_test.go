@@ -121,6 +121,22 @@ func TestLoginIsThrottledAfterRepeatedFailures(t *testing.T) {
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalid("email")
 }
 
+// BDD registration-approval.feature scenarios 6
+func TestLoginThrottleSharesIPv6Network(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for _, ip := range []string{"2001:db8:1:2::1", "2001:db8:1:2::2", "2001:db8:1:2::3", "2001:db8:1:2::4", "2001:db8:1:2::5"} {
+		client.WithIP(ip).
+			Post("/login", url.Values{"email": {user.Email}, "password": {"wrong-password"}}).
+			AssertInvalid("email")
+	}
+
+	client.WithIP("2001:db8:1:2::6").WithHeader("Accept", "application/json").
+		Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertStatus(429)
+}
+
 func TestUnverifiedUserIsSentToVerificationNotice(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User.State(factories.Unverified))
