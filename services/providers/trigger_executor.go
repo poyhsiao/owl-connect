@@ -13,16 +13,34 @@ import (
 // TriggerExecutor implements contract.TriggerExecutor for triggers built on
 // the shared source protocol, poll readers, or managed webhooks.
 type TriggerExecutor struct {
-	Service         string
-	TriggerID       string
-	Source          contract.TriggerSource
-	HooksFor        func(context.Context, contract.TriggerExecuteRequest) contract.TriggerSourceHooks
-	Options         func(context.Context, contract.TriggerExecuteRequest) (any, error)
-	Read            func(context.Context, contract.TriggerExecuteRequest) (any, error)
-	Reconcile       func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
-	Receive         func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
-	Resource        func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
-	ValidateReceive func(map[string]any) error
+	Service   string
+	TriggerID string
+	Source    contract.TriggerSource
+	HooksFor  func(context.Context, contract.TriggerExecuteRequest) contract.TriggerSourceHooks
+	Options   func(context.Context, contract.TriggerExecuteRequest) (any, error)
+	Read      func(context.Context, contract.TriggerExecuteRequest) (any, error)
+	Reconcile func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
+	Receive   func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
+	Resource  func(context.Context, contract.TriggerExecuteRequest, *contract.TriggerState) (any, error)
+}
+
+// TriggerReceiveDecoder is optionally implemented by a shared event source to
+// decode and validate its normalized receive payload. The generic receive
+// adapter owns only the cross-source protocol around it.
+type TriggerReceiveDecoder interface {
+	DecodeReceive(payload map[string]any) (string, map[string]any, error)
+}
+
+// DecodeSharedSourceReceive checks the fields common to every normalized
+// source event and returns the dedupe key. Each source supplies its own
+// invalid-payload error message.
+func DecodeSharedSourceReceive(payload map[string]any, invalidMessage string) (string, map[string]any, error) {
+	deliveryID, _ := payload["deliveryId"].(string)
+	_, bodyOK := TriggerMap(payload["body"])
+	if deliveryID == "" || !bodyOK {
+		return "", nil, contract.Errorf(contract.ErrInvalidInput, "%s", invalidMessage)
+	}
+	return deliveryID, payload, nil
 }
 
 // SupportsTriggerOperation reports whether the executor implements op.
@@ -117,24 +135,25 @@ func (e *TriggerExecutor) sharedSourceReceive(req contract.TriggerExecuteRequest
 	}
 	payload, ok := TriggerMap(req.Input["payload"])
 	if !ok {
-		if raw, ok := req.Input["rawBody"].(string); ok && raw != "" {
+		if raw, isString := req.Input["rawBody"].(string); isString && raw != "" {
 			var decoded map[string]any
 			if json.Unmarshal([]byte(raw), &decoded) == nil {
 				payload, ok = decoded, true
 			}
 		}
 	}
-	deliveryID, _ := payload["deliveryId"].(string)
-	_, bodyOK := TriggerMap(payload["body"])
-	if !ok || deliveryID == "" || !bodyOK {
-		return nil, contract.Errorf(contract.ErrInvalidInput, "Invalid shared %s event.", e.Source.Kind())
+	if !ok {
+		payload = nil
 	}
-	if e.ValidateReceive != nil {
-		if err := e.ValidateReceive(payload); err != nil {
-			return nil, err
-		}
+	decoder, ok := e.Source.(TriggerReceiveDecoder)
+	if !ok {
+		return nil, contract.Errorf(contract.ErrInvalidInput, "This Trigger has no shared event source decoder.")
 	}
-	return map[string]any{"outcome": "event", "dedupeKey": deliveryID, "outputs": payload}, nil
+	dedupeKey, outputs, err := decoder.DecodeReceive(payload)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"outcome": "event", "dedupeKey": dedupeKey, "outputs": outputs}, nil
 }
 
 // TriggerAccountID returns the provider account identity of the resolved

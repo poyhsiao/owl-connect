@@ -184,6 +184,10 @@ func (s *sentryApplicationSource) Receive(_ context.Context, source contract.Tri
 	}, nil
 }
 
+func (s *sentryApplicationSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared sentry event.")
+}
+
 func (s *sentryApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	if !sentryContainsStringValue(config["eventTypes"], event.Type) {
 		return false

@@ -197,6 +197,10 @@ func (s *zoomApplicationSource) Receive(_ context.Context, source contract.Trigg
 	}, nil
 }
 
+func (s *zoomApplicationSource) DecodeReceive(payload map[string]any) (string, map[string]any, error) {
+	return providers.DecodeSharedSourceReceive(payload, "Invalid shared zoom event.")
+}
+
 func (s *zoomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
 }

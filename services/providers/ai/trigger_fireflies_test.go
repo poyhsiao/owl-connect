@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,5 +98,27 @@ func TestFirefliesSourceSignatureAndMeetingAccess(t *testing.T) {
 	}
 	if response := inaccessible.(map[string]any)["response"].(contract.TriggerSourceResponse); response.Status != 200 {
 		t.Fatalf("inaccessible result = %+v", inaccessible)
+	}
+}
+
+func TestFirefliesSharedReceivePayloadConvention(t *testing.T) {
+	executor := NewFirefliesTriggerExecutor()
+	valid := map[string]any{"deliveryId": "d1", "body": map[string]any{"event": "meeting.transcribed"}}
+	result, err := executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": valid},
+	})
+	if err != nil {
+		t.Fatalf("valid receive: %v", err)
+	}
+	if result.(map[string]any)["dedupeKey"] != "d1" {
+		t.Fatalf("outcome = %+v", result)
+	}
+	_, err = executor.Execute(context.Background(), contract.TriggerExecuteRequest{
+		Operation: models.TriggerReceive,
+		Input:     map[string]any{"payload": map[string]any{"deliveryId": "d1"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Invalid shared fireflies event.") {
+		t.Fatalf("invalid receive error = %v", err)
 	}
 }
