@@ -42,6 +42,7 @@ type OAuthAppInput struct {
 	RequestedScopes []string
 	RedirectURI     string
 	Extra           map[string]string
+	ClearSecrets    []string
 }
 
 // OAuthProviderSummary is one OAuth2-capable provider and the Workspace's
@@ -60,6 +61,7 @@ type OAuthProviderSummary struct {
 	RequestedScopes     []string                       `json:"requestedScopes,omitempty"`
 	EffectiveScopes     []string                       `json:"effectiveScopes"`
 	Extra               map[string]string              `json:"extra,omitempty"`
+	StoredSecretFields  []string                       `json:"storedSecretFields"`
 	Auth                *contract.OAuth2AuthDefinition `json:"auth"`
 }
 
@@ -172,7 +174,11 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 		return nil, err
 	}
 
-	extra, secretExtra, err := normalizeOAuthClientFields(auth, input.Extra, existing.SecretFieldValues(), sameClient)
+	cleared, err := validateClearedSecrets(auth, input.ClearSecrets)
+	if err != nil {
+		return nil, err
+	}
+	extra, secretExtra, err := normalizeOAuthClientFields(auth, input.Extra, existing.SecretFieldValues(), sameClient, cleared)
 	if err != nil {
 		return nil, err
 	}
@@ -279,6 +285,11 @@ func (s *Service) oauthProviderSummary(ctx context.Context, provider *contract.P
 			summary.Extra[key] = value
 		}
 	}
+	summary.StoredSecretFields = []string{}
+	for key := range app.SecretFieldValues() {
+		summary.StoredSecretFields = append(summary.StoredSecretFields, key)
+	}
+	sort.Strings(summary.StoredSecretFields)
 	summary.MissingFields = oauthMissingFields(auth, app)
 
 	return summary
@@ -385,7 +396,25 @@ func oauthClientFieldIsSecret(field contract.OAuthClientConfigField) bool {
 	return field.Secret || field.Location == "secretExtra"
 }
 
-func normalizeOAuthClientFields(auth *contract.OAuth2AuthDefinition, submitted, previousSecret map[string]string, keepPreviousSecret bool) (map[string]string, map[string]string, error) {
+func validateClearedSecrets(auth *contract.OAuth2AuthDefinition, requested []string) (map[string]bool, error) {
+	declared := make(map[string]bool, len(auth.ClientConfigFields))
+	for _, field := range auth.ClientConfigFields {
+		if oauthClientFieldIsSecret(field) {
+			declared[field.Key] = true
+		}
+	}
+	cleared := make(map[string]bool, len(requested))
+	for _, key := range requested {
+		if !declared[key] {
+			return nil, &OAuthAppFieldError{Field: "clear_secrets", Message: "Unknown secret OAuth client field: " + key + "."}
+		}
+		cleared[key] = true
+	}
+
+	return cleared, nil
+}
+
+func normalizeOAuthClientFields(auth *contract.OAuth2AuthDefinition, submitted, previousSecret map[string]string, keepPreviousSecret bool, cleared map[string]bool) (map[string]string, map[string]string, error) {
 	declared := make(map[string]bool, len(auth.ClientConfigFields))
 	for _, field := range auth.ClientConfigFields {
 		declared[field.Key] = true
@@ -404,7 +433,7 @@ func normalizeOAuthClientFields(auth *contract.OAuth2AuthDefinition, submitted, 
 	for _, field := range auth.ClientConfigFields {
 		value := strings.TrimSpace(submitted[field.Key])
 		if oauthClientFieldIsSecret(field) {
-			if value == "" && keepPreviousSecret {
+			if value == "" && keepPreviousSecret && !cleared[field.Key] {
 				value = previousSecret[field.Key]
 			}
 			if value == "" {

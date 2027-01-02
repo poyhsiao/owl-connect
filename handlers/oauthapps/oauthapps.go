@@ -21,6 +21,7 @@ type oauthAppForm struct {
 	RequestedScopes []string          `json:"requested_scopes"`
 	RedirectURI     string            `json:"redirect_uri"`
 	Extra           map[string]string `json:"extra"`
+	ClearSecrets    []string          `json:"clear_secrets"`
 }
 
 func (f *oauthAppForm) Rules() validation.Rules {
@@ -30,6 +31,7 @@ func (f *oauthAppForm) Rules() validation.Rules {
 		rule.Field(&f.ClientSecret, rule.Max(2000)),
 		rule.Field(&f.RequestedScopes, rule.Max(100), rule.Each(rule.Max(500))),
 		rule.Field(&f.RedirectURI, rule.Max(2048)),
+		rule.Field(&f.ClearSecrets, rule.Max(100), rule.Each(rule.Max(100))),
 	)
 }
 
@@ -51,6 +53,7 @@ func Store(r *web.Request) *web.Response {
 		RequestedScopes: form.RequestedScopes,
 		RedirectURI:     form.RedirectURI,
 		Extra:           form.Extra,
+		ClearSecrets:    form.ClearSecrets,
 	}); err != nil {
 		var fieldError *connectionsvc.OAuthAppFieldError
 		if errors.As(err, &fieldError) {

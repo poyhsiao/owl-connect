@@ -163,6 +163,8 @@ func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 	if locale != "zh-TW" {
 		locale = "en"
 	}
+	svc := services.From(r)
+	runtimeReady := svc != nil && svc.Catalog != nil && len(svc.Catalog.Providers()) > 0
 
 	return inertia.Props{
 		"section":      section,
@@ -171,6 +173,7 @@ func consoleBase(r *web.Request, section string) (inertia.Props, error) {
 		"workspaces":   workspaces,
 		"permissions":  []string{},
 		"isSuperAdmin": user.IsSuperAdmin,
+		"runtimeReady": runtimeReady,
 		"data":         inertia.Props{},
 	}, nil
 }
@@ -648,6 +651,21 @@ func messages(locale string) map[string]string {
 		"nav.resources":                          "Resources",
 		"nav.settings":                           "Settings",
 		"nav.deployment":                         "Deployment",
+		"shell.primaryNav":                       "Console sections",
+		"shell.settings":                         "Settings",
+		"shell.settingsDescription":              "Manage language, appearance, and runtime.",
+		"shell.language":                         "Language",
+		"shell.language.en":                      "English",
+		"shell.language.zh-TW":                   "繁體中文",
+		"shell.theme":                            "Theme",
+		"shell.themeMode.auto":                   "Auto",
+		"shell.themeMode.light":                  "Light",
+		"shell.themeMode.dark":                   "Dark",
+		"shell.runtimeReady":                     "Runtime ready",
+		"shell.apiUnavailable":                   "Runtime unavailable",
+		"shell.logout":                           "Log out",
+		"shell.close":                            "Close",
+		"shell.oauthCompleted":                   "Connected {service}.",
 		"common.save":                            "Save",
 		"common.empty":                           "Nothing here yet.",
 		"common.create":                          "Create",
@@ -737,6 +755,24 @@ func messages(locale string) map[string]string {
 		"providers.actions":                                        "Actions",
 		"providers.noActions":                                      "No actions.",
 		"oauthApps.title":                                          "OAuth apps",
+		"oauthApps.description":                                    "Manage the OAuth app used by default for each provider.",
+		"oauthApps.searchPlaceholder":                              "Search providers",
+		"oauthApps.edit":                                           "Edit",
+		"oauthApps.configure":                                      "Configure",
+		"oauthApps.emptyDescription":                               "No OAuth providers available.",
+		"oauthApps.noResultsDescription":                           "No providers match your search.",
+		"oauthApps.editDialogTitle":                                "Edit {name} OAuth App",
+		"oauthApps.configureDialogTitle":                           "Configure {name} OAuth App",
+		"oauthApps.setupTitle":                                     "Create the OAuth app",
+		"oauthApps.setupDocsLink":                                  "Open {name} developer portal",
+		"oauthApps.storedSecretHint":                               "Leave blank to keep the saved secret.",
+		"oauthApps.clearSecret":                                    "Clear saved {name} when saving",
+		"oauthApps.update":                                         "Update",
+		"oauthApps.cancel":                                         "Cancel",
+		"oauthApps.reset":                                          "Reset",
+		"oauthApps.saving":                                         "Saving OAuth app…",
+		"oauthApps.failed":                                         "Could not save the OAuth app.",
+		"oauthApps.close":                                          "Close",
 		"oauthApps.configured":                                     "Configured",
 		"oauthApps.notConfigured":                                  "Not configured",
 		"oauthApps.secretStored":                                   " · secret stored",
@@ -908,6 +944,21 @@ func messages(locale string) map[string]string {
 	all["nav.access"] = "成員與權限"
 	all["nav.resources"] = "資源"
 	all["nav.settings"] = "設定"
+	all["shell.primaryNav"] = "Console 導覽"
+	all["shell.settings"] = "設定"
+	all["shell.settingsDescription"] = "管理語言、外觀與執行環境。"
+	all["shell.language"] = "語言"
+	all["shell.language.en"] = "English"
+	all["shell.language.zh-TW"] = "繁體中文"
+	all["shell.theme"] = "主題"
+	all["shell.themeMode.auto"] = "自動"
+	all["shell.themeMode.light"] = "淺色"
+	all["shell.themeMode.dark"] = "深色"
+	all["shell.runtimeReady"] = "執行環境就緒"
+	all["shell.apiUnavailable"] = "執行環境無法使用"
+	all["shell.logout"] = "登出"
+	all["shell.close"] = "關閉"
+	all["shell.oauthCompleted"] = "已連線 {service}。"
 	all["nav.deployment"] = "部署"
 	all["common.save"] = "儲存"
 	all["common.empty"] = "尚無資料。"
@@ -998,6 +1049,24 @@ func messages(locale string) map[string]string {
 	all["providers.actions"] = "動作"
 	all["providers.noActions"] = "無動作。"
 	all["oauthApps.title"] = "OAuth 應用程式"
+	all["oauthApps.description"] = "管理各 Provider 預設使用的 OAuth 應用程式。"
+	all["oauthApps.searchPlaceholder"] = "搜尋 Provider"
+	all["oauthApps.edit"] = "編輯"
+	all["oauthApps.configure"] = "設定"
+	all["oauthApps.emptyDescription"] = "沒有可用的 OAuth Provider。"
+	all["oauthApps.noResultsDescription"] = "沒有符合搜尋條件的 Provider。"
+	all["oauthApps.editDialogTitle"] = "編輯 {name} OAuth 應用程式"
+	all["oauthApps.configureDialogTitle"] = "設定 {name} OAuth 應用程式"
+	all["oauthApps.setupTitle"] = "建立 OAuth 應用程式"
+	all["oauthApps.setupDocsLink"] = "開啟 {name} 開發者文件"
+	all["oauthApps.storedSecretHint"] = "留空則保留已儲存的密鑰。"
+	all["oauthApps.clearSecret"] = "儲存時清除已儲存的 {name}"
+	all["oauthApps.update"] = "更新"
+	all["oauthApps.cancel"] = "取消"
+	all["oauthApps.reset"] = "重設"
+	all["oauthApps.saving"] = "正在儲存 OAuth 應用程式…"
+	all["oauthApps.failed"] = "無法儲存 OAuth 應用程式。"
+	all["oauthApps.close"] = "關閉"
 	all["oauthApps.configured"] = "已設定"
 	all["oauthApps.notConfigured"] = "未設定"
 	all["oauthApps.secretStored"] = " · 密鑰已儲存"

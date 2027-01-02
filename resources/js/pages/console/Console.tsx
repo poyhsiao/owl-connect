@@ -1,13 +1,16 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import ActionsSection, { type ActionPage } from '@/components/ActionsSection';
+import OAuthAppsSection, { type OAuthProvider } from '@/components/OAuthAppsSection';
 import OverviewSection from '@/components/OverviewSection';
 import { AccessPolicyTools } from '@/components/PolicyPanels';
 import ProvidersSection from '@/components/ProvidersSection';
 import ResourcesSection from '@/components/ResourcesSection';
 import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
+import { publishOAuthCompletion, subscribeToOAuthCompletions } from '@/lib/oauth-completion';
 import { normalizePolicyRules } from '@/lib/policy';
+import { useThemeMode, type ThemeMode } from '@/lib/theme';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
 
 type ConsoleProps = {
@@ -25,45 +28,6 @@ type ConsoleProps = {
     permissions: string[];
     isSuperAdmin?: boolean;
     data: Record<string, any>;
-};
-
-type OAuthClientConfigField = {
-    key: string;
-    label: string;
-    inputType: string;
-    required: boolean;
-    secret: boolean;
-    placeholder?: string;
-    description?: string;
-    location?: string;
-    defaultValue?: string;
-};
-
-type OAuth2AuthDefinition = {
-    authorizationUrl: string;
-    tokenUrl: string;
-    scopes: string[];
-    optionalScopes?: string[];
-    tokenEndpointAuthMethod: string;
-    clientConfigFields?: OAuthClientConfigField[];
-    clientSetup?: { docsUrl?: string; steps: string[] };
-};
-
-type OAuthProvider = {
-    service: string;
-    displayName: string;
-    description?: string;
-    configured: boolean;
-    appId?: number;
-    clientId?: string;
-    secretConfigured: boolean;
-    missingFields: string[];
-    expectedRedirectUri: string;
-    redirectUri?: string;
-    requestedScopes?: string[];
-    effectiveScopes: string[];
-    extra?: Record<string, string>;
-    auth: OAuth2AuthDefinition;
 };
 
 type ManagedProject = {
@@ -125,9 +89,18 @@ export default function Console({
     data,
 }: ConsoleProps) {
     const page = usePage();
-    const status = (page.props as { status?: string }).status;
+    const status = typeof page.props.status === 'string' ? page.props.status : undefined;
+    const flashStatus = typeof page.flash?.status === 'string' ? page.flash.status : status;
+    const flashError = typeof page.flash?.error === 'string' ? page.flash.error : '';
+    const oauthCompletedService =
+        typeof page.flash?.oauth_completed_service === 'string' ? page.flash.oauth_completed_service : '';
+    const runtimeReady = typeof page.props.runtimeReady === 'boolean' ? page.props.runtimeReady : true;
     const t = (key: string, fallback: string): string => translations[key] ?? fallback;
 
+    const { theme, setTheme } = useThemeMode();
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
+    const lastNotice = useRef('');
     const [timezone, setTimezone] = useState<string>(workspace?.timezone ?? '');
     const [localeValue, setLocaleValue] = useState<string>(locale);
     const [suggestedTimezone, setSuggestedTimezone] = useState<string>('');
@@ -137,6 +110,48 @@ export default function Console({
         setSuggestedTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
         setSuggestedLocale(navigator.language ?? '');
     }, []);
+
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
+
+    useEffect(() => {
+        const message = flashError || flashStatus;
+        if (!message || message === lastNotice.current) {
+            return;
+        }
+        lastNotice.current = message;
+        setToast({ message, error: Boolean(flashError) });
+    }, [flashError, flashStatus]);
+
+    useEffect(() => {
+        if (oauthCompletedService) {
+            publishOAuthCompletion(oauthCompletedService);
+        }
+    }, [oauthCompletedService]);
+
+    useEffect(() => {
+        if (!toast) {
+            return;
+        }
+        const timer = window.setTimeout(() => setToast(null), 6000);
+        return () => window.clearTimeout(timer);
+    }, [toast]);
+
+    useEffect(
+        () =>
+            subscribeToOAuthCompletions((message) => {
+                setToast({
+                    message: (translations['shell.oauthCompleted'] ?? 'Connected {service}.').replace(
+                        '{service}',
+                        message.service,
+                    ),
+                    error: false,
+                });
+                router.reload();
+            }),
+        [translations],
+    );
 
     const canManageMembers = permissions.includes('members.manage');
     const canManageRoles = permissions.includes('roles.manage');
@@ -181,233 +196,12 @@ export default function Console({
                 );
             }
             case 'oauth-apps': {
-                const providers = (data.oauthProviders ?? []) as OAuthProvider[];
-                const canManageOAuthApps = permissions.includes('oauth_apps.write');
-                const pageErrors = (page.props as { errors?: Record<string, string> }).errors;
                 return (
-                    <section>
-                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('oauthApps.title', 'OAuth apps')}
-                        </h2>
-                        {pageErrors && Object.keys(pageErrors).length > 0 ? (
-                            <ul role="alert" className="mb-3 text-sm text-red-700">
-                                {Object.entries(pageErrors).map(([field, message]) => (
-                                    <li key={field}>
-                                        {field}: {message}
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : null}
-                        {providers.length === 0 ? (
-                            emptyState
-                        ) : (
-                            <ul className="divide-y divide-black/5">
-                                {providers.map((provider) => {
-                                    const auth = provider.auth;
-                                    const scopes = Array.from(
-                                        new Set([...(auth.scopes ?? []), ...(auth.optionalScopes ?? [])]),
-                                    );
-                                    const selectedScopes =
-                                        provider.requestedScopes && provider.requestedScopes.length > 0
-                                            ? provider.requestedScopes
-                                            : (auth.scopes ?? []);
-                                    return (
-                                        <li key={`${workspace?.id ?? 'none'}:${provider.service}`} className="py-4">
-                                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                                <div>
-                                                    <p className="text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                                        {provider.displayName}{' '}
-                                                        <span className="font-normal text-[#706f6c]">
-                                                            {provider.service}
-                                                        </span>
-                                                    </p>
-                                                    <p className="mt-1 text-xs text-[#706f6c]">
-                                                        {provider.configured
-                                                            ? t('oauthApps.configured', 'Configured')
-                                                            : t('oauthApps.notConfigured', 'Not configured')}
-                                                        {provider.configured && provider.clientId ? (
-                                                            <>
-                                                                {' · '}
-                                                                <code>{provider.clientId}</code>
-                                                            </>
-                                                        ) : null}
-                                                        {provider.secretConfigured
-                                                            ? t('oauthApps.secretStored', ' · secret stored')
-                                                            : ''}
-                                                    </p>
-                                                    {provider.missingFields.length > 0 ? (
-                                                        <p className="mt-1 text-xs text-amber-700">
-                                                            {t('oauthApps.missingFields', 'Missing fields')}:{' '}
-                                                            {provider.missingFields.join(', ')}
-                                                        </p>
-                                                    ) : null}
-                                                    <p className="mt-1 text-xs text-[#706f6c]">
-                                                        {t('oauthApps.callbackUrl', 'Callback URL')}:{' '}
-                                                        <code>{provider.expectedRedirectUri}</code>
-                                                    </p>
-                                                </div>
-                                                {provider.configured && provider.appId ? (
-                                                    <Form
-                                                        method="post"
-                                                        action={`/console/oauth-apps/${provider.appId}/delete`}
-                                                    >
-                                                        {({ processing }) => (
-                                                            <button
-                                                                type="submit"
-                                                                disabled={processing || !canManageOAuthApps}
-                                                                className={buttonClass}
-                                                            >
-                                                                {t('oauthApps.delete', 'Delete')}
-                                                            </button>
-                                                        )}
-                                                    </Form>
-                                                ) : null}
-                                            </div>
-                                            {auth.clientSetup ? (
-                                                <div className="mt-2 text-xs text-[#706f6c]">
-                                                    <ol className="ml-4 list-decimal space-y-1">
-                                                        {auth.clientSetup.steps.map((step) => (
-                                                            <li key={step}>{step}</li>
-                                                        ))}
-                                                    </ol>
-                                                    {auth.clientSetup.docsUrl ? (
-                                                        <a
-                                                            className="underline"
-                                                            href={auth.clientSetup.docsUrl}
-                                                            target="_blank"
-                                                            rel="noreferrer noopener"
-                                                        >
-                                                            Setup guide
-                                                        </a>
-                                                    ) : null}
-                                                </div>
-                                            ) : null}
-                                            <Form method="post" action="/console/oauth-apps" className="mt-3">
-                                                {({ processing }) => (
-                                                    <fieldset
-                                                        disabled={!canManageOAuthApps}
-                                                        className="grid gap-3 sm:grid-cols-2"
-                                                    >
-                                                        <input type="hidden" name="provider" value={provider.service} />
-                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
-                                                            {t('oauthApps.clientId', 'Client ID')}
-                                                            <input
-                                                                name="client_id"
-                                                                defaultValue={provider.clientId ?? ''}
-                                                                required
-                                                                className={inputClass}
-                                                            />
-                                                        </label>
-                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
-                                                            {t('oauthApps.clientSecret', 'Client secret')}
-                                                            <input
-                                                                name="client_secret"
-                                                                type="password"
-                                                                required={provider.missingFields.includes(
-                                                                    'clientSecret',
-                                                                )}
-                                                                placeholder={
-                                                                    provider.secretConfigured
-                                                                        ? t(
-                                                                              'oauthApps.secretPlaceholder',
-                                                                              'Stored; leave blank to keep',
-                                                                          )
-                                                                        : ''
-                                                                }
-                                                                className={inputClass}
-                                                            />
-                                                        </label>
-                                                        {scopes.length > 0 ? (
-                                                            <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
-                                                                {t('oauthApps.requestedScopes', 'Requested scopes')}
-                                                                <select
-                                                                    name="requested_scopes[]"
-                                                                    multiple
-                                                                    defaultValue={selectedScopes}
-                                                                    size={Math.min(6, scopes.length)}
-                                                                    className={inputClass}
-                                                                >
-                                                                    {scopes.map((scope) => (
-                                                                        <option key={scope} value={scope}>
-                                                                            {scope}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            </label>
-                                                        ) : null}
-                                                        <label className="flex flex-col gap-1 text-sm text-[#706f6c]">
-                                                            {t('oauthApps.redirectUri', 'Redirect URI override')}
-                                                            <input
-                                                                name="redirect_uri"
-                                                                defaultValue={provider.redirectUri ?? ''}
-                                                                placeholder={provider.expectedRedirectUri}
-                                                                className={inputClass}
-                                                            />
-                                                        </label>
-                                                        {(auth.clientConfigFields ?? []).map((field) => (
-                                                            <label
-                                                                key={field.key}
-                                                                className="flex flex-col gap-1 text-sm text-[#706f6c]"
-                                                            >
-                                                                {field.label}
-                                                                <input
-                                                                    name={`extra[${field.key}]`}
-                                                                    type={
-                                                                        field.secret || field.inputType === 'password'
-                                                                            ? 'password'
-                                                                            : 'text'
-                                                                    }
-                                                                    defaultValue={
-                                                                        field.secret
-                                                                            ? ''
-                                                                            : (provider.extra?.[field.key] ??
-                                                                              field.defaultValue ??
-                                                                              '')
-                                                                    }
-                                                                    required={
-                                                                        field.required &&
-                                                                        provider.missingFields.includes(field.key)
-                                                                    }
-                                                                    placeholder={
-                                                                        field.secret && provider.configured
-                                                                            ? t(
-                                                                                  'oauthApps.secretPlaceholder',
-                                                                                  'Stored; leave blank to keep',
-                                                                              )
-                                                                            : (field.placeholder ?? '')
-                                                                    }
-                                                                    className={inputClass}
-                                                                />
-                                                                {field.description ? (
-                                                                    <span className="text-xs text-[#706f6c]">
-                                                                        {field.description}
-                                                                    </span>
-                                                                ) : null}
-                                                            </label>
-                                                        ))}
-                                                        <div className="sm:col-span-2">
-                                                            <button
-                                                                type="submit"
-                                                                disabled={processing || !canManageOAuthApps}
-                                                                className={buttonClass}
-                                                            >
-                                                                {t('common.save', 'Save')}
-                                                            </button>
-                                                        </div>
-                                                    </fieldset>
-                                                )}
-                                            </Form>
-                                            {!canManageOAuthApps ? (
-                                                <p className="mt-1 text-xs text-[#706f6c]">
-                                                    Requires oauth_apps.write.
-                                                </p>
-                                            ) : null}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </section>
+                    <OAuthAppsSection
+                        providers={(data.oauthProviders ?? []) as OAuthProvider[]}
+                        translations={translations}
+                        canManage={permissions.includes('oauth_apps.write')}
+                    />
                 );
             }
             case 'actions': {
@@ -835,41 +629,28 @@ export default function Console({
     return (
         <>
             <Head title={current?.label ?? 'Console'} />
-            <div className="min-h-screen bg-[#FDFDFC] p-6 dark:bg-[#0a0a0a]">
-                <div className="mx-auto w-full max-w-5xl rounded-lg bg-white p-6 shadow-[0px_12px_32px_-12px_rgba(0,0,0,0.1)] dark:bg-[#161615]">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                            <h1 className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">Console</h1>
-                            <p className="mt-1 text-sm text-[#706f6c]">
-                                {workspace ? (
-                                    <>
-                                        {workspace.name} · {workspace.timezone}
-                                    </>
-                                ) : (
-                                    t('workspace.none', 'No workspace selected')
-                                )}
-                            </p>
-                        </div>
-                        <Link href="/dashboard" className="text-sm underline">
-                            Dashboard
-                        </Link>
-                    </div>
-
-                    {status ? (
-                        <p role="status" className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                            {status}
-                        </p>
-                    ) : null}
+            <div className="flex min-h-screen bg-[#FDFDFC] text-[#1b1b18] dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
+                <aside className="w-60 shrink-0 border-r border-black/10 bg-white p-4 dark:border-white/15 dark:bg-[#161615]">
+                    <h1 className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">Console</h1>
+                    <p className="mt-1 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                        {workspace ? (
+                            <>
+                                {workspace.name} · {workspace.timezone}
+                            </>
+                        ) : (
+                            t('workspace.none', 'No workspace selected')
+                        )}
+                    </p>
 
                     {workspaces.length > 1 ? (
-                        <div className="mt-4 flex flex-wrap gap-2">
+                        <div className="mt-4 flex flex-col gap-1.5">
                             {workspaces.map((w) => (
                                 <Form key={w.id} method="post" action={`/workspaces/${w.id}/switch`}>
                                     {({ processing }) => (
                                         <button
                                             type="submit"
                                             disabled={processing || workspace?.id === w.id}
-                                            className={buttonClass}
+                                            className={buttonClass + ' text-left text-xs'}
                                         >
                                             {w.name}
                                             {workspace?.id === w.id ? ' (current)' : ''}
@@ -880,17 +661,18 @@ export default function Console({
                         </div>
                     ) : null}
 
-                    <nav
-                        aria-label="Console sections"
-                        className="mt-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-black/10 pb-3"
-                    >
+                    <nav aria-label={t('shell.primaryNav', 'Console sections')} className="mt-6 flex flex-col gap-1">
                         {sections.map((item) => {
                             const active = (section === 'provider-detail' ? 'providers' : section) === item.key;
                             return (
                                 <Link
                                     key={item.key}
                                     href={`/console/${item.key}?locale=${locale}`}
-                                    className={active ? 'text-sm font-semibold underline' : 'text-sm'}
+                                    className={
+                                        active
+                                            ? 'rounded-md bg-black/5 px-3 py-1.5 text-sm font-semibold text-[#1b1b18] dark:bg-white/10 dark:text-[#EDEDEC]'
+                                            : 'rounded-md px-3 py-1.5 text-sm text-[#706f6c] hover:bg-black/5 dark:text-[#a1a1a0] dark:hover:bg-white/5'
+                                    }
                                     aria-current={active ? 'page' : undefined}
                                 >
                                     {item.label}
@@ -899,9 +681,224 @@ export default function Console({
                         })}
                     </nav>
 
+                    <Link href="/dashboard" className="mt-6 inline-block text-xs underline">
+                        Dashboard
+                    </Link>
+                </aside>
+
+                <div className="min-w-0 flex-1 p-6">
+                    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/15">
+                        <h2 className="text-base font-medium">{current?.label ?? 'Console'}</h2>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                                <span
+                                    aria-hidden="true"
+                                    className={
+                                        runtimeReady
+                                            ? 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                            : 'inline-block h-2 w-2 rounded-full bg-red-600'
+                                    }
+                                />
+                                {t(
+                                    runtimeReady ? 'shell.runtimeReady' : 'shell.apiUnavailable',
+                                    runtimeReady ? 'Runtime ready' : 'Runtime unavailable',
+                                )}
+                            </span>
+                            <button type="button" onClick={() => router.reload()} className={buttonClass + ' text-xs'}>
+                                {t('common.refresh', 'Refresh')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setSettingsOpen(true)}
+                                aria-label={t('shell.settings', 'Settings')}
+                                aria-haspopup="dialog"
+                                aria-expanded={settingsOpen}
+                                title={t('shell.settings', 'Settings')}
+                                className={buttonClass + ' text-xs'}
+                            >
+                                ⚙ {t('shell.settings', 'Settings')}
+                            </button>
+                        </div>
+                    </header>
+
+                    {toast ? (
+                        <div
+                            role={toast.error ? 'alert' : 'status'}
+                            className={
+                                'fixed right-4 top-4 z-50 flex max-w-sm items-start gap-3 rounded-md border px-3 py-2 text-sm shadow-md ' +
+                                (toast.error
+                                    ? 'border-red-600/30 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200'
+                                    : 'border-emerald-600/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200')
+                            }
+                        >
+                            <span>{toast.message}</span>
+                            <button
+                                type="button"
+                                onClick={() => setToast(null)}
+                                aria-label={t('shell.close', 'Close')}
+                                className="text-xs underline"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    ) : null}
+
                     <main className="mt-6">{renderSection()}</main>
                 </div>
             </div>
+
+            {settingsOpen ? (
+                <SettingsDialog
+                    locale={locale}
+                    translations={translations}
+                    theme={theme}
+                    onThemeChange={setTheme}
+                    runtimeReady={runtimeReady}
+                    onClose={() => setSettingsOpen(false)}
+                />
+            ) : null}
         </>
+    );
+}
+
+const themeOptions: { value: ThemeMode; labelKey: string; fallback: string }[] = [
+    { value: 'auto', labelKey: 'shell.themeMode.auto', fallback: 'Auto' },
+    { value: 'light', labelKey: 'shell.themeMode.light', fallback: 'Light' },
+    { value: 'dark', labelKey: 'shell.themeMode.dark', fallback: 'Dark' },
+];
+
+function SettingsDialog({
+    locale,
+    translations,
+    theme,
+    onThemeChange,
+    runtimeReady,
+    onClose,
+}: {
+    locale: string;
+    translations: Record<string, string>;
+    theme: ThemeMode;
+    onThemeChange: (theme: ThemeMode) => void;
+    runtimeReady: boolean;
+    onClose: () => void;
+}): ReactNode {
+    const t = (key: string, fallback: string): string => translations[key] ?? fallback;
+
+    useEffect(() => {
+        function onKeyDown(event: KeyboardEvent): void {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        }
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
+    return (
+        <div
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) onClose();
+            }}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="console-settings-title"
+                className="my-4 w-full max-w-md rounded-lg border border-black/10 bg-white p-5 shadow-lg dark:border-white/15 dark:bg-[#161615]"
+            >
+                <div className="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="console-settings-title" className="text-base font-medium">
+                            {t('shell.settings', 'Settings')}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                            {t('shell.settingsDescription', 'Manage language, appearance, and runtime.')}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label={t('shell.close', 'Close')}
+                        className={buttonClass}
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <div className="mt-4 space-y-4">
+                    <label className="flex flex-col gap-1 text-sm">
+                        {t('shell.language', 'Language')}
+                        <select
+                            value={locale}
+                            onChange={(event) => {
+                                const params = new URLSearchParams(window.location.search);
+                                params.set('locale', event.target.value);
+                                router.visit(`${window.location.pathname}?${params.toString()}`, {
+                                    preserveScroll: true,
+                                });
+                            }}
+                            className={inputClass}
+                        >
+                            <option value="en">{t('shell.language.en', 'English')}</option>
+                            <option value="zh-TW">{t('shell.language.zh-TW', '繁體中文')}</option>
+                        </select>
+                    </label>
+
+                    <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm">{t('shell.theme', 'Theme')}</span>
+                        <div role="radiogroup" aria-label={t('shell.theme', 'Theme')} className="flex gap-1">
+                            {themeOptions.map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={theme === option.value}
+                                    aria-label={t(option.labelKey, option.fallback)}
+                                    title={t(option.labelKey, option.fallback)}
+                                    onClick={() => onThemeChange(option.value)}
+                                    className={
+                                        theme === option.value
+                                            ? buttonClass +
+                                              ' bg-[#1b1b18] text-[#EDEDEC] dark:bg-[#EDEDEC] dark:text-[#1b1b18]'
+                                            : buttonClass
+                                    }
+                                >
+                                    {t(option.labelKey, option.fallback)}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-black/10 pt-3 dark:border-white/15">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-[#706f6c] dark:text-[#a1a1a0]">
+                            <span
+                                aria-hidden="true"
+                                className={
+                                    runtimeReady
+                                        ? 'inline-block h-2 w-2 rounded-full bg-emerald-600'
+                                        : 'inline-block h-2 w-2 rounded-full bg-red-600'
+                                }
+                            />
+                            {t(
+                                runtimeReady ? 'shell.runtimeReady' : 'shell.apiUnavailable',
+                                runtimeReady ? 'Runtime ready' : 'Runtime unavailable',
+                            )}
+                        </span>
+                        <button type="button" onClick={() => router.reload()} className={buttonClass + ' text-xs'}>
+                            {t('common.refresh', 'Refresh')}
+                        </button>
+                    </div>
+
+                    <Form method="post" action="/logout" className="border-t border-black/10 pt-3 dark:border-white/15">
+                        {({ processing }) => (
+                            <button type="submit" disabled={processing} className={buttonClass + ' w-full'}>
+                                {t('shell.logout', 'Log out')}
+                            </button>
+                        )}
+                    </Form>
+                </div>
+            </div>
+        </div>
     );
 }
