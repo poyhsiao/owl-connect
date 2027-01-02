@@ -51,22 +51,29 @@ func TestExecuteTriggerSourcePrepareUsesOptionalResourceProvider(t *testing.T) {
 		"endpointUrl": "https://example.test/hook",
 	}
 
-	plain, err := ExecuteTriggerSourceOperation(context.Background(), minimalTestSource{}, request, "acct-1", time.Unix(1700000000, 0), contract.TriggerSourceHooks{})
-	if err != nil {
-		t.Fatalf("prepare without resource provider: %v", err)
+	cases := []struct {
+		name     string
+		source   contract.TriggerSource
+		wantKeys []string
+	}{
+		{name: "without resource provider", source: minimalTestSource{}, wantKeys: []string{}},
+		{name: "with resource provider", source: resourceTestSource{subscriptions: []contract.TriggerResourceSubscription{{Key: "topic:item.created"}}}, wantKeys: []string{"topic:item.created"}},
 	}
-	subscriptions, ok := plain.(map[string]any)["subscriptions"].([]contract.TriggerResourceSubscription)
-	if !ok || subscriptions == nil || len(subscriptions) != 0 {
-		t.Fatalf("subscriptions = %#v", plain.(map[string]any)["subscriptions"])
-	}
-
-	expected := []contract.TriggerResourceSubscription{{Key: "topic:item.created"}}
-	withResources, err := ExecuteTriggerSourceOperation(context.Background(), resourceTestSource{subscriptions: expected}, request, "acct-1", time.Unix(1700000000, 0), contract.TriggerSourceHooks{})
-	if err != nil {
-		t.Fatalf("prepare with resource provider: %v", err)
-	}
-	subscriptions, ok = withResources.(map[string]any)["subscriptions"].([]contract.TriggerResourceSubscription)
-	if !ok || len(subscriptions) != 1 || subscriptions[0].Key != "topic:item.created" {
-		t.Fatalf("subscriptions = %#v", withResources.(map[string]any)["subscriptions"])
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := ExecuteTriggerSourceOperation(context.Background(), tc.source, request, "acct-1", time.Unix(1700000000, 0), contract.TriggerSourceHooks{})
+			if err != nil {
+				t.Fatalf("prepare: %v", err)
+			}
+			subscriptions, ok := result.(map[string]any)["subscriptions"].([]contract.TriggerResourceSubscription)
+			if !ok || subscriptions == nil || len(subscriptions) != len(tc.wantKeys) {
+				t.Fatalf("subscriptions = %#v", result.(map[string]any)["subscriptions"])
+			}
+			for i, key := range tc.wantKeys {
+				if subscriptions[i].Key != key {
+					t.Fatalf("subscriptions[%d].Key = %q, want %q", i, subscriptions[i].Key, key)
+				}
+			}
+		})
 	}
 }

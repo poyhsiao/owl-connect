@@ -638,8 +638,8 @@ func ExecuteTriggerSourceOperation(
 			}
 		}
 		subscriptions := []contract.TriggerResourceSubscription{}
-		if provider, ok := def.(contract.TriggerSourceResourceProvider); ok {
-			subscriptions, err = provider.Resources(source, parsed.Config, parsed.EndpointURL)
+		if resourceProvider, ok := def.(contract.TriggerSourceResourceProvider); ok {
+			subscriptions, err = resourceProvider.Resources(source, parsed.Config, parsed.EndpointURL)
 			if err != nil {
 				return nil, err
 			}
