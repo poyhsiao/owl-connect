@@ -67,6 +67,32 @@ type OAuthProviderSummary struct {
 
 const oauthCallbackPath = "/oauth/callback"
 
+// oauthAppSelector narrows the single workspace-scoped OAuth App lookup.
+// At least one field must be set.
+type oauthAppSelector struct {
+	Provider string
+	ID       int64
+}
+
+// oauthAppForWorkspace is the single workspace-scoped OAuth App query.
+// Not-found remains db.NotFoundError so each caller decides its own semantics
+// (configuration error, optional app, or 404).
+func oauthAppForWorkspace(ctx context.Context, workspaceID int64, selector oauthAppSelector) (*models.OAuthApp, error) {
+	query := model.Query[models.OAuthApp]().Scope(models.OAuthAppForWorkspace(workspaceID))
+	if selector.Provider != "" {
+		query = query.WhereEq("provider", selector.Provider)
+	}
+	if selector.ID != 0 {
+		query = query.WhereEq("id", selector.ID)
+	}
+	app, err := query.First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &app, nil
+}
+
 // ListOAuthProviders returns every public OAuth2-capable provider with the
 // Workspace's configuration status. Configured providers sort first.
 func (s *Service) ListOAuthProviders(ctx context.Context, workspaceID int64) ([]OAuthProviderSummary, error) {
@@ -116,18 +142,9 @@ func (s *Service) OAuthProviderSummaryFor(ctx context.Context, workspaceID int64
 	if !ok || provider.OAuth2 == nil {
 		return nil, nil
 	}
-	var app *models.OAuthApp
-	row, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("provider", service).
-		First(ctx)
-	if err == nil {
-		app = &row
-	} else {
-		var notFound *db.NotFoundError
-		if !errors.As(err, &notFound) {
-			return nil, err
-		}
+	app, err := oauthAppForWorkspace(ctx, workspaceID, oauthAppSelector{Provider: service})
+	if err != nil && !db.IsNotFound(err) {
+		return nil, err
 	}
 	summary := s.oauthProviderSummary(ctx, provider, app)
 
@@ -151,19 +168,16 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 		return nil, &OAuthAppFieldError{Field: "client_id", Message: "The client ID is required."}
 	}
 
-	existing, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("provider", provider.Service).
-		First(ctx)
+	existing, err := oauthAppForWorkspace(ctx, workspaceID, oauthAppSelector{Provider: provider.Service})
+	var row models.OAuthApp
 	switch {
 	case err == nil:
+		row = *existing
 	case db.IsNotFound(err):
-		existing = models.OAuthApp{}
-		existing.ID = 0
 	default:
 		return nil, err
 	}
-	sameClient := existing.ID != 0 && existing.ClientID == clientID
+	sameClient := row.ID != 0 && row.ClientID == clientID
 
 	scopes, err := normalizeOAuthScopes(provider.Service, auth, input.RequestedScopes)
 	if err != nil {
@@ -178,7 +192,7 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 	if err != nil {
 		return nil, err
 	}
-	extra, secretExtra, err := normalizeOAuthClientFields(auth, input.Extra, existing.SecretFieldValues(), sameClient, cleared)
+	extra, secretExtra, err := normalizeOAuthClientFields(auth, input.Extra, row.SecretFieldValues(), sameClient, cleared)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +202,7 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 		return nil, &OAuthAppFieldError{Field: "client_secret", Message: "The client secret is required."}
 	}
 
-	app := existing
+	app := row
 	app.WorkspaceID = workspaceID
 	app.Provider = provider.Service
 	if app.Name == "" {
@@ -237,10 +251,7 @@ func (s *Service) UpsertOAuthApp(ctx context.Context, workspaceID int64, input O
 // DeleteOAuthApp removes the Workspace's OAuth App. Existing Connections are
 // untouched; the next refresh fails with oauth_client_config_required.
 func (s *Service) DeleteOAuthApp(ctx context.Context, workspaceID, appID int64) error {
-	app, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("id", appID).
-		First(ctx)
+	app, err := oauthAppForWorkspace(ctx, workspaceID, oauthAppSelector{ID: appID})
 	if err != nil {
 		if db.IsNotFound(err) {
 			return ErrOAuthAppNotFound
@@ -248,7 +259,7 @@ func (s *Service) DeleteOAuthApp(ctx context.Context, workspaceID, appID int64) 
 		return err
 	}
 
-	return model.Delete(ctx, &app)
+	return model.Delete(ctx, app)
 }
 
 func (s *Service) oauthProviderSummary(ctx context.Context, provider *contract.Provider, app *models.OAuthApp) OAuthProviderSummary {

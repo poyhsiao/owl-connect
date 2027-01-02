@@ -24,7 +24,6 @@ import (
 const oauthConnectionRequestTTL = 15 * time.Minute
 
 var connectionNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
-var oauthEndpointField = regexp.MustCompile(`\{(\+?)([A-Za-z0-9_]+)\}`)
 
 // StartOAuthInput starts a local OAuth2 connection authorization.
 type StartOAuthInput struct {
@@ -66,7 +65,10 @@ func (s *Service) StartOAuthAuthorization(ctx context.Context, input StartOAuthI
 	if err != nil {
 		return nil, err
 	}
-	app, err := s.oauthAppForService(ctx, input.WorkspaceID, provider.Service)
+	app, err := oauthAppForWorkspace(ctx, input.WorkspaceID, oauthAppSelector{Provider: provider.Service})
+	if db.IsNotFound(err) {
+		return nil, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App for %s first.", provider.Service)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -187,10 +189,13 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state, flowSecret s
 		return result, contract.Errorf(contract.ErrOAuthClientConfigRequired, "The provider %s no longer supports OAuth2.", oauthState.Provider)
 	}
 	auth := provider.OAuth2
-	app, err := s.oauthAppByID(ctx, oauthState.WorkspaceID, oauthState.OAuthAppID)
-	if err != nil {
+	app, err := oauthAppForWorkspace(ctx, oauthState.WorkspaceID, oauthAppSelector{ID: oauthState.OAuthAppID})
+	if db.IsNotFound(err) {
 		s.failOAuthRequest(ctx, request, contract.ErrOAuthClientConfigRequired.Code, "Configure an OAuth App before connecting.")
 		return result, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App for %s first.", provider.Service)
+	}
+	if err != nil {
+		return result, err
 	}
 
 	code := strings.TrimSpace(query.Get("code"))
@@ -207,7 +212,7 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state, flowSecret s
 	}
 	callbackParams := oauthCallbackParameters(auth, query)
 	verifier := oauthState.PKCEVerifierValue()
-	tokenResult, err := exchangeOAuthAuthorizationCode(ctx, auth, app, tokenURL, code, oauthState.RedirectURI, oauthState.ID, verifier, callbackParams)
+	tokenResult, err := s.oauthEndpoint.ExchangeCode(ctx, auth, app, tokenURL, code, oauthState.RedirectURI, oauthState.ID, verifier, callbackParams, oauthTokenRequestTimeout)
 	if err != nil {
 		message := "OAuth token exchange failed."
 		var tokenError *OAuthTokenError
@@ -326,36 +331,6 @@ func (s *Service) CompleteOAuthCallback(ctx context.Context, state, flowSecret s
 	result.Connection = connection
 
 	return result, nil
-}
-
-func (s *Service) oauthAppForService(ctx context.Context, workspaceID int64, provider string) (*models.OAuthApp, error) {
-	app, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("provider", provider).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App for %s first.", provider)
-		}
-		return nil, err
-	}
-
-	return &app, nil
-}
-
-func (s *Service) oauthAppByID(ctx context.Context, workspaceID, appID int64) (*models.OAuthApp, error) {
-	app, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("id", appID).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, contract.Errorf(contract.ErrOAuthClientConfigRequired, "Configure an OAuth App first.")
-		}
-		return nil, err
-	}
-
-	return &app, nil
 }
 
 func (s *Service) oauthRetirementGeneration(ctx context.Context, workspaceID int64, provider, name string) (int64, error) {
@@ -505,17 +480,6 @@ func missingRequiredOAuthScopes(auth *contract.OAuth2AuthDefinition, granted []s
 	return missing
 }
 
-func oauthCallbackParameters(auth *contract.OAuth2AuthDefinition, query url.Values) map[string]string {
-	params := map[string]string{}
-	for _, name := range auth.TokenRequestCallbackParameters {
-		if value := strings.TrimSpace(query.Get(name)); value != "" {
-			params[name] = value
-		}
-	}
-
-	return params
-}
-
 func buildOAuthAuthorizationURL(auth *contract.OAuth2AuthDefinition, app *models.OAuthApp, state, redirectURI, pkceVerifier string, scopes []string) (string, error) {
 	endpoint, err := resolveOAuthEndpointURL(auth.AuthorizationURL, app)
 	if err != nil {
@@ -556,42 +520,6 @@ func buildOAuthAuthorizationURL(auth *contract.OAuth2AuthDefinition, app *models
 	parsed.RawQuery = query.Encode()
 
 	return parsed.String(), nil
-}
-
-func setMappedFieldValues(values url.Values, field *contract.OAuthFieldName, fallback, value string) {
-	if name, ok := field.Resolve(fallback); ok {
-		values.Set(name, value)
-	}
-}
-
-func resolveOAuthEndpointURL(raw string, app *models.OAuthApp) (string, error) {
-	var extra map[string]string
-	if app != nil {
-		extra = app.ExtraFields.V
-	}
-	var missing string
-	resolved := oauthEndpointField.ReplaceAllStringFunc(raw, func(match string) string {
-		groups := oauthEndpointField.FindStringSubmatch(match)
-		key := groups[2]
-		value := strings.TrimSpace(extra[key])
-		if value == "" {
-			missing = key
-			return match
-		}
-		if groups[1] == "+" {
-			return strings.TrimRight(value, "/")
-		}
-		return url.PathEscape(value)
-	})
-	if missing != "" {
-		return "", contract.Errorf(contract.ErrOAuthClientConfigRequired, "OAuth client field %s is required.", missing)
-	}
-	parsed, err := url.Parse(resolved)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-		return "", contract.Errorf(contract.ErrInvalidInput, "OAuth endpoint URL must use https.")
-	}
-
-	return resolved, nil
 }
 
 func generateOAuthPKCEVerifier() (string, error) {
