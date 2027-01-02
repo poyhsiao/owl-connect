@@ -229,3 +229,9 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     When Runtime 執行 QuickBooks action
     Then production 憑證送往 production API host，sandbox 憑證送往 sandbox API host
     And 不支援的 environment 值被拒絕且不發出 provider 請求
+
+  Scenario: 清除已儲存的 OAuth App secret 額外欄位
+    Given 甲的 provider OAuth App 已設定 secret 額外欄位
+    When 甲 Owner 以相同 client ID 更新並標記清除該 secret 欄位
+    Then 該 secret 欄位被清除而 client secret 與其他欄位保留
+    And 未標記清除的空白 secret 欄位維持已儲存值

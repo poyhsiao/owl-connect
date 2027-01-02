@@ -346,6 +346,69 @@ func TestOAuthAppsAreIsolatedAcrossWorkspaces(t *testing.T) {
 	}
 }
 
+// BDD local-oauth.feature scenario 38: an explicit clear request removes a
+// stored secret extra field while unmarked blank fields keep their value.
+func TestOAuthAppClearsStoredSecretFields(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+	ws := client.Create(factories.Workspace)
+	owner := oauthAppMember(t, client, ws.ID, allPermissions(t, client)...)
+	browser := client.ActingAs(owner)
+
+	const secret = "twitter-client-secret"
+	const bearer = "twitter-app-bearer-secret"
+	browser.From("/console/oauth-apps").Post("/console/oauth-apps", url.Values{
+		"provider":              {"twitter"},
+		"client_id":             {"twitter-client"},
+		"client_secret":         {secret},
+		"extra[appBearerToken]": {bearer},
+	}).AssertRedirect("/console/oauth-apps")
+
+	app, err := oauthAppByProvider(t, client, ws.ID, "twitter")
+	if err != nil {
+		t.Fatalf("created app: %v", err)
+	}
+	if got := app.SecretFieldValues()["appBearerToken"]; got != bearer {
+		t.Fatalf("stored bearer = %q, want %q", got, bearer)
+	}
+
+	// Blank secret field without clear_secrets keeps the stored value.
+	browser.From("/console/oauth-apps").Post("/console/oauth-apps", url.Values{
+		"provider":  {"twitter"},
+		"client_id": {"twitter-client"},
+	}).AssertRedirect("/console/oauth-apps")
+	app, err = oauthAppByProvider(t, client, ws.ID, "twitter")
+	if err != nil {
+		t.Fatalf("reload app: %v", err)
+	}
+	if got := app.SecretFieldValues()["appBearerToken"]; got != bearer {
+		t.Fatalf("blank secret field dropped stored value: %q", got)
+	}
+
+	// Clearing the declared field removes only that secret; client secret stays.
+	browser.From("/console/oauth-apps").Post("/console/oauth-apps", url.Values{
+		"provider":        {"twitter"},
+		"client_id":       {"twitter-client"},
+		"clear_secrets[]": {"appBearerToken"},
+	}).AssertRedirect("/console/oauth-apps")
+	app, err = oauthAppByProvider(t, client, ws.ID, "twitter")
+	if err != nil {
+		t.Fatalf("reload after clear: %v", err)
+	}
+	if got := app.SecretFieldValues()["appBearerToken"]; got != "" {
+		t.Fatalf("cleared secret field still stored: %q", got)
+	}
+	if got := app.SecretValue(); got != secret {
+		t.Fatalf("client secret was changed: %q", got)
+	}
+
+	browser.From("/console/oauth-apps").Post("/console/oauth-apps", url.Values{
+		"provider":        {"twitter"},
+		"client_id":       {"twitter-client"},
+		"clear_secrets[]": {"unknownField"},
+	}).AssertInvalid("clear_secrets")
+}
+
 // Ensure the service exposes the same provider list the Console renders.
 func TestOAuthProviderSummariesListOnlyOAuth2Providers(t *testing.T) {
 	client := tests.New(t)
