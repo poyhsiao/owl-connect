@@ -179,18 +179,12 @@ func (s *Service) dispatch(ctx context.Context, trigger *models.Trigger, op mode
 	}
 	credentials := ""
 	if conn != nil {
-		if s.Credentials != nil {
-			resolved, resolvedCredentials, err := s.Credentials.ResolveCredential(ctx, conn, provider)
-			if err != nil {
-				return nil, conn, err
-			}
-			conn = resolved
-			credentials = resolvedCredentials
-		} else if conn.Status != models.ConnectionActive {
-			return nil, conn, contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
-		} else {
-			credentials = conn.CredentialJSON()
+		resolved, resolvedCredentials, err := runtime.ResolveExecutionCredential(ctx, s.Credentials, conn, provider)
+		if err != nil {
+			return nil, conn, err
 		}
+		conn = resolved
+		credentials = resolvedCredentials
 		name = conn.Name
 	}
 	var providerAccountID string

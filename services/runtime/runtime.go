@@ -277,17 +277,12 @@ func (rt *Runtime) dispatchAction(ctx context.Context, token *models.RuntimeToke
 		return out, &contract.RuntimeError{Code: "executor_unavailable", Status: 502, Message: "Provider " + provider.Service + " has no executor."}
 	}
 
-	credentials := conn.CredentialJSON()
-	if rt.Credentials != nil {
-		resolved, resolvedCredentials, err := rt.Credentials.ResolveCredential(ctx, conn, provider)
-		if err != nil {
-			return out, err
-		}
-		conn = resolved
-		credentials = resolvedCredentials
-		if !target.virtual {
-			out.Connection = conn
-		}
+	conn, credentials, err := ResolveExecutionCredential(ctx, rt.Credentials, conn, provider)
+	if err != nil {
+		return out, err
+	}
+	if !target.virtual {
+		out.Connection = conn
 	}
 
 	output, err := provider.Executor.Execute(ctx, contract.ExecuteRequest{

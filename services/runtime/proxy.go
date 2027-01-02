@@ -170,17 +170,12 @@ func (rt *Runtime) dispatchProxy(ctx context.Context, token *models.RuntimeToken
 	if contentType == "" && len(in.Body) > 0 {
 		contentType = "application/json"
 	}
-	credentials := conn.CredentialJSON()
-	if rt.Credentials != nil {
-		resolved, resolvedCredentials, err := rt.Credentials.ResolveCredential(ctx, conn, provider)
-		if err != nil {
-			return ProxyResult{}, out, err
-		}
-		conn = resolved
-		credentials = resolvedCredentials
-		if !target.virtual {
-			out.Connection = conn
-		}
+	conn, credentials, err := ResolveExecutionCredential(ctx, rt.Credentials, conn, provider)
+	if err != nil {
+		return ProxyResult{}, out, err
+	}
+	if !target.virtual {
+		out.Connection = conn
 	}
 
 	resp, err := provider.Proxy.Proxy(ctx, contract.ProxyRequest{

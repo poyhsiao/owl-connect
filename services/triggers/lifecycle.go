@@ -106,6 +106,20 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 	})
 }
 
+// cleanupConnectionIdentity resolves the Connection used for remote cleanup
+// and checks that it still belongs to the subscription's provider account.
+func (s *Service) cleanupConnectionIdentity(ctx context.Context, trigger *models.Trigger, conn *models.Connection, provider *contract.Provider) (*models.Connection, string, error) {
+	conn, credentials, err := runtime.ResolveExecutionCredential(ctx, s.Credentials, conn, provider)
+	if err != nil {
+		return nil, "", err
+	}
+	if trigger.ProviderAccountID != nil && (conn.ProviderAccountID == nil || *conn.ProviderAccountID != *trigger.ProviderAccountID) {
+		return nil, "", contract.Errorf(ErrTriggerConnectionError, "The subscription's original provider account is unavailable.")
+	}
+
+	return conn, credentials, nil
+}
+
 func (s *Service) ownedSubscription(ctx context.Context, token *models.RuntimeToken, id int64) (*models.Trigger, error) {
 	trigger, err := model.Query[models.Trigger]().
 		Scope(models.TriggerForWorkspace(token.WorkspaceID)).
@@ -136,28 +150,14 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 			conn = &c
 		}
 	}
-	credentials := ""
-	providerAccountID := ""
 	if conn == nil {
 		return contract.Errorf(ErrTriggerConnectionError, "The subscription's original provider account is unavailable.")
 	}
-	if trigger.ProviderAccountID != nil && (conn.ProviderAccountID == nil || *conn.ProviderAccountID != *trigger.ProviderAccountID) {
-		return contract.Errorf(ErrTriggerConnectionError, "The subscription's original provider account is unavailable.")
+	conn, credentials, err := s.cleanupConnectionIdentity(ctx, trigger, conn, provider)
+	if err != nil {
+		return err
 	}
-	if conn != nil {
-		providerAccountID = derefString(conn.ProviderAccountID)
-		credentials = conn.CredentialJSON()
-		if s.Credentials != nil {
-			resolved, resolvedCredentials, err := s.Credentials.ResolveCredential(ctx, conn, provider)
-			if err != nil {
-				return err
-			}
-			conn = resolved
-			credentials = resolvedCredentials
-		} else if conn.Status != models.ConnectionActive {
-			return contract.Errorf(contract.ErrConnectionInactive, "Connection %q is %s.", conn.Name, string(conn.Status))
-		}
-	}
+	providerAccountID := derefString(conn.ProviderAccountID)
 	base := contract.TriggerExecuteRequest{
 		TriggerID:          def.ID,
 		Credentials:        credentials,
