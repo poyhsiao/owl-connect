@@ -172,6 +172,61 @@ func TestConsoleOverviewAggregatesFullWindowAndEnabledProviders(t *testing.T) {
 	}
 }
 
+func TestConsoleOverviewEmptyWorkspaceAndNonUTCLowerBoundary(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("database")
+
+	user := client.Create(factories.User)
+	ws, err := workspace.ProvisionPersonalWorkspace(client.Context(), &user)
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	if err := model.Update(client.Context(), ws, db.Values{"timezone": "Asia/Taipei"}); err != nil {
+		t.Fatalf("timezone: %v", err)
+	}
+
+	empty := client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	if got := len(empty.Prop[[]any]("data.overview.callTrend.days")); got != 30 {
+		t.Fatalf("expected 30 trend days for empty workspace, got %d", got)
+	}
+	if got := empty.Prop[float64]("data.overview.failedRunCount"); got != 0 {
+		t.Fatalf("expected 0 failed runs for empty workspace, got %v", got)
+	}
+
+	taipei := mustLoadLocation(t, "Asia/Taipei")
+	localNow := time.Now().In(taipei)
+	today := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, taipei)
+	windowStart := today.AddDate(0, 0, -29)
+
+	createRun := func(service string, status models.RunStatus, created time.Time) {
+		run := &models.Run{
+			WorkspaceID: ws.ID,
+			Provider:    service,
+			Service:     service,
+			Action:      service + ".action",
+			Kind:        models.RunKindAction,
+			Caller:      models.CallerHTTP,
+			Status:      status,
+			CreatedAt:   created,
+			UpdatedAt:   created,
+		}
+		if err := model.Create(client.Context(), run); err != nil {
+			t.Fatalf("create run: %v", err)
+		}
+	}
+
+	// Asia/Taipei local midnight is 16:00 UTC of the previous day; the window
+	// filter must compare against UTC wall-clock, not local wall-clock.
+	createRun("edge-start", models.RunFailed, windowStart.UTC())
+	createRun("edge-before", models.RunSuccess, windowStart.UTC().Add(-time.Second))
+
+	page := client.ActingAs(&user).Get("/console/overview").AssertOK().AssertInertia("console/Console")
+	page.AssertProp("data.overview.failedRunCount", 1)
+	page.AssertProp("data.overview.callTrend.series.0.service", "edge-start")
+	page.AssertProp("data.overview.callTrend.series.0.total", 1)
+	page.AssertPropMissing("data.overview.callTrend.series.1")
+}
+
 func mustLoadLocation(t *testing.T, name string) *time.Location {
 	t.Helper()
 	location, err := time.LoadLocation(name)

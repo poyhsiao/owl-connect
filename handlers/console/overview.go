@@ -62,6 +62,7 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 		return nil, err
 	}
 
+	// Pointer result lets Max return nil when the workspace has no runs.
 	latest, err := model.Query[models.Run]().
 		Scope(models.RunForWorkspace(workspaceID)).
 		Max[*time.Time](r, "created_at")
@@ -76,14 +77,16 @@ func overviewData(r *web.Request, workspace *models.Workspace) (inertia.Props, e
 	}
 	startDate := startOfLocalDay(endDate.AddDate(0, 0, -(overviewTrendDayCount - 1)))
 
+	// runs.created_at is a timestamp without time zone holding UTC wall-clock
+	// values, so bounds are UTC instants and day_key converts UTC to local date.
 	windowCounts, err := db.Table("runs").
 		Select("service", "provider").
 		SelectRaw("to_char(((created_at AT TIME ZONE 'UTC') AT TIME ZONE ?)::date, 'YYYY-MM-DD') as day_key", location.String()).
 		SelectRaw("count(*) as call_count").
 		SelectRaw("count(*) filter (where status <> ?) as failed_count", string(models.RunSuccess)).
 		WhereEq("workspace_id", workspaceID).
-		WhereGe("created_at", startDate.In(location)).
-		WhereLt("created_at", endDate.AddDate(0, 0, 1).In(location)).
+		WhereGe("created_at", startDate.UTC()).
+		WhereLt("created_at", endDate.AddDate(0, 0, 1).UTC()).
 		GroupBy("service", "provider", "day_key").
 		Get[overviewWindowCount](r)
 	if err != nil {
