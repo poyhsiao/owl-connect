@@ -5,45 +5,96 @@ import (
 	"testing"
 )
 
-func TestCheckpointFromCapsPollPageAtHundredEvents(t *testing.T) {
+// BDD triggers-files-mcp.feature scenarios 8
+func TestNormalizePollPageTruncatesAndOverridesStaleNextCursor(t *testing.T) {
 	events := make([]any, 150)
 	for i := range events {
 		events[i] = map[string]any{"cursor": "cursor-" + itoa(i+1)}
 	}
-	out := map[string]any{"events": events, "nextCursor": "cursor-150"}
-	bounded, err := limitPollOutput(out)
+	page, err := normalizePollPage(map[string]any{"events": events, "nextCursor": "cursor-150"})
 	if err != nil {
-		t.Fatalf("limitPollOutput: %v", err)
+		t.Fatalf("normalizePollPage: %v", err)
 	}
-	record := bounded.(map[string]any)
+	record := page.Output.(map[string]any)
 	if len(record["events"].([]any)) != maxEventsPerPoll {
 		t.Fatalf("events = %d, want %d", len(record["events"].([]any)), maxEventsPerPoll)
 	}
-	if record["hasMore"] != true || record["nextCursor"] != "cursor-100" {
-		t.Fatalf("bounded = %+v", record)
+	if !page.HasMore || record["hasMore"] != true || record["nextCursor"] != "cursor-100" {
+		t.Fatalf("page = %+v, record = %+v", page, record)
 	}
-	cursor, ok := checkpointFrom(record)
-	if !ok || cursor != "cursor-100" {
-		t.Fatalf("checkpoint = %q ok=%v, want cursor-100", cursor, ok)
-	}
-}
-
-func TestCheckpointFromAcceptsJSONCheckpoint(t *testing.T) {
-	cursor, ok := checkpointFrom(map[string]any{"checkpoint": map[string]any{"historyId": "100"}, "events": []any{}})
-	if !ok || cursor != `{"historyId":"100"}` {
-		t.Fatalf("checkpoint = %q ok=%v", cursor, ok)
+	if page.Checkpoint != "cursor-100" {
+		t.Fatalf("checkpoint = %q, want cursor-100", page.Checkpoint)
 	}
 }
 
-func TestLimitPollOutputRejectsOversizedDedupeAndCheckpoint(t *testing.T) {
-	if _, err := limitPollOutput(map[string]any{"dedupeKey": strings.Repeat("x", maximumDedupeKeyBytes+1)}); err == nil {
+func TestNormalizePollPageClearsStaleNextCursorWhenTruncatedWithoutEventCursor(t *testing.T) {
+	events := make([]any, 150)
+	for i := range events {
+		events[i] = map[string]any{"id": "evt-" + itoa(i+1)}
+	}
+	page, err := normalizePollPage(map[string]any{"events": events, "nextCursor": "cursor-150"})
+	if err != nil {
+		t.Fatalf("normalizePollPage: %v", err)
+	}
+	record := page.Output.(map[string]any)
+	if len(record["events"].([]any)) != maxEventsPerPoll {
+		t.Fatalf("events = %d, want %d", len(record["events"].([]any)), maxEventsPerPoll)
+	}
+	if !page.HasMore || record["hasMore"] != true {
+		t.Fatalf("page = %+v, record = %+v, want hasMore", page, record)
+	}
+	if page.Checkpoint != "" {
+		t.Fatalf("checkpoint = %q, want empty", page.Checkpoint)
+	}
+	if _, stale := record["nextCursor"]; stale {
+		t.Fatalf("stale nextCursor retained: %+v", record)
+	}
+}
+
+// BDD triggers-files-mcp.feature scenarios 9
+func TestNormalizePollPageDoesNotAdvanceWithoutCursor(t *testing.T) {
+	page, err := normalizePollPage(map[string]any{"events": []any{map[string]any{"id": "evt-1"}}, "hasMore": true})
+	if err != nil {
+		t.Fatalf("normalizePollPage: %v", err)
+	}
+	if !page.HasMore || page.Checkpoint != "" {
+		t.Fatalf("page = %+v, want hasMore without checkpoint", page)
+	}
+}
+
+func TestNormalizePollPageDerivesJSONCheckpoint(t *testing.T) {
+	page, err := normalizePollPage(map[string]any{"checkpoint": map[string]any{"historyId": "100"}, "events": []any{}})
+	if err != nil {
+		t.Fatalf("normalizePollPage: %v", err)
+	}
+	if page.Checkpoint != `{"historyId":"100"}` {
+		t.Fatalf("checkpoint = %q", page.Checkpoint)
+	}
+}
+
+func TestNormalizePollPageEnforcesByteCeilings(t *testing.T) {
+	if _, err := normalizePollPage(map[string]any{"dedupeKey": strings.Repeat("x", maximumDedupeKeyBytes)}); err != nil {
+		t.Fatalf("1024-byte dedupe key rejected: %v", err)
+	}
+	if _, err := normalizePollPage(map[string]any{"dedupeKey": strings.Repeat("x", maximumDedupeKeyBytes+1)}); err == nil {
 		t.Fatal("expected oversized dedupe key to be rejected")
 	}
-	if _, err := limitPollOutput(map[string]any{"checkpoint": strings.Repeat("x", maximumCheckpointBytes)}); err == nil {
+	if _, err := normalizePollPage(map[string]any{"events": []any{map[string]any{"dedupeKey": ""}}}); err == nil {
+		t.Fatal("expected empty event dedupe key to be rejected")
+	}
+	if _, err := normalizePollPage(map[string]any{"checkpoint": strings.Repeat("x", maximumCheckpointBytes-2)}); err != nil {
+		t.Fatalf("64 KiB JSON checkpoint rejected: %v", err)
+	}
+	if _, err := normalizePollPage(map[string]any{"checkpoint": strings.Repeat("x", maximumCheckpointBytes)}); err == nil {
 		t.Fatal("expected oversized checkpoint to be rejected")
 	}
-	if _, err := limitPollOutput(map[string]any{"events": []any{map[string]any{"dedupeKey": ""}}}); err == nil {
-		t.Fatal("expected empty dedupe key to be rejected")
+	events := make([]any, maxEventsPerPoll+1)
+	for i := range events {
+		events[i] = map[string]any{"cursor": "c-" + itoa(i+1)}
+	}
+	events[maxEventsPerPoll-1] = map[string]any{"cursor": strings.Repeat("x", maximumCheckpointBytes+1)}
+	if _, err := normalizePollPage(map[string]any{"events": events}); err == nil {
+		t.Fatal("expected oversized derived checkpoint to be rejected")
 	}
 }
 
