@@ -43,8 +43,6 @@ type OperationRequest struct {
 	ConnectionID   int64
 }
 
-var errLeaseExpired = &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription lease expired"}
-
 // Trigger lifecycle errors (ADR-0006 wire vocabulary).
 var (
 	ErrTriggerAbandoned       = contract.ErrTriggerAbandoned
@@ -390,54 +388,53 @@ func (s *Service) executeReconcile(
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Subscription is being deleted")
 		}
 	}
-	owner, release, err := s.claimLease(ctx, trigger.ID, now)
-	if err != nil {
+	var outcome string
+	if err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
+			trigger.Status = models.TriggerDeleting
+			if err := lease.Save(); err != nil {
+				return err
+			}
+		}
+		base.Operation = models.TriggerReconcile
+		base.State = lease.State()
+		callbackURL := endpointURL
+		if trigger.CallbackNonce != nil {
+			if parsed, parseErr := url.Parse(endpointURL); parseErr == nil {
+				query := parsed.Query()
+				query.Set("connector_subscription", *trigger.CallbackNonce)
+				parsed.RawQuery = query.Encode()
+				callbackURL = parsed.String()
+			}
+		}
+		base.Input = map[string]any{
+			"config":         config,
+			"requestKey":     req.RequestKey,
+			"endpointUrl":    callbackURL,
+			"callbackSecret": trigger.DecryptedCallbackSecret(),
+			"idempotencyKey": derefString(trigger.CallbackNonce),
+			"active":         active,
+		}
+		executed, err := provider.TriggerExecutor.Execute(ctx, base)
+		if err != nil {
+			return err
+		}
+		result := "ready"
+		if record, ok := executed.(map[string]any); ok {
+			if value, ok := record["outcome"].(string); ok {
+				result = value
+			}
+		}
+		outcome = result
+		// Reconcile executors return "ready" or an error; cleanup failures leave
+		// TriggerDeleting in place for maintenance to retry.
+		if !active && result == "ready" {
+			trigger.Status = models.TriggerDeleted
+			return lease.Save()
+		}
+		return nil
+	}); err != nil {
 		return nil, err
-	}
-	defer release()
-	if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
-		trigger.Status = models.TriggerDeleting
-		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-			return nil, err
-		}
-	}
-	state := s.triggerState(ctx, trigger, owner, now)
-	base.Operation = models.TriggerReconcile
-	base.State = state
-	callbackURL := endpointURL
-	if trigger.CallbackNonce != nil {
-		if parsed, parseErr := url.Parse(endpointURL); parseErr == nil {
-			query := parsed.Query()
-			query.Set("connector_subscription", *trigger.CallbackNonce)
-			parsed.RawQuery = query.Encode()
-			callbackURL = parsed.String()
-		}
-	}
-	base.Input = map[string]any{
-		"config":         config,
-		"requestKey":     req.RequestKey,
-		"endpointUrl":    callbackURL,
-		"callbackSecret": trigger.DecryptedCallbackSecret(),
-		"idempotencyKey": derefString(trigger.CallbackNonce),
-		"active":         active,
-	}
-	out, err := provider.TriggerExecutor.Execute(ctx, base)
-	if err != nil {
-		return nil, err
-	}
-	outcome := "ready"
-	if record, ok := out.(map[string]any); ok {
-		if value, ok := record["outcome"].(string); ok {
-			outcome = value
-		}
-	}
-	// Reconcile executors return "ready" or an error; cleanup failures leave
-	// TriggerDeleting in place for maintenance to retry.
-	if !active && outcome == "ready" {
-		trigger.Status = models.TriggerDeleted
-		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-			return nil, err
-		}
 	}
 	return map[string]any{
 		"outcome":      outcome,
@@ -498,41 +495,40 @@ func (s *Service) executeResource(
 	} else if trigger.Status == models.TriggerAbandoned {
 		return nil, contract.Errorf(ErrTriggerAbandoned, "Create a new request key after abandoning cleanup.")
 	}
-	owner, release, err := s.claimLease(ctx, trigger.ID, now)
-	if err != nil {
+	var outcome any
+	if err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
+			trigger.Status = models.TriggerDeleting
+			if err := lease.Save(); err != nil {
+				return err
+			}
+		}
+		base.Operation = models.TriggerResource
+		base.State = lease.State()
+		base.Input = map[string]any{
+			"config":      config,
+			"requestKey":  req.RequestKey,
+			"endpointUrl": req.EndpointURL,
+			"active":      active,
+		}
+		executed, err := provider.TriggerExecutor.Execute(ctx, base)
+		if err != nil {
+			return err
+		}
+		result := "ready"
+		if record, ok := executed.(map[string]any); ok {
+			if value, ok := record["outcome"].(string); ok {
+				result = value
+			}
+		}
+		outcome = result
+		if !active && result == "ready" {
+			trigger.Status = models.TriggerDeleted
+			return lease.Save()
+		}
+		return nil
+	}); err != nil {
 		return nil, err
-	}
-	defer release()
-	if !active && trigger.Status != models.TriggerDeleting && trigger.Status != models.TriggerDeleted {
-		trigger.Status = models.TriggerDeleting
-		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-			return nil, err
-		}
-	}
-	state := s.triggerState(ctx, trigger, owner, now)
-	base.Operation = models.TriggerResource
-	base.State = state
-	base.Input = map[string]any{
-		"config":      config,
-		"requestKey":  req.RequestKey,
-		"endpointUrl": req.EndpointURL,
-		"active":      active,
-	}
-	out, err := provider.TriggerExecutor.Execute(ctx, base)
-	if err != nil {
-		return nil, err
-	}
-	outcome := "ready"
-	if record, ok := out.(map[string]any); ok {
-		if value, ok := record["outcome"].(string); ok {
-			outcome = value
-		}
-	}
-	if !active && outcome == "ready" {
-		trigger.Status = models.TriggerDeleted
-		if err := s.saveSubscription(ctx, trigger, owner, now); err != nil {
-			return nil, err
-		}
 	}
 	return map[string]any{
 		"outcome":      outcome,
@@ -560,7 +556,6 @@ func (s *Service) executeReceive(
 	if trigger.TokenID != nil && *trigger.TokenID != token.ID {
 		return nil, contract.Errorf(ErrTriggerNotFound, "Subscription not found")
 	}
-	now := base.Now
 	if trigger.Status != models.TriggerActive {
 		return receiveResult(trigger, map[string]any{"outcome": "ignored", "reason": "Subscription is not active"}), nil
 	}
@@ -598,34 +593,35 @@ func (s *Service) executeReceive(
 			return nil, contract.Errorf(contract.ErrInvalidInput, "Invalid webhook JSON payload")
 		}
 	}
-	owner, release, err := s.claimLease(ctx, trigger.ID, now)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	state := s.triggerState(ctx, trigger, owner, now)
-	// Provider signatures are verified by the source "receive" action before
-	// the Connector forwards the normalized event with a Runtime Token.
-	base.Operation = models.TriggerReceive
-	base.State = state
-	base.Input = map[string]any{
-		"config":         nonNilMap(trigger.Config.V),
-		"callbackSecret": trigger.DecryptedCallbackSecret(),
-		"subscriptionId": trigger.ID,
-		"method":         req.Method,
-		"headers":        req.Headers,
-		"query":          req.Query,
-		"rawBody":        string(body),
-		"payload":        payload,
-		"admit":          req.Admit,
-		"current":        req.Current,
-		"eventSourceId":  req.EventSourceID,
-	}
-	if req.Payload != nil {
-		base.Input["payload"] = req.Payload
-	}
-	result, err := provider.TriggerExecutor.Execute(ctx, base)
-	if err != nil {
+	var result any
+	if err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
+		// Provider signatures are verified by the source "receive" action before
+		// the Connector forwards the normalized event with a Runtime Token.
+		base.Operation = models.TriggerReceive
+		base.State = lease.State()
+		base.Input = map[string]any{
+			"config":         nonNilMap(trigger.Config.V),
+			"callbackSecret": trigger.DecryptedCallbackSecret(),
+			"subscriptionId": trigger.ID,
+			"method":         req.Method,
+			"headers":        req.Headers,
+			"query":          req.Query,
+			"rawBody":        string(body),
+			"payload":        payload,
+			"admit":          req.Admit,
+			"current":        req.Current,
+			"eventSourceId":  req.EventSourceID,
+		}
+		if req.Payload != nil {
+			base.Input["payload"] = req.Payload
+		}
+		executed, err := provider.TriggerExecutor.Execute(ctx, base)
+		if err != nil {
+			return err
+		}
+		result = executed
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return receiveResult(trigger, result), nil
@@ -692,97 +688,6 @@ func isResourceMode(provider *contract.Provider) bool {
 		return reconciler.ReconcilesResources()
 	}
 	return false
-}
-
-func (s *Service) saveSubscription(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) error {
-	maintenance := now.Add(time.Minute)
-	values := db.Values{
-		"status":         trigger.Status,
-		"checkpoint":     trigger.Checkpoint,
-		"subscription":   trigger.Subscription,
-		"reconcile_at":   trigger.ReconcileAt,
-		"maintenance_at": &maintenance,
-	}
-	updated, err := model.Query[models.Trigger]().
-		WhereEq("id", trigger.ID).
-		WhereEq("lease_owner", owner).
-		WhereGt("lease_until", now).
-		Update(ctx, values)
-	if err != nil {
-		return err
-	}
-	if updated == 0 {
-		return errLeaseExpired
-	}
-	return nil
-}
-
-// triggerState builds the checkpoint and subscription state for one leased
-// Trigger operation. All four operations share the same persistence closures.
-func (s *Service) triggerState(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) *contract.TriggerState {
-	var state *contract.TriggerState
-	state = &contract.TriggerState{
-		Checkpoint:   parseCheckpoint(trigger),
-		Subscription: cloneMap(trigger.Subscription.V),
-		SaveCheckpoint: func(value any) error {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			text := string(encoded)
-			trigger.Checkpoint = &text
-			state.Checkpoint = value
-
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-		SaveSubscription: func(subscription map[string]any, reconcileAt time.Time) error {
-			trigger.Subscription = db.JSON[map[string]any]{V: cloneMap(subscription)}
-			trigger.ReconcileAt = &reconcileAt
-			state.Subscription = cloneMap(subscription)
-
-			return s.saveSubscription(ctx, trigger, owner, now)
-		},
-	}
-	return state
-}
-
-// claimLease acquires the one-minute subscription lease for a mutation and
-// returns its owner plus a release function. A held lease returns the busy
-// wire error; callers never construct lease owners or durations themselves.
-func (s *Service) claimLease(ctx context.Context, id int64, now time.Time) (string, func(), error) {
-	owner := randomToken(16)
-	claimed, err := s.claimSubscription(ctx, id, owner, now, now.Add(time.Minute))
-	if err != nil {
-		return "", nil, err
-	}
-	if !claimed {
-		return "", nil, &contract.RuntimeError{Code: "invalid_input", Status: 409, Message: "Trigger subscription is busy"}
-	}
-
-	return owner, func() { _ = s.releaseSubscription(ctx, id, owner) }, nil
-}
-
-// claimSubscription tries to acquire a lease on a subscription.
-func (s *Service) claimSubscription(ctx context.Context, id int64, owner string, now, until time.Time) (bool, error) {
-	updated, err := model.Query[models.Trigger]().
-		WhereEq("id", id).
-		WhereGroup(func(q *model.Builder[models.Trigger]) *model.Builder[models.Trigger] {
-			return q.WhereNull("lease_until").OrWhereLe("lease_until", now)
-		}).
-		Update(ctx, db.Values{"lease_owner": owner, "lease_until": until})
-	if err != nil {
-		return false, err
-	}
-	return updated > 0, nil
-}
-
-// releaseSubscription releases a held lease when it still belongs to owner.
-func (s *Service) releaseSubscription(ctx context.Context, id int64, owner string) error {
-	_, err := model.Query[models.Trigger]().
-		WhereEq("id", id).
-		WhereEq("lease_owner", owner).
-		Update(ctx, db.Values{"lease_owner": nil, "lease_until": nil})
-	return err
 }
 
 func randomToken(bytes int) string {

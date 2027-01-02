@@ -49,12 +49,14 @@ type Service struct {
 	Catalog     *catalog.Catalog
 	Runs        runs.Writer
 	Credentials runtime.CredentialResolver
+	leases      subscriptionLeaseStore
+	clock       func() time.Time
 }
 
 // NewTriggerService builds the trigger service over a catalog, Run audit
 // writer and credential resolver.
 func NewTriggerService(c *catalog.Catalog, runWriter runs.Writer, credentials runtime.CredentialResolver) *Service {
-	return &Service{Catalog: c, Runs: runWriter, Credentials: credentials}
+	return &Service{Catalog: c, Runs: runWriter, Credentials: credentials, leases: dbLeaseStore{}, clock: time.Now}
 }
 
 // Subscribe validates the token trigger grant and persists an active trigger.
