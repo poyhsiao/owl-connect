@@ -21,6 +21,8 @@ func (r *postRefreshResolver) ResolveCredential(_ context.Context, _ *models.Con
 	return r.connection, r.credentials, r.err
 }
 
+// BDD local-oauth.feature scenario 39: Runtime and Trigger callers propagate
+// the post-refresh Connection identity and credential.
 func TestResolveExecutionCredentialPropagatesPostRefreshIdentity(t *testing.T) {
 	stale := &models.Connection{
 		ID: 7, Name: "default", Status: models.ConnectionActive, AuthType: models.AuthOAuth2,

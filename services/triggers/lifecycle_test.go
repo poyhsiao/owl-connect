@@ -20,6 +20,8 @@ func (f *fakeCredentialResolver) ResolveCredential(_ context.Context, _ *models.
 	return f.connection, f.credentials, f.err
 }
 
+// BDD local-oauth.feature scenario 39: cleanup checks the subscription's
+// provider account against the post-refresh Connection identity.
 func TestCleanupConnectionIdentityUsesPostRefreshProviderAccount(t *testing.T) {
 	stale := &models.Connection{
 		ID: 7, Name: "default", Status: models.ConnectionActive, AuthType: models.AuthOAuth2,

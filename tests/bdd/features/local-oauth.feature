@@ -235,3 +235,9 @@ Feature: 本機 OAuth2 授權與 OAuth App 管理
     When 甲 Owner 以相同 client ID 更新並標記清除該 secret 欄位
     Then 該 secret 欄位被清除而 client secret 與其他欄位保留
     And 未標記清除的空白 secret 欄位維持已儲存值
+
+  Scenario: 刷新後的 Connection 身分傳遞至 Runtime 與 Trigger 呼叫端
+    Given 呼叫端持有刷新前的 Connection 與其 Provider Account
+    When OAuth2 credential 解析取得刷新後的 Connection 身分
+    Then Runtime Action、Proxy 與 Trigger 皆以刷新後的 Connection、revision 與 Provider Account 執行
+    And 清理流程以刷新後的 Provider Account 核對訂閱歸屬，不再讀取刷新前的 Provider Account
