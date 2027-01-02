@@ -338,29 +338,31 @@ function OAuthAppDialog({
                                     className={inputClass}
                                 />
                             </label>
-                            {auth.tokenEndpointAuthMethod !== 'none' ? (
-                                <label className={labelClass}>
-                                    {t('oauthApps.clientSecret', 'Client secret')}
-                                    <input
-                                        name="client_secret"
-                                        type="password"
-                                        value={clientSecret}
-                                        onChange={(event) => setClientSecret(event.target.value)}
-                                        required={!stillSameClient || provider.missingFields.includes('clientSecret')}
-                                        placeholder={
-                                            stillSameClient && provider.secretConfigured
-                                                ? t('oauthApps.secretPlaceholder', 'Stored; leave blank to keep')
-                                                : ''
-                                        }
-                                        className={inputClass}
-                                    />
-                                    {stillSameClient && provider.secretConfigured ? (
-                                        <small>
-                                            {t('oauthApps.storedSecretHint', 'Leave blank to keep the saved secret.')}
-                                        </small>
-                                    ) : null}
-                                </label>
-                            ) : null}
+                            {/* Public clients may still use client_secret as a provider-specific key (e.g. Shopee Partner Key), so keep the field available and only relax required. */}
+                            <label className={labelClass}>
+                                {t('oauthApps.clientSecret', 'Client secret')}
+                                <input
+                                    name="client_secret"
+                                    type="password"
+                                    value={clientSecret}
+                                    onChange={(event) => setClientSecret(event.target.value)}
+                                    required={
+                                        auth.tokenEndpointAuthMethod !== 'none' &&
+                                        (!stillSameClient || provider.missingFields.includes('clientSecret'))
+                                    }
+                                    placeholder={
+                                        stillSameClient && provider.secretConfigured
+                                            ? t('oauthApps.secretPlaceholder', 'Stored; leave blank to keep')
+                                            : ''
+                                    }
+                                    className={inputClass}
+                                />
+                                {stillSameClient && provider.secretConfigured ? (
+                                    <small>
+                                        {t('oauthApps.storedSecretHint', 'Leave blank to keep the saved secret.')}
+                                    </small>
+                                ) : null}
+                            </label>
                             {scopes.length > 0 ? (
                                 <label className={labelClass}>
                                     {t('oauthApps.requestedScopes', 'Requested scopes')}
