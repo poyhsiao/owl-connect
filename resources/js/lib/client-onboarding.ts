@@ -1,0 +1,54 @@
+export function normalizeGatewayUrl(value: string): string | undefined {
+    try {
+        const url = new URL(value.trim());
+        if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            url.username ||
+            url.password ||
+            url.href.includes('?') ||
+            url.href.includes('#')
+        )
+            return undefined;
+        return url.toString().replace(/\/+$/, '');
+    } catch {
+        return undefined;
+    }
+}
+
+export function shellSingleQuote(value: string): string {
+    return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+export function buildMcpClientConfig(baseUrl: string, authenticated: boolean): string {
+    const server: { url: string; headers?: Record<string, string> } = { url: `${baseUrl}/mcp` };
+    if (authenticated) server.headers = { Authorization: 'Bearer <RUNTIME_TOKEN>' };
+    return JSON.stringify({ mcpServers: { 'open-connector': server } }, null, 2);
+}
+
+/** Environment configuration takes precedence over both saved CLI targets and hosted OOMOL keys. */
+export function buildCliClientSetup(baseUrl: string, authenticated: boolean): string {
+    return [
+        `export OO_CONNECTOR_URL=${shellSingleQuote(baseUrl)}`,
+        authenticated ? "export OO_CONNECTOR_TOKEN='<RUNTIME_TOKEN>'" : 'unset OO_CONNECTOR_TOKEN',
+    ].join('\n');
+}
+
+export function buildPowerShellClientSetup(baseUrl: string, authenticated: boolean): string {
+    return [
+        `$env:OO_CONNECTOR_URL = '${baseUrl.replace(/'/g, "''")}'`,
+        authenticated
+            ? '$env:OO_CONNECTOR_TOKEN = "<RUNTIME_TOKEN>"'
+            : 'Remove-Item Env:OO_CONNECTOR_TOKEN -ErrorAction SilentlyContinue',
+    ].join('\n');
+}
+
+export function buildSdkClientSetup(baseUrl: string, authenticated: boolean): string {
+    return [
+        'import { OpenConnector } from "@oomol-lab/connector";',
+        '',
+        'const gateway = new OpenConnector({',
+        `  baseUrl: ${JSON.stringify(baseUrl)},`,
+        ...(authenticated ? ['  runtimeToken: process.env.OO_CONNECTOR_TOKEN,'] : []),
+        '});',
+    ].join('\n');
+}

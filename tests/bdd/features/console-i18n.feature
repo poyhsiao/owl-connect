@@ -107,3 +107,20 @@ Feature: Console 頁面、語系與時區
     When 該 Member 輸入 JSON 並執行 debug runner
     Then 系統以工作區邊界與政策執行動作並呈現結果
     And 執行紀錄以 web 為 caller 且只歸屬於甲
+
+  Scenario: Console overview 依工作區時區顯示 30 天呼叫趨勢
+    Given Workspace 甲有多筆不同服務與結果的 Run
+    When 甲的 Member 開啟 /console/overview
+    Then 系統以 Workspace 時區分日顯示最近 30 天的服務呼叫量
+    And 只統計 Workspace 甲的 Run
+
+  Scenario: Console overview 顯示近期呼叫與功能狀態
+    Given Workspace 甲有多筆不同服務的 Run 與連線
+    When 甲的 Member 開啟 /console/overview
+    Then 系統顯示最近呼叫的服務、功能狀態與重新整理入口
+    And 僅使用 Workspace 甲的資料
+
+  Scenario: Console resources 提供客戶端接入與文件指引
+    Given 甲的 Member 開啟 /console/resources
+    Then 系統提供依網關地址產生的 MCP、CLI 與 SDK 接入範例
+    And 提供文件與 OpenAPI 參考，並保留該工作區的檔案清單

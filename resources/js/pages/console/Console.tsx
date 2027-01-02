@@ -2,8 +2,10 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import ActionsSection, { type ActionPage } from '@/components/ActionsSection';
+import OverviewSection from '@/components/OverviewSection';
 import { AccessPolicyTools } from '@/components/PolicyPanels';
 import ProvidersSection from '@/components/ProvidersSection';
+import ResourcesSection from '@/components/ResourcesSection';
 import RunsPage, { type RunFilters, type RunLogView, type ServiceOption } from '@/components/RunsPage';
 import { normalizePolicyRules } from '@/lib/policy';
 import type { ConnectionOption, PolicyProvider, PolicyRules, PolicyToken } from '@/types/policy';
@@ -23,14 +25,6 @@ type ConsoleProps = {
     permissions: string[];
     isSuperAdmin?: boolean;
     data: Record<string, any>;
-};
-
-type Counts = {
-    connections: number;
-    runs: number;
-    members: number;
-    providers: number;
-    actions: number;
 };
 
 type OAuthClientConfigField = {
@@ -115,15 +109,6 @@ type Permission = {
     label?: string;
 };
 
-type ResourceFile = {
-    id: number;
-    path: string;
-    filename: string;
-    mime?: string;
-    size: number;
-    status: string;
-};
-
 const inputClass = 'rounded-md border border-[#1b1b18]/15 px-2 py-1.5 text-sm disabled:opacity-50';
 const buttonClass = 'rounded-md border border-[#1b1b18]/15 px-3 py-1.5 text-sm disabled:opacity-50';
 const thClass = 'border-b border-black/10 px-2 py-2 text-left font-medium';
@@ -173,30 +158,10 @@ export default function Console({
     function renderSection() {
         switch (section) {
             case 'overview': {
-                const counts = data.counts as Counts | undefined;
-                const cards = [
-                    { label: 'Connections', value: counts?.connections },
-                    { label: 'Runs', value: counts?.runs },
-                    { label: 'Members', value: counts?.members },
-                    { label: 'Providers', value: counts?.providers },
-                    { label: 'Actions', value: counts?.actions },
-                ];
-                return (
-                    <section>
-                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('overview.title', 'Overview')}
-                        </h2>
-                        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {cards.map((card) => (
-                                <div key={card.label} className="rounded-md border border-black/10 px-4 py-3">
-                                    <dt className="text-xs text-[#706f6c]">{card.label}</dt>
-                                    <dd className="text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                                        {card.value ?? '—'}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </section>
+                return data.overview ? (
+                    <OverviewSection data={data.overview} locale={locale} translations={translations} />
+                ) : (
+                    <section>{emptyState}</section>
                 );
             }
             case 'providers':
@@ -707,54 +672,7 @@ export default function Console({
                 );
             }
             case 'resources': {
-                const files = (data.files ?? []) as ResourceFile[];
-                return (
-                    <section>
-                        <h2 className="mb-3 text-lg font-medium text-[#1b1b18] dark:text-[#EDEDEC]">
-                            {t('resources.title', 'Resources')}
-                        </h2>
-                        {files.length === 0 ? (
-                            emptyState
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" className={thClass}>
-                                                Filename
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Path
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                MIME
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Size
-                                            </th>
-                                            <th scope="col" className={thClass}>
-                                                Status
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {files.map((file) => (
-                                            <tr key={file.id}>
-                                                <td className={tdClass}>{file.filename}</td>
-                                                <td className={tdClass}>
-                                                    <code>{file.path}</code>
-                                                </td>
-                                                <td className={tdClass}>{file.mime ?? '—'}</td>
-                                                <td className={tdClass}>{file.size}</td>
-                                                <td className={tdClass}>{file.status}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
-                );
+                return <ResourcesSection files={data.files ?? []} locale={locale} translations={translations} />;
             }
             case 'settings': {
                 const managedProjects = (data.managedProjects ?? []) as ManagedProject[];
