@@ -96,6 +96,7 @@ func (s *Service) AbandonSubscription(ctx context.Context, token *models.Runtime
 						ProviderAccountID: derefString(trigger.ProviderAccountID),
 					}
 					if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, lease.now, true); err != nil {
+					if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, true); err != nil {
 						return err
 					}
 				}
