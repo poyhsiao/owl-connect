@@ -19,7 +19,7 @@ type Users struct {
 // is pending or suspended (which signs them out of the session guard).
 func (Users) Find(ctx context.Context, id string) (*User, error) {
 	user, err := model.Query[User]().WhereEq("status", UserStatusActive).Find(ctx, id)
-	return &user, err
+	return auth.Found(&user, err)
 }
 
 // FindForLogin returns the active user matching the email login, or nil
@@ -27,5 +27,5 @@ func (Users) Find(ctx context.Context, id string) (*User, error) {
 // indistinguishable from an unknown email at this layer.
 func (Users) FindForLogin(ctx context.Context, login string) (*User, error) {
 	user, err := model.Query[User]().WhereEq("email", login).WhereEq("status", UserStatusActive).First(ctx)
-	return &user, err
+	return auth.Found(&user, err)
 }
