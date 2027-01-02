@@ -239,16 +239,14 @@ func (s *Service) Poll(ctx context.Context, triggerID int64) error {
 	if err != nil {
 		return err
 	}
-	if bounded, err := limitPollOutput(out); err != nil {
+	page, err := normalizePollPage(out)
+	if err != nil {
 		return err
-	} else {
-		out = bounded
 	}
-	cursor, ok := checkpointFrom(out)
-	if !ok {
+	if page.Checkpoint == "" {
 		return nil
 	}
-	return model.Update(ctx, &trigger, db.Values{"checkpoint": &cursor})
+	return model.Update(ctx, &trigger, db.Values{"checkpoint": &page.Checkpoint})
 }
 
 // ReceiveWebhook verifies the HMAC signature before any Run is recorded.
@@ -336,38 +334,6 @@ func triggerInput(trigger *models.Trigger) map[string]any {
 		in["cursor"] = *trigger.Checkpoint
 	}
 	return in
-}
-
-func checkpointFrom(out any) (string, bool) {
-	b, err := json.Marshal(out)
-	if err != nil {
-		return "", false
-	}
-	var result struct {
-		NextCursor string `json:"nextCursor"`
-		Events     []struct {
-			Cursor string `json:"cursor"`
-		} `json:"events"`
-		Checkpoint json.RawMessage `json:"checkpoint"`
-	}
-	if err := json.Unmarshal(b, &result); err != nil {
-		return "", false
-	}
-	if len(result.Events) > maxEventsPerPoll {
-		result.Events = result.Events[:maxEventsPerPoll]
-		last := result.Events[len(result.Events)-1].Cursor
-		if last == "" {
-			return "", false
-		}
-		return last, true
-	}
-	if result.NextCursor != "" {
-		return result.NextCursor, true
-	}
-	if len(result.Checkpoint) > 0 && string(result.Checkpoint) != "null" {
-		return string(result.Checkpoint), true
-	}
-	return "", false
 }
 
 func validWebhookSignature(body []byte, secret, signature string) bool {

@@ -135,7 +135,9 @@ func (s *Service) ExecuteOperation(ctx context.Context, token *models.RuntimeTok
 		base.Input = map[string]any{"config": resolved, "checkpoint": req.Checkpoint}
 		out, runErr = provider.TriggerExecutor.Execute(ctx, base)
 		if runErr == nil {
-			out, runErr = limitPollOutput(out)
+			page, pageErr := normalizePollPage(out)
+			runErr = pageErr
+			out = page.Output
 		}
 	case models.TriggerReconcile:
 		out, runErr = s.executeReconcile(ctx, token, def, provider, conn, base, req)
