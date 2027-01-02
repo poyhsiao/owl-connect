@@ -94,7 +94,6 @@ func (s *Service) executeSharedResource(
 				return err
 			}
 		}
-		base.Now = lease.now
 		subscriptions, err := resourceExecutor.ResourceSubscriptions(config)
 		if err != nil {
 			return err
@@ -233,7 +232,7 @@ func (s *Service) findSharedResource(ctx context.Context, workspaceID int64, pro
 	return &shared, nil
 }
 
-func (s *Service) releaseSharedResourceMember(ctx context.Context, trigger *models.Trigger, resourceExecutor contract.TriggerResourceExecutor, base contract.TriggerExecuteRequest, now time.Time, abandon bool) error {
+func (s *Service) releaseSharedResourceMember(ctx context.Context, trigger *models.Trigger, resourceExecutor contract.TriggerResourceExecutor, base contract.TriggerExecuteRequest, abandon bool) error {
 	subscriptions, err := resourceExecutor.ResourceSubscriptions(nonNilMap(trigger.Config.V))
 	if err != nil {
 		return err

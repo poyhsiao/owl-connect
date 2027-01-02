@@ -25,6 +25,7 @@ var (
 type subscriptionLeaseStore interface {
 	Claim(ctx context.Context, id int64, owner string, now, until time.Time) (bool, error)
 	Save(ctx context.Context, trigger *models.Trigger, owner string, now time.Time) (bool, error)
+	Touch(ctx context.Context, id int64, owner string, now, maintenance time.Time) error
 	Release(ctx context.Context, id int64, owner string) error
 }
 
@@ -61,6 +62,15 @@ func (dbLeaseStore) Save(ctx context.Context, trigger *models.Trigger, owner str
 		return false, err
 	}
 	return updated > 0, nil
+}
+
+func (dbLeaseStore) Touch(ctx context.Context, id int64, owner string, now, maintenance time.Time) error {
+	_, err := model.Query[models.Trigger]().
+		WhereEq("id", id).
+		WhereEq("lease_owner", owner).
+		WhereGt("lease_until", now).
+		Update(ctx, db.Values{"maintenance_at": &maintenance})
+	return err
 }
 
 func (dbLeaseStore) Release(ctx context.Context, id int64, owner string) error {
@@ -138,6 +148,12 @@ func (l *leaseSession) Save() error {
 		return errLeaseExpired
 	}
 	return nil
+}
+
+// Touch refreshes the maintenance window without rewriting subscription state
+// that another unleased job (such as Poll) may have advanced.
+func (l *leaseSession) Touch() error {
+	return l.store.Touch(l.ctx, l.trigger.ID, l.owner, l.now, l.now.Add(time.Minute))
 }
 
 func (l *leaseSession) release() {

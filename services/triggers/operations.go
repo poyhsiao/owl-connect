@@ -396,7 +396,6 @@ func (s *Service) executeReconcile(
 				return err
 			}
 		}
-		base.Now = lease.now
 		base.Operation = models.TriggerReconcile
 		base.State = lease.State()
 		callbackURL := endpointURL
@@ -504,7 +503,6 @@ func (s *Service) executeResource(
 				return err
 			}
 		}
-		base.Now = lease.now
 		base.Operation = models.TriggerResource
 		base.State = lease.State()
 		base.Input = map[string]any{
@@ -599,7 +597,6 @@ func (s *Service) executeReceive(
 	if err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
 		// Provider signatures are verified by the source "receive" action before
 		// the Connector forwards the normalized event with a Runtime Token.
-		base.Now = lease.now
 		base.Operation = models.TriggerReceive
 		base.State = lease.State()
 		base.Input = map[string]any{

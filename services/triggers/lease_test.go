@@ -14,12 +14,13 @@ import (
 )
 
 type memoryLeaseStore struct {
-	mu       sync.Mutex
-	owner    string
-	until    time.Time
-	saved    *models.Trigger
-	claims   int
-	releases int
+	mu          sync.Mutex
+	owner       string
+	until       time.Time
+	saved       *models.Trigger
+	maintenance *time.Time
+	claims      int
+	releases    int
 }
 
 func (m *memoryLeaseStore) Claim(_ context.Context, _ int64, owner string, now, until time.Time) (bool, error) {
@@ -41,6 +42,16 @@ func (m *memoryLeaseStore) Save(_ context.Context, trigger *models.Trigger, owne
 	}
 	m.saved = cloneLeaseTrigger(trigger)
 	return true, nil
+}
+
+func (m *memoryLeaseStore) Touch(_ context.Context, _ int64, owner string, now, maintenance time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owner != owner || !m.until.After(now) {
+		return nil
+	}
+	m.maintenance = &maintenance
+	return nil
 }
 
 func (m *memoryLeaseStore) Release(_ context.Context, _ int64, owner string) error {
@@ -120,6 +131,55 @@ func TestLeaseSessionStateCallbacksSaveAndRelease(t *testing.T) {
 	}
 	if store.owner != "" || store.claims != 1 || store.releases != 1 {
 		t.Fatalf("lease state = owner %q claims %d releases %d", store.owner, store.claims, store.releases)
+	}
+}
+
+func TestLeaseSessionTouchOnlyRefreshesMaintenance(t *testing.T) {
+	clock := &fakeLeaseClock{now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)}
+	store := &memoryLeaseStore{}
+	svc := newLeaseTestService(store, clock)
+	trigger := &models.Trigger{ID: 7}
+
+	err := withLease(svc, context.Background(), trigger, func(lease *leaseSession) error {
+		if err := lease.Save(); err != nil {
+			return err
+		}
+		// Poll advances the checkpoint without holding a lease.
+		pollCursor := `{"cursor":"poll"}`
+		store.saved.Checkpoint = &pollCursor
+		return lease.Touch()
+	})
+	if err != nil {
+		t.Fatalf("withLease: %v", err)
+	}
+	if want := clock.Now().Add(time.Minute); store.maintenance == nil || !store.maintenance.Equal(want) {
+		t.Fatalf("maintenance = %v, want %v", store.maintenance, want)
+	}
+	if derefString(store.saved.Checkpoint) != `{"cursor":"poll"}` {
+		t.Fatalf("touch overwrote checkpoint: %s", derefString(store.saved.Checkpoint))
+	}
+}
+
+func TestLeaseSessionSaveRejectsExpiredLeaseUntil(t *testing.T) {
+	clock := &fakeLeaseClock{now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)}
+	store := &memoryLeaseStore{}
+	svc := newLeaseTestService(store, clock)
+	trigger := &models.Trigger{ID: 7}
+
+	err := withLease(svc, context.Background(), trigger, func(lease *leaseSession) error {
+		store.until = clock.Now().Add(-time.Second)
+		err := lease.Save()
+		var runtimeErr *contract.RuntimeError
+		if !errors.As(err, &runtimeErr) || runtimeErr.Status != 409 || runtimeErr.Message != "Trigger subscription lease expired" {
+			t.Fatalf("expired save error = %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("withLease: %v", err)
+	}
+	if store.saved != nil {
+		t.Fatalf("expired lease saved state: %+v", store.saved)
 	}
 }
 

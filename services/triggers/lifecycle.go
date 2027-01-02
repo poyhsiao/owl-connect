@@ -171,7 +171,7 @@ func (s *Service) cleanupSubscription(ctx context.Context, trigger *models.Trigg
 	}
 	if trigger.Mode == models.TriggerModeResource {
 		if resourceExecutor, ok := provider.TriggerExecutor.(contract.TriggerResourceExecutor); ok {
-			if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, lease.now, false); err != nil {
+			if err := s.releaseSharedResourceMember(ctx, trigger, resourceExecutor, base, false); err != nil {
 				return err
 			}
 			trigger.Status = models.TriggerDeleted
@@ -272,9 +272,7 @@ func (s *Service) MaintainSubscriptions(ctx context.Context, now time.Time, limi
 func (s *Service) maintainOne(ctx context.Context, trigger *models.Trigger) error {
 	err := withLease(s, ctx, trigger, func(lease *leaseSession) error {
 		if trigger.Status == models.TriggerActive && s.subscriptionStillAllowed(ctx, trigger) {
-			maintenance := lease.now.Add(time.Minute)
-			trigger.MaintenanceAt = &maintenance
-			return lease.Save()
+			return lease.Touch()
 		}
 		if trigger.Status == models.TriggerActive {
 			trigger.Status = models.TriggerDeleting
