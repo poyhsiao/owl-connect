@@ -51,8 +51,10 @@ func (s *Service) ResolveCredential(ctx context.Context, connection *models.Conn
 	if err := json.Unmarshal([]byte(raw), &credential); err != nil {
 		return connection, raw, nil
 	}
-	app, err := s.oauthAppForResolve(ctx, connection.WorkspaceID, connection.Provider)
-	if err != nil {
+	app, err := oauthAppForWorkspace(ctx, connection.WorkspaceID, oauthAppSelector{Provider: connection.Provider})
+	if db.IsNotFound(err) {
+		app = nil
+	} else if err != nil {
 		return connection, "", err
 	}
 	var auth *contract.OAuth2AuthDefinition
@@ -90,21 +92,6 @@ func oauthCredentialExpired(credential *OAuth2Credential, now time.Time) bool {
 	}
 
 	return !expiresAt.After(now.Add(60 * time.Second))
-}
-
-func (s *Service) oauthAppForResolve(ctx context.Context, workspaceID int64, provider string) (*models.OAuthApp, error) {
-	app, err := model.Query[models.OAuthApp]().
-		Scope(models.OAuthAppForWorkspace(workspaceID)).
-		WhereEq("provider", provider).
-		First(ctx)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	return &app, nil
 }
 
 func (s *Service) refreshSingleFlight(ctx context.Context, connection *models.Connection, provider *contract.Provider, app *models.OAuthApp, spent *OAuth2Credential) (*models.Connection, string, error) {
@@ -200,14 +187,7 @@ func (s *Service) refreshOAuthCredential(ctx context.Context, connection *models
 		return connection, "", contract.Errorf(contract.ErrOAuthTokenRefreshFailed, "OAuth token refresh endpoint is invalid.")
 	}
 
-	result, err := requestOAuthToken(ctx, oauthTokenRequest{
-		auth:     auth,
-		clientID: app.ClientID,
-		secret:   app.SecretValue(),
-		tokenURL: tokenURL,
-		fields:   refreshTokenFields(auth, spent.RefreshToken, spent.RefreshParameters),
-		secrets:  []string{spent.RefreshToken, spent.AccessToken, app.SecretValue()},
-	})
+	result, err := s.oauthEndpoint.Refresh(ctx, auth, app, tokenURL, spent.RefreshToken, spent.AccessToken, spent.RefreshParameters, oauthTokenRequestTimeout)
 	if err != nil {
 		var tokenError *OAuthTokenError
 		if errors.As(err, &tokenError) && tokenError.ProviderCode == "invalid_grant" && (tokenError.Status == 400 || tokenError.Status == 401) {

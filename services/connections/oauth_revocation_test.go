@@ -17,19 +17,17 @@ import (
 func TestOAuthRevocationUsesBasicAuthHeader(t *testing.T) {
 	var gotAuthorization, gotContentType string
 	var gotForm url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	endpoint := oauthTestEndpoint(httptestOAuthHTTPAdapter{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuthorization = r.Header.Get("Authorization")
 		gotContentType = r.Header.Get("Content-Type")
 		body, _ := io.ReadAll(r.Body)
 		gotForm, _ = url.ParseQuery(string(body))
 		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(server.Close)
+	})})
 
-	app := &models.OAuthApp{ClientID: "client-id"}
-	app.SetSecret("client-secret")
+	app := oauthTestApp("client-secret")
 	auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "client_secret_basic"}
-	err := requestOAuthTokenRevocation(context.Background(), auth, app, server.URL, "refresh-token", "refresh_token")
+	err := endpoint.Revoke(context.Background(), auth, app, "https://provider.example/revoke", "refresh-token", "refresh_token", oauthRevocationTimeout)
 	if err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
@@ -37,32 +35,31 @@ func TestOAuthRevocationUsesBasicAuthHeader(t *testing.T) {
 		t.Fatalf("content-type = %q", gotContentType)
 	}
 	if gotAuthorization != "Basic Y2xpZW50LWlkOmNsaWVudC1zZWNyZXQ=" {
-		t.Fatalf("authorization = %q", gotAuthorization)
+		t.Fatalf("authorization mismatch")
 	}
 	if gotForm.Get("token") != "refresh-token" || gotForm.Get("token_type_hint") != "refresh_token" {
-		t.Fatalf("form = %v", gotForm)
+		t.Fatalf("token or token_type_hint mismatch")
 	}
 	if gotForm.Has("client_id") || gotForm.Has("client_secret") {
-		t.Fatalf("basic auth repeated client credentials in body: %v", gotForm)
+		t.Fatalf("basic auth repeated client credentials in body")
 	}
 }
 
 func TestOAuthRevocationOmitsClientIDWhenAppHasNone(t *testing.T) {
 	var gotForm url.Values
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	endpoint := oauthTestEndpoint(httptestOAuthHTTPAdapter{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		gotForm, _ = url.ParseQuery(string(body))
 		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(server.Close)
+	})})
 
 	auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "client_secret_post"}
-	err := requestOAuthTokenRevocation(context.Background(), auth, &models.OAuthApp{}, server.URL, "refresh-token", "refresh_token")
+	err := endpoint.Revoke(context.Background(), auth, &models.OAuthApp{}, "https://provider.example/revoke", "refresh-token", "refresh_token", oauthRevocationTimeout)
 	if err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
 	if gotForm.Has("client_id") || gotForm.Has("client_secret") {
-		t.Fatalf("form = %v, want no client credentials", gotForm)
+		t.Fatalf("want no client credentials")
 	}
 }
 
@@ -82,7 +79,8 @@ func TestOAuthRevocationTimesOut(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	auth := &contract.OAuth2AuthDefinition{TokenEndpointAuthMethod: "none"}
-	err := requestOAuthTokenRevocation(ctx, auth, nil, server.URL, "refresh-token", "refresh_token")
+	endpoint := oauthTestEndpoint(liveOAuthHTTPAdapter{})
+	err := endpoint.Revoke(ctx, auth, nil, server.URL, "refresh-token", "refresh_token", oauthRevocationTimeout)
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("err = %v, want timeout", err)
 	}

@@ -32,6 +32,8 @@ type Service struct {
 	Validator contract.CredentialValidator
 	// Providers resolves provider metadata for local OAuth flows.
 	Providers ProviderLookup
+	// oauthEndpoint owns remote token-endpoint protocol behind an HTTP seam.
+	oauthEndpoint *oauthTokenEndpoint
 
 	oauthRefreshMu sync.Mutex
 	oauthRefreshes map[oauthRefreshKey]*oauthRefreshCall
@@ -40,7 +42,7 @@ type Service struct {
 // NewConnectionService returns a Service using validator and, when supplied,
 // the provider catalog for local OAuth flows.
 func NewConnectionService(validator contract.CredentialValidator, providers ...ProviderLookup) *Service {
-	service := &Service{Validator: validator}
+	service := &Service{Validator: validator, oauthEndpoint: newOAuthTokenEndpoint(liveOAuthHTTPAdapter{})}
 	if len(providers) > 0 {
 		service.Providers = providers[0]
 	}
