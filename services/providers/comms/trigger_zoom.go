@@ -18,7 +18,6 @@ type zoomApplicationSource struct{}
 func newZoomApplicationSource() *zoomApplicationSource { return &zoomApplicationSource{} }
 
 func (s *zoomApplicationSource) Kind() string          { return "zoom" }
-func (s *zoomApplicationSource) Provider() string      { return "zoom" }
 func (s *zoomApplicationSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *zoomApplicationSource) Managed() bool         { return false }
 
@@ -203,10 +202,6 @@ func (s *zoomApplicationSource) DecodeReceive(payload map[string]any) (string, m
 
 func (s *zoomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
-}
-
-func (s *zoomApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
-	return []contract.TriggerResourceSubscription{}, nil
 }
 
 func zoomEventTypes(input map[string]any) ([]string, error) {

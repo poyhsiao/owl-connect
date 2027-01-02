@@ -18,7 +18,6 @@ type firefliesAccountSource struct{}
 func newFirefliesAccountSource() *firefliesAccountSource { return &firefliesAccountSource{} }
 
 func (s *firefliesAccountSource) Kind() string          { return "fireflies" }
-func (s *firefliesAccountSource) Provider() string      { return "fireflies" }
 func (s *firefliesAccountSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *firefliesAccountSource) Managed() bool         { return false }
 
@@ -189,10 +188,6 @@ func (s *firefliesAccountSource) DecodeReceive(payload map[string]any) (string, 
 func (s *firefliesAccountSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	list, ok := providers.TriggerStringList(config["eventTypes"])
 	return ok && providers.TriggerContainsString(list, event.Type)
-}
-
-func (s *firefliesAccountSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
-	return []contract.TriggerResourceSubscription{}, nil
 }
 
 func firefliesEventTypes(input map[string]any) ([]string, error) {

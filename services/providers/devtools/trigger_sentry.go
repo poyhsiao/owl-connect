@@ -23,7 +23,6 @@ type sentryApplicationSource struct{}
 func newSentryApplicationSource() *sentryApplicationSource { return &sentryApplicationSource{} }
 
 func (s *sentryApplicationSource) Kind() string          { return "sentry" }
-func (s *sentryApplicationSource) Provider() string      { return "sentry" }
 func (s *sentryApplicationSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *sentryApplicationSource) Managed() bool         { return false }
 
@@ -218,10 +217,6 @@ func (s *sentryApplicationSource) Matches(config map[string]any, event contract.
 		}
 	}
 	return true
-}
-
-func (s *sentryApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
-	return []contract.TriggerResourceSubscription{}, nil
 }
 
 func sentryEventTypes(input map[string]any) ([]string, error) {

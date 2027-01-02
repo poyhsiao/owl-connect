@@ -22,7 +22,6 @@ type intercomApplicationSource struct{}
 func newIntercomApplicationSource() *intercomApplicationSource { return &intercomApplicationSource{} }
 
 func (s *intercomApplicationSource) Kind() string          { return "intercom" }
-func (s *intercomApplicationSource) Provider() string      { return "intercom" }
 func (s *intercomApplicationSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *intercomApplicationSource) Managed() bool         { return false }
 
@@ -158,10 +157,6 @@ func (s *intercomApplicationSource) DecodeReceive(payload map[string]any) (strin
 
 func (s *intercomApplicationSource) Matches(config map[string]any, event contract.TriggerSourceEvent) bool {
 	return providers.TriggerContainsString(sourceStringList(config["eventTypes"]), event.Type)
-}
-
-func (s *intercomApplicationSource) Resources(contract.TriggerSourceConfiguration, map[string]any, string) ([]contract.TriggerResourceSubscription, error) {
-	return []contract.TriggerResourceSubscription{}, nil
 }
 
 func intercomEventTypes(input map[string]any) ([]string, error) {

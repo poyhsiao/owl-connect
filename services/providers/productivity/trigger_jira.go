@@ -21,7 +21,6 @@ type jiraProjectSource struct{}
 func newJiraProjectSource() *jiraProjectSource { return &jiraProjectSource{} }
 
 func (s *jiraProjectSource) Kind() string          { return "jira" }
-func (s *jiraProjectSource) Provider() string      { return "jira" }
 func (s *jiraProjectSource) MaximumBodyBytes() int { return 64 * 1024 }
 func (s *jiraProjectSource) Managed() bool         { return true }
 
