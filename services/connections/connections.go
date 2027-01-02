@@ -3,7 +3,6 @@ package connections
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,15 +33,16 @@ type Service struct {
 	Providers ProviderLookup
 	// oauthEndpoint owns remote token-endpoint protocol behind an HTTP seam.
 	oauthEndpoint *oauthTokenEndpoint
-
-	oauthRefreshMu sync.Mutex
-	oauthRefreshes map[oauthRefreshKey]*oauthRefreshCall
+	// resolver owns OAuth2 credential resolution and refresh behind
+	// runtime.CredentialResolver.
+	resolver *credentialResolver
 }
 
 // NewConnectionService returns a Service using validator and, when supplied,
 // the provider catalog for local OAuth flows.
 func NewConnectionService(validator contract.CredentialValidator, providers ...ProviderLookup) *Service {
-	service := &Service{Validator: validator, oauthEndpoint: newOAuthTokenEndpoint(liveOAuthHTTPAdapter{})}
+	endpoint := newOAuthTokenEndpoint(liveOAuthHTTPAdapter{})
+	service := &Service{Validator: validator, oauthEndpoint: endpoint, resolver: newCredentialResolver(endpoint)}
 	if len(providers) > 0 {
 		service.Providers = providers[0]
 	}

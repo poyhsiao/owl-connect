@@ -243,15 +243,8 @@ func (s *Service) resolveOperationConnection(
 	if conn.Status != models.ConnectionActive {
 		return nil, "", contract.ConnectionStatusError(&conn)
 	}
-	credentials := conn.CredentialJSON()
-	if s.Credentials != nil {
-		resolved, resolvedCredentials, resolveErr := s.Credentials.ResolveCredential(ctx, &conn, provider)
-		if resolveErr != nil {
-			return nil, "", resolveErr
-		}
-		return resolved, resolvedCredentials, nil
-	}
-	return &conn, credentials, nil
+
+	return runtime.ResolveExecutionCredential(ctx, s.Credentials, &conn, provider)
 }
 
 func (s *Service) executeReconcile(
